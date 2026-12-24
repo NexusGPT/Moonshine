@@ -1,0 +1,139 @@
+/* The Criteria page of a need (criteria.tsx). In no layer, so it wins over the app's older CSS and over Astryx; every class starts with cr-. */
+.cr-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.cr-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  align-items: start;
+  gap: 24px 48px;
+}
+
+/* what the search goes by */
+.cr-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+}
+:where(.cr-facts) > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+:where(.cr-facts) dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 4px;
+  font-size: 12.5px;
+  color: var(--sub);
+}
+
+/* the must-haves, the scored ones */
+.cr-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 32px;
+  margin-top: 16px;
+  font-size: 13px;
+}
+.ms-h + .cr-band {
+  margin-top: 0;
+}
+:where(.cr-band) .ms-end {
+  margin-left: auto;
+}
+.cr-none {
+  font-size: 13px;
+}
+:where(.cr) .ms-table td {
+  padding-block: 10px;
+  vertical-align: top;
+}
+:where(.cr) .ms-table .r {
+  width: 150px;
+}
+:where(.cr) .ms-table p {
+  max-width: 76ch;
+  color: var(--sub);
+}
+.cr-short {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+:where(.cr) [data-detail] {
+  margin-top: 8px;
+}
+.cr-share {
+  display: grid;
+  gap: 6px;
+}
+:where(.cr-share) small {
+  display: block;
+}
+:where(.cr-share) i {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--c0) calc(var(--v) * 100%), var(--s0) 0);
+}
+
+/* the score of one person */
+.cr-who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+:where(.cr-who) > :nth-child(2) {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+}
+.cr-sum {
+  font-size: 13px;
+}
+:where(.cr-sum) li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 44px 44px;
+  align-items: baseline;
+  gap: 2px 14px;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--line-2);
+}
+:where(.cr-sum) .cr-cols {
+  padding-top: 0;
+}
+:where(.cr-sum) li > :nth-child(n + 3):not(small) {
+  text-align: right;
+}
+:where(.cr-sum) li:not(.cr-cols) > small {
+  grid-column: 1 / -1;
+}
+.cr-gate {
+  grid-column: 3 / -1;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.cr-form {
+  display: block;
+  margin-top: 10px;
+}
+
+@media (max-width: 1100px) {
+  .cr-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  :where(.cr) .ms-table .r {
+    width: 96px;
+  }
+}

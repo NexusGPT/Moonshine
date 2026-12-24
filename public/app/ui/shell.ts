@@ -822,7 +822,7 @@ export function start() {
   })();
 
   /* Popups: a popup darkens and blurs the whole window behind it, the side menu and the top bar included.
-   The popup layer of every screen (.o01ov, and the Criteria screen's own .o01cr-veil) is lifted into the browser's top layer the moment it is drawn; its ::backdrop is the dark, blurred layer
+   The popup layer of every screen (.o01ov) is lifted into the browser's top layer the moment it is drawn; its ::backdrop is the dark, blurred layer
    (screen.css). The app's message (#toast) follows it there while a popup is open. From a screen that already shows a person beside its content
    (the Inbox), "Open the full profile" shows the person panel as a popup, with a button that expands it to the full window. */
   (function () {
@@ -843,7 +843,7 @@ export function start() {
       }
     };
     const lift = () =>
-      qsa(document, ".o01ov:not([popover]),.o01cr-veil:not([popover])").forEach(el => {
+      qsa(document, ".o01ov:not([popover])").forEach(el => {
         el.setAttribute("popover", "manual");
         if (!show(el)) el.removeAttribute("popover");
       });
@@ -852,7 +852,7 @@ export function start() {
       if (!t) return;
       const on =
         t.classList.contains("on") &&
-        !!one(document, ".o01ov:popover-open,.o01cr-veil:popover-open,.peek.pop:popover-open");
+        !!one(document, ".o01ov:popover-open,.peek.pop:popover-open");
       if (on) {
         t.setAttribute("popover", "manual");
         hide(t);

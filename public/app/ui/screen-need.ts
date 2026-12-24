@@ -539,7 +539,7 @@ function build() {
       if (ST && ST.NID) n[ST.NID] = ST.uid();
       return n;
     }
-  }; /* run-chips (fourth read): every new need gets its uid here, the one template of both creation sites (createFromCopy below, screen-newneed.ts create) */
+  }; /* run-chips (fourth read): every new need gets its uid here, the one template of both creation sites (createFromCopy below, newneed/create.ts) */
   function openNeed(K: App, i: number) {
     const X = data(K);
     if (!X.needs[i]) return;

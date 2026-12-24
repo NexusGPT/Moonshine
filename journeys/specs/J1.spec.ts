@@ -362,7 +362,7 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
       await dbOf().sql("select count(*)::int as n from app_state where key ~ '^@server/people-run\\.[a-z0-9-]+$'")
     )[0].n;
     // Criteria step: "Next" [data-s-next] (screen-newneed.ts:344). The sample line today reads "Sample answer: no AI model is set for this step. ..." (public/app/ui/ai-badge.ts:11);
-    // The row and this test take the screen's words since the signature. Weights are the range inputs input[data-s-w] (screen-newneed.ts:678), their total in [data-s-wsum] (:693).
+    // The row and this test take the screen's words since the signature. Weights are the sliders [data-s-w] (newneed/criteria.tsx), their total in [data-s-wsum] (:693).
     // Criteria are drawn once "Read the text" is clicked (the signed step starts with it).
     // J1.6: "Read the text" first ([data-s-reread], screen-newneed.ts:535), then "Next"; the sample line in the screen's words (ai-badge.ts:11)
     await page.getByRole("button", { name: "Read the text" }).click();
@@ -374,22 +374,23 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
     // Canned answers describe a different job. Choose the criteria as a recruiter would.
     await expect(page.locator("[data-s-w]")).toHaveCount(0);
     for (const [text, how] of [
-      ["Project delivery", "important"],
-      ["Mentoring colleagues", "nice"],
-      ["Notice period", "callMust"]
+      ["Project delivery", "Important"],
+      ["Mentoring colleagues", "Nice-to-have"],
+      ["Notice period", "Must-have · ask on call"]
     ]) {
       await page.locator("[data-clarify-name]").fill(text);
-      await page.locator('[data-clarify="new"]').selectOption(how);
+      await page.locator('[data-clarify="new"]').click();
+      await page.getByRole("option", { name: how, exact: true }).click();
     }
     await expect(page.locator("[data-s-w]")).toHaveCount(2);
     const weights = await page
-      .locator("input[data-s-w]")
-      .evaluateAll(els => els.map(e => ("value" in e ? Number(e.value) : NaN)));
+      .locator("[data-s-w]")
+      .evaluateAll(els => els.map(e => Number(e.getAttribute("aria-valuenow"))));
     expect(
       weights.reduce((a, b) => a + b, 0),
       `J1: expected: "The need is created"; the first search runs on the sample people search`
     ).toBe(100);
-    // calibrate "Later": the button "Calibrate later" [data-cal-later] (public/app/ui/calib-dock.ts:76); the last step's button reads "Create the need and run the search" [data-s-next] (screen-newneed.ts:344).
+    // calibrate "Later": the button "Calibrate later" [data-cal-later] (public/app/ui/calib/); the last step's button reads "Create the need and run the search" [data-s-next] (screen-newneed.ts:344).
     await page.locator("[data-s-next]").click();
     await page.locator("[data-cal-later]").click(); // "Calibrate later"
     await page.locator("[data-s-next]").filter({ hasText: "Create the need and run the search" }).click();
@@ -443,10 +444,10 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
   await step("J1#7", async () => {
     expect(typeof app.startCopy, `J1#7: needs the runner part L2: ${L2_WORDS}`).toBe("function");
     const msg = "J1: expected: the people of the new need, not scored without an AI; no step asked for a key";
-    // "Open the need" button [data-go=o01-need] (screen-newneed.ts:926). The Need page draws its table with one row [data-t-row] per person
+    // "Open the need" button [data-s-open] (newneed/done.tsx). The Need page draws its table with one row [data-t-row] per person
     // (public/app/ui/table/table.tsx); the funnel text "Sourced / Selected / Contacted" is drawn above it (probe: out/probe-dumps/o01-need.json).
     await expect(page.locator("[data-t-row]"), msg).toHaveCount(0);
-    await page.locator("button[data-go=o01-need]").click();
+    await page.locator("[data-s-open]").click();
     await expect(page.getByText(state.needName).first(), msg).toBeVisible();
     await expect(page.getByText(/Sourced/).first(), msg).toBeVisible();
     await expect(page.locator("[data-t-row]").first(), msg).toBeVisible();

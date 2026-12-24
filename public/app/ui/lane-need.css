@@ -27,11 +27,11 @@
 }
 .o01tb.big.o01nt-tb .o01tr.fc > .bc {
   background: var(--blue-soft);
-} /* 4 Dec, v3-need: the marked row is a soft full background, never a line on one side */
+}
+/* 4 Dec, v3-need: the marked row is a soft full background, never a line on one side */
 .o01tb.big.o01nt-tb .o01tr.fc {
   background: #f7f8fa;
 }
-
 /* header: title, count, saved views, save, export */
 .o01nt-mh {
   gap: 10px;
@@ -128,7 +128,6 @@
 .o01nt-save .ic {
   color: var(--blue);
 }
-
 /* the toolbar: search, quick filters, filter, sort, group, columns */
 .o01nt-bar {
   display: flex;
@@ -208,7 +207,6 @@
   border-color: var(--bad-line) !important;
   background: var(--bad-soft) !important;
 }
-
 /* the active filters as chips */
 .o01nt-chips {
   display: flex;
@@ -281,7 +279,6 @@
   cursor: pointer;
   padding: 0 4px;
 }
-
 /* menus that open under a button */
 .o01nt-pw {
   position: relative;
@@ -645,7 +642,6 @@
   left: 0;
   width: 220px;
 }
-
 /* cells */
 .o01nt-rz {
   position: absolute;
@@ -687,13 +683,6 @@
   color: var(--blue-ink);
   margin-left: -2px;
 }
-.o01nt-pg {
-  font-size: 12px;
-  color: var(--faint);
-  margin-right: 4px;
-  white-space: nowrap;
-}
-
 /* groups */
 .o01nt-gh {
   display: flex;
@@ -737,7 +726,6 @@
   font-size: 12px;
   color: var(--sub);
 }
-
 /* no one matches */
 .o01nt-empty {
   position: sticky;
@@ -772,30 +760,6 @@
   display: inline-flex;
   gap: 6px;
 }
-.o01nd.open .o01nt-qfs {
-  display: none;
-}
-.o01nd.open .o01nt-q {
-  flex: 1 1 236px;
-  width: auto;
-  min-width: 236px;
-}
-.o01pn .o01nt-pg {
-  flex: none;
-  height: 22px;
-  line-height: 20px;
-  padding: 0 7px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  font-size: 11.5px;
-  color: var(--sub);
-  margin-right: 2px;
-}
-/* The source tag of a card, and the group of CRM's open requests under the needs (screen-need.js bgroup) */
-.o01nsrc {
-  flex: none;
-}
-
 /* Every class starts with o01nt- . One easing, var(--ease) = cubic-bezier(.2,.8,.2,1).
    Motion is transform and opacity; the funnel's fold changes the height of one card (it has to: the page under it moves up) and the tabs' hidden
    panels stay laid out, so a tab switch is a class change and the table is never rebuilt. prefers-reduced-motion and html.still stop it all (screen.css). */
@@ -807,19 +771,6 @@
     clip-path: inset(-20px 0 -20px 0);
   }
 }
-@keyframes o01nt-slide {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(280%);
-  }
-}
-@keyframes o01nt-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
 @keyframes o01nt-shim {
   from {
     background-position: 200% 0;
@@ -827,135 +778,6 @@
   to {
     background-position: -200% 0;
   }
-}
-/* the funnel: folds to one line of 44 px, the six counts stay */
-.o01flow.need {
-  transition: height 0.22s var(--ease);
-}
-.o01flow.need.fold {
-  height: 44px;
-}
-.o01flow.need .o01fsvg,
-.o01flow.need .o01fleg {
-  transition: opacity 0.22s var(--ease);
-}
-.o01flow.need.fold .o01fsvg,
-.o01flow.need.fold .o01fleg {
-  opacity: 0;
-  pointer-events: none;
-}
-.o01flow.need.unf .o01fsvg:not(.mini) {
-  animation: o01nt-draw 0.3s var(--ease) both;
-}
-.o01flow.need.fold .o01fcs {
-  padding-right: 44px;
-}
-.o01flow.need.fold .o01fc {
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  padding: 0 12px;
-}
-.o01flow.need.fold .o01fc .l .ic {
-  display: none;
-}
-.o01flow.need.fold .o01fc .v b {
-  font-size: 16px;
-}
-.o01flow.need.fold .o01fc .pc {
-  display: none;
-}
-.o01flow.need .o01fc .v b,
-.o01flow.need .o01fc .l {
-  transition: font-size 0.22s var(--ease);
-}
-/* cards of the right column */
-.o01nt-cd {
-  padding: 0;
-  overflow: hidden;
-  min-width: 0;
-}
-.o01nt-ch {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 14px;
-  border-bottom: 1px solid var(--line-2);
-}
-.o01nt-ch > .ic {
-  width: 14px;
-  height: 14px;
-  color: var(--sub);
-  flex: none;
-}
-.o01nt-ch b {
-  font: 600 13px / 1 var(--font);
-  color: var(--ink);
-}
-.o01nt-ch .cnt {
-  font: 500 11.5px / 1 var(--font);
-  color: var(--faint);
-}
-.o01nt-ch .sp,
-.o01nt-clh .sp {
-  flex: 1;
-}
-.o01nt-clh {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 13px 14px 9px;
-}
-.o01nt-clh .t {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  flex: 1;
-}
-.o01nt-clh .t b {
-  font: 600 13px / 1.25 var(--font);
-  color: var(--ink);
-}
-.o01nt-clh .t small {
-  font: 400 11.5px / 1.25 var(--font);
-  color: var(--sub);
-}
-.o01nt-props {
-  display: flex;
-  flex-direction: column;
-  padding: 0 6px 8px;
-}
-.o01nt-pr {
-  display: grid;
-  grid-template-columns: 18px 76px minmax(0, 1fr);
-  align-items: center;
-  gap: 6px;
-  min-height: 30px;
-  padding: 0 8px;
-  border-radius: 8px;
-  font: 400 12.5px / 1.3 var(--font);
-  transition: background 0.14s var(--ease);
-}
-.o01nt-pr:hover {
-  background: var(--hover);
-}
-.o01nt-pr .ic {
-  width: 13px;
-  height: 13px;
-  color: var(--faint);
-}
-.o01nt-pr .k {
-  color: var(--sub);
-}
-.o01nt-pr .v {
-  color: var(--ink);
-  font-weight: 500;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .o01nt-fld {
   display: flex;
@@ -994,65 +816,6 @@
   background: transparent;
   font: 400 12.5px / 1 var(--font);
   color: var(--ink);
-}
-/* best matches */
-.o01nt-bmr {
-  display: grid;
-  grid-template-columns: 16px 28px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px;
-  min-height: 46px;
-  padding: 0 14px;
-  cursor: pointer;
-  transition: background 0.14s var(--ease);
-  animation: o01nt-in 0.28s var(--ease) both;
-  animation-delay: calc(var(--i, 0) * 40ms);
-}
-.o01nt-bmr + .o01nt-bmr {
-  border-top: 1px solid var(--line-2);
-}
-.o01nt-bmr:hover {
-  background: var(--hover);
-}
-.o01nt-bmr:active {
-  background: var(--inset);
-}
-.o01nt-bmr.sk {
-  grid-template-columns: 28px minmax(0, 1fr) 30px;
-  cursor: default;
-  animation: none;
-}
-.o01nt-bmr.sk:hover {
-  background: none;
-}
-.o01nt-bmr .rk {
-  font: 500 11.5px / 1 var(--font);
-  color: var(--faint);
-  text-align: right;
-}
-.o01nt-bmr .t {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.o01nt-bmr .t b {
-  font: 600 12.5px / 1.25 var(--font);
-  color: var(--ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.o01nt-bmr .t small {
-  font: 400 11.5px / 1.25 var(--font);
-  color: var(--sub);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.o01nt-bmr .ring {
-  animation: o01nt-ring 0.3s var(--ease) both;
-  animation-delay: calc(var(--i, 0) * 40ms + 60ms);
 }
 @keyframes o01nt-in {
   from {
@@ -1189,77 +952,6 @@
   margin-top: 6px;
   flex-wrap: wrap;
 }
-/* focus ring on every control of the page */
-.o01nt-bmr:focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: 2px;
-}
-/* many people: rows below the window are not laid out or painted until they come near (the table itself is unchanged) */
-.o01nt-pr .v.none {
-  color: var(--faint);
-  font-weight: 400;
-}
-/* no value of the need's card is cut, at 1280 or 1440. A long value wraps under itself; the icon and the label stay on its first line (every part
-   sits at the top, offset so a one-line row keeps its 30 px and its centring); the CRM tag stays whole. Selectors carry [data-s-client] .o01nt-props
-   so they win over lane-need-card.css, which loads later. */
-[data-s-client] .o01nt-props .o01nt-pr {
-  align-items: start;
-}
-[data-s-client] .o01nt-props .o01nt-pr > .ic {
-  margin-top: 8.5px;
-}
-[data-s-client] .o01nt-props .o01nt-pr > .k {
-  padding: 7px 0;
-}
-[data-s-client] .o01nt-props .o01nt-pr .v {
-  white-space: normal;
-  overflow: visible;
-  text-overflow: clip;
-  overflow-wrap: anywhere;
-  padding: 7px 0;
-}
-/* the CRM line's tag is one short word (screen-need.js clTag), so it sits beside its label like every other value */
-[data-s-client] .o01nt-props .o01nt-pr[data-s-cl="crm"] > .v {
-  padding: 4px 0;
-} /* unfolded: the chevron sits at the bottom right, clear of the labels of the last step */
-
-/* Best matches: the title keeps its line; the count gives way first */
-[data-s-best] .o01nt-ch b {
-  white-space: nowrap;
-  flex: none;
-}
-[data-s-best] .o01nt-ch .cnt {
-  min-width: 0;
-  flex: 0 1 auto;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* One time only (a class set for 0.9 s by
-   screen-need.js), the app's one easing, fill "backwards" so the line rests on its own state (MOTION.md anti-pattern: no frozen end keyframe).
-   The page's quiet redraw (.o01nd.quiet * { animation: none }) stops entry motion after a click; this one-time change is the answer to the click, so it
-   passes it, and only when the person allows motion. */
-@keyframes o01skIn {
-  from {
-    transform: translateY(-6px);
-    opacity: 0;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
-}
-@keyframes o01skGrey {
-  from {
-    color: var(--text);
-  }
-}
-@keyframes o01skBack {
-  from {
-    color: var(--faint);
-  }
-}
-
 /* need-searchtab r11 */
 /* a search line opens its people */
 /* need-search-own r12 */
@@ -1271,40 +963,6 @@
 }
 .toast.o01tst-up.on {
   transform: translate(-50%, 0);
-}
-/* The page scrolls: the panel sticks to the top of the view, and its bottom margin lets it reach the window's foot
-   at the page's end too. The header and the footer stay, the body scrolls (screen.css .o01pn .o01pb). Scoped to the need page only (.v-o01-need). */
-.v-o01-need .o01nd.open > aside.o01pn.person {
-  position: sticky;
-  top: 0;
-  align-self: start;
-  margin: calc(-1 * var(--pad)) calc(-1 * var(--pad)) calc(-1 * var(--pad)) 0;
-  height: calc(100vh - 52px);
-  max-height: none;
-  border: 0;
-  border-left: 1px solid var(--line);
-  border-radius: 0;
-  box-shadow: none;
-  animation: none;
-}
-/* the entry: the clients list's motion (0.2 s, transform and opacity only), only when the panel opens (screen-need.js adds .o01nd-pin); the page's quiet redraw does not stop it */
-@keyframes o01nd-slide {
-  from {
-    opacity: 0;
-    transform: translateX(24px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .v-o01-need .o01nd > aside.o01pn.person {
-    animation: none !important;
-  }
-}
-html.still .v-o01-need .o01nd > aside.o01pn.person {
-  animation: none !important;
 }
 /* the menu: the app's own (o01nt-pop o01nt-menu), fixed under its button */
 .o01nt-pop.o01nx-menu {
@@ -1563,117 +1221,17 @@ html.still .o01cl-dots {
 html.still .o01nt-pop.o01nx-menu {
   animation: none;
 }
-
-/* a need's page on a phone: the head on one line, the tabs in one row that scrolls inside itself and stays under the top bar, the funnel as
-   chips that filter, each person a card, Filter as a sheet, the person's panel as a sheet of the full height, every tab one column */
 @media (max-width: 760px) {
+  /* a need's page on a phone: the head on one line, the tabs in one row that scrolls inside itself and stays under the top bar, the funnel as
+   chips that filter, each person a card, Filter as a sheet, the person's panel as a sheet of the full height, every tab one column */
   .o01nx-pop > footer {
     flex-wrap: wrap;
   }
   .o01nx-pop > footer > * {
     flex-basis: 100%;
   }
-}
-@media (max-width: 760px) {
-  .v-o01-need .o01nd,
-  .v-o01-need .o01nd.open {
-    display: block;
-  }
-  .v-o01-need .o01col {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    min-width: 0;
-  }
-  /* the head: the client tile, the need's title, "client · team" */
-  .v-o01-need .o01nh {
-    gap: 12px;
-    min-width: 0;
-  }
-  .v-o01-need .o01nh > :not(.tile):not(.o01lgo):not(.tt) {
-    display: none;
-  }
-  .v-o01-need .o01nh h1 {
-    font-size: 20px;
-  }
-  .v-o01-need .o01nh small {
-    font-size: 14px;
-  }
-  .v-o01-need .o01nh small > a {
-    padding: 14px 0;
-  }
-  .v-o01-need .o01nt-clh .t :is(a, [data-go], [role="link"]) {
-    padding-block: 14px;
-    margin-block: -14px;
-  }
   .v-o01-need .o01nt-q input {
     height: 42px;
-  }
-  .v-o01-need .o01nt-props :is(a, button, [role="button"], [data-s-ced]) {
-    min-height: 44px;
-    display: inline-flex;
-    align-items: center;
-  }
-  /* the funnel: its steps as one row of chips with their counts; a tap filters */
-  .v-o01-need .o01flow.need,
-  .v-o01-need .o01flow.need.fold {
-    height: auto;
-    overflow: visible;
-    background: none;
-    border: 0;
-    box-shadow: none;
-    padding: 0;
-    margin: 0 -16px;
-  }
-  .v-o01-need .o01flow.need > :not(.o01fcs) {
-    display: none;
-  }
-  .v-o01-need .o01flow.need .o01fcs {
-    position: static;
-    display: flex;
-    gap: 8px;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-    padding: 0 16px;
-  }
-  .v-o01-need .o01flow.need .o01fcs::-webkit-scrollbar {
-    display: none;
-  }
-  .v-o01-need .o01flow.need .o01fc {
-    flex: none;
-    flex-direction: row;
-    align-items: center;
-    gap: 8px;
-    height: 44px;
-    padding: 0 14px;
-    border: 1px solid var(--line);
-    border-radius: var(--pill-r);
-    background: var(--canvas);
-    box-shadow: var(--sh-xs);
-  }
-  .v-o01-need .o01flow.need .o01fc.on {
-    background: var(--inset);
-    border-color: var(--ink);
-  }
-  .v-o01-need .o01flow.need .o01fc.on::after {
-    display: none;
-  }
-  .v-o01-need .o01flow.need .o01fc .l {
-    font-size: 14px;
-    color: var(--text);
-    overflow: visible;
-  }
-  .v-o01-need .o01flow.need .o01fc .v b {
-    font-size: 15px;
-  }
-  .v-o01-need .o01flow.need .o01fc .pc {
-    display: none;
-  }
-  /* Brief, Searches and Notes: one column, the page's own part first, the side cards after it, every card of full width */
-  .v-o01-need .o01nt-ch {
-    min-height: 44px;
-    flex-wrap: wrap;
   }
   .v-o01-need .ned {
     font-size: 15px;
@@ -1691,10 +1249,6 @@ html.still .o01nt-pop.o01nx-menu {
   }
   .v-o01-need :is(.ned-btn, .ned-cmp, .o01nt-tp .btn, .o01nt-tp .chip, .o01nt-tp .lnk, .o01nt-tp .o01nt-seg button) {
     min-height: 44px;
-  }
-  .v-o01-need .o01nt-props > * {
-    min-height: 44px;
-    align-items: center;
   }
   /* the people: the head (title, views, export), the search and one Filter button */
   .v-o01-need .o01ptw {
@@ -1916,32 +1470,9 @@ html.still .o01nt-pop.o01nx-menu {
     flex: 1 1 100%;
     justify-content: center;
   }
-  /* a person's panel: a sheet of the full height, the close button at its top, its own actions at its bottom */
-  .v-o01-need .o01nd > aside.o01pn.person,
-  .v-o01-need .o01nd.open > aside.o01pn.person {
-    position: fixed;
-    inset: 0 0 auto 0;
-    z-index: 45;
-    height: 100vh;
-    height: 100dvh;
-    max-height: none;
-    margin: 0;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-    background: var(--canvas);
-  }
   .v-o01-need .o01pn.person > header {
     min-height: 56px;
     padding-top: calc(10px + env(safe-area-inset-top));
-  }
-  .v-o01-need .o01pn.person .o01pt2 {
-    flex-wrap: wrap;
-    row-gap: 6px;
-  }
-  .v-o01-need .o01pn.person .o01pt2 .btn.icon {
-    width: 44px;
-    height: 44px;
   }
   .v-o01-need .o01pn.person .o01pb {
     flex: 1;

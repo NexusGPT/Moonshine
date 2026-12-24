@@ -8,7 +8,7 @@ import { test, expect, step } from "../lib/journey.ts";
 
 /* L:start  locator table: name: [selector, view, source, flag, act]  (the probe reads it) */
 const V = "o01-newneed";
-const RQ = '.o01nn-rq[data-s-req="1"]'; // Next stays off until a request is picked (drive-newneed.mjs:48)
+const RQ = '[data-s-req="1"]'; // Next stays off until a request is picked (drive-newneed.mjs:48)
 const TO3 = [RQ, "[data-s-next]", "[data-s-next]"]; // the Criteria step of a request that has a job text
 const L = {
   homeNew: ["[data-s-new]", "o01-home", "home/home.tsx"],
@@ -19,8 +19,8 @@ const L = {
     "after: Create new is clicked",
     "[data-s-new]"
   ],
-  clientCard: [".o01nn-cl[data-s-client]", V, "drive-newneed.mjs:28"],
-  request: [".o01nn-rq[data-s-req]", V, "drive-newneed.mjs:48"],
+  clientCard: ["[data-s-client]", V, "drive-newneed.mjs:28"],
+  request: ["[data-s-req]", V, "drive-newneed.mjs:48"],
   next: ["[data-s-next]", V, "drive-newneed.mjs:51"],
   searchCard: [
     '[data-s-scard="manual"]',
@@ -36,30 +36,30 @@ const L = {
     "after: the Criteria step is open on a request with no job text (the planted Store manager; the sample's requests all have a text)"
   ],
   locationRow: ['[data-s-row="location"]', V, "drive-newneed.mjs:58", "after: the Criteria step is open", TO3],
-  chip: ["[data-s-row] .chip", V, "drive-newneed.mjs:58", "after: the Criteria step is open", TO3],
-  rules: [".o01nn-rules", V, "screen-newneed.ts:519", "after: the Criteria step is open", TO3],
+  chip: ["[data-s-row] [data-s-value]", V, "drive-newneed.mjs:58", "after: the Criteria step is open", TO3],
+  rules: ["[data-s-rules]", V, "screen-newneed.ts:519", "after: the Criteria step is open", TO3],
   more: ["[data-s-smore]", V, "screen-newneed.ts:539", "after: the Criteria step is open", TO3],
-  seg: [".o01nn-seg [role=tab]", V, "screen-newneed.ts:521", "after: the Criteria step is open", TO3],
+  seg: ["[data-s-sv]", V, "screen-newneed.ts:521", "after: the Criteria step is open", TO3],
   boolText: [
     "[data-s-bool2]",
     V,
     "screen-newneed.ts:522",
     "after: the Boolean tab is picked",
-    [...TO3, ".o01nn-seg [role=tab] >> nth=1"]
+    [...TO3, '[data-s-sv="bool"]']
   ],
   tweakIn: ["[data-s-twq]", V, "screen-newneed.ts:522", "after: the Criteria step is open", TO3],
   tweakDiff: ["[data-s-twd]", V, "screen-newneed.ts:521", "after: a tweak is sent"],
   tweakApply: ["[data-s-twok]", V, "screen-newneed.ts:521", "after: a tweak is sent"],
   waysPop: ["[data-s-pop]", V, "screen-newneed.ts:505", "after: the Criteria step is open", TO3],
   popLayer: [
-    ".o01ov",
+    "dialog:has([data-s-win])",
     V,
     "screen-newneed.ts:544",
     "after: a way is picked (A prompt or A Boolean)",
     [...TO3, '[data-s-pop="jd"]']
   ],
   popSheet: [
-    ".o01sheet",
+    "dialog:has([data-s-win])",
     V,
     "screen-newneed.ts:544",
     "after: a way is picked (A prompt or A Boolean)",
@@ -131,12 +131,12 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
         new RegExp(text)
       );
   };
-  // the keywords row draws groups (screen-newneed.ts kwBlock): a word of a required group is a .o01nn-kw; an offered group is one button
-  // .o01nn-kofn under "Narrow with" (the server's required-groups rule decides which). The other rows draw .chip
+  // the keywords row draws groups (newneed/keywords.tsx): a word of a required group is a [data-kw]; an offered group is one button
+  // [data-kopen] under "Narrow with" (the server's required-groups rule decides which). The other rows draw [data-s-value]
   const chipOf = (field, value) =>
     page
       .locator(
-        `[data-s-row="${field}"] ${field === "keywords" ? ".o01nn-kw, [data-s-row=keywords] .o01nn-kofn" : ".chip"}`
+        `[data-s-row="${field}"] ${field === "keywords" ? "[data-kw], [data-s-row=keywords] [data-kopen]" : "[data-s-value]"}`
       )
       .filter({ hasText: value });
 
@@ -156,10 +156,10 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
     ]) {
       await expect(chipOf(field, value), m + " (" + value + ")").toHaveCount(1);
       await chipOf(field, value).hover();
-      // the Criteria step shows the words behind a value as its quote in the field's row (screen-newneed.ts .o01nn-q); the job text with its marks is the step before
+      // the Criteria step shows the words behind a value as its quote in the field's row ([data-s-quote]); the job text with its marks is the step before
       await expect(
         page
-          .locator(`[data-s-row="${field}"] .o01nn-q, [data-s-doc] mark, .o01nn-hl mark`)
+          .locator(`[data-s-row="${field}"] [data-s-quote], [data-s-doc] mark, [data-s-hl] mark`)
           .filter({ hasText: words })
           .first(),
         m + " (the words of the job text behind " + value + ")"
@@ -178,7 +178,7 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
     await expect(page.getByText("Past companies"), m + " (the other filters are closed before)").toHaveCount(0);
     await hit(page.locator(sel("more")), m, "click");
     // the other filters open as rows of the card (screen-newneed.ts SMORE), above the line that folds them again
-    await expect(page.locator(".o01nn-xp.open"), m).toBeVisible();
+    await expect(page.locator("[data-s-smore][aria-expanded=true]"), m).toBeVisible();
     await expect(page.locator('[data-s-row="pastCompanies"]'), m).toContainText("Past companies");
     for (const v of ["Ghent", "Dutch", "English", "Kotlin"])
       await expect.poll(searchDoc, { message: m + " (x.searches holds the drafted search: " + v + ")" }).toContain(v); // read until the page's write has landed
@@ -209,7 +209,7 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
       at = i;
     }
     await expect(
-      page.locator('[data-s-scard="manual"] input[type=number]'),
+      page.locator('[data-s-scard="manual"] :is([data-s-ymin], [data-s-ymax])'),
       m + " (years of experience: two controls)"
     ).toHaveCount(2);
     await expect(page.locator('[data-s-scard="manual"]'), m).toContainText(/Add a|none yet|nothing/i);
@@ -291,7 +291,7 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
     await hit(page.locator(sel("searchCard")).locator('[data-s-pop="jd"]'), m, "click"); // "A prompt" (screen-newneed.ts:505)
     await expect(page.locator(sel("popSheet")), m).toBeVisible();
     const layer = await page.locator(sel("popLayer")).evaluate(e => {
-      const c = getComputedStyle(e);
+      const c = getComputedStyle(e, "::backdrop");
       return {
         blur: c.backdropFilter || ("webkitBackdropFilter" in c ? c.webkitBackdropFilter : undefined),
         bg: c.backgroundColor
@@ -299,16 +299,21 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
     });
     expect(layer.blur, m + " (the window behind is blurred)").toMatch(/blur/);
     expect(layer.bg, m + " (and darkened)").toMatch(/rgba/);
-    await hit(page.locator(".o01sheet textarea").first(), m, "fill", "Store manager in Bruges with retail experience");
-    await hit(page.locator('.o01sheet input[type="file"]'), m, "setInputFiles", brief);
-    await expect(page.locator(".o01sheet"), m).toContainText("quessmoor-store-brief.pdf");
-    await expect(page.locator(".o01sheet"), m + " (the filters detected)").toContainText(/Bruges/);
-    await expect(page.locator(".o01sheet").getByText("Sample answer: no AI is connected").first(), m).toBeVisible();
+    await hit(
+      page.locator(sel("popSheet") + " textarea").first(),
+      m,
+      "fill",
+      "Store manager in Bruges with retail experience"
+    );
+    await hit(page.locator(sel("popSheet") + ' input[type="file"]'), m, "setInputFiles", brief);
+    await expect(page.locator(sel("popSheet")), m).toContainText("quessmoor-store-brief.pdf");
+    await expect(page.locator(sel("popSheet")), m + " (the filters detected)").toContainText(/Bruges/);
+    await expect(page.locator(sel("popSheet")).getByText("Sample answer: no AI is connected").first(), m).toBeVisible();
     await page.route("**/api/v3/people-search/count", async r => {
       await held;
       await r.continue();
     });
-    await hit(page.locator(".o01sheet").getByRole("button", { name: /Use this search/ }), m, "click");
+    await hit(page.locator(sel("popSheet")).getByRole("button", { name: /Use this search/ }), m, "click");
     await expect(page.locator(sel("popSheet")), m + " (the pop-up closes)").toHaveCount(0);
     await expect(chipOf("location", "Bruges"), m).toHaveCount(1);
     // the page writes x.searches once the new search is drawn: the check waits for that write (expect.poll)
@@ -320,13 +325,15 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
     const boolean = '"store manager" AND retail';
     await hit(page.locator('[data-s-pop="boolean"]'), m, "click");
     await expect(page.locator(sel("popSheet")), m).toBeVisible();
-    await hit(page.locator(".o01sheet textarea").first(), m, "fill", boolean);
+    await hit(page.locator(sel("popSheet") + " textarea").first(), m, "fill", boolean);
     const counted = page.waitForResponse("**/api/v3/people-search/count");
     answerCount();
     await counted;
     await page.waitForTimeout(300); // the page takes the count
-    await expect(page.locator(".o01sheet textarea").first(), m + " (what was typed stays)").toHaveValue(boolean);
-    await hit(page.locator(".o01sheet").getByRole("button", { name: /Use this search/ }), m, "click");
+    await expect(page.locator(sel("popSheet") + " textarea").first(), m + " (what was typed stays)").toHaveValue(
+      boolean
+    );
+    await hit(page.locator(sel("popSheet")).getByRole("button", { name: /Use this search/ }), m, "click");
     await expect(page.locator(sel("popSheet")), m + " (the pop-up closes)").toHaveCount(0);
     await hit(page.locator(sel("seg")).filter({ hasText: "Boolean" }), m, "click");
     await expect(page.locator(sel("boolText")), m).toHaveValue(boolean);

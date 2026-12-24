@@ -1,30 +1,5 @@
 /* One shape for every empty
    screen: an icon, a title of three or four words, one sentence, its actions. Motion: the app's own list motion (screen.css, .view.fresh [--i]). */
-/* Needs, with no need: the three-card picture with the black tile, centred in the view */
-.e29-acts {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-}
-.e29-acts .btn {
-  height: 36px;
-  padding: 0 14px;
-  font-size: 13px;
-}
-.e29-acts .lnk {
-  color: var(--sub);
-  padding: 0 8px;
-  font-size: 13px;
-  cursor: pointer;
-  background: none;
-  border: 0;
-  font-family: inherit;
-}
-.e29-acts .lnk:hover {
-  color: var(--ink);
-}
 /* the newest open requests of the copy of CRM, under the buttons */
 .e29-lg {
   width: 28px;
@@ -75,48 +50,6 @@
 .e29-one > .card {
   width: min(584px, 100%);
   margin: 0;
-}
-.e29-one .e29-s p,
-[data-e29-empty] .e29-s p {
-  max-width: 360px;
-  margin: 5px auto 14px;
-}
-.e29-s {
-  display: grid;
-  place-items: center;
-  text-align: center;
-  padding: 30px 22px;
-  min-height: 300px;
-  box-sizing: border-box;
-  white-space: normal;
-}
-.e29-s .tile {
-  width: 46px;
-  height: 46px;
-  border-radius: 14px;
-  background: var(--inset);
-  color: var(--text, var(--ink));
-  border: 1px solid var(--line);
-  margin: 0 auto 12px;
-  display: grid;
-  place-items: center;
-  box-sizing: border-box;
-}
-.e29-s .tile svg {
-  width: 21px;
-  height: 21px;
-}
-.e29-s h3 {
-  font: 600 15.5px / 1.25 var(--font);
-  margin: 0;
-  color: var(--ink);
-}
-.e29-s p {
-  color: var(--sub);
-  max-width: 360px;
-  margin: 5px auto 14px;
-  font-size: 13px;
-  line-height: 1.5;
 }
 /* the side bar of a first day: no client with a need yet */
 /* empty-spacing r1: the sentence starts on the left edge of the "Clients" label and of the side bar's links (the kit's .glabel and .ni: 8px) */

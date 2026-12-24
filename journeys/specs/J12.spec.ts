@@ -39,12 +39,12 @@ const LOC = {
   rowAny: ["css", "[data-cr-row]", "screen-criteria.ts:561|data-cr-row", "criteria-list", true],
   rowMust: ["css", '[data-cr-row][data-type="must"]', "screen-criteria.ts:561|data-type", "criteria-list", true],
   rowNice: ["css", '[data-cr-row][data-type="nice"]', "screen-criteria.ts:561|data-type", "criteria-list", true],
-  rowWeight: ["css", "[data-cr-row] td.nr b", 'screen-criteria.ts:561|td class="nr"', "criteria-list", true],
+  rowWeight: ["css", "[data-cr-row] [data-cr-weight]", 'screen-criteria.ts:561|td class="nr"', "criteria-list", true],
   weightNote: ["css", "[data-cr-wnote]", "screen-criteria.ts:66|data-cr-wnote", "criteria-list", true],
   detail: ["css", "[data-detail]", "screen-criteria.ts:561|data-detail", "criteria-detail", true],
   edit: ["css", "[data-cr-edit]", "screen-criteria.ts:561|data-cr-edit", "criteria-detail", true],
   addCriterion: ["css", "[data-cr-add]", "screen-criteria.ts:176|data-cr-add", "criteria-list", true],
-  note: ["css", ".o01ya .mh .note", 'screen-criteria.ts:562|class="note"', "criteria-saved", true],
+  note: ["css", "[data-cr-note]", 'screen-criteria.ts:562|class="note"', "criteria-saved", true],
   win: ["css", "[data-cr-win]", "screen-criteria.ts:557|data-cr-win", "criteria-window", true],
   nameField: [
     "css",
@@ -62,21 +62,14 @@ const LOC = {
   ],
   description: ["css", '[data-cr-win] [data-fid="desc"]', "screen-criteria.ts:470|data-fid", "criteria-window", true],
   weight: ["css", "[data-cr-win] [data-cr-w]", "screen-criteria.ts:473|data-cr-w", "criteria-window", true],
-  weightMore: [
-    "css",
-    '[data-cr-win] [data-a="w"][data-v="5"]',
-    "screen-criteria.ts:473|data-a",
-    "criteria-window",
-    true
-  ],
-  kinds: ["css", '[data-cr-win] [data-a="type"]', "screen-criteria.ts:473|data-a", "criteria-window", true],
+  kinds: ["css", "[data-cr-kind]", "screen-criteria.ts:473|data-a", "criteria-window", true],
   noScore: ["css", '[data-tp="people"] [data-t-row] [data-noscore]', "data.ts:1390|data-noscore", "need-people", true],
   personRow: ["css", '[data-tp="people"] [data-t-row]', "screen-table.ts:246|data-t-row", "need-people", true],
-  close: ["css", '[data-cr-win] .ed-foot [data-a="close"]', "screen-criteria.ts:398|ed-foot", "criteria-window", true],
-  save: ["css", "[data-cr-win] [data-cr-save]", "screen-criteria.ts:398|data-cr-save", "criteria-window", true],
+  close: ["css", "[data-cr-close]", "screen-criteria.ts:398|ed-foot", "criteria-window", true],
+  save: ["css", "[data-cr-save]", "screen-criteria.ts:398|data-cr-save", "criteria-window", true],
   keep: ["css", '[data-cr-win] [data-ch="keep"]', 'screen-criteria.ts:398|data-ch="keep"', "criteria-window", true],
   finder: ["css", '[data-cr-win] [data-fid="q"]', 'screen-criteria.ts:555|data-fid="q"', "criteria-picker", true],
-  ownTop: ["css", "[data-cr-win] [data-owntop]", "screen-criteria.ts:555|data-owntop", "criteria-picker", true],
+  ownTop: ["css", "[data-owntop]", "screen-criteria.ts:555|data-owntop", "criteria-picker", true],
   savedCriterion: [
     "css",
     "[data-cr-win] [data-libadd]",
@@ -91,7 +84,7 @@ const LOC = {
     "criteria-picker-saved",
     true
   ],
-  yours: ["css", "[data-cr-win] .o01cr-yours", "screen-criteria.ts:269|o01cr-yours", "criteria-picker-saved", true],
+  yours: ["css", "[data-cr-yours]", "screen-criteria.ts:269|o01cr-yours", "criteria-picker-saved", true],
   confirm: ["css", "[data-cr-confirm]", "screen-criteria.ts:62|data-cr-confirm", "criteria-unconfirmed", true],
   noScoreLine: [
     "text",
@@ -327,7 +320,7 @@ test("J12: Set the criteria of a need", async ({ page, app, ids, plant, repoCopy
     await editing("Data pipelines", m);
     await expect(L("nameField"), m).toHaveValue("Data pipelines");
     await expect(L("description"), m).toHaveValue(WHAT);
-    await expect(L("weight"), m).toHaveText("50");
+    await expect(L("weight"), m).toHaveValue("50");
     await expect(L("kinds"), m).toHaveCount(2); // must-have or scored
   });
 
@@ -346,8 +339,8 @@ test("J12: Set the criteria of a need", async ({ page, app, ids, plant, repoCopy
     const m = M("the description and the weight are kept");
     await editing("Cloud platforms", m);
     await L("description").fill("Has run software on a public cloud (invented definition)");
-    await L("weightMore").click();
-    await expect(L("weight"), m).toHaveText("35");
+    await L("weight").press("ArrowUp");
+    await expect(L("weight"), m).toHaveValue("35");
     await L("save").click();
     await expect(L("win"), m).toHaveCount(0);
     await expect(L("note"), m).toContainText("Cloud platforms");
@@ -461,9 +454,9 @@ test("J12: Set the criteria of a need", async ({ page, app, ids, plant, repoCopy
     await expect(L("rowRing"), m).toHaveCount(10);
     await reachList("sbNeed", m);
     await editing("Mentoring", m);
-    const before = Number(await L("weight").innerText());
-    await L("weightMore").click();
-    await expect(L("weight"), m).toHaveText(String(before + 5));
+    const before = Number(await L("weight").inputValue());
+    await L("weight").fill(String(before + 5));
+    await expect(L("weight"), m).toHaveValue(String(before + 5));
     await L("save").click();
     await people(m);
     await expect(L("rowRing"), m).toHaveCount(10);

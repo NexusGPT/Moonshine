@@ -60,7 +60,6 @@ html.still .o01 * {
     transition: none !important;
   }
 }
-
 /* left menu of this version (items are set by shell.js) */
 /* The eight general lines are the kit's own, unchanged. */
 .o01cl {
@@ -415,7 +414,6 @@ html.still .o01cl-c .chv,
 html.still .o01cl-c .add {
   transition: none !important;
 }
-
 /* home: a dashboard */
 .o01f {
   color: var(--sub);
@@ -494,134 +492,6 @@ html.still .o01cl-c .add {
 .o01ck:hover {
   border-color: var(--blue);
 }
-
-/* start of a search */
-.o01nh {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.o01nh .tile {
-  width: 40px;
-  height: 40px;
-  border-radius: 11px;
-  font-size: 16px;
-}
-.o01nh .tt {
-  min-width: 0;
-}
-.o01nh small {
-  color: var(--sub);
-  font-size: 12.5px;
-}
-.o01box {
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: #fff;
-  box-shadow: var(--sh);
-  padding: 14px 14px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  transition:
-    border-color 0.18s,
-    box-shadow 0.18s;
-}
-.o01box:focus-within {
-  border-color: var(--blue-line);
-  box-shadow:
-    0 0 0 4px var(--blue-soft),
-    var(--sh);
-}
-.o01box textarea {
-  border: 0;
-  outline: 0;
-  resize: none;
-  width: 100%;
-  font: 500 16px / 1.45 var(--font);
-  color: var(--ink);
-  background: transparent;
-}
-.o01bx {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line-2);
-  flex-wrap: wrap;
-}
-.o01bx .o01seg {
-  margin-left: auto;
-}
-.o01seg {
-  display: inline-flex;
-  padding: 2px;
-  background: var(--inset);
-  border-radius: 9px;
-  gap: 2px;
-}
-.o01seg button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  border: 0;
-  background: transparent;
-  height: 26px;
-  padding: 0 9px;
-  border-radius: 7px;
-  color: var(--sub);
-  font: 500 12px / 1 var(--font);
-  cursor: pointer;
-}
-.o01seg button .ic {
-  width: 13px;
-  height: 13px;
-}
-.o01seg button.on {
-  background: #fff;
-  color: var(--ink);
-  box-shadow: var(--sh-xs);
-}
-.o01way {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 14px;
-  cursor: pointer;
-  transition:
-    transform 0.18s var(--ease),
-    box-shadow 0.18s var(--ease),
-    border-color 0.18s;
-}
-.o01way .tile {
-  margin-bottom: 8px;
-}
-.o01way b {
-  font-weight: 600;
-  color: var(--ink);
-}
-.o01way small {
-  color: var(--sub);
-  font-size: 12px;
-  line-height: 1.35;
-}
-.o01way .go {
-  position: absolute;
-  right: 12px;
-  top: 12px;
-  width: 14px;
-  height: 14px;
-  color: var(--faint);
-  transition:
-    transform 0.18s var(--ease),
-    color 0.18s;
-}
-.o01way:hover .go {
-  transform: translate(2px, -2px);
-  color: var(--blue);
-}
-
 /* the four other ways, each in a sheet over the page */
 .o01ov {
   position: absolute;
@@ -655,14 +525,6 @@ html.still .o01cl-c .add {
   font: 600 15px / 1.2 var(--font);
   color: var(--ink);
   margin: 0;
-}
-.o01sb {
-  padding: 14px 16px;
-  overflow: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-height: 0;
 }
 .o01sheet > footer {
   display: flex;
@@ -719,23 +581,6 @@ html.still .o01cl-c .add {
   width: 12px;
   height: 12px;
   color: var(--blue);
-}
-.o01sg {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-}
-.o01sg .chip b {
-  font-weight: 600;
-  color: var(--ink);
-  margin-left: 2px;
-}
-.o01sg button.chip {
-  cursor: pointer;
-}
-.o01sg button.chip:hover {
-  background: var(--hover);
 }
 .o01ta {
   width: 100%;
@@ -808,7 +653,6 @@ html.still .o01cl-c .add {
 .o01bal.bad {
   color: var(--bad);
 }
-
 /* the list of needs */
 .scr.v-o01-need {
   height: 100%;
@@ -820,7 +664,6 @@ html.still .o01cl-c .add {
   width: 240px;
   height: 32px;
 }
-
 /* tables of this version */
 .o01tb {
   display: flex;
@@ -900,13 +743,6 @@ html.still .o01cl-c .add {
 .o01tb.ppl .o01tr {
   grid-template-columns: minmax(210px, 1.6fr) 48px repeat(var(--cc, 5), minmax(56px, 1fr)) 128px 96px;
 }
-.o01nd.open .o01tb.ppl .o01tr {
-  grid-template-columns: minmax(170px, 1.4fr) 44px repeat(var(--cc, 5), minmax(30px, 0.5fr)) 122px;
-}
-.o01nd.open .o01tb.ppl .src,
-.o01nd.open .o01tb.ppl .th .cc small {
-  display: none;
-}
 .o01tr .cc {
   display: flex;
   flex-direction: column;
@@ -962,7 +798,6 @@ html.still .o01cl-c .add {
   color: var(--bad);
   border-color: var(--bad-line);
 }
-
 /* the panel beside a list: a need, a person */
 @keyframes o01side {
   from {
@@ -1032,123 +867,12 @@ html.still .o01cl-c .add {
   border-top: 1px solid var(--line-2);
   background: #fcfcfd;
 }
-.o01wl {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-.o01wl div {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 110px 36px;
-  gap: 10px;
-  align-items: center;
-}
-.o01wl span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.o01wl i {
-  display: block;
-  height: 6px;
-  border-radius: 99px;
-  background: var(--inset);
-  overflow: hidden;
-}
-.o01wl u {
-  display: block;
-  height: 100%;
-  border-radius: 99px;
-  background: var(--blue);
-}
-.o01wl b {
-  font: 600 12px / 1 var(--num);
-  text-align: right;
-  color: var(--ink);
-}
-.o01pt2 {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 12px 10px 14px;
-}
-.o01pt2 .muted {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-}
-.o01pt2 .muted .ic {
-  width: 12px;
-  height: 12px;
-}
-
-/* one need: funnel, criteria and schedule, people */
-.o01dh {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-.o01dh b {
-  font-weight: 600;
-  color: var(--ink);
-}
-.o01dh small {
-  color: var(--faint);
-  font-size: 11.5px;
-  flex: 1;
-}
 .o01ptw {
   overflow: hidden;
   min-width: 0;
 }
-
-/* the page of one need: everything on the left, the person docked on the right over the full height */
-.o01nd {
-  flex-shrink: 0;
-}
-.o01nd {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-}
-.o01nd.open {
-  grid-template-columns: minmax(0, 1fr) 400px;
-}
-.o01col {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap);
-  min-width: 0;
-}
-.o01col > * {
-  flex: none;
-}
-.o01nd .o01pn {
-  top: var(--pad);
-  height: calc(100vh - 88px);
-  max-height: none;
-}
 .o01pb > * {
   flex: none;
-}
-.o01nd .o01nh .tt {
-  flex: 1;
-}
-.o01nd .o01nh h1,
-.o01nd .o01nh small {
-  display: block;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-@media (max-width: 1360px) {
-  .o01nd.open {
-    grid-template-columns: minmax(0, 1fr) 352px;
-  }
-}
-.o01nd .o01nh .sp {
-  display: none;
 }
 @media (max-width: 1360px) {
   .o01pn footer .kbds {
@@ -1158,79 +882,7 @@ html.still .o01cl-c .add {
 .o01pn .o01pb {
   flex: 1;
 }
-
 /* search start: fields highlighted inside the sentence, a file in the box, two sources */
-.o01q {
-  position: relative;
-}
-.o01box textarea {
-  font: 500 16px / 1.45 var(--font);
-  letter-spacing: 0;
-  padding: 0;
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: break-word;
-  word-break: normal;
-}
-.o01box textarea {
-  position: relative;
-  display: block;
-  color: transparent;
-  caret-color: var(--ink);
-  overflow: hidden;
-  min-height: 46px;
-}
-.o01box textarea::placeholder {
-  color: var(--faint);
-}
-.o01box textarea::selection {
-  background: rgba(0, 120, 215, 0.2);
-  color: transparent;
-}
-.o01box[data-hf="0"] mark[data-f="0"] {
-  background: var(--blue);
-  color: #fff;
-  box-shadow: 0 0 0 2px var(--blue);
-}
-.o01box[data-hf="1"] mark[data-f="1"] {
-  background: var(--blue);
-  color: #fff;
-  box-shadow: 0 0 0 2px var(--blue);
-}
-.o01box[data-hf="2"] mark[data-f="2"] {
-  background: var(--blue);
-  color: #fff;
-  box-shadow: 0 0 0 2px var(--blue);
-}
-.o01box[data-hf="3"] mark[data-f="3"] {
-  background: var(--blue);
-  color: #fff;
-  box-shadow: 0 0 0 2px var(--blue);
-}
-.o01box[data-hf="4"] mark[data-f="4"] {
-  background: var(--blue);
-  color: #fff;
-  box-shadow: 0 0 0 2px var(--blue);
-}
-.o01box[data-hf="5"] mark[data-f="5"] {
-  background: var(--blue);
-  color: #fff;
-  box-shadow: 0 0 0 2px var(--blue);
-}
-
-/* the funnel as one flowing ribbon (flow.js) */
-.o01flow {
-  position: relative;
-  overflow: hidden;
-  flex: none;
-}
-.o01flow.need {
-  height: 138px;
-}
-.o01flow.home {
-  height: 212px;
-  flex: 1 0 212px;
-}
 .o01fsvg {
   position: absolute;
   left: 0;
@@ -1250,12 +902,6 @@ html.still .o01cl-c .add {
 }
 .o01fsvg:not(.mini) {
   animation: o01reveal 0.75s var(--ease) both 0.1s;
-}
-.o01fcs {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 .o01fc {
   position: relative;
@@ -1342,261 +988,12 @@ html.still .o01cl-c .add {
   width: 100%;
   height: 34px;
 }
-
-/* after reading the captures of 4 Dec 01:30 */
-.o01flow.home .o01fc {
-  padding: 10px 9px 8px;
-}
-.o01flow.home .o01fc .l .ic {
-  display: none;
-}
-.o01flow.home .o01fc .v {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 5px;
-}
-.o01flow.home .o01fc .pc {
-  transform: none;
-}
-.o01flow.home .o01fsvg {
-  top: 92px;
-  height: calc(100% - 104px);
-}
-.o01flow.home .o01fc {
-  padding: 10px 7px 8px;
-}
-.o01flow.home .o01fc .l {
-  font-size: 11.5px;
-}
-/* the need page ribbon: one band per source, as the bands per need of the Dashboard */
-.o01flow.need {
-  height: 168px;
-}
-.o01flow.need .o01fsvg {
-  top: 60px;
-  height: calc(100% - 92px);
-}
-.o01fleg {
-  position: absolute;
-  left: 14px;
-  bottom: 8px;
-  display: flex;
-  gap: 14px;
-  font-size: 12px;
-  color: var(--sub);
-  z-index: 1;
-  pointer-events: none;
-}
-.o01fleg span {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-.o01fleg i {
-  width: 8px;
-  height: 8px;
-  border-radius: 3px;
-}
-.o01fleg b {
-  font: 600 12px / 1 var(--num);
-  color: var(--ink);
-}
-
-/* the need page follows the scoring model: must-haves carry no weight */
-.o01wl i.m {
-  background: transparent;
-}
-.o01wl b.m {
-  font: 500 11.5px / 1 var(--font);
-  color: var(--sub);
-}
 .o01tr.th .cc > .ic {
   display: none;
   width: 14px;
   height: 14px;
   color: var(--sub);
 }
-.o01nd.open .o01tr.th .cc > .ic {
-  display: block;
-}
-.o01nd.open .o01tr.th .cc .e {
-  display: none;
-}
-/* criteria and calibration (screen-criteria.js) */
-.o01yt {
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap);
-}
-.o01yt > * {
-  flex: none;
-}
-.o01yh .tt {
-  flex: 1;
-  min-width: 0;
-}
-.o01yh h1,
-.o01yh small {
-  display: block;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.o01yh .sp {
-  display: none;
-}
-.o01ys {
-  padding: 12px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.o01ys .o01dh {
-  align-items: center;
-}
-.o01ysg {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-  align-items: center;
-}
-.o01ysg > div {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  flex-wrap: wrap;
-}
-.o01ysg > div > span:first-child {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--sub);
-  font-size: 12px;
-  margin-right: 2px;
-}
-.o01ysg > div > span:first-child .ic {
-  width: 13px;
-  height: 13px;
-  color: var(--faint);
-}
-.o01ysg .chip.x {
-  background: var(--bad-soft);
-  border-color: var(--bad-line);
-  color: var(--bad);
-}
-.o01ysg .chip.x .ic {
-  color: var(--bad);
-}
-.o01ymore {
-  cursor: pointer;
-  border-style: dashed;
-}
-.o01yg {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 404px;
-  gap: var(--gap);
-  align-items: start;
-}
-.o01ya {
-  padding-bottom: 12px;
-  overflow: hidden;
-}
-.o01yr2 {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gap);
-  min-width: 0;
-}
-.o01yc {
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.o01yc .mh {
-  padding: 0;
-}
-.o01ybtn {
-  display: flex;
-  gap: 8px;
-}
-.o01ybtn .btn {
-  flex: 1;
-  justify-content: center;
-  white-space: nowrap;
-}
-.o01yx {
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  overflow: hidden;
-  font-size: 12.5px;
-}
-.o01yx > div {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 42px 36px 58px 44px 40px;
-  gap: 8px;
-  align-items: center;
-  padding: 7px 10px;
-  border-top: 1px solid var(--line-2);
-}
-.o01yx > div:first-child {
-  border-top: 0;
-}
-.o01yx .th {
-  background: #fcfcfd;
-  color: var(--faint);
-  font-size: 11px;
-}
-.o01yx span {
-  text-align: right;
-  white-space: nowrap;
-}
-.o01yx span:first-child {
-  text-align: left;
-}
-.o01yx .e {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.o01yx .m {
-  grid-column: 4 / 7;
-  color: var(--good);
-  font-size: 12px;
-}
-.o01yx .m.out {
-  color: var(--bad);
-}
-.o01yx .b {
-  font-weight: 600;
-  color: var(--ink);
-}
-.o01yx .sum {
-  background: var(--blue-soft);
-}
-.o01yx .sum span {
-  font-weight: 600;
-  color: var(--ink);
-}
-.o01yx .sum .b {
-  font-size: 14px;
-  color: var(--blue-ink);
-}
-@media (max-width: 1360px) {
-  .o01yg {
-    grid-template-columns: minmax(0, 1fr) 372px;
-  }
-}
-.o01ywho > :last-child {
-  flex: none;
-}
-.o01pt2 .muted {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-}
-
 /* ===== 4 Dec 01:44: client logos, flat need cards in three versions ===== */
 .o01lgo {
   width: 32px;
@@ -1643,91 +1040,6 @@ html.still .o01cl-c .add {
   display: flex;
   flex-direction: column;
 }
-.o01nh .o01lgo {
-  width: 40px;
-  height: 40px;
-  border-radius: 11px;
-}
-
-/* ===== the manual search with every field of the people search ===== */
-.o01nn {
-  padding: 10px 8px;
-  font-size: 12px;
-}
-.o01sw {
-  width: 30px;
-  height: 18px;
-  border-radius: 99px;
-  background: #cfd4db;
-  position: relative;
-  flex: none;
-  transition: background 0.15s;
-}
-.o01sw::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
-  transition: transform 0.15s;
-}
-
-/* ===== 4 Dec 02:30: small display repairs found on the captures ===== */
-.o01seg button {
-  white-space: nowrap;
-}
-/* rules of the criteria screen restored after the clean-up of the old calibration styles */
-.o01yfrom,
-.o01ywho {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.o01yfrom .t,
-.o01ywho .t {
-  flex: 1;
-  min-width: 0;
-}
-.o01yfrom .t b,
-.o01ywho .t b {
-  display: block;
-  font-weight: 600;
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.o01yfrom .t small,
-.o01ywho .t small {
-  display: block;
-  color: var(--sub);
-  font-size: 12px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.o01ywho > :last-child {
-  flex: none;
-}
-.o01yform {
-  margin: 0;
-  color: var(--sub);
-  font-size: 12px;
-  line-height: 1.65;
-}
-.o01yform b {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-/* ===== 4 Dec 01:44, second part: add a criterion, the scale edited in place, the calibration on two full profiles ===== */
-.o01yt.quiet * {
-  animation: none !important;
-}
 /* the open criterion */
 .o01sheet > footer .btn[disabled] {
   opacity: 0.45;
@@ -1742,17 +1054,6 @@ html.still .o01cl-c .add {
 .o01sheet > footer .muted .ic {
   width: 13px;
   height: 13px;
-}
-/* the calibration: a bar of tools, two full profiles, the choice */
-.o01cal {
-  height: 100%;
-  min-height: 0;
-  flex-shrink: 1;
-}
-
-/* ===== 4 Dec 02:15: the people of a need in one big table ===== */
-.o01nd.quiet * {
-  animation: none !important;
 }
 .o01ptw.big {
   overflow: visible;
@@ -1775,27 +1076,11 @@ html.still .o01cl-c .add {
   min-width: 100%;
   flex: none;
 }
-.o01nd .o01tb.ppl.big .o01tr {
-  grid-template-columns: var(--gt);
-  gap: 0;
-  padding: 0;
-  min-height: 52px;
-  align-items: stretch;
-}
 .o01tb.big .o01tr {
   background: #fff;
 }
 .o01tb.big .o01tr.th {
   background: #fcfcfd;
-}
-.o01nd .o01tb.ppl.big .o01tr.th {
-  min-height: 46px;
-}
-.o01nd .o01tb.ppl.big .o01tr.th.grp {
-  min-height: 26px;
-  border-bottom: 0;
-  font: 600 10.5px / 1 var(--font);
-  color: var(--faint);
 }
 .o01tb.big .o01tr:not(.th):hover {
   background: #f7f8fa;
@@ -1889,7 +1174,8 @@ label.o01ck:focus-within {
   border: 0;
   border-radius: 0;
   background: none;
-} /* 4 Dec, v3-need: the round Home tick above never draws around the square tick box of a table */
+}
+/* 4 Dec, v3-need: the round Home tick above never draws around the square tick box of a table */
 .o01ck input {
   width: 15px;
   height: 15px;
@@ -1931,28 +1217,6 @@ label.o01ck:focus-within {
   font-style: normal;
   color: var(--sub);
   flex: none;
-}
-.o01cp {
-  display: block;
-  max-width: 108px;
-  height: 22px;
-  line-height: 20px;
-  padding: 0 7px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: #fff;
-  font-size: 11.5px;
-  color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  flex: 0 1 auto;
-  min-width: 0;
-}
-.o01cp.m {
-  flex: none;
-  background: var(--inset);
-  color: var(--sub);
 }
 .o01tb.big .bc.cr em {
   font-style: normal;
@@ -2025,9 +1289,9 @@ label.o01ck:focus-within {
   box-shadow: var(--sh-lg);
   animation: o01in 0.16s var(--ease);
 }
-/* the Columns menu opens under its button, its right edge on the button's; when that would run past the left edge of the box that holds it
-   (a button at the start of a wrapped bar) it opens with its left edge on the button's. A browser with no anchors keeps the first placement */
 @supports (position-try-fallbacks: flip-inline) {
+  /* the Columns menu opens under its button, its right edge on the button's; when that would run past the left edge of the box that holds it
+   (a button at the start of a wrapped bar) it opens with its left edge on the button's. A browser with no anchors keeps the first placement */
   .o01nt-pw:has(> .o01cm) {
     position: static;
     anchor-name: --o01cm;
@@ -2125,7 +1389,6 @@ label.o01ck:focus-within {
   opacity: 0.45;
   cursor: default;
 }
-
 /* ===== 4 Dec, fix-table: the shared table at narrow widths. A view tab is never cut in a word (the tabs that do not fit go under
    "More views"), a quick filter hidden for room is counted under "More filters", and the right edge says how many columns lie beyond it ===== */
 .o01nt-vt button[hidden],
@@ -2189,7 +1452,6 @@ label.o01ck:focus-within {
   width: 150px;
   min-width: 0;
 }
-
 /* ===== 4 Dec, fix2-table (DECISIONS T1 to T4). T1: a criterion header shows its full name at rest, on up to three lines, and its
    "must" or weight keeps its place at the end of the last line (or under it); no header ends with dots. T2 and T3: a column cut by
    an edge is hidden in full (.o01nt-xh, set by O01TABLE.edge), the right edge keeps a soft white edge. ===== */
@@ -2239,9 +1501,9 @@ label.o01ck:focus-within {
   background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
   border-radius: 0;
 }
-/* the list of needs as a table, at 1360px and below: every column fits inside the card, the status pills keep a margin inside the
-   border and two step headers never touch */
 @media (max-width: 1360px) {
+  /* the list of needs as a table, at 1360px and below: every column fits inside the card, the status pills keep a margin inside the
+   border and two step headers never touch */
   .o01tb.needs .o01tr {
     grid-template-columns: minmax(160px, 1.7fr) minmax(96px, 1fr) 64px repeat(6, minmax(66px, 0.55fr)) minmax(
         86px,
@@ -2250,7 +1512,6 @@ label.o01ck:focus-within {
     gap: 8px;
   }
 }
-
 /* shell.js shows the popup layer in the browser's
    top layer (showPopover), so no parent can clip it; the dark, blurred layer is its ::backdrop. One rule for every popup of the app. */
 .o01ov[popover] {
@@ -2270,29 +1531,6 @@ label.o01ck:focus-within {
 .o01ov:popover-open {
   display: grid;
   place-items: center;
-}
-/* the Criteria screen draws its windows on its own layer (lane-criteria.css): same rule, its own alignment kept */
-.o01cr-veil[popover] {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  max-height: none;
-  margin: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-}
-.o01cr-veil:popover-open {
-  display: flex;
-}
-.o01ov::backdrop,
-.o01cr-veil::backdrop,
-.peek.pop::backdrop {
-  background: rgba(15, 17, 21, 0.5);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
 }
 /* a message of the app stays readable over a popup */
 .toast[popover] {
@@ -2327,10 +1565,6 @@ label.o01ck:focus-within {
 .peek.pop:popover-open {
   display: block;
   animation: o01pop 0.2s var(--ease);
-}
-
-.o01cp.m {
-  container-type: normal;
 }
 /* client logos */
 /* The letter shows first; the picture fades in once it has loaded. */
@@ -2373,7 +1607,6 @@ label.o01ck:focus-within {
     transition: none;
   }
 }
-
 /* sidebar-real r1 */
 /* Real mode, no need yet: one muted line, the same type and place as the sample mode's message (the "+" of the head stays). */
 .o01cl-e.o01cl-r1e {
@@ -2461,11 +1694,8 @@ label.o01ck:focus-within {
     transition: none !important;
   }
 }
-
 /* home on a phone: greeting, filter chips, figures 2 by 2, Tasks, Recent needs, the funnel as a list, people selected per week */
-
 /* the list of needs on a phone: Open | Closed, the three scopes and the search, one under the other; cards only; the CRM requests as rows */
-
 /* a client's name opens its page, the title of the group the list of all clients (shell.ts); the arrow still folds */
 :is(.o01cl-c .nm, .o01cl-h b) {
   cursor: pointer;
@@ -2477,4 +1707,11 @@ label.o01ck:focus-within {
 /* the space that pushes what follows it to the end of a row */
 .sp {
   flex: 1;
+}
+/* a popup darkens and blurs the page behind it */
+.o01ov::backdrop,
+.peek.pop::backdrop {
+  background: rgba(15, 17, 21, 0.5);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
 }

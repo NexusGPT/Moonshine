@@ -6,6 +6,7 @@
 import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
@@ -76,7 +77,7 @@ function page({
       return { ok: true, json: async () => ({ total: null, unknown: true }) };
     }
   });
-  for (const f of [...(picker ? ["lists.ts"] : []), "words.ts", ...(wizard ? ["screen-newneed.ts"] : [])]) run(ctx, f);
+  for (const f of [...(picker ? ["lists.ts"] : []), "words.ts"]) run(ctx, f);
   Object.assign(APPSEARCH, win.APPSEARCH);
   setWindow({ O01LISTS: win.O01LISTS });
   if (picker && !O01PK) {
@@ -85,9 +86,21 @@ function page({
     places();
     picks();
   }
+  if (wizard) vm.runInContext(WIZARD, ctx);
   return win;
 }
 beforeEach(() => void page());
+/* New need's own search (newneed/search.ts, counts.ts) on the same window: modules with no start(), so their text runs without its imports */
+const WIZARD = `with (window) {
+  ${["search", "counts"]
+    .map(f =>
+      stripTypeScriptTypes(readFileSync(path.join(HERE, "newneed", `${f}.ts`), "utf8"))
+        .replace(/^import [^;]*;\n/gm, "")
+        .replace(/^export (?=const|function|async)/gm, "")
+    )
+    .join("\n")}
+  Object.assign(window, { countPeople, bodyOf, askedFields });
+}`;
 const cr = (id, inc, exc: string[] = []) => ({ id, inc, exc, range: null });
 const crit = (o = {}) => Object.entries(o).map(([id, inc]) => cr(id, inc));
 /* the request body as it goes to the server: serialized */
@@ -303,8 +316,8 @@ test("a new need's count and its first run ask the same request, the default pla
     ["", "Portugal"]
   ]) {
     asked.length = 0;
-    await w.O01NNASK.count(f, place);
-    const run = JSON.parse(JSON.stringify(w.O01NNASK.run(f, undefined, place)));
+    await w.countPeople(f, place);
+    const run = JSON.parse(JSON.stringify(w.bodyOf(f, null, place)));
     assert.deepEqual(asked[0].criteria, run.criteria, `the count asks what the run asks (${want})`);
     assert.deepEqual([run.criteria.locations, run.criteria.fields.loc.inc], [[want], [want]]);
   }
@@ -384,7 +397,7 @@ test("a place the picker offered is used as written, whatever the page's own pla
     [],
     "New search's confirm view names nothing as not searched"
   );
-  const f = w.O01NNASK.fields({
+  const f = w.askedFields({
     location: [{ value: at }],
     languages: [],
     keywords: [],
@@ -395,10 +408,10 @@ test("a place the picker offered is used as written, whatever the page's own pla
   });
   assert.deepEqual(
     JSON.parse(JSON.stringify(f)),
-    { f: { loc: { inc: [at] } }, out: [] },
+    { fields: { loc: { inc: [at] } }, out: [] },
     "New need's count and first run keep it"
   );
-  await w.O01NNASK.count(f.f, "");
+  await w.countPeople(f.fields, "");
   assert.deepEqual(asked[0].criteria.locations, [at]);
   const T = { crit: crit({ titles: ["Planner"], loc: ["Invented Town"] }) };
   assert.deepEqual(

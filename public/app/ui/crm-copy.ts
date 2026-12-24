@@ -50,7 +50,7 @@ export async function copyAsk(method: string, route: string, body?: CopyBody) {
 
 /** the requests of the CRM that are needs already */
 export const heldIds = (X: Needs) =>
-  [...new Set(X.needs.map(n => n.boId).filter(b => typeof b === "string" && /^opportunity:\d+$/.test(b)))].slice(
+  [...new Set(X.needs.map(n => n.boId).filter(b => typeof b === "string" && /^opportunity:[\w-]{1,40}$/.test(b)))].slice(
     0,
     500
   );

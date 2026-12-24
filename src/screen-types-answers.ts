@@ -82,7 +82,7 @@ export interface RequestSnapshot {
 
 export type PersonMark = string | number | boolean | { reason: string; at: number } | null;
 
-/** One person judged alone in the calibration (calib-review.ts). */
+/** One person judged alone in the calibration (calib/review.ts). */
 export interface CalibReview {
   id: string;
   label: string;
@@ -182,8 +182,8 @@ export interface CopySample {
   activity(id: string, offset: number): CopyAnswer;
 }
 
-/* ---------- the New need flow (screen-newneed.ts, clarify.ts) ---------- */
-/** A criterion drafted or added in the flow (the list S.ac, or a call question in S.calls). */
+/* ---------- the New need flow (public/app/ui/newneed/) ---------- */
+/** A criterion drafted or added in the flow (the list S.ac, or a question for the call in S.calls). */
 export interface NewNeedCriterion {
   id: string;
   name: string;
@@ -202,18 +202,6 @@ export interface NewNeedCriterion {
   origin?: string;
   /** the weight a criterion had before it became a must-have */
   w0?: number;
-  suggestion?: undefined;
-}
-
-/** A line of the clarify card the person has not yet put in a list. */
-export interface NewNeedSuggestion {
-  name: string;
-  suggestion: true;
-  id?: undefined;
-  must?: undefined;
-  priority?: undefined;
-  origin?: undefined;
-  callMust?: undefined;
 }
 
 export interface NewNeedPair {
@@ -240,138 +228,6 @@ export interface NewNeedPick {
 export interface NewNeedFollowUp {
   text: string;
   answer: string;
-}
-
-/** An open request of the CRM as the flow lists it (a line of the copy, or a sample request). */
-export interface NewNeedRequest {
-  t: string;
-  c: string;
-  d: string;
-  on: boolean;
-  id: string | null;
-  place: string | null;
-  team: string;
-  noText: boolean;
-}
-
-/** One row of the search criteria drafted from the text (the fields of the people search). */
-export interface NewNeedSearchGroup {
-  id: string;
-  l: string;
-  ic: string;
-  inc: string[];
-  exc: string[];
-  sug: string[];
-  /** how many values it held when the text was read */
-  b: number;
-  be: number;
-}
-
-/** The state of the New need flow, one object for its six steps. */
-export interface NewNeedState {
-  init: boolean;
-  max: number;
-  client: string | null;
-  team: string | null;
-  pool: boolean;
-  req: number | null;
-  q: string;
-  nt: boolean;
-  ntv: string;
-  teams: { [client: string]: string[] };
-  tab: string;
-  jd: string;
-  /** the file the person chose: false when none */
-  file: false | { name: string; text: boolean };
-  tpl: string | null;
-  title: string;
-  titled: boolean;
-  sc: NewNeedSearchGroup[] | null;
-  scFor: string | null;
-  open: string | null;
-  ac: NewNeedCriterion[];
-  w: { [criterionId: string]: number };
-  wby: string | null;
-  cal: string;
-  src: Set<string>;
-  first: string;
-  rep: boolean;
-  n: number;
-  unit: string;
-  days: Set<number>;
-  time: string;
-  until: string;
-  top: number;
-  keep: boolean;
-  quiet: boolean;
-  ai: string | null;
-  fpres: { [fieldId: string]: boolean } | null;
-  created: boolean;
-  allf: boolean;
-  pick: NewNeedPick | null;
-  reqObj: NewNeedRequest | null;
-  boId: string | null;
-  place: string | null;
-  reqNoText: boolean;
-  reqErr: string | null;
-  reqBusy: boolean;
-  closes: string;
-  calls: NewNeedCriterion[];
-  followUps: NewNeedFollowUp[];
-  extra: string;
-  aiSample: boolean;
-  drafted: boolean;
-  undo?: { c: NewNeedCriterion; at: number; w: { [criterionId: string]: number } } | null;
-  dtouch?: boolean;
-  /** the search written from the text, and the way the person edits it (manual or Boolean) */
-  srch: NewNeedSearch | null;
-  /** the text the search was last read from */
-  srchFor?: string;
-  sv: string;
-  smore: boolean;
-  tw: NewNeedTweak | null;
-  boolTxt: string | null;
-  pop: string | null;
-  hand: boolean;
-  sq: string;
-  sqFor?: string | null;
-  sqSel?: boolean;
-  pq?: string;
-  sbrief?: NewNeedBrief | null;
-  pbrief?: NewNeedBrief | null;
-  /** the search as the last reading wrote it, to tell a hand edit */
-  rsnap?: string | null;
-  snull?: boolean;
-  sSample?: boolean;
-  sanim: boolean;
-  yanim?: boolean;
-  ask?: boolean;
-  sgo?: boolean;
-  /** the request carried over from the client page */
-  carry: { t: string; c: string } | null;
-  offer?: { title: string } | null;
-  dsig?: string | null;
-  madeAt?: number | null;
-  frun?: { busy: boolean; source: string; found: number; err: string | null } | null;
-  reopen?: boolean;
-  back?: boolean;
-  kept?: boolean;
-  reading?: boolean;
-  wwH?: number;
-  wline?: string;
-  winAdded?: string[] | null;
-  libNote?: string | null;
-  libT?: ReturnType<typeof setTimeout> | null;
-  undoT?: ReturnType<typeof setTimeout> | null;
-  rqT?: ReturnType<typeof setTimeout> | null;
-  cqT?: ReturnType<typeof setTimeout> | null;
-  swap?: boolean;
-  rowOpen?: string | null;
-  picked1?: string | null;
-  ntxAnim?: boolean;
-  rfold?: boolean;
-  autoRead?: string | null;
-  saving?: boolean;
 }
 
 export interface NewNeedValue {
@@ -404,23 +260,6 @@ export interface NewNeedSearch {
   fieldsOfStudy: NewNeedValue[];
   years: { min: number; max: number; from: string } | null;
   notes: string[];
-}
-
-/** A brief file's name and text. */
-export interface NewNeedBrief {
-  name: string;
-  text: string;
-}
-
-/** The window that tweaks the search: busy, then a proposed change or a failure. */
-export interface NewNeedTweak {
-  q: string;
-  busy?: true;
-  diff?: string[][];
-  next?: NewNeedSearch;
-  n?: number | null;
-  nwhy?: string;
-  err?: string;
 }
 
 /** A search as the reader or a file may give it: every part optional, values as text or as objects. */

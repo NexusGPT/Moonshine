@@ -538,3 +538,10 @@
 :where(.nd-sidebody) h3:first-child {
   margin-top: 0;
 }
+.o01rf-rq {
+  margin-top: 10px;
+}
+.o01rf-more {
+  display: block;
+  margin: 12px 0 4px;
+}

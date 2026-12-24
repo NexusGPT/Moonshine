@@ -26,11 +26,11 @@ const LOC: { [name: string]: [string, string, string, string, boolean] } = {
     true
   ],
   calibrate: ["css", '[data-go="o01-criteria"]', 'screen-need.ts:315|data-go="o01-criteria"', "need", true],
-  card: ["css", "[data-cd-col] .pk-profile", "calib-dock.ts:163|data-cd-col", "criteria-calib", true],
+  card: ["css", "[data-cal-card]", "calib-dock.ts:163|data-cd-col", "criteria-calib", true],
   name: ["css", "[data-pk-name]", "calib-profile.ts:36|data-pk-name", "criteria-calib", true],
   names: ["css", "[data-cd-blind]", "calib-dock.ts:77|data-cd-blind", "criteria-calib", true],
   valuesSwitch: ["css", "[data-asm-row]", "calib-profile.ts:29|data-asm-row", "criteria-calib", true],
-  values: ["css", ".pk-asm-body:visible", "calib-profile.ts:24|pk-asm-body", "criteria-calib", true],
+  values: ["css", "[data-asm-body]", "calib-profile.ts:24|pk-asm-body", "criteria-calib", true],
   pickA: ["css", '[data-cd-choose="a"]', "calib-dock.ts:84|data-cd-choose", "criteria-calib", true],
   pickB: ["css", '[data-cd-choose="b"]', "calib-dock.ts:86|data-cd-choose", "criteria-calib", true],
   why: ["css", '[data-cd-dock][data-state="why"]', "calib-dock.ts:163|data-state", "criteria-calib-why", true],
@@ -45,7 +45,7 @@ const LOC: { [name: string]: [string, string, string, string, boolean] } = {
   endRow: ["css", "[data-ce-crit]", "calib-dock.ts:137|data-ce-crit", "criteria-calib-end", true],
   apply: ["css", "[data-ce-use]", "calib-dock.ts:149|data-ce-use", "criteria-calib-end", true],
   back: ["css", "[data-cr-calx]", "screen-criteria.ts:844|data-cr-calx", "criteria-calib", true],
-  rowWeight: ["css", "[data-cr-row] td.nr b", 'screen-criteria.ts:561|td class="nr"', "criteria-list", true],
+  rowWeight: ["css", "[data-cr-row] [data-cr-weight]", 'screen-criteria.ts:561|td class="nr"', "criteria-list", true],
   peopleButton: ["css", '[data-go="o01-need"]', 'screen-criteria.ts:789|data-go="o01-need"', "criteria-list", true],
   needTabPeople: ["css", '[data-s-tab="people"]', "screen-need.ts:236|data-s-tab", "need", true],
   needRow: ["css", '[data-tp="people"] [data-t-row]', "screen-need.ts:357|data-t-row", "need-people", true],
@@ -216,7 +216,7 @@ test("J13: Calibrate the weights with ten choices", async ({ page, app, ids, pla
     await expect(L("end"), m).toBeVisible();
     const rows = await L("endRow").evaluateAll(els =>
       els.map(e => ({
-        name: e.querySelector(".ce-cn")?.textContent.trim(),
+        name: e.querySelector("[data-ce-name]")?.textContent.trim(),
         before: Number(e.querySelector("[data-ce-before]")?.getAttribute("data-ce-before")),
         after: Number(e.querySelector("[data-ce-after]")?.getAttribute("data-ce-after"))
       }))

@@ -90,9 +90,6 @@
   aspect-ratio: 704 / 236;
   margin: 0 auto;
 }
-.o01nn-scard.ww-on {
-  justify-content: flex-start;
-}
 /* the search box: one line (774 x 64) under the box's controls */
 .ww-line {
   margin-top: 10px;

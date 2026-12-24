@@ -57,7 +57,7 @@ const LOC = {
     pre: []
   },
   newNeedClient: {
-    sel: ".o01nn-cl.on[data-s-client]",
+    sel: "[data-s-client]:has(:checked)",
     src: "journeys/seed-drives/drive-newneed.mjs:44",
     screen: "o01-home",
     pre: ['hover:.o01cl-c[data-sb-c="Northvale Grid"]', '.o01cl-c[data-sb-c="Northvale Grid"] .add']

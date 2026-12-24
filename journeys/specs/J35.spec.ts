@@ -84,14 +84,14 @@ test("J35: Start a need from a text or a CRM request", async ({ page, app, ids }
     await r.fulfill({ json: answer(text) });
   });
 
-  const rows = page.locator(".o01nn-ar [data-s-cname]");
+  const rows = page.locator("[data-s-cname]");
   const stale = page.getByText("The job text changed since Moonshine drafted these criteria.");
   const next = page.locator("[data-s-next]");
   const toTextStep = async (client: string) => {
     await page.goto("about:blank");
     await plant.sql("delete from app_state where key like 'own/%/ui.newneed'"); // the form keeps its writer's draft: a step starts from an empty form
     await page.goto("/app/ui/index.html?view=o01-newneed&autoread=1");
-    await page.locator(".o01nn-cl[data-s-client]").filter({ hasText: client }).click();
+    await page.locator("[data-s-client]").filter({ hasText: client }).click();
     await next.click();
     await expect(page.locator("[data-s-jd]").or(page.locator('[data-s-tab="paste"]')).first()).toBeVisible();
   };
@@ -141,10 +141,9 @@ test("J35: Start a need from a text or a CRM request", async ({ page, app, ids }
 
   await step("J35#3", async () => {
     const msg = "J35: expected: criteria changed by hand are kept until the person asks for a new reading";
-    await page.locator(".o01nn-ar [data-s-cname]").filter({ hasText: "Alpha planning" }).click();
-    await page.keyboard.press("ControlOrMeta+A");
-    await page.keyboard.type("Alpha planning by hand");
-    await page.keyboard.press("Enter");
+    await page.locator("[data-s-cname]").filter({ hasText: "Alpha planning" }).click();
+    await page.locator('#view [data-cr-win] [data-fid="name"]').fill("Alpha planning by hand");
+    await page.locator("#view [data-cr-save]").click();
     await expect(rows.filter({ hasText: "Alpha planning by hand" }), msg).toHaveCount(1);
     const before = reads.length;
     await back();
@@ -191,9 +190,9 @@ test("J35: Start a need from a text or a CRM request", async ({ page, app, ids }
     await expect(page.locator("#view .scr"), msg).toBeVisible();
     await expect(page.locator("[data-s-bgrow]").filter({ hasText: "Freight planner" }), msg).toHaveCount(0);
     await page.goto("/app/ui/index.html?view=o01-newneed");
-    await page.locator(".o01nn-cl[data-s-client]").filter({ hasText: WITH_REQUEST }).click();
-    await expect(page.locator(".o01nn-rq[data-s-req]").first(), msg).toBeVisible();
-    await expect(page.locator(".o01nn-rq[data-s-req]").filter({ hasText: "Freight planner" }), msg).toHaveCount(0);
+    await page.locator("[data-s-client]").filter({ hasText: WITH_REQUEST }).click();
+    await expect(page.locator("[data-s-req]").first(), msg).toBeVisible();
+    await expect(page.locator("[data-s-req]").filter({ hasText: "Freight planner" }), msg).toHaveCount(0);
     const [{ n }] = await plant.sql(
       "select count(*)::int as n from app_state, jsonb_array_elements(value->'d') e where key = 'x.needs' and e->>'boId' = $1",
       [`opportunity:${reqId}`]
@@ -204,8 +203,8 @@ test("J35: Start a need from a text or a CRM request", async ({ page, app, ids }
   const addByHand = async (name: string) => {
     await page.locator("#view [data-s-addwin]").first().click();
     await page.locator("#view [data-owntop]").click();
-    await page.locator('#view [data-cr-win] [data-in="name"]').fill(name);
-    await page.locator('#view [data-cr-win] [data-a="save"]').click();
+    await page.locator('#view [data-cr-win] [data-fid="name"]').fill(name);
+    await page.locator("#view [data-cr-save]").click();
   };
 
   await step("J35#6", async () => {
@@ -221,7 +220,7 @@ test("J35: Start a need from a text or a CRM request", async ({ page, app, ids }
     await expect(rows.filter({ hasText: "Hand licence" }), msg + " (added while the drafting runs)").toHaveCount(1);
     hold = null;
     await held.splice(0)[0]();
-    await expect(page.locator("#view .o01nn-sync").filter({ hasText: "Moonshine reads the text" }), msg).toHaveCount(0);
+    await expect(page.locator("#view [data-s-scard][aria-busy=true]"), msg).toHaveCount(0);
     await expect(rows.filter({ hasText: "Hand licence" }), msg + " (the draft ended with nothing)").toHaveCount(1);
     await back();
     await typeText(TEXT_A);
@@ -229,7 +228,7 @@ test("J35: Start a need from a text or a CRM request", async ({ page, app, ids }
     await page.getByRole("button", { name: "Draft again from the text" }).click();
     await expect(rows.filter({ hasText: "Alpha degree" }), msg).toHaveCount(1);
     await expect(rows.filter({ hasText: "Hand licence" }), msg + " (kept by the later draft)").toHaveCount(1);
-    await page.locator(".o01nn-ar").filter({ hasText: "Alpha planning" }).locator("[data-s-crm]").click();
+    await page.locator("[data-s-line]").filter({ hasText: "Alpha planning" }).locator("[data-s-crm]").click();
     await expect(rows.filter({ hasText: "Alpha planning" }), msg).toHaveCount(0);
     await expect(rows.filter({ hasText: "Alpha degree" }), msg + " (only the removed one went)").toHaveCount(1);
     await expect(rows.filter({ hasText: "Hand licence" }), msg + " (only the removed one went)").toHaveCount(1);
@@ -365,6 +364,64 @@ test("J35: Start a need from a text or a CRM request", async ({ page, app, ids }
     await expect.poll(async () => (await stored())?.boId ?? null, { message: msg + " (the link is out)" }).toBeNull();
     expect((await stored())?.jobText ?? null, msg + " (the text is out)").toBeNull();
     expect((await stored())?.need, msg).toBe("Untitled need");
+  });
+
+  await step("J35#10", "types a text while the text of the CRM request is still on its way", async () => {
+    const msg = "J35: expected: a text typed while the CRM's own is still being fetched stays, and neither is lost";
+    const late: (() => Promise<void>)[] = [];
+    await page.route("**/request?id=*", async (r: Route) => {
+      late.push(() => r.continue());
+    });
+    await toTextStep(WITH_REQUEST);
+    await expect.poll(() => late.length, { message: msg }).toBe(1);
+    await typeText(TEXT_B);
+    await late[0]();
+    const area = page.locator("[data-s-jd]"),
+      swap = page.locator("[data-s-spare]");
+    await expect(swap, msg).toHaveText("Use the CRM's text");
+    await expect(area, msg).toHaveValue(TEXT_B);
+    await swap.click();
+    await expect(area, msg).toHaveValue(REQUEST_TEXT_2);
+    await expect(swap, msg).toHaveText("Put it back");
+    await swap.click();
+    await expect(area, msg + " (the typed text is back)").toHaveValue(TEXT_B);
+  });
+
+  await step("J35#11", "reloads the page after a reading, then types another text", async () => {
+    const msg = "J35: expected: a search nobody changed by hand still gives way to the reading of a newer text";
+    await toTextStep(NO_REQUESTS);
+    await typeText(TEXT_A);
+    await next.click();
+    await expect(page.locator("#view").getByText("Alphakw").first(), msg).toBeVisible();
+    await expect
+      .poll(async () =>
+        JSON.stringify(await plant.sql("select value from app_state where key like 'own/%/ui.newneed'"))
+      )
+      .toContain("Alphakw");
+    await page.reload();
+    await expect(page.locator("#view").getByText("Alphakw").first(), msg + " (it is there again)").toBeVisible();
+    await back();
+    await typeText(TEXT_B);
+    await next.click();
+    await expect(page.locator("#view").getByText("Betakw").first(), msg).toBeVisible();
+    await expect(page.locator("#view").getByText("Alphakw"), msg).toHaveCount(0);
+  });
+
+  await step("J35#12", "opens Calibration while the people are still being searched", async () => {
+    const msg = "J35: expected: nobody is said to match before the search of the database answered";
+    await expect(page.getByText("Weights drafted with the criteria"), msg + " (whose weights these are)").toBeVisible();
+    const late: (() => Promise<void>)[] = [];
+    await page.route("**/api/v3/copy/match", async (r: Route) => {
+      late.push(() => r.fulfill({ json: { available: true, people: [] } }));
+    });
+    await next.click();
+    await expect.poll(() => late.length, { message: msg }).toBe(1);
+    await expect(page.locator("[data-cal-wait]"), msg).toBeVisible();
+    await expect(page.getByText("Nobody to review yet"), msg).toHaveCount(0);
+    await late[0]();
+    await expect.poll(() => late.length, { message: msg + " (asked once more, without a CV)" }).toBe(2);
+    await late[1]();
+    await expect(page.getByRole("heading", { name: "Nobody to review yet" }), msg).toBeVisible();
     expect(errs, "J35: expected: no page error on the way").toEqual([]);
   });
   await plant.close();
