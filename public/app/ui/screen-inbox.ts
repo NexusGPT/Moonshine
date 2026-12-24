@@ -139,6 +139,8 @@ import { AppStore } from "./store.ts";
 import { saidOf } from "./verdicts.ts";
 import { APPBRAND, APPSERVICE, APPWORDS } from "./words.ts";
 import { AiSampleLine } from "./ai-sample-line.ts";
+import { draftToShow, dropAiLine, focusBox, noAi } from "./ai-draft.ts";
+import { nothingConnected } from "./not-connected.ts";
 import { O01CLOCK, O01LOGO } from "./data.ts";
 import { O01CONN } from "./screen-connections.ts";
 import { O01TEAM } from "./screen-team.ts";
@@ -1518,7 +1520,7 @@ export function start() {
                 ? ""
                 : `Written by ${K.esc(APPBRAND.name)} AI`
               : ""; /* a sample answer is not the AI's own: its line says so below */
-      return `<div class="o01ib-cp ${Q.draft ? "on" : ""}">${Q.draft ? `<div class="o01ib-dh"><b>${K.ic("sparkles")}Draft from ${K.esc(APPBRAND.name)}</b>${why ? why.map(([a, b]) => `<span class="o01ib-wy" data-tip="${K.esc(b)}">${K.ic("check")}${K.esc(a)}</span>`).join("") : ""}${ai ? `<em class="o01ib-ain" role="status">${ai}</em>` : ""}</div>${Q.ai === "ok" && Q.smp && Q.sel != null && Q.smp[Q.sel] && AiSampleLine ? AiSampleLine.html(true) : ""}` : ""}
+      return `<div class="o01ib-cp ${Q.draft ? "on" : ""}">${Q.draft ? `<div class="o01ib-dh"><b>${K.ic("sparkles")}Draft from ${K.esc(APPBRAND.name)}</b>${why ? why.map(([a, b]) => `<span class="o01ib-wy" data-tip="${K.esc(b)}">${K.ic("check")}${K.esc(a)}</span>`).join("") : ""}${ai ? `<em class="o01ib-ain" role="status">${ai}</em>` : ""}</div>${Q.ai === "ok" && Q.smp && Q.sel != null && Q.smp[Q.sel] && AiSampleLine ? AiSampleLine.html(true) : ""}` : ""}${Q.ai === "none" ? nothingConnected(K, "ai-steps", "line") : ""}
       <textarea data-s-text rows="${Q.draft ? 4 : 2}" placeholder="Write to ${K.esc(K.first(p))}" aria-label="Reply to ${K.esc(p.short)}">${K.esc(txt)}</textarea>
       ${liveReply(t) ? `<div class="o01ib-dry" data-s-live>${K.ic("send")}<span>${LIVE_LINE()}</span></div>` : Q.draft ? `<div class="o01ib-dry">${K.ic("shield-check")}<span>${dry(t.ch)}</span></div>` : ""}
       <div class="o01ib-cf"><span class="o01ib-rc" data-tip="${to}">${K.ic(CH[t.ch][1])}<span>${to}</span></span>${langSw(K, t)}<span class="o01ib-gap"></span>
@@ -2081,10 +2083,7 @@ export function start() {
           fit();
           place();
           ta.addEventListener("input", fit);
-          if (Q.focus) {
-            ta.focus();
-            ta.setSelectionRange(ta.value.length, ta.value.length);
-          }
+          if (Q.focus) focusBox("#view [data-s-text]");
           Q.focus = false;
           ta.addEventListener("keydown", e => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
@@ -2098,6 +2097,8 @@ export function start() {
           });
           ta.addEventListener("input", () => {
             if (Q.sel) Q.text[Q.sel] = ta.value;
+            if (Q.ai === "none") Q.ai = null;
+            dropAiLine(root);
           });
         }
         askConn(K);
@@ -2512,6 +2513,12 @@ export function start() {
         n = needOf(t) || X.open,
         id = t.id;
       const fo = !!Q.focus;
+      /* no AI: the box keeps what it holds and has the focus again; the line above it says so, and nothing is asked */
+      if (noAi()) {
+        Q.ai = "none";
+        Q.focus = true;
+        return again(K);
+      }
       Q.ai = "wait";
       Q.draft = true;
       again(K); /* fo: the box takes the focus again once the draft is in it */
@@ -2530,24 +2537,19 @@ export function start() {
           .map(x => ({ title: x.title, company: x.company, from: x.from, to: x.to })),
         lastMessage: (t.msgs.filter((m: InboxMsg) => m.by === "them").slice(-1)[0] || {}).t || ""
       };
-      Promise.resolve()
-        .then(() =>
-          AppStore.ai("write-message", {
-            person,
-            need: { title: n.need, client: n.client },
-            step: { channel: CH[t.ch][0], intent: "reply" },
-            tone,
-            language: langOf(t)
-          })
-        )
+      AppStore.ai("write-message", {
+        person,
+        need: { title: n?.need ?? "", client: n?.client ?? "" },
+        step: { channel: CH[t.ch][0], intent: "reply" },
+        tone,
+        language: langOf(t)
+      })
         .then(answer => {
-          const r: { text?: string; sample?: boolean } | null = typeof answer === "object" ? answer : null;
+          const r = draftToShow(answer);
           if ((late = mine())) return;
-          if (!r || typeof r.text !== "string" || !r.text.trim()) throw new Error("no text");
-          Q.text[id] = r.text.trim();
-          const smp: { [id: string]: boolean } = Q.smp || {};
-          Q.smp = smp;
-          smp[id] = r.sample === true;
+          if ("none" in r) throw new Error("no text");
+          Q.text[id] = r.text;
+          Q.smp = { ...Q.smp, [id]: r.sample };
           if (Q.sel === id) Q.ai = "ok";
         })
         .catch(() => {
@@ -2560,8 +2562,7 @@ export function start() {
           if (late) {
             if (Q.ai === "wait") {
               Q.ai = null;
-              const w = document.querySelector("#view .o01ib-ain");
-              if (w) w.remove();
+              document.querySelector("#view .o01ib-ain")?.remove();
             }
             return;
           } /* no redraw: the box keeps the focus */

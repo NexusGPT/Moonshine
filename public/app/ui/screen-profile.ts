@@ -36,6 +36,8 @@ export type ScoreAltHelpers = {
 import { AppStore } from "./store.ts";
 import { APPBRAND, APPSERVICE, APPWORDS } from "./words.ts";
 import { AiSampleLine } from "./ai-sample-line.ts";
+import { draftToShow, dropAiLine, focusBox, noAi } from "./ai-draft.ts";
+import { nothingConnected } from "./not-connected.ts";
 import { TEAM } from "../_kit/alts.ts";
 import { O01CLOCK, O01LOGO, O01SNAME } from "./data.ts";
 import { O01REASON } from "./reason.ts";
@@ -175,6 +177,8 @@ export function start() {
       toCard?: boolean;
       aiBusy?: number | null;
       aiNoMsg?: number | null;
+      /** the person whose "Write a message" met no AI */
+      aiNone?: number | null;
       draftSample?: boolean;
     } = {
       hist: {},
@@ -225,7 +229,7 @@ export function start() {
     const put = (K: App) => data(K).save("data");
     const now = () => new Date().toISOString();
     /* confirm: while the assessment criteria of the open need are not confirmed there is no score, so the order is the order of the list. */
-    const AINO = "AI not reached: sample shown";
+    const aino = (K: App) => `AI not reached: ${data(K).real ? "write the message yourself" : "sample shown"}`;
     /*
      The default is English, the language the message box writes in today. Moving the switch never rewrites a draft: the next "Write a message" uses it. */
     const LANGS = [
@@ -675,7 +679,7 @@ export function start() {
       return `<div class="o01pf-lab"><b>Activity in this need</b><span class="cntb">${ev.length}</span></div><ol class="o01pf-tl">${ev.map(([ic, t, a, s, d], j) => `<li class="${j < rec(K, p).act.length ? "new" : ""}"><span class="o01pf-dot t-${t}">${K.ic(ic)}</span><div><b>${a}</b><small>${s}</small></div><time>${d}</time></li>`).join("")}</ol>`;
     }
     const cmpBox = (K: App, p: Person, i: number, draft: string | null | undefined) =>
-      `<div class="o01pf-cmp"><div class="o01pf-cmh">${K.ic("sparkles")}<span>Draft by ${K.esc(APPBRAND.name)}</span><span class="sp"></span>${langSw(K, p)}<button class="btn icon sm" data-pf-write aria-label="Write a message" data-tip="${S.aiBusy === i ? "Writing" : `Write a message with ${K.esc(APPBRAND.name)} AI`}">${K.ic(S.aiBusy === i ? "loader" : "wand-sparkles")}</button><span class="chip sm o01pf-from" data-tip="From your ${APPSERVICE.networkName}">${K.ic("message-square")}<span>From your ${APPSERVICE.networkName}</span></span></div><textarea data-pf-draft rows="3">${K.esc(draft)}</textarea>${S.draftSample && S.draft != null && AiSampleLine ? AiSampleLine.html(true) : ""}<div class="o01pf-cmf"><small class="muted">${K.ic("flask-conical")}Dry run: nothing leaves ${K.esc(APPBRAND.name)}${S.aiNoMsg === i || (S.draftSample && S.draft) ? ` · <b class="o01pf-ain" data-pf-aino>${AINO}</b>` : ""}</small><span class="sp"></span><button class="btn sm pri" data-pf-send>${K.ic("send")}Send</button></div></div>`;
+      `<div class="o01pf-cmp"><div class="o01pf-cmh">${K.ic("sparkles")}<span>Draft by ${K.esc(APPBRAND.name)}</span><span class="sp"></span>${langSw(K, p)}<button class="btn icon sm" data-pf-write aria-label="Write a message" data-tip="${S.aiBusy === i ? "Writing" : `Write a message with ${K.esc(APPBRAND.name)} AI`}">${K.ic(S.aiBusy === i ? "loader" : "wand-sparkles")}</button><span class="chip sm o01pf-from" data-tip="From your ${APPSERVICE.networkName}">${K.ic("message-square")}<span>From your ${APPSERVICE.networkName}</span></span></div>${S.aiNone === i ? nothingConnected(K, "ai-steps", "line") : ""}<textarea data-pf-draft rows="3">${K.esc(draft)}</textarea>${S.draftSample && S.draft != null && AiSampleLine ? AiSampleLine.html(true) : ""}<div class="o01pf-cmf"><small class="muted">${K.ic("flask-conical")}Dry run: nothing leaves ${K.esc(APPBRAND.name)}${S.aiNoMsg === i || (S.draftSample && S.draft) ? ` · <b class="o01pf-ain" data-pf-aino>${aino(K)}</b>` : ""}</small><span class="sp"></span><button class="btn sm pri" data-pf-send>${K.ic("send")}Send</button></div></div>`;
     /* The person's conversation in the saved document x.inbox: the entry under the person's id ({ seq: { name, done, stoppedOnReply },
      replies: [{ from, text, at }], dry: [{ t, at }] }), or an entry of the Inbox's own list (c) made with this person (who "id:<p.id>"). */
     const inbox = (): InboxDoc => {
@@ -1418,7 +1422,7 @@ export function start() {
             again(K);
             return;
           }
-          /* v3: the AI routes. A failed call keeps the drawn sample on screen with the note AINO; the screen never waits on it. */
+          /* v3: the AI routes. A failed call keeps the drawn sample on screen with the note of aino(); the screen never waits on it. */
           const done = () => {
             S.aiBusy = null;
             if (cur(K) === p && document.querySelector(".o01pf-page")) again(K);
@@ -1451,6 +1455,11 @@ export function start() {
           }
           if (t.hasAttribute("data-pf-write")) {
             if (S.aiBusy != null) return;
+            if (noAi()) {
+              S.aiNone = i;
+              again(K);
+              return focusBox("[data-pf-draft]");
+            }
             const n = data(K).open;
             S.aiBusy = i;
             S.aiNoMsg = null;
@@ -1466,32 +1475,25 @@ export function start() {
                 to: x.to || null
               }))
             };
-            Promise.resolve()
-              .then(() =>
-                AppStore.ai("write-message", {
-                  person,
-                  need: { title: n.need, client: n.client },
-                  step: { channel: "linkedin", intent: "reply" },
-                  tone: "warm",
-                  language: langOf(p)
-                })
-              )
-              .then(r => {
-                const tx = r && typeof r.text === "string" ? r.text.trim() : "";
-                if (!tx) throw new Error("no text");
-                S.draft = tx;
-                S.draftSample = r?.sample === true;
-                rec(K, p, 1).draft = tx;
+            AppStore.ai("write-message", {
+              person,
+              need: { title: n?.need ?? "", client: n?.client ?? "" },
+              step: { channel: "linkedin", intent: "reply" },
+              tone: "warm",
+              language: langOf(p)
+            })
+              .then(answer => {
+                const r = draftToShow(answer);
+                if ("none" in r) throw new Error("no text");
+                S.draft = r.text;
+                S.draftSample = r.sample;
+                rec(K, p, 1).draft = r.text;
                 put(K);
-                K.toast(
-                  S.draftSample
-                    ? "Sample draft. Nothing is sent"
-                    : `Draft written by ${APPBRAND.name} AI. Nothing is sent`
-                );
+                K.toast(`${r.sample ? "Sample draft" : `Draft written by ${APPBRAND.name} AI`}. Nothing is sent`);
               })
               .catch(() => {
                 S.aiNoMsg = i;
-                K.toast(AINO);
+                K.toast(aino(K));
               })
               .finally(done);
             return;
@@ -1540,10 +1542,7 @@ export function start() {
           if (t.hasAttribute("data-pf-addnote")) {
             const ta: HTMLTextAreaElement | null = root.querySelector("[data-pf-note]"),
               v = ta ? ta.value.trim() : "";
-            if (!v) {
-              if (ta) ta.focus();
-              return;
-            }
+            if (!v) return ta?.focus();
             addNote(K, p, !!data(K).real, v);
             K.toast("Note added for the team");
             again(K);
@@ -1553,6 +1552,8 @@ export function start() {
         root.addEventListener("input", e => {
           if (e.target instanceof HTMLTextAreaElement && e.target.matches("[data-pf-draft]")) {
             S.draft = e.target.value;
+            S.aiNone = null;
+            dropAiLine(root);
             rec(K, cur(K), 1).draft = S.draft;
             put(K);
           }

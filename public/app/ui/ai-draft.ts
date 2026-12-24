@@ -20,6 +20,14 @@ export function draftOf(
   return { text, subject: ("subject" in answer && typeof answer.subject === "string" && answer.subject) || null };
 }
 
+/** The same for a box a person reads and sends by hand (the Inbox, a profile): the sample agency's letter may be drawn there, and
+    the screen says beside it that it is a sample. */
+export function draftToShow(answer: unknown): { text: string; sample: boolean } | { none: "no-ai" | "unread" } {
+  const sample = typeof answer === "object" && answer !== null && "sample" in answer && answer.sample === true;
+  const draft = draftOf(sample ? { ...answer, sample: false } : answer);
+  return "none" in draft ? draft : { text: draft.text, sample };
+}
+
 /** A letter to one person as the text of a step, which goes to many: their first name and company become its variables. */
 export function asTemplate(text: string, { first, company }: { [variable: string]: string }): string {
   const named = first ? text.split(first).join("{first}") : text;
@@ -43,4 +51,12 @@ export function noAiLine(K: RowKit): string {
 /** Takes the line away once the person types, without drawing the screen again: the caret stays where it is. */
 export function dropAiLine(root: ParentNode): void {
   root.querySelector("#nc-line-ai-steps")?.closest("[data-nc]")?.remove();
+}
+
+/** Gives a box the focus again once the screen was drawn, its caret after the text. */
+export function focusBox(sel: string): void {
+  const box = document.querySelector(sel);
+  if (!(box instanceof HTMLTextAreaElement)) return;
+  box.focus();
+  box.setSelectionRange(box.value.length, box.value.length);
 }

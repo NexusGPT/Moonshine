@@ -2,9 +2,11 @@
    Run: node --test public/app/ui/ai-draft.test.ts */
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { JSDOM } from "jsdom";
 import { stepReason } from "../../../server/app/routes/v3/_ai-map.ts";
 import { ConnectorError } from "../../../server/connectors/errors.ts";
-import { asTemplate, draftOf } from "./ai-draft.ts";
+import { asTemplate, draftOf, draftToShow, dropAiLine, noAi } from "./ai-draft.ts";
+import { nothingConnected } from "./not-connected.ts";
 
 test("a sample answer is no draft: no AI is connected", () => {
   assert.deepEqual(draftOf({ text: "Hello Ysolde, a letter to an invented person.", sample: true }), { none: "no-ai" });
@@ -34,4 +36,30 @@ test("a letter to one person becomes a text for many; a name that is not known c
     "Hello {first}, your work at {company} caught my eye. {first}?"
   );
   assert.equal(asTemplate(letter, { first: "", company: "" }), letter);
+});
+
+test("a box that is sent only by hand may show the sample agency's letter, and always as a sample", () => {
+  assert.deepEqual(draftToShow({ text: "Hello Ysolde", sample: true }), { text: "Hello Ysolde", sample: true });
+  assert.deepEqual(draftToShow({ text: "Hi", sample: false }), { text: "Hi", sample: false });
+  assert.deepEqual(draftToShow({ sample: true }), { none: "unread" });
+  assert.deepEqual(draftToShow(null), { none: "unread" });
+});
+
+test("while the start answer is not there the screen does not say that no AI is connected", () => {
+  assert.equal(noAi(), false);
+});
+
+test("the line of the AI leaves when the person types; the text, the caret's box and another part's line stay", () => {
+  const state = { state: "none", label: "", admin: true } as const;
+  const K = { esc: String, ic: () => "" };
+  const { document } = new JSDOM("<!doctype html><body></body>").window;
+  document.body.innerHTML = `${nothingConnected(K, "ai-steps", "line", { state })}<textarea>My own words</textarea>${nothingConnected(K, "messaging", "line", { state })}`;
+  const box = document.querySelector("textarea");
+  box?.focus();
+  dropAiLine(document);
+  dropAiLine(document);
+  assert.equal(document.querySelector("#nc-line-ai-steps"), null);
+  assert.equal(document.querySelectorAll("[data-nc]").length, 1);
+  assert.equal(document.activeElement, box);
+  assert.equal(box?.value, "My own words");
 });
