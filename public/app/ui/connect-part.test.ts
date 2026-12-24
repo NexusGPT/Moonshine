@@ -185,6 +185,23 @@ test("with own data, or for another part, the page is only drawn again", async (
   }
 });
 
+test("Copy now, pressed over a screen that hands over nothing to do after: the copy is started, once", async () => {
+  for (const [answered, starts] of [
+    [undefined, 1],
+    [() => {}, 0]
+  ] satisfies [(() => void) | undefined, number][]) {
+    const h = await home("crm", { agency: false });
+    try {
+      await h.open(answered);
+      await h.press("Copy now");
+      assert.equal(h.asked.filter(a => a === "/api/v3/crm-sync/start").length, starts);
+      assert.equal(h.at.redraws, 1);
+    } finally {
+      h.restore();
+    }
+  }
+});
+
 test("messaging: the person's own sign-in is offered over the screen they are on, under the service's new name", async () => {
   const h = await home("messaging");
   try {

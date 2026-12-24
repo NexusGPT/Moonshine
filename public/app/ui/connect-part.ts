@@ -9,7 +9,7 @@ import { APP } from "../_kit/app.ts";
 import { connectorChoices } from "./connector-pick.ts";
 import { partName } from "./connector-row.ts";
 import { openConnector, windowKit } from "./connector-window.ts";
-import { keepRefusedStart } from "./crm-copy-state.ts";
+import { copyFollower, keepRefusedStart } from "./crm-copy-state.ts";
 import { messagingService, offerSignIn, signInNext } from "./own-account.ts";
 import { readAnew, SETUP_URL } from "./read-ahead.ts";
 import { APPBOOT, AppStore, type BootApp } from "./store.ts";
@@ -206,6 +206,8 @@ const ownSignIn = (service: string, page: ConnectPage) => {
 async function settled(card: Card, a: AfterConnect, page: ConnectPage) {
   const invented = APPBOOT?.app?.connectors?.crm?.sample === true;
   const agency = await readServices();
+  /* a page that is told of the answer starts the copy itself, and follows it */
+  if (a.copy && !page.answered) await copyFollower({ redraw() {}, here: () => false }).start();
   /* Connections reads its own again when it is next opened */
   document.dispatchEvent(new CustomEvent("app:connected", { detail: card.kind }));
   /* the sample agency's people leave every list with its CRM, and the lists are filled once, when the page loads */
