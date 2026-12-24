@@ -320,6 +320,13 @@
     "J38#5": "does without a CRM and without AI",
     "J38#6": "writes a need by hand, from Home to its page",
     "J38#7": "opens Select manually, then writes a search in a sentence",
-    "J38#8": "presses Draft and Send in the Inbox and on a profile, and the start of a sequence"
+    "J38#8": "presses Draft and Send in the Inbox and on a profile, and the start of a sequence",
+    "J38#9": "invites a second person, who opens Home, People, Clients, New need and Connections",
+    "J38#10": "opens the window of each CRM from Home, at 1280 by 720, then at 390 and 320 wide",
+    "J38#11": "is refused a CRM in four ways",
+    "J38#12": "reaches an account with a name of 120 characters",
+    "J38#13": "connects the agency's own CRM and copies it while a page fails",
+    "J38#14": "copies it again, page by page, then opens People",
+    "J38#15": "looks for anything that left the machine"
   }
 }

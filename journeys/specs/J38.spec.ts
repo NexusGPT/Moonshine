@@ -1,22 +1,31 @@
-/* J38: the first day of an agency that starts with its own data, on an app of its own with an EMPTY database (app.startCopy).
-   Every screen is opened and read against the names of the sample agency, which are read from sample/ when the test runs: one
-   invented person on an own-data installation fails here, with the screen's name.
-   Invented data only: the agency Harbour team, one client and one person. No service is called, and every request that would leave
-   this machine is aborted and counted. */
+/* J38: the first day of an agency that starts with its own data, on an app of its own with an EMPTY database (app.startCopy), from
+   the name of the team to the first copy of its CRM. Every screen is opened and read against the names of the sample agency, which
+   are read from sample/ when the test runs: one invented person on an own-data installation fails here, with the screen's name.
+   Invented data only: the agency Harbour team, its CRM made in the copy (connectors/crm/harbour) and a stand-in of that CRM on
+   127.0.0.1. The services that come with the app are never called: every answer of theirs is planted (page.route), and their
+   windows are found by what they draw, never by a name. Every request that would leave this machine is aborted and counted. */
 
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import path from "node:path";
 import { expect, step, test } from "../lib/journey.ts";
 import type { JourneyFixtures } from "../lib/journey.ts";
 import { plantFor } from "../lib/plant.ts";
+import { listenLocal } from "../lib/stand-ins.ts";
 
 type Page = import("@playwright/test").Page;
 type Locator = import("@playwright/test").Locator;
 
 const LEAD = { name: "Maren Oldwick", email: "maren.oldwick@agency.example", password: "quay-lamp-3315" };
+const MEMBER = { name: "Joris Penhallow", email: "joris.penhallow@agency.example", password: "lamp-of-quays-92" };
 const TEAM = "Harbour team";
 const CLIENT = "Northmere Quays";
 const PERSON = { id: "own-1", first: "Maelis", last: "Quarrington", name: "Maelis Quarrington", title: "Quay planner" };
+const KEY = "invented-key-J38-5b1e";
+const LAPTOP = { width: 1280, height: 720 };
+/** 120 characters, the longest name a connector may answer */
+const LONG = "An invented agency of the northern harbour towns ".repeat(3).slice(0, 119).concat("x");
+const PAGE_OF_PEOPLE = 40;
 
 /** The names of the sample agency, its people and its clients: those of the list of invented names that its files hold. */
 function sampleNames(root: string) {
@@ -29,6 +38,115 @@ function sampleNames(root: string) {
     .map(f => readFileSync(path.join(dir, f), "utf8"))
     .join("\n");
   return [...list.names, ...list.people].filter(name => held.includes(name));
+}
+
+/** The agency's own CRM, as two files of the copy: the connector, which reads the stand-in, and its window. */
+function ownCrm(root: string, url: string) {
+  const dir = path.join(root, "connectors", "crm", "harbour");
+  mkdirSync(dir);
+  writeFileSync(
+    path.join(dir, "index.ts"),
+    `// Invented connector of the agency of journey J38.
+import { ConnectorError } from "../../../server/connectors/errors.ts";
+export default function create({ key: given = null } = {}) {
+  let key = given ?? "";
+  const ask = async (what, k = key) => {
+    const r = await fetch(${JSON.stringify(url)} + what, { headers: { authorization: k } });
+    if (!r.ok) throw new ConnectorError(r.status === 401 ? "refused" : "unavailable");
+    return r.json();
+  };
+  const list = what => async ({ after } = {}) => ask(what + "?page=" + (after ?? "1"));
+  return {
+    label: "Harbour CRM",
+    connect: {
+      needsKey: true,
+      test: async ({ key: typed } = {}) => {
+        try {
+          const { account } = await ask("/account", typed ?? key);
+          if (typed) key = typed;
+          return { state: "connected", account };
+        } catch (e) {
+          return { state: "failed", reason: "the CRM refused the key", code: e.code };
+        }
+      }
+    },
+    listNeeds: list("/needs"),
+    getNeed: async () => { throw new ConnectorError("not-found"); },
+    listPeople: list("/people"),
+    getPerson: async () => { throw new ConnectorError("not-found"); },
+    listClients: list("/clients")
+  };
+}
+`
+  );
+  writeFileSync(
+    path.join(dir, "connect-window.js"),
+    `export default function mount(kit, ctx) {
+  const frame = kit.frame({ title: "Connect Harbour CRM", onClose: () => ctx.done({ result: "closed" }) });
+  const key = kit.keyBox({ label: "Key", last4: ctx.state.last4 });
+  const failed = kit.failed({ service: "Harbour CRM", boxes: key });
+  const test = kit.testButton(async () => {
+    const answer = await ctx.call("test", { key: key.value() });
+    if (answer.state !== "connected") return failed.set(answer);
+    const panel = kit.connected(answer, { again() {} });
+    frame.body.replaceChildren(panel.el);
+    panel.focus();
+  });
+  frame.body.append(key.el, failed.el, test.el);
+  return frame;
+}
+`
+  );
+}
+
+/** The stand-in of that CRM: three pages of people. A page waits until the test lets it go, so a copy is as slow as the test asks. */
+async function startCrm() {
+  const opened = new Set<string>(),
+    waiting: (() => void)[] = [];
+  const crm = {
+    /** the page that answers an error */
+    fails: "",
+    url: "",
+    lets(page: number) {
+      opened.add(`/people?page=${page}`);
+      for (const go of waiting.splice(0)) go();
+    },
+    holds: () => opened.clear(),
+    stop: () => {}
+  };
+  const person = (n: number) => ({
+    id: `h${n}`,
+    name: `Invented Person-${n}`,
+    headline: "Quay planner",
+    email: null,
+    location: "Ghent",
+    skills: [],
+    positions: [],
+    history: []
+  });
+  const answers: { [what: string]: (page: number) => object } = {
+    "/account": () => ({ account: TEAM }),
+    "/people": page => ({
+      items: Array.from({ length: PAGE_OF_PEOPLE }, (_, i) => person((page - 1) * PAGE_OF_PEOPLE + i + 1)),
+      next: page < 3 ? String(page + 1) : null
+    }),
+    "/clients": () => ({ items: [{ id: "hc1", name: CLIENT, site: null, own: false }], next: null }),
+    "/needs": () => ({ items: [], next: null })
+  };
+  const server = createServer(async (req, res) => {
+    const u = new URL(req.url ?? "/", "http://127.0.0.1");
+    const page = `${u.pathname}${u.search}`;
+    while (page.startsWith("/people") && !opened.has(page)) await new Promise<void>(go => waiting.push(go));
+    const status = req.headers.authorization !== KEY ? 401 : page === crm.fails ? 500 : 200;
+    res.writeHead(status, { "content-type": "application/json" });
+    res.end(JSON.stringify(status === 200 ? answers[u.pathname](Number(u.searchParams.get("page") ?? 1)) : {}));
+  });
+  crm.url = `http://127.0.0.1:${await listenLocal(server)}`;
+  crm.stop = () => {
+    server.closeAllConnections();
+    server.close();
+  };
+  return crm;
 }
 
 /** All a person can read on the page: its words, the tips and the labels, and what stands in the boxes. */
@@ -48,11 +166,29 @@ const figures = (p: Page) =>
       .map(e => e.textContent?.trim() ?? "")
       .filter(t => Number.parseFloat(t.replaceAll(",", "")) > 0)
   );
+/** How far the page scrolls sideways. */
+const sideways = (p: Page) =>
+  p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
 const win = (p: Page) => p.locator("[data-ck-veil]");
 const tiles = (p: Page) => win(p).locator("[data-ck-pick]");
 const row = (p: Page, kind: string) => p.locator(`[data-setup-row="${kind}"]`);
 /** The line that says a part is not connected, beside an act that waits for it. */
 const line = (p: Page, kind: string) => p.locator(`#nc-line-${kind}`);
+
+/** The parts of a window that stand outside what is seen of it with nothing scrolled, and how far it would scroll. */
+const cut = (p: Page) =>
+  win(p)
+    .locator(".ck-card")
+    .evaluate(card => {
+      const c = card.getBoundingClientRect();
+      const parts = [...card.querySelectorAll(".ck-step:last-child, input, .ck-test")];
+      const out = parts.filter(e => {
+        const r = e.getBoundingClientRect();
+        return r.height === 0 || r.top < Math.max(c.top, 0) || r.bottom > Math.min(c.bottom, innerHeight);
+      });
+      return { seen: parts.length, out: out.map(e => e.className), scrolls: card.scrollHeight - card.clientHeight };
+    });
 
 test("J38: the first day of an agency with its own data", async ({
   page,
@@ -62,6 +198,8 @@ test("J38: the first day of an agency with its own data", async ({
   test.setTimeout(180_000);
   const copy = repoCopy();
   const NAMES = sampleNames(copy);
+  const crm = await startCrm();
+  ownCrm(copy, crm.url);
   const started = await app.startCopy(copy, { settings: path.join(copy, "moonshine.settings.yaml") });
   const plant = plantFor(started.databaseUrl);
   const at = (view: string) => `${started.url}/app/ui/index.html?view=${view}`;
@@ -107,6 +245,11 @@ test("J38: the first day of an agency with its own data", async ({
     };
     await expect.poll(drawn, { message: `J38: expected: ${where} opens and says "${words}"` }).toBe(true);
     await ownOnly(page, where, o);
+  }
+  /** Presses Connect on a row of Home. */
+  async function fromHome(p: Page, kind: string) {
+    await row(p, kind).locator("[data-setup-connect]").click();
+    await expect(win(p), "J38: expected: the window opens over Home").toBeVisible();
   }
   async function closeWindow(p: Page, opener: Locator) {
     await p.keyboard.press("Escape");
@@ -466,7 +609,256 @@ test("J38: the first day of an agency with its own data", async ({
     await plant.resetPageDocs();
   });
 
-  expect(errs, "J38: expected: no page of the journey met an error").toEqual([]);
-  expect(outside, "J38: expected: no request left this machine").toBe(0);
-  await plant.close();
+  await step("J38#9", async () => {
+    const msg = "J38: expected: a member is never offered an act that would refuse them";
+    await page.goto(at("o01-home"));
+    const [team] = await plant.sql("select id from team");
+    const invited = await page.request.post(`${started.url}/api/actions/add-member`, {
+      headers: { origin: started.url },
+      data: { name: MEMBER.name, email: MEMBER.email, teamId: team.id, industries: [] }
+    });
+    const code: unknown = (await invited.json()).once?.code;
+    expect(invited.status(), `${msg} (the administrator invites a colleague)`).toBe(200);
+    const browser = page.context().browser();
+    if (!browser) throw new Error("J38: no browser");
+    const theirs = await browser.newContext({ viewport: LAPTOP });
+    const p = await theirs.newPage();
+    await watch(p);
+    const up = await theirs.request.post(`${started.url}/api/auth/sign-up/email`, {
+      headers: { origin: started.url },
+      data: { ...MEMBER, code }
+    });
+    expect(up.status(), `${msg} (the colleague makes an account)`).toBe(200);
+    await p.goto(at("o01-home"));
+    await expect(p.locator("#view h1"), msg).toContainText("Joris");
+    await expect(p.locator(".setup-card, [data-setup-sample], [data-setup-connect]"), msg).toHaveCount(0);
+    for (const view of ["o01-people", "o01-clients", "o01-newneed", "o01-connections"]) {
+      await p.goto(at(view));
+      await expect(p.locator("#view"), `${msg} (${view})`).toContainText("An administrator connects it.");
+      await expect(p.locator("[data-nc-connect], [data-cx-open]"), `${msg} (${view})`).toHaveCount(0);
+      await ownOnly(p, `${view}, as a member`);
+    }
+    await theirs.close();
+  });
+
+  /** The place of each of the CRMs offered whose window draws steps, and of those the ones with a single box. */
+  const guided: number[] = [],
+    single: number[] = [];
+  /** Opens the window of the nth CRM offered on Home. */
+  async function openCrm(n: number) {
+    await fromHome(page, "crm");
+    await tiles(page).nth(n).click();
+    await expect(win(page).locator(".ck-test"), "J38: expected: the window of the CRM picked opens").toBeVisible();
+  }
+  const crmButton = () => row(page, "crm").locator("[data-setup-connect]");
+
+  await step("J38#10", async () => {
+    const msg = "J38: expected: the window of a CRM shows its steps, its boxes and Connect at once";
+    await page.setViewportSize(LAPTOP);
+    await page.goto(at("o01-home"));
+    await fromHome(page, "crm");
+    await expect(tiles(page).nth(1), msg).toBeVisible();
+    const offered = await tiles(page).count();
+    await closeWindow(page, crmButton());
+    for (let n = 0; n < offered; n++) {
+      await openCrm(n);
+      if (await win(page).locator(".ck-step").count()) {
+        guided.push(n);
+        const { seen, out, scrolls } = await cut(page);
+        expect(seen, msg).toBeGreaterThan(2);
+        expect({ out, scrolls }, `${msg} (the CRM in place ${n + 1}, with nothing scrolled)`).toEqual({
+          out: [],
+          scrolls: 0
+        });
+        if ((await win(page).locator("input").count()) === 1) single.push(n);
+      }
+      await closeWindow(page, crmButton());
+    }
+    expect(guided.length, `${msg} (at least one draws steps)`).toBeGreaterThan(0);
+    expect(single.length, `${msg} (at least one has a single box)`).toBeGreaterThan(0);
+
+    const copies =
+      "J38: expected: on a phone nothing scrolls sideways, and a permission copies when its line is pressed";
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(at("o01-home"));
+      await expect(page.locator(".setup-card"), copies).toBeVisible();
+      expect(await sideways(page), `${copies} (Home at ${width})`).toBe(0);
+      await page.evaluate(() => {
+        const copied: string[] = [];
+        Reflect.set(window, "copied", copied);
+        Object.defineProperty(navigator, "clipboard", {
+          value: { writeText: async (text: string) => void copied.push(text) }
+        });
+      });
+      for (const n of guided) {
+        await openCrm(n);
+        const card = win(page).locator(".ck-card");
+        expect(await sideways(page), `${copies} (the page at ${width})`).toBe(0);
+        expect(await card.evaluate(c => c.scrollWidth - c.clientWidth), `${copies} (the window at ${width})`).toBe(0);
+        const names: string[] = [];
+        for (const permission of await win(page).locator(".ck-perm").all()) {
+          const inside = await permission.evaluate(e => {
+            const [line, words] = [e, e.querySelector("code")].map(x => x?.getBoundingClientRect());
+            return !!line && !!words && words.left >= line.left && words.right <= line.right;
+          });
+          expect(inside, `${copies} (it wraps inside its line at ${width})`).toBe(true);
+          const words = permission.locator("code");
+          names.push((await words.textContent()) ?? "");
+          await words.click({ force: true });
+          await expect(permission.locator(".ck-copied"), `${copies} (at ${width})`).toBeVisible();
+        }
+        expect(names.length, copies).toBeGreaterThan(0);
+        expect(
+          await page.evaluate(() => Reflect.get(window, "copied").splice(0)),
+          `${copies} (exactly its text)`
+        ).toEqual(names);
+        await closeWindow(page, crmButton());
+      }
+    }
+  });
+
+  /* what the CRM answers to a test, planted: no key is sent and no service is called */
+  let answer: object = {};
+  const TESTED = /^\/api\/v3\/connections\/crm\/[^/]+\/test$/;
+  const plantTest = () =>
+    page.route(
+      u => TESTED.test(u.pathname),
+      r => r.fulfill({ json: answer })
+    );
+
+  await step("J38#11", async () => {
+    const msg = "J38: expected: the four failures of a CRM look different, and what was typed stays";
+    await page.setViewportSize(LAPTOP);
+    await page.goto(at("o01-home"));
+    await plantTest();
+    await openCrm(single[0]);
+    const box = win(page).locator("input");
+    await box.fill(KEY);
+    const missing = (await win(page).locator(".ck-perm code").first().textContent()) ?? "";
+    const icons = new Set<string>();
+    for (const [given, says] of [
+      [{ code: "refused" }, "refused this key."],
+      [{ code: "refused", missing: [missing] }, `Missing: ${missing}`],
+      [{ code: "unavailable" }, "did not answer."],
+      [{ code: "rate-limited" }, "asks to wait."]
+    ] as const) {
+      answer = { state: "failed", reason: "invented", ...given };
+      await win(page).locator(".ck-test").click();
+      const alert = win(page).getByRole("alert");
+      await expect(alert, msg).toContainText(says);
+      await expect(alert, `${msg} (said once)`).toHaveCount(1);
+      await expect(win(page).locator(".ck-test"), msg).toHaveText("Try again");
+      await expect(box, `${msg} (the key is still in its box)`).toHaveValue(KEY);
+      icons.add((await alert.locator("svg path").first().getAttribute("d")) ?? "");
+    }
+    expect(icons.size, `${msg} (four icons)`).toBe(4);
+    await closeWindow(page, crmButton());
+  });
+
+  await step("J38#12", async () => {
+    const msg = "J38: expected: an account with a name of 120 characters moves nothing";
+    expect(LONG.length).toBe(120);
+    answer = { state: "connected", account: LONG };
+    for (const size of [LAPTOP, { width: 390, height: 844 }]) {
+      await page.setViewportSize(size);
+      await page.goto(at("o01-home"));
+      await openCrm(single[0]);
+      await win(page).locator("input").fill(KEY);
+      await win(page).locator(".ck-test").click();
+      const whose = win(page).locator(".ck-whose");
+      await expect(whose, msg).toHaveAttribute("title", LONG);
+      const lines = await whose.evaluate(
+        e => e.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(e).lineHeight)
+      );
+      expect(Math.round(lines), `${msg} (the panel shows two lines at ${size.width})`).toBe(2);
+      await expect(win(page).getByRole("button", { name: "Copy now" }), msg).toBeInViewport({ ratio: 1 });
+      expect(await sideways(page), `${msg} (at ${size.width})`).toBe(0);
+      await win(page).locator(".ck-close").click();
+      await expect(win(page), msg).toHaveCount(0);
+    }
+    /* on Connections: the chip and the button stand where they stand with a short name */
+    let account = "";
+    const CARDS = `${started.url}/api/v3/connections`;
+    await page.route(CARDS, async r => {
+      const res = await r.fetch();
+      const j = await res.json();
+      const card = j.cards.find((c: { kind: string }) => c.kind === "crm");
+      Object.assign(card, { state: "connected", last4: "5b1e", account });
+      await r.fulfill({ response: res, json: j });
+    });
+    for (const size of [LAPTOP, { width: 390, height: 844 }]) {
+      await page.setViewportSize(size);
+      const places: object[] = [];
+      for (account of [TEAM, LONG]) {
+        await page.goto(at("o01-connections"));
+        const crmRow = page.locator('[data-cx-tile^="crm/"]');
+        await expect(crmRow.locator(".o01cx-who"), msg).toHaveText(account);
+        places.push(
+          await crmRow.evaluate(e =>
+            [".o01cx-chip", "[data-cx-open]", ".o01cx-who"].map(q => {
+              const r = e.querySelector(q)?.getBoundingClientRect();
+              return r && [q === ".o01cx-who" ? 0 : r.left, r.top, r.height].map(Math.round);
+            })
+          )
+        );
+        expect(await sideways(page), `${msg} (Connections at ${size.width})`).toBe(0);
+      }
+      expect(places[1], `${msg} (Connections at ${size.width})`).toEqual(places[0]);
+    }
+    await page.goto("about:blank");
+    await page.unrouteAll();
+  });
+
+  await step("J38#13", async () => {
+    const msg = "J38: expected: a copy that lost a page says so, and is never told as whole";
+    await page.setViewportSize(LAPTOP);
+    await page.goto(at("o01-home"));
+    await fromHome(page, "crm");
+    await tiles(page).filter({ hasText: "Harbour CRM" }).click();
+    await win(page).locator("input").fill(KEY);
+    await win(page).locator(".ck-test").click();
+    await expect(win(page).locator(".ck-whose"), msg).toHaveText(TEAM);
+    crm.fails = "/people?page=2";
+    crm.lets(1);
+    crm.lets(2);
+    await win(page).getByRole("button", { name: "Copy now" }).click();
+    await expect(win(page), msg).toHaveCount(0);
+    await expect(row(page, "crm"), msg).toContainText("Copied in part");
+    await expect(row(page, "crm").locator(".tile"), `${msg} (no green check)`).toHaveClass(/\bwarn\b/);
+    await expect(row(page, "crm").locator("[data-setup-copy]"), msg).toHaveText("Copy now");
+  });
+
+  await step("J38#14", async () => {
+    const msg = "J38: expected: the first copy runs up on Home, and the green check comes only at its end";
+    const crmRow = row(page, "crm");
+    const tile = crmRow.locator(".tile");
+    crm.fails = "";
+    crm.holds();
+    await crmRow.locator("[data-setup-copy]").click();
+    await expect(crmRow, msg).toContainText("Copying");
+    for (const n of [1, 2]) {
+      crm.lets(n);
+      await expect(crmRow, `${msg} (page ${n} was read)`).toContainText(`${n * PAGE_OF_PEOPLE} people`);
+      await expect(tile, `${msg} (page ${n} was read)`).not.toHaveClass(/\bgood\b/);
+    }
+    crm.lets(3);
+    await expect(tile, msg).toHaveClass(/\bgood\b/);
+    await expect(crmRow, msg).toContainText("Copied");
+    await expect(crmRow, msg).toContainText(TEAM);
+    await expect(crmRow.locator("button"), `${msg} (nothing left to press)`).toHaveCount(0);
+    await expect(row(page, "people-search").locator(".btn.pri"), `${msg} (the next step is the black one)`).toHaveText(
+      "Connect"
+    );
+    await page.locator('.side a[data-go="o01-people"]').click();
+    await expect(page.locator("#view"), `${msg} (People lists them)`).toContainText("Invented Person-");
+    await expect(page.locator("#view"), `${msg} (People counts them)`).toContainText(String(3 * PAGE_OF_PEOPLE));
+  });
+
+  await step("J38#15", async () => {
+    expect(errs, "J38: expected: no page of the journey met an error").toEqual([]);
+    expect(outside, "J38: expected: no request left this machine").toBe(0);
+    crm.stop();
+    await plant.close();
+  });
 });
