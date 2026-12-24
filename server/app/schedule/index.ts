@@ -10,7 +10,8 @@
                 nothing to do with a messaging connector that keeps no such list
 
    createRunner({ db, connectors, settings, now?, crm? }) -> run(name) -> Promise<{ ok, note? }>, the job function of
-     docs/CONTRACT.md "Job function". It never throws: a failure is { ok: false, note }.
+     docs/CONTRACT.md "Job function". It never throws: a failure is { ok: false, note }. While the people search or the messaging
+     service is not connected (refused() of server/connectors/gate.ts), the jobs that use it change nothing: { ok: true, note }.
    startSchedule(deps) starts the scheduled-jobs connector of the settings with the six jobs, each every
      settings.timer.every_minutes (connections-hourly-check every 60 minutes), on the server's clock (test-hooks now: the real time unless a test clock is set), and under
      the test opening (MOONSHINE_TEST_HOOKS=1) registers each job so a test can run it at once; stopSchedule() stops it. The outside caller's address is
@@ -74,11 +75,17 @@ export function createRunner({
   log?: (line: string) => void;
 }) {
   const periodMinutes = settings?.timer?.every_minutes ?? 5;
+  /* asked before a job plans: a send refused in the middle of it would stand as failed on a person's record, never tried again */
+  const idle = async (kind: "people-search" | "messaging", note: string) =>
+    (await connectors?.[kind]?.refused?.()) ? { ok: true, note } : null;
+  const unsent = () => idle("messaging", "messaging is not connected: nothing sent");
   const JOBS: { [name: string]: () => Promise<{ ok: boolean; note?: string }> } = {
     "crm-copy": () => runCrmCopy({ db, crm }),
-    searches: () =>
+    searches: async () =>
+      (await idle("people-search", "no people search is connected: nothing searched")) ??
       runSearches({ db, peopleSearch: connectorOf(connectors, "people-search"), now: now(), periodMinutes }),
-    sequences: () =>
+    sequences: async () =>
+      (await unsent()) ??
       runSequences({
         db,
         messaging: connectorOf(connectors, "messaging"),
@@ -89,14 +96,16 @@ export function createRunner({
         load: (name: string) => loadConnector("messaging", name, { settings, db })
       }),
     "connections-hourly-check": () => runConnectionsCheck({ db, connectors, now: now() }),
-    "messaging-events": () =>
+    "messaging-events": async () =>
+      (await unsent()) ??
       runMessagingEvents({
         db,
         messaging: connectorOf(connectors, "messaging"),
         now: now(),
         hours: settings?.sending_hours
       }),
-    "opt-outs": () => runOptOuts({ db, messaging: connectorOf(connectors, "messaging"), crm, now: now() })
+    "opt-outs": async () =>
+      (await unsent()) ?? runOptOuts({ db, messaging: connectorOf(connectors, "messaging"), crm, now: now() })
   };
   return async function run(name: string) {
     if (!Object.hasOwn(JOBS, name)) return { ok: false, note: `no job named ${name}` };
