@@ -33,18 +33,16 @@
   padding: 14px 18px; /* in line with the title of the top bar */
   color: #fff;
   background:
-    radial-gradient(120% 150% at 0 0, rgb(20 14 26 / 0.85), transparent 52%),
-    linear-gradient(
-      180deg,
-      rgb(20 14 26 / 0.5),
-      rgb(20 14 26 / 0.12) 40%,
-      rgb(16 11 14 / 0.3) 58%,
-      rgb(16 11 14 / 0.88) 92%
-    ),
+    linear-gradient(rgb(16 11 14 / 0.45) 0 0),
     #17131a url(moonrise.webp) 50% 48% / cover;
 }
 .ms-sky.own {
   background: color-mix(in srgb, var(--brand) 40%, #101114);
+}
+/* a state on the painting reads in white, whatever its colour is on the page */
+.ms-sky .astryx-badge,
+.ms-sky .astryx-badge * {
+  color: #fff;
 }
 .ms-sky :focus-visible {
   outline-color: var(--moon);

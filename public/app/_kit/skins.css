@@ -72,7 +72,6 @@ body[data-alt="06"] .main {
   box-shadow: none;
 }
 body[data-alt="06"] .home {
-  background: radial-gradient(64% 44% at 50% 0, rgba(42, 171, 217, 0.15), transparent 72%);
   padding-top: 22px;
   gap: 18px var(--gap);
 }
@@ -80,7 +79,7 @@ body[data-alt="06"] .hello {
   display: none;
 }
 body[data-alt="06"] .btn.ask {
-  background: linear-gradient(150deg, #2aabd9, #0078d7);
+  background: #0078d7;
   border-color: transparent;
   color: #fff;
   box-shadow:

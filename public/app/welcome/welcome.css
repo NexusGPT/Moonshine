@@ -66,13 +66,7 @@ body {
   position: absolute;
   inset: 0;
   z-index: -2;
-  background: linear-gradient(
-    180deg,
-    rgba(8, 8, 9, 0.3) 0%,
-    rgba(8, 8, 9, 0) 22%,
-    rgba(8, 8, 9, 0) 50%,
-    rgba(8, 8, 9, 0.72) 86%
-  );
+  background: rgba(8, 8, 9, 0.35);
 }
 .brand {
   display: flex;

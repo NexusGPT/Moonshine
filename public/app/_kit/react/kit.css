@@ -35,9 +35,17 @@
   color: #fff;
 }
 .astryx-badge.ms-ink {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: #fff;
+  color: var(--text);
+}
+/* a value that is only read is words, with a comma before the next; one that can be taken off or pressed keeps its box */
+.astryx-token:not(button, :has(button), [data-pf-hit=""]) {
+  gap: 0;
+  padding: 0;
+  height: auto;
+  background: none;
+}
+.astryx-token:not(button, :has(button)):has(+ .astryx-token)::after {
+  content: ",";
 }
 /* a button that looks like what it holds (Press): its own look and its two inner boxes step aside */
 :where(.ms-press) {

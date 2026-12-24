@@ -126,7 +126,7 @@ function NeedCard({ K, X, n, teams }: Of & { teams: boolean }) {
       </div>
       <Ribbon
         layers={[{ col: shut || n.state === "paused" ? "#aab2bd" : "var(--c0)", v: c }]}
-        look={{ h: 40, min: 5, pad: 0.09, solid: true, cls: "mini" }}
+        look={{ h: 40, min: 5, pad: 0.09, cls: "mini" }}
       />
       <div className="o01nl-line">
         <Runs n={n} />
