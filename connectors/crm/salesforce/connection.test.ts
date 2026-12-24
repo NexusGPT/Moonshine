@@ -5,6 +5,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { codeOf } from "../../../server/connectors/errors.ts";
 import { connectTestOutput } from "../../../server/connectors/contracts/_shapes.ts";
 import { instanceOf } from "./address.ts";
@@ -21,6 +22,9 @@ const SECRET = "invented-client-secret-77AB";
 const PAIR = `${CLIENT_ID}|${SECRET}`;
 const KEY = `${ADDRESS}|${PAIR}`;
 const TOKEN = "invented-access-token-not-a-real-one";
+const { replies: RECORDED, live: LIVE } = JSON.parse(
+  readFileSync(new URL("./recorded/replies.json", import.meta.url), "utf8")
+);
 
 type Reply = { status: number; body: unknown };
 const rows = (...records: unknown[]): Reply => ({
@@ -305,6 +309,7 @@ test("a token refused marks the box or the step Salesforce names, and nothing wh
   const NO_USER = "no client credentials user enabled";
   const cases: [number, unknown, string | undefined][] = [
     [400, { error: "invalid_client_id", error_description: "client identifier invalid" }, "id"],
+    [400, { error: "invalid_client", error_description: "invalid client credentials" }, "secret"],
     [401, { error: "invalid_client", error_description: "invalid client credentials" }, "secret"],
     [400, { error: "invalid_grant", error_description: NO_USER }, "run-as"],
     [400, { error: "invalid_grant", error_description: "request not supported on this domain" }, "address"],
@@ -325,6 +330,56 @@ test("a token refused marks the box or the step Salesforce names, and nothing wh
     assert.equal("missing" in answer, false, said);
     assert.deepEqual(asked, ["token"], said);
   }
+});
+
+/** The names of the fields of an answer, in one order. */
+const fieldsOf = (o: object) => Object.keys(o).sort();
+
+test("the recorded replies have the fields Salesforce answered on a test account", () => {
+  assert.deepEqual(fieldsOf(LIVE.token.body), [
+    "access_token",
+    "id",
+    "instance_url",
+    "issued_at",
+    "scope",
+    "signature",
+    "token_type"
+  ]);
+  for (const name of ["tokenRefused", "tokenUnknownKey", "tokenNoRunAs"]) {
+    assert.equal(LIVE[name].status, 400, name);
+    assert.deepEqual(fieldsOf(LIVE[name].body), ["error", "error_description"], name);
+  }
+  for (const [name, status] of Object.entries({ objectUnread: 400, notFound: 404 })) {
+    assert.equal(LIVE[name].status, status, name);
+    assert.deepEqual(LIVE[name].body.map(fieldsOf), [["errorCode", "message"]], name);
+  }
+  for (const [asked, { body }] of Object.entries<{ body: { done: boolean } }>(RECORDED))
+    assert.deepEqual(fieldsOf(body), ["done", ...(body.done ? [] : ["nextRecordsUrl"]), "records", "totalSize"], asked);
+});
+
+test("the three mistakes made on a test account each point at their own place", async () => {
+  for (const [name, mark] of [
+    ["tokenRefused", "secret"],
+    ["tokenUnknownKey", "id"],
+    ["tokenNoRunAs", "run-as"]
+  ]) {
+    const { answer } = await testOf({}, { token: () => LIVE[name] });
+    assert.deepEqual("mark" in answer && [answer.code, answer.mark], ["refused", mark], name);
+  }
+});
+
+test("a Run As user who may read nothing has the three rights named, and no field is asked about", async () => {
+  const { answer, asked } = await testOf({
+    [CONTACT]: LIVE.objectUnread,
+    [ACCOUNT]: LIVE.objectUnread,
+    [OPPORTUNITY]: LIVE.objectUnread,
+    [describeOf("Contact")]: LIVE.notFound
+  });
+  assert.deepEqual("missing" in answer && [answer.missing, answer.read], [
+    ["Contact: Read", "Account: Read", "Opportunity: Read"],
+    []
+  ]);
+  assert.deepEqual(asked, ["token", CONTACT, ACCOUNT, OPPORTUNITY]);
 });
 
 test("a token refused, a limit or no answer ends the test and is the failure told, whatever was missing before", async () => {

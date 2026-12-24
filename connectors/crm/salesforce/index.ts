@@ -1,7 +1,7 @@
 /* The Salesforce CRM connector (kind crm, docs/connectors/crm.md). It reads the agency's own Salesforce instance through
    the REST API over HTTPS, with SOQL queries:
-     POST <address>/services/oauth2/token                    the OAuth 2.0 client credentials flow of a connected app:
-                                                            client id and client secret -> a short access token
+     POST <address>/services/oauth2/token                    the OAuth 2.0 client credentials flow of an external
+                                                            client app: client id and client secret -> a short access token
      GET  <address>/services/data/<version>/query?q=<SOQL>   one page of records: { totalSize, done, nextRecordsUrl?, records }
      GET  <address>/services/data/<version>/query/<locator>  the next page (nextRecordsUrl of the page before)
      GET  <address>/services/data/<version>/sobjects/<object>/describe   the fields this user sees, asked by the test only when
@@ -10,7 +10,7 @@
    person's history is read from Task and Event records. Every object and field name read is in OBJECTS below; the
    connector's own settings (connector_settings.crm.salesforce) override them.
 
-   The key is the client id and the client secret of the connected app joined by "|" (the Connect window joins its two
+   The key is the client id and the client secret of the external client app joined by "|" (the Connect window joins its two
    boxes; an instance address typed there comes first: "<address>|<client id>|<client secret>"). It is the key typed on
    Connections, else MOONSHINE_KEY_CRM_SALESFORCE. The access token is kept in memory only. Neither is ever logged,
    answered or written to a file.
@@ -211,13 +211,14 @@ const MARK_WORDS: { [mark in TokenMark]: string } = {
   address: "Salesforce does not give this app a token at this address.",
   id: "Salesforce does not know this consumer key.",
   secret: "Salesforce refused the consumer secret.",
-  "run-as": "The app has no Run As user."
+  "run-as": "The app's Client Credentials Flow is off in its policies, or has no Run As user."
 };
 const tokenRefusal = z.object({ error: z.string(), error_description: z.string().optional() });
 
 /** The mark of a refused token request, or null when Salesforce does not say which part is wrong. One word has two causes,
-    told apart by its sentence: it is compared with the two known ones, never passed on. The words come from an independent
-    guide, not from Salesforce: a body not known here marks nothing, so it never sends a person to the wrong box. */
+    told apart by its sentence: it is compared with the two known ones, never passed on. A test account answered the words of
+    id, secret and run-as (the flow off in the app's policies); those of address come from an independent guide. A body not
+    known here marks nothing, so it never sends a person to the wrong box. */
 export function tokenMarkOf(status: number, body: unknown): TokenMark | null {
   const refusal = tokenRefusal.safeParse(body);
   if ((status !== 400 && status !== 401) || !refusal.success) return null;

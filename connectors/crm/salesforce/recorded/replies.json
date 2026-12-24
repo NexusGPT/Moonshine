@@ -1,5 +1,5 @@
 {
-  "_invented": "Invented recorded replies shaped as the Salesforce REST API's: every person, company, address, id, token and text here is invented. replies: each key is one request (method, path, the SOQL query decoded), each value the status and body answered. live: invented answers of the token address and error bodies, used by salesforce.test.ts.",
+  "_invented": "Invented recorded replies shaped as the Salesforce REST API's: every person, company, address, id, token and text here is invented. replies: each key is one request (method, path, the SOQL query decoded), each value the status and body answered. live: invented answers of the token address and error bodies, used by the tests; the token, its refusals, objectUnread and notFound have the fields a test account answered.",
   "replies": {
     "GET /services/data/v68.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact": {
       "status": 200,
@@ -920,7 +920,9 @@
         "instance_url": "https://invented-agency.example.test",
         "id": "https://invented-agency.example.test/id/00DINVENTED0000001/005INVENTED0000001",
         "issued_at": "1764924000000",
-        "signature": "invented-signature"
+        "signature": "invented-signature",
+        "scope": "api",
+        "token_type": "Bearer"
       }
     },
     "tokenRefused": {
@@ -929,6 +931,29 @@
         "error": "invalid_client",
         "error_description": "invalid client credentials"
       }
+    },
+    "tokenUnknownKey": {
+      "status": 400,
+      "body": {
+        "error": "invalid_client_id",
+        "error_description": "client identifier invalid"
+      }
+    },
+    "tokenNoRunAs": {
+      "status": 400,
+      "body": {
+        "error": "invalid_grant",
+        "error_description": "no client credentials user enabled"
+      }
+    },
+    "objectUnread": {
+      "status": 400,
+      "body": [
+        {
+          "message": "an invented sentence about an object",
+          "errorCode": "INVALID_TYPE"
+        }
+      ]
     },
     "sessionEnded": {
       "status": 401,

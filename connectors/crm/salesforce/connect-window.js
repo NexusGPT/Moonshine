@@ -2,8 +2,8 @@
    external client app, beside the three boxes they fill. The boxes make the one key the connector reads,
    "<address>|<consumer key>|<consumer secret>"; left empty, the kept key is tested. */
 
-/* Written as Salesforce writes them: steps 1 to 5 read on its screens on 24 December 2026, step 6 in other people's guides. The
-   sections it keeps closed are named, as nothing in them can be seen until they are opened. */
+/* Written as Salesforce writes them, read on its screens on 24 December 2026. The sections it keeps closed are named, as
+   nothing in them can be seen until they are opened. */
 /** @type {import("../../../server/connectors/contracts/_shapes.ts").WindowSteps} */
 const STEPS = {
   title: "Connect your CRM",
@@ -45,7 +45,14 @@ const STEPS = {
         { press: "Save" }
       ]
     },
-    { acts: [{ go: ["Settings", "OAuth Settings", "Consumer Key and Secret"] }, { say: "the code comes by email" }] }
+    {
+      acts: [
+        { go: ["Settings"] },
+        { press: "OAuth Settings" },
+        { press: "Consumer Key and Secret" },
+        { say: "the code comes by email" }
+      ]
+    }
   ]
 };
 
@@ -54,7 +61,8 @@ const MARKS = {
   address: { box: "address", words: "Paste the address from step 1." },
   id: { box: "id", words: "Copy it again, or wait 10 minutes if the app is new." },
   secret: { box: "secret", words: "Salesforce refused this secret." },
-  "run-as": { step: 5, item: "Run As (Username)", words: "Fill in Run As in step 5." }
+  /* the same answer when the flow is off in step 5: naming Run As alone would send that person to the wrong line */
+  "run-as": { step: 5, words: "In step 5, tick the flow and fill in Run As." }
 };
 
 /** The rule of address.ts once more, as a browser cannot read that file: it helps the person who types, and the server

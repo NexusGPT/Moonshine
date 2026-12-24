@@ -122,6 +122,9 @@ test("a section that is closed at Salesforce is named on screen, before what it 
   assert.ok(at(2, "API (Enable OAuth Settings)") < at(2, "Enable OAuthCallback URL"));
   assert.ok(at(4, "OAuth Policies") >= 0);
   assert.ok(at(4, "OAuth Policies") < at(4, FLOW));
+  const pressed = (i: number) =>
+    [...steps()[i].querySelectorAll(".ck-act")].map(n => n.textContent).filter(words => words?.startsWith("Press "));
+  assert.deepEqual(pressed(5), ["Press OAuth Settings", "Press Consumer Key and Secret"]);
 });
 
 test("Run As wants a username, and says where it is; the person's own will do", () => {
@@ -242,7 +245,7 @@ test("each mark points at the box or the step to fix", async () => {
     ["address", ["address"], "Paste the address from step 1."],
     ["id", ["id"], "Copy it again, or wait 10 minutes if the app is new."],
     ["secret", ["secret"], "Salesforce refused this secret."],
-    ["run-as", [], "Fill in Run As in step 5."]
+    ["run-as", [], "In step 5, tick the flow and fill in Run As."]
   ];
   for (const [mark, boxes, words] of cases) {
     const page = open({ state: "failed", code: "refused", mark, reason: "an invented reason" });
@@ -252,7 +255,8 @@ test("each mark points at the box or the step to fix", async () => {
     assert.equal(page.says(), words);
     const bad = page.steps().flatMap((s, i) => (s.classList.contains("ck-bad") ? [i + 1] : []));
     assert.deepEqual(bad, mark === "run-as" ? [5] : [], mark);
-    if (mark === "run-as") assert.deepEqual(names(page.doc, ".ck-act.ck-bad"), ["Go to Run As (Username)"]);
+    /* Salesforce gives one answer for a flow left off and for no user: the step is marked, not one of its lines */
+    assert.deepEqual(names(page.doc, ".ck-act.ck-bad"), [], mark);
     for (const [name, value] of Object.entries(TYPED))
       assert.equal(page.box(name).value, value, "what was typed stays");
   }

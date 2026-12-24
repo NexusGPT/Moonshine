@@ -50,9 +50,9 @@ How to make it at Salesforce, as the Connect window says it step by step. Salesf
 3. Open the section **API (Enable OAuth Settings)**, which is closed, and tick **Enable OAuth**. Callback URL `https://localhost/callback`, which is required and never used. OAuth Scopes: pick `Manage user data via APIs (api)` on the left and press the arrow between the two lists.
 4. **Flow Enablement**: tick **Enable Client Credentials Flow**, confirm with **OK**, then **Create**.
 5. Policies, Edit, open **OAuth Policies**, which is closed: tick **Enable Client Credentials Flow** again, and fill in **Run As (Username)**. Its hint asks for an email address, but it wants the Salesforce username, which looks like one and can be another address: Setup, Users lists it. Save.
-6. Settings, OAuth Settings, **Consumer Key and Secret**. Salesforce e-mails a code first. A new app can take about 10 minutes to work.
+6. Settings, open the section **OAuth Settings**, which is closed, then **Consumer Key and Secret**. A new browser tab opens, "Verify Your Identity": Salesforce e-mails a code to type under "Verification Code". The page then shows "Key" and "Secret", each with its own "Copy". Other people's guides say that a new app can take about 10 minutes to work.
 
-Every call has the rights of the Run As user. An administrator can name their own account; any other user needs:
+Every call has the rights of the Run As user. An administrator can name their own account (tried on a test account); any other user needs:
 
 - `API Enabled`
 - Contact: Read. Create too, to save a person in Salesforce, which this connector does not do yet
@@ -85,9 +85,9 @@ The marks name what to fix in the Connect window:
 | `address` | the address is missing or is not a Salesforce's; or this app has no token there | `invalid_grant`, "request not supported on this domain" |
 | `id` | the consumer key, or the app is less than 10 minutes old | `invalid_client_id` |
 | `secret` | the consumer secret | `invalid_client` |
-| `run-as` | step 5: no Run As user | `invalid_grant`, "no client credentials user enabled" |
+| `run-as` | step 5: the flow is not ticked under Policies, or there is no Run As user | `invalid_grant`, "no client credentials user enabled" |
 
-Any other token answer is a plain refusal with no mark. Creating a Contact and Access Activities are not tested, so they are never named as missing or as read.
+Any other token answer is a plain refusal with no mark. A change under Policies counted within seconds, so the window asks nobody to wait after one. Creating a Contact and Access Activities are not tested, so they are never named as missing or as read.
 
 ## What is mapped to what
 
@@ -126,18 +126,26 @@ Here only the status decides, and `REQUEST_LIMIT_EXCEEDED` with a 403: any other
 - **views() and viewPeople().** Salesforce's list views answer the columns each view chooses, so they do not map cleanly onto the person shape. The People page shows its own views only.
 - **Writes** (writeCandidate): this connector only reads.
 
-## Checked against Salesforce's guides on 10 December 2026, and again on 24 December 2026
+## Tried on a Salesforce on 24 December 2026
 
-Nothing here has run against a live Salesforce yet.
+The live check (below) was run on a new Developer Edition that held no Contact, Account or Opportunity. It only read. What Salesforce answered:
+
+- The right key, its address typed as the browser shows it (`lightning.force.com`): a token, then 200 for one Contact, one Account and one Opportunity, each an empty page. `Organization` answered with its three fields, and the edition is written `Developer Edition`.
+- The secret with its last character changed: 400 `invalid_client`. The consumer key with its last character changed: 400 `invalid_client_id`.
+- **Enable Client Credentials Flow** not ticked under Policies: 400 `invalid_grant`, "no client credentials user enabled".
+- Run As the person's own administrator account: connected. Run As the account's built-in integration user: connected too.
+- Run As a user of the Chatter Free licence: a token, then 400 `INVALID_TYPE` for each of the three objects, and 404 `NOT_FOUND` for the description of Contact.
+- The words of the six steps are those of its screens.
+
+Not met, so not proven: a record read (the account was empty), the paging, a person's history, one right missing out of three, a hidden field, a flow ticked with no Run As user, an app asked for a token at another address, the limit, a Salesforce without API access, a key tested in the first minutes of a new app. Nor the connection made on Moonshine's own screen: the live check ran the connector's test.
+
+## Checked against Salesforce's guides on 10 December 2026, and again on 24 December 2026
 
 Checked on 24 December 2026:
 
 - From Salesforce's own guides, version 68.0: v68.0 is the current version, making a connected app is off by default, `REQUEST_LIMIT_EXCEEDED` and `API_DISABLED_FOR_ORG` (REST API guide), the fields `Name`, `IsSandbox` and `OrganizationType` of `Organization` (Object Reference), and the host names of a sandbox and a Developer Edition (Identity guide, Enhanced Domains, read through search results only).
-- From other people's guides only, because Salesforce's help pages gave no text: the order of the six steps ([AWS](https://docs.aws.amazon.com/connect/latest/adminguide/real-time-data-integration-credentials.html), [AWS Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/kb-managed-salesforce-oauth2-setup.html) and [an independent guide](https://www.samarthahuja.org/blogs?post=external-client-apps-in-salesforce)), and the token errors and their two sentences (the same independent guide).
-- Read on the screens of a Developer Edition, up to the policies of a new app: the labels of steps 2 to 5. The page with the consumer key and secret, step 6, was not opened.
-- Assumed, with no page to cite: the text `Developer Edition` of `OrganizationType`, that `describe` lists only the fields the user may see, and that the Lightning and Setup hosts share the name of the `my.salesforce.com` one.
-
-`live-check/shapes.ts` is made to settle them on a test account.
+- From other people's guides only, because Salesforce's help pages gave no text: the order of the six steps, followed since (above) ([AWS](https://docs.aws.amazon.com/connect/latest/adminguide/real-time-data-integration-credentials.html), [AWS Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/kb-managed-salesforce-oauth2-setup.html) and [an independent guide](https://www.samarthahuja.org/blogs?post=external-client-apps-in-salesforce)), and the token errors and their two sentences (the same independent guide). Of these, "request not supported on this domain" alone was not met since.
+- Assumed, with no page to cite: that `describe` lists only the fields the user may see, and that the Setup host shares the name of the `my.salesforce.com` one. The Lightning host does.
 
 The first check, of 10 December, was made for v62.0 and read these sources:
 
@@ -159,12 +167,12 @@ What matched (79 of the 91 names checked):
 What was changed:
 
 1. `totalSize` in `recorded/replies.json`. The guide says it is the total number of records of the query, so each page of a paged answer now holds the whole count: 5 on both Contact pages, 4 on both pages of every Opportunity, 4 on both Account pages (it said each page's own count). The code does not read `totalSize`.
-2. Only documented signs decide an error. An ended session is told by status 401 alone; the limit by 403 with `REQUEST_LIMIT_EXCEEDED` (a 429 is read as rate-limited too, as a second path); a refusal of the token request by its status, whatever its body (before, a 400 there was a refusal only with the codes `invalid_client`, `invalid_grant`, `invalid_client_id` or `unauthorized_client`, else `invalid`); an unknown `errorCode` changes nothing, the status decides. The token answer of the recorded replies no longer holds `token_type`.
+2. Only documented signs decide an error. An ended session is told by status 401 alone; the limit by 403 with `REQUEST_LIMIT_EXCEEDED` (a 429 is read as rate-limited too, as a second path); a refusal of the token request by its status, whatever its body (before, a 400 there was a refusal only with the codes `invalid_client`, `invalid_grant`, `invalid_client_id` or `unauthorized_client`, else `invalid`); an unknown `errorCode` changes nothing, the status decides. The token answer of the recorded replies has the seven fields of the real one.
 
 What could not be read, so is not confirmed:
 
-- The help article "OAuth 2.0 Client Credentials Flow for Server-to-Server Integration" (https://help.salesforce.com/s/articleView?language=en_US&id=sf.remoteaccess_oauth_client_credentials_flow.htm&type=5) is drawn by script and gave no text. So the grant value `client_credentials`, the content type `application/x-www-form-urlencoded` and the token errors come from general knowledge of OAuth 2.0, not from Salesforce's text.
-- These shapes of `recorded/replies.json` were not found in the readable guides. They are kept because a test needs a body, and the code decides no error word on them: the token refusal body `{ error, error_description }` with `invalid_client`, from which only the mark is read; the 401 body with `INVALID_SESSION_ID` and the message "Session expired or invalid"; the message "TotalRequests Limit exceeded." of the 403 limit body; the 503 body with `SERVER_UNAVAILABLE`; and a missing parent record written as `"Account": null`. A 429 status is not in the guides either.
+- The help article "OAuth 2.0 Client Credentials Flow for Server-to-Server Integration" (https://help.salesforce.com/s/articleView?language=en_US&id=sf.remoteaccess_oauth_client_credentials_flow.htm&type=5) is drawn by script and gave no text. The grant value `client_credentials` and the content type `application/x-www-form-urlencoded` came from general knowledge of OAuth 2.0; the test account took them.
+- These shapes of `recorded/replies.json` were not found in the readable guides. They are kept because a test needs a body, and the code decides no error word on them: the 401 body with `INVALID_SESSION_ID` and the message "Session expired or invalid"; the message "TotalRequests Limit exceeded." of the 403 limit body; the 503 body with `SERVER_UNAVAILABLE`; and a missing parent record written as `"Account": null`. A 429 status is not in the guides either.
 
 A name that differs at one agency can be set in the settings without a code change.
 
