@@ -7,29 +7,60 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { messagesIn } from "./last-contact.ts";
-import { dayWords } from "./need-dates.ts";
+import { askNeed, askReply } from "./inbox/ask.ts";
+import { dayOf, sayings } from "./inbox/said.ts";
+import { postReply, readThreads } from "./inbox/server.ts";
+import { sampleThreads } from "./inbox/sample.ts";
+import { joinPeople, madeAt, placesOf, storedThreads, whoOf } from "./inbox/stored.ts";
+import { tab } from "./inbox/tab.ts";
+import { dayLabel } from "./inbox/times.ts";
 import { colleagues, firstName, nameIn } from "./inbox-team.ts";
 import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /* the page file is a plain browser script: it runs in a context whose window holds the few parts it reads at a load */
+type Line = { id: string; [field: string]: unknown };
+type Desk = {
+  Q: { text: { [id: string]: string } };
+  open(k: object, state: string): Line | undefined;
+  go(k: object, id: string): void;
+  done(k: object): void;
+  reopen(k: object, t: Line): void;
+  turnOf(t: Line): string;
+  thread(id: string): Line;
+  write(id: string, v: string): void;
+  reading(): string;
+  readAgain(k: object): void;
+};
 type Inbox = { threads(k: object): { name: string; [field: string]: unknown }[]; waiting(k: object): number };
 /** @param saved the stored x.inbox */
-function inbox(
+function page(
   saved: object,
   fetch: ((url: string) => Promise<object>) | undefined = undefined,
   needs: { need: string; client: string; i: number }[] = [],
   memberId: string | undefined = undefined
 ) {
-  const win: { [name: string]: unknown; O01INBOX?: Inbox } = {
+  const win: { [name: string]: unknown; O01INBOX?: Inbox; INBOX?: Desk } = {
     addEventListener() {},
     O01: () => ({ real: true, needs }),
-    O01LOGO: () => "",
     messagesIn,
     colleagues,
-    dayWords,
     firstName,
     nameIn,
+    askNeed,
+    askReply,
+    dayLabel,
+    dayOf,
+    joinPeople,
+    madeAt,
+    placesOf,
+    postReply,
+    readThreads,
+    sampleThreads,
+    sayings,
+    storedThreads,
+    tab,
+    whoOf,
     O01CLOCK: { todayIn: () => "10:00" },
     APPSERVICE: {
       networkHead: "The network",
@@ -44,6 +75,7 @@ function inbox(
       me: () => ({ memberId })
     }
   };
+  if (fetch) mock.method(globalThis, "fetch", fetch);
   vm.runInContext(
     scriptOf(path.join(HERE, "screen-inbox.ts")),
     vm.createContext({
@@ -54,9 +86,10 @@ function inbox(
       fetch
     })
   );
-  assert.ok(win.O01INBOX);
-  return win.O01INBOX;
+  assert.ok(win.O01INBOX && win.INBOX);
+  return { list: win.O01INBOX, desk: win.INBOX };
 }
+const inbox = (...of: Parameters<typeof page>) => page(...of).list;
 const K = {
   P: [
     { id: "sample-1", name: "Wendel Tarrow" },
@@ -135,6 +168,7 @@ test("in real mode a conversation of the app's database (a reply the messaging c
     "only a person on the page, never a sample"
   );
   assert.equal(I.waiting(K), 1, "the person waits on an answer");
+  mock.restoreAll();
   assert.equal(T[0].mine, true, "the member's own conversation is theirs, as the server says");
 });
 
@@ -224,4 +258,79 @@ test("what an older page stored by place names nobody, is nobody's own, and stay
   assert.equal(t.mine, false);
   assert.deepEqual(writers(t), ["", "Someone on your team"]);
   assert.equal(JSON.stringify(saved), before);
+});
+
+const used = { ...K, redraw() {}, toast() {} };
+/** a tab that keeps what it is given, as a browser does through a reload */
+const keepTab = () => {
+  const kept = new Map<string, string>();
+  mock.method(tab, "get", (k: string) => kept.get(k) || "");
+  mock.method(tab, "put", (k: string, v: string) => void kept.set(k, v));
+};
+
+test("a conversation marked done and reopened waits on the reader again at once", () => {
+  const { desk } = page({ c: { a: entry({ who: "id:sample-2" }) } });
+  desk.open(used, "");
+  desk.go(used, "a");
+  desk.done(used);
+  assert.equal(desk.turnOf(desk.thread("a")), "cand");
+  desk.reopen(used, desk.thread("a"));
+  assert.equal(desk.turnOf(desk.thread("a")), "me");
+});
+
+test("a half-written reply and the open conversation come back after a reload, for the member who wrote it only", () => {
+  keepTab();
+  const load = (member: string) => page({ c: { a: entry({ who: "id:sample-2" }) } }, undefined, [], member).desk;
+  mock.method(globalThis, "fetch", async () => Response.json({ data: { members: [] } }));
+  const before = load("m-ilse");
+  before.open(used, "loaded");
+  before.go(used, "a");
+  before.write("a", "Shall we say Thursday");
+  before.open(used, "loaded");
+  const after = load("m-ilse");
+  assert.equal(after.open(used, "loaded")?.id, "a");
+  assert.equal(after.Q.text.a, "Shall we say Thursday");
+  const other = load("m-jodie");
+  other.open(used, "loaded");
+  assert.equal(other.Q.text.a, undefined);
+  mock.restoreAll();
+});
+
+test("conversations that could not be read are said as such, and asked again on a press", async () => {
+  let up = false;
+  const { desk, list } = page({ c: {} }, async () => ({
+    ok: up,
+    status: 500,
+    json: async () => ({
+      data: { items: [{ kind: "thread", threadId: "t", person: { id: "sample-1" }, waiting: true }] }
+    })
+  }));
+  const settled = () => new Promise(r => setTimeout(r, 0));
+  desk.open(used, "");
+  assert.equal(desk.reading(), "wait");
+  await settled();
+  assert.equal(desk.reading(), "fail");
+  up = true;
+  desk.readAgain(used);
+  list.threads(used);
+  await settled();
+  mock.restoreAll();
+  assert.equal(desk.reading(), "ok");
+  assert.deepEqual(names(list.threads(used)), ["Wendel Tarrow"]);
+});
+
+test("a real answer pressed again after a refusal carries the same key; another text carries another", async () => {
+  const keys: string[] = [];
+  mock.method(globalThis, "fetch", async (_: string, o: { body: string }) => {
+    keys.push(JSON.parse(o.body).key);
+    return keys.length === 1
+      ? Response.json({ error: { message: "Paused." } }, { status: 409 })
+      : Response.json({ ok: true, changes: [{ after: "live" }] });
+  });
+  assert.deepEqual(await postReply("t", "Hello"), { refused: "Paused." });
+  assert.deepEqual(await postReply("t", "Hello"), { went: "live" });
+  await postReply("t", "Hello");
+  mock.restoreAll();
+  assert.equal(keys[0], keys[1]);
+  assert.notEqual(keys[1], keys[2], "a text that went is a new send when it is written again");
 });

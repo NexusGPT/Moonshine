@@ -1392,8 +1392,8 @@ export function start() {
     /* A window, side panel or menu that is already open stays still on a redraw: only what changed inside fades in. */
     const OPENERS = ".o01ov,.o01sheet,.o01pn,.o01menu,[data-opens]";
     const LIVE = liveScreen();
-    function drawTop() {
-      must(document, "#top", HTMLElement).innerHTML = topHTML();
+    function drawTop(bar: boolean) {
+      if (bar) must(document, "#top", HTMLElement).innerHTML = topHTML();
       $$(".ni:not(.nneed)").forEach(n => n.classList.toggle("on", n.dataset.go === navOn()));
     }
     function drawView() {
@@ -1401,8 +1401,7 @@ export function start() {
       if (A.hero) document.body.dataset.hero = "1";
       if (sc?.view) {
         fresh = false;
-        LIVE.draw(K, sc.view);
-        drawTop();
+        drawTop(LIVE.draw(K, sc.view));
         drawPeek();
         return icons();
       }
@@ -1427,7 +1426,7 @@ export function start() {
           : S.view === "dash"
             ? dashHTML()
             : homeHTML();
-      drawTop();
+      drawTop(true);
       const kept: [Element, Element][] = [];
       if (was.size)
         v.querySelectorAll(OPENERS).forEach(el => {

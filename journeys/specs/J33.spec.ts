@@ -67,7 +67,7 @@ const SCREENS: { q: string; says: (w: typeof PRODUCT) => string[]; at?: string; 
   { q: "view=o01-search&state=manual", says: w => [w.search] },
   { q: "view=o01-sequences", says: w => [w.stages[3], w.email] },
   { q: "view=o01-inbox", says: w => [w.search] },
-  { q: "view=o01-inbox", says: w => [w.stages[3]], click: "[data-s-prof]", at: ".o01ib-nd" },
+  { q: "view=o01-inbox", says: w => [w.stages[3]], click: "[data-s-prof]", at: "[data-ib-needs]" },
   { q: "view=o01-team", says: w => [w.lead], at: ".o01tm-tr .pill" },
   { q: "view=o01-team", says: w => [w.recruiter], press: "i", at: ".o01tm-inv .o01tm-roles" },
   { q: "view=o01-dash", says: w => [w.stages[2]] }
@@ -217,23 +217,23 @@ test("J33: The words a person reads", async ({ page, app }: Fixtures) => {
   });
 
   // the Inbox: the sample person of the open thread also has a thread a colleague holds
-  const own = page.locator(".o01ib-cv"); // the conversation in the middle
-  const beside = page.locator(".o01ib-bs"); // the one read beside it
-  const lines = page.locator(".o01ib-pg.open .o01ib-r.sub"); // the open person's threads, one line each
-  const threads = page.locator(".o01ib-r[data-s-th]");
+  const own = page.locator("[data-ib-conversation]"); // the conversation in the middle
+  const beside = page.locator(".o01ib-beside"); // the one read beside it
+  const lines = page.locator("[data-ib-list] [data-ib-under]"); // the open person's threads, one line each
+  const threads = page.locator("[data-ib-list] [data-s-th]");
 
   await step("J33#5", async () => {
     const msg = "J33: expected: the colleague's thread is read beside my own, and only mine can be answered";
     await open("view=o01-inbox&state=thread");
     await page.keyboard.press("Escape"); // the address opens the profile too
     await expect(lines, msg).toHaveCount(2);
-    for (const part of [".o01ib-chb", ".nd", ".o01ib-wa"])
-      await expect(lines.locator(`.o01ib-fs ${part}`), `${msg} (its channel, need and holder)`).toHaveCount(2);
-    await expect(own.locator(".o01ib-m.w-col"), msg).toHaveCount(0);
-    await own.locator('[data-s-menu="beside"]').click();
-    await page.locator(".o01ib-bm [data-s-bes]").first().click();
+    for (const part of ["[data-ib-channel]", "[data-ib-need]", "[data-held]"])
+      await expect(lines.locator(`[data-ib-facts] ${part}`), `${msg} (its channel, need and holder)`).toHaveCount(2);
+    await expect(own.locator('[data-ib-by="colleague"]'), msg).toHaveCount(0);
+    await own.getByRole("button", { name: /^Read beside/ }).click();
+    await page.getByRole("menuitem").filter({ hasText: "turn" }).first().click();
     await expect(beside, msg).toContainText("Read-only");
-    await expect(beside.locator(".o01ib-m.w-col"), msg).not.toHaveCount(0);
+    await expect(beside.locator('[data-ib-by="colleague"]'), msg).not.toHaveCount(0);
     await expect(beside.locator("textarea"), msg).toHaveCount(0);
     await expect(own.locator("textarea"), msg).toHaveCount(1);
     await page.keyboard.press("Escape");
@@ -242,9 +242,9 @@ test("J33: The words a person reads", async ({ page, app }: Fixtures) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await open("view=o01-inbox&state=beside");
     await expect(beside, msg).toBeVisible();
-    await expect(page.locator(".o01ib-lc"), msg).toBeHidden();
+    await expect(page.locator("[data-ib-list]"), msg).toBeHidden();
     await own.locator("[data-s-list]").click();
-    await expect(page.locator(".o01ib-lc"), msg).toBeVisible();
+    await expect(page.locator("[data-ib-list]"), msg).toBeVisible();
     await page.setViewportSize({ width: 1440, height: 900 });
   });
 
@@ -255,28 +255,28 @@ test("J33: The words a person reads", async ({ page, app }: Fixtures) => {
     await lines.nth(1).click();
     await expect(own.locator("[data-s-ask]"), `${msg} (a colleague's: ask for it, no reply box)`).toHaveCount(1);
     await expect(own.locator("textarea"), msg).toHaveCount(0);
-    await own.locator(".o01ib-cp [data-s-nt]").click();
-    await page.locator('.o01ov [data-s-ntch="ol"]').click();
-    await page.locator(".o01ov [data-s-ntok]").click();
+    await own.locator("[data-s-nt]").click();
+    await page.locator('[data-s-ntch="ol"]').click();
+    await page.locator("[data-s-ntok]").click();
     await expect(lines, msg).toHaveCount(3);
-    await expect(page.locator(".o01ib-pg.open .o01ib-r.sub.on"), msg).toHaveCount(1);
-    await expect(own.locator(".o01ib-ne"), msg).toHaveCount(1);
+    await expect(page.locator("[data-ib-under][data-selected]"), msg).toHaveCount(1);
+    await expect(own.locator("[data-ib-new]"), msg).toHaveCount(1);
     await expect(own.locator("textarea"), msg).toHaveCount(1);
-    await expect(own.locator(".o01ib-rc"), msg).toContainText(/e-mail|outlook/i);
+    await expect(own.locator("[data-ib-by-channel]"), msg).toContainText(/e-mail|outlook/i);
     await own.locator("[data-s-prof]").first().click();
-    await expect(page.locator(".o01ib-pp .o01ib-tl .o01ib-to"), `${msg} (the profile lists all three)`).toHaveCount(3);
+    await expect(page.locator(".o01ib-profile [data-ib-with]"), `${msg} (the profile lists all three)`).toHaveCount(3);
   });
 
   await step("J33#7", async () => {
     const msg = "J33: expected: only the threads that colleague holds, and one click brings the rest back";
     const every = await threads.count();
-    await page.locator('.o01ib-fb [data-s-menu="who"]').click();
-    await page.locator('.o01ib-fm [data-s-who="1"]').click();
+    await page.locator('[data-ib-filter="who"]').click();
+    await page.getByRole("option", { name: "Camille Rostavane" }).click();
     await expect(threads, msg).not.toHaveCount(every);
-    const held = threads.locator(".o01ib-fs .o01ib-wa");
+    const held = threads.locator("[data-ib-facts] [data-held]");
     await expect(held, msg).not.toHaveCount(0);
-    await expect(held.and(page.locator(":not(.w-col)")), msg).toHaveCount(0);
-    await expect(page.locator(".o01ib-hid"), `${msg} (my open thread is hidden: the list says so)`).toContainText(
+    await expect(held.and(page.locator(':not([data-held="colleague"])')), msg).toHaveCount(0);
+    await expect(page.locator(".o01ib-hidden"), `${msg} (my open thread is hidden: the list says so)`).toContainText(
       "hidden by the filters"
     );
     await page.locator("[data-s-clear]").click();

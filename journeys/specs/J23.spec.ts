@@ -165,9 +165,7 @@ test("J23: Reach any need from the side bar, by client", async ({ page, app, ids
     await expect(page.getByText(people[3].name).first(), m).toBeVisible();
     await expect(page.getByText(people[5].name).first(), m).toBeVisible();
     await expect(
-      page
-        .locator('.o01ib-fbt.on[data-s-menu="need"]')
-        .filter({ hasText: /Data engineer/ }) /* the Inbox's need filter, set (screen-inbox.ts:184,187) */,
+      page.locator('[data-ib-filter="need"]').filter({ hasText: /Data engineer/ }) /* the Inbox's need filter, set */,
       m + " (the Inbox is filtered on N1)"
     ).toBeVisible();
     await expect(page.getByText(people[0].name), m + " (only the two waiting)").toHaveCount(0);

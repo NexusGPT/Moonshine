@@ -12,50 +12,50 @@ const LOC = {
     screen: "o01-home",
     pre: []
   },
-  kpiBox: { sel: ".o01sq-k", src: "public/app/ui/screen-sequences.ts:195", screen: "o01-sequences", pre: [] },
-  limits: { sel: ".o01sq-lim", src: "public/app/ui/screen-sequences.ts:203", screen: "o01-sequences", pre: [] },
-  row: { sel: "[data-sq-row]", src: "public/app/ui/screen-sequences.ts:209", screen: "o01-sequences", pre: [] },
+  kpiBox: { sel: ".o01sq-ov .ms-fig", src: "public/app/ui/sequences/", screen: "o01-sequences", pre: [] },
+  limits: { sel: "[data-sq-limits]", src: "public/app/ui/sequences/", screen: "o01-sequences", pre: [] },
+  row: { sel: "[data-sq-row]", src: "public/app/ui/sequences/", screen: "o01-sequences", pre: [] },
   panel: {
-    sel: "aside.o01sq-pn",
-    src: "public/app/ui/screen-sequences.ts:218",
+    sel: "aside.o01sq-panel",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
     pre: ['[data-sq-row="s1"]']
   },
   panelSteps: {
-    sel: "aside.o01sq-pn .o01sq-mini li",
-    src: "public/app/ui/screen-sequences.ts:218",
+    sel: "aside.o01sq-panel .o01sq-line > li",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
     pre: ['[data-sq-row="s1"]']
   },
   panelNext: {
-    sel: "aside.o01sq-pn .o01pl .li",
-    src: "public/app/ui/screen-sequences.ts:218",
+    sel: "[data-sq-next]",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
     pre: ['[data-sq-row="s1"]']
   },
   expand: {
-    sel: "aside.o01sq-pn [data-sq-open]",
-    src: "public/app/ui/screen-sequences.ts:218",
+    sel: "aside.o01sq-panel [data-sq-open]",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
     pre: ['[data-sq-row="s1"]']
   },
   timelineStep: {
-    sel: ".o01sq-st",
-    src: "public/app/ui/screen-sequences.ts:251",
+    sel: ".o01sq-steps > li",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
-    pre: ['[data-sq-row="s1"]', "aside.o01sq-pn [data-sq-open] >> nth=0"]
+    pre: ['[data-sq-row="s1"]', "aside.o01sq-panel [data-sq-open] >> nth=0"]
   },
   wait: {
-    sel: ".o01sq-wp",
+    sel: "[data-sq-wait]",
     src: "journeys/seed-drives/drive-sequences.mjs:44",
     screen: "o01-sequences",
-    pre: ['[data-sq-row="s1"]', "aside.o01sq-pn [data-sq-open] >> nth=0"]
+    pre: ['[data-sq-row="s1"]', "aside.o01sq-panel [data-sq-open] >> nth=0"]
   },
   editStep2: {
-    sel: '.o01sq-st >> nth=1 >> [data-sq-step="1"] >> nth=0',
-    src: "public/app/ui/screen-sequences.ts:251",
+    sel: '.o01sq-steps > li >> nth=1 >> [data-sq-step="1"] >> nth=0',
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
-    pre: ['[data-sq-row="s1"]', "aside.o01sq-pn [data-sq-open] >> nth=0"]
+    pre: ['[data-sq-row="s1"]', "aside.o01sq-panel [data-sq-open] >> nth=0"]
   },
   editor: {
     sel: ".o01sq-ed",
@@ -63,88 +63,88 @@ const LOC = {
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
-      "aside.o01sq-pn [data-sq-open] >> nth=0",
-      '.o01sq-st >> nth=1 >> [data-sq-step="1"] >> nth=0'
+      "aside.o01sq-panel [data-sq-open] >> nth=0",
+      '.o01sq-steps > li >> nth=1 >> [data-sq-step="1"] >> nth=0'
     ]
   },
   channels: {
     sel: "[data-sq-ch]",
-    src: "public/app/ui/screen-sequences.ts:466",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
-      "aside.o01sq-pn [data-sq-open] >> nth=0",
-      '.o01sq-st >> nth=1 >> [data-sq-step="1"] >> nth=0'
+      "aside.o01sq-panel [data-sq-open] >> nth=0",
+      '.o01sq-steps > li >> nth=1 >> [data-sq-step="1"] >> nth=0'
     ]
   },
   days: {
     sel: "[data-sq-days]",
-    src: "public/app/ui/screen-sequences.ts:316",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
-      "aside.o01sq-pn [data-sq-open] >> nth=0",
-      '.o01sq-st >> nth=1 >> [data-sq-step="1"] >> nth=0'
+      "aside.o01sq-panel [data-sq-open] >> nth=0",
+      '.o01sq-steps > li >> nth=1 >> [data-sq-step="1"] >> nth=0'
     ]
   },
   daysPlus: {
-    sel: '[data-sq-d="1"]',
-    src: "public/app/ui/screen-sequences.ts:316",
+    sel: '.o01sq-daysin [data-direction="increment"]',
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
-      "aside.o01sq-pn [data-sq-open] >> nth=0",
-      '.o01sq-st >> nth=1 >> [data-sq-step="1"] >> nth=0'
+      "aside.o01sq-panel [data-sq-open] >> nth=0",
+      '.o01sq-steps > li >> nth=1 >> [data-sq-step="1"] >> nth=0'
     ]
   },
   varButtons: {
     sel: "[data-sq-var]",
-    src: "public/app/ui/screen-sequences.ts:319",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
-      "aside.o01sq-pn [data-sq-open] >> nth=0",
-      '.o01sq-st >> nth=1 >> [data-sq-step="1"] >> nth=0'
+      "aside.o01sq-panel [data-sq-open] >> nth=0",
+      '.o01sq-steps > li >> nth=1 >> [data-sq-step="1"] >> nth=0'
     ]
   },
   varCompany: {
     sel: '[data-sq-var="company"]',
-    src: "public/app/ui/screen-sequences.ts:319",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
-      "aside.o01sq-pn [data-sq-open] >> nth=0",
-      '.o01sq-st >> nth=1 >> [data-sq-step="1"] >> nth=0'
+      "aside.o01sq-panel [data-sq-open] >> nth=0",
+      '.o01sq-steps > li >> nth=1 >> [data-sq-step="1"] >> nth=0'
     ]
   },
   varChip: {
-    sel: ".o01sq-tx .o01sq-var",
-    src: "public/app/ui/screen-sequences.ts:320",
+    sel: "[data-sq-tx] .o01sq-var",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
-      "aside.o01sq-pn [data-sq-open] >> nth=0",
-      '.o01sq-st >> nth=1 >> [data-sq-step="1"] >> nth=0'
+      "aside.o01sq-panel [data-sq-open] >> nth=0",
+      '.o01sq-steps > li >> nth=1 >> [data-sq-step="1"] >> nth=0'
     ]
   },
   charCount: {
     sel: "[data-sq-cnt] b",
-    src: "public/app/ui/screen-sequences.ts:308",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
-      "aside.o01sq-pn [data-sq-open] >> nth=0",
-      '.o01sq-st >> nth=1 >> [data-sq-step="1"] >> nth=0'
+      "aside.o01sq-panel [data-sq-open] >> nth=0",
+      '.o01sq-steps > li >> nth=1 >> [data-sq-step="1"] >> nth=0'
     ]
   },
   stepList: {
-    sel: ".o01sq-slw",
-    src: "public/app/ui/screen-sequences.ts:310",
+    sel: '.o01sq-nav [data-sq-step="1"]',
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
-      "aside.o01sq-pn [data-sq-open] >> nth=0",
-      '.o01sq-st >> nth=1 >> [data-sq-step="1"] >> nth=0'
+      "aside.o01sq-panel [data-sq-open] >> nth=0",
+      '.o01sq-steps > li >> nth=1 >> [data-sq-step="1"] >> nth=0'
     ]
   },
   previewBtn: {
@@ -153,191 +153,191 @@ const LOC = {
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
-      "aside.o01sq-pn [data-sq-open] >> nth=0",
-      '.o01sq-st >> nth=1 >> [data-sq-step="1"] >> nth=0'
+      "aside.o01sq-panel [data-sq-open] >> nth=0",
+      '.o01sq-steps > li >> nth=1 >> [data-sq-step="1"] >> nth=0'
     ]
   },
   preview: {
-    sel: ".o01sq-pv",
+    sel: "dialog:has([data-sq-preview])",
     src: "journeys/seed-drives/drive-sequences.mjs:55",
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
-      "aside.o01sq-pn [data-sq-open] >> nth=0",
-      '.o01sq-st >> nth=1 >> [data-sq-step="1"] >> nth=0',
+      "aside.o01sq-panel [data-sq-open] >> nth=0",
+      '.o01sq-steps > li >> nth=1 >> [data-sq-step="1"] >> nth=0',
       ".o01sq-ed > footer [data-sq-prev]"
     ]
   },
   previewDry: {
-    sel: ".o01sq-pv .o01sq-dry",
-    src: "public/app/ui/screen-sequences.ts:331",
+    sel: "[data-sq-dry]",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
-      "aside.o01sq-pn [data-sq-open] >> nth=0",
-      '.o01sq-st >> nth=1 >> [data-sq-step="1"] >> nth=0',
+      "aside.o01sq-panel [data-sq-open] >> nth=0",
+      '.o01sq-steps > li >> nth=1 >> [data-sq-step="1"] >> nth=0',
       ".o01sq-ed > footer [data-sq-prev]"
     ]
   },
   previewFilled: {
-    sel: ".o01sq-pv .o01sq-bub .o01sq-fv",
-    src: "public/app/ui/screen-sequences.ts:331",
+    sel: "dialog .o01sq-bubble .o01sq-val",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
-      "aside.o01sq-pn [data-sq-open] >> nth=0",
-      '.o01sq-st >> nth=1 >> [data-sq-step="1"] >> nth=0',
+      "aside.o01sq-panel [data-sq-open] >> nth=0",
+      '.o01sq-steps > li >> nth=1 >> [data-sq-step="1"] >> nth=0',
       ".o01sq-ed > footer [data-sq-prev]"
     ]
   },
   looksRight: {
     sel: "[data-sq-okpv]",
-    src: "public/app/ui/screen-sequences.ts:344",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
-      "aside.o01sq-pn [data-sq-open] >> nth=0",
-      '.o01sq-st >> nth=1 >> [data-sq-step="1"] >> nth=0',
+      "aside.o01sq-panel [data-sq-open] >> nth=0",
+      '.o01sq-steps > li >> nth=1 >> [data-sq-step="1"] >> nth=0',
       ".o01sq-ed > footer [data-sq-prev]"
     ]
   },
   stepChecked: {
-    sel: ".o01sq-si.on.ok",
-    src: "public/app/ui/screen-sequences.ts:310",
+    sel: '[data-sq-si="checked"][data-selected]',
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
-      "aside.o01sq-pn [data-sq-open] >> nth=0",
-      '.o01sq-st >> nth=1 >> [data-sq-step="1"] >> nth=0',
+      "aside.o01sq-panel [data-sq-open] >> nth=0",
+      '.o01sq-steps > li >> nth=1 >> [data-sq-step="1"] >> nth=0',
       ".o01sq-ed > footer [data-sq-prev]",
       "[data-sq-okpv]"
     ]
   },
   allSteps: {
     sel: "[data-sq-back]",
-    src: "public/app/ui/screen-sequences.ts:322",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
-      "aside.o01sq-pn [data-sq-open] >> nth=0",
-      '.o01sq-st >> nth=1 >> [data-sq-step="1"] >> nth=0'
+      "aside.o01sq-panel [data-sq-open] >> nth=0",
+      '.o01sq-steps > li >> nth=1 >> [data-sq-step="1"] >> nth=0'
     ]
   },
   tabPeople: {
     sel: '[data-sq-tab="people"]',
-    src: "public/app/ui/screen-sequences.ts:244",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
-    pre: ['[data-sq-row="s1"]', "aside.o01sq-pn [data-sq-open] >> nth=0"]
+    pre: ['[data-sq-row="s1"]', "aside.o01sq-panel [data-sq-open] >> nth=0"]
   },
   personRow: {
     sel: "[data-sq-pp]",
-    src: "public/app/ui/screen-sequences.ts:273",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
-    pre: ['[data-sq-row="s1"]', "aside.o01sq-pn [data-sq-open] >> nth=0", '[data-sq-tab="people"]']
+    pre: ['[data-sq-row="s1"]', "aside.o01sq-panel [data-sq-open] >> nth=0", '[data-sq-tab="people"]']
   },
   filterAll: {
     sel: '[data-sq-flt="all"]',
-    src: "public/app/ui/screen-sequences.ts:271",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
-    pre: ['[data-sq-row="s1"]', "aside.o01sq-pn [data-sq-open] >> nth=0", '[data-sq-tab="people"]']
+    pre: ['[data-sq-row="s1"]', "aside.o01sq-panel [data-sq-open] >> nth=0", '[data-sq-tab="people"]']
   },
   filterDue: {
     sel: '[data-sq-flt="due"]',
-    src: "public/app/ui/screen-sequences.ts:271",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
-    pre: ['[data-sq-row="s1"]', "aside.o01sq-pn [data-sq-open] >> nth=0", '[data-sq-tab="people"]']
+    pre: ['[data-sq-row="s1"]', "aside.o01sq-panel [data-sq-open] >> nth=0", '[data-sq-tab="people"]']
   },
   filterWait: {
     sel: '[data-sq-flt="wait"]',
-    src: "public/app/ui/screen-sequences.ts:271",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
-    pre: ['[data-sq-row="s1"]', "aside.o01sq-pn [data-sq-open] >> nth=0", '[data-sq-tab="people"]']
+    pre: ['[data-sq-row="s1"]', "aside.o01sq-panel [data-sq-open] >> nth=0", '[data-sq-tab="people"]']
   },
   filterStop: {
     sel: '[data-sq-flt="stop"]',
-    src: "public/app/ui/screen-sequences.ts:271",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
-    pre: ['[data-sq-row="s1"]', "aside.o01sq-pn [data-sq-open] >> nth=0", '[data-sq-tab="people"]']
+    pre: ['[data-sq-row="s1"]', "aside.o01sq-panel [data-sq-open] >> nth=0", '[data-sq-tab="people"]']
   },
   stopBtn: {
     sel: "[data-sq-stopp]:not([disabled])",
-    src: "public/app/ui/screen-sequences.ts:287",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
-      "aside.o01sq-pn [data-sq-open] >> nth=0",
+      "aside.o01sq-panel [data-sq-open] >> nth=0",
       '[data-sq-tab="people"]',
       "[data-sq-pp] >> nth=5"
     ]
   },
   personOn: {
     sel: "[data-sq-pp].on",
-    src: "public/app/ui/screen-sequences.ts:273",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
     pre: [
       '[data-sq-row="s1"]',
-      "aside.o01sq-pn [data-sq-open] >> nth=0",
+      "aside.o01sq-panel [data-sq-open] >> nth=0",
       '[data-sq-tab="people"]',
       "[data-sq-pp] >> nth=5"
     ]
   },
   newSheet: {
-    sel: ".o01sq-nw",
+    sel: "dialog:has([data-sq-newbox])",
     src: "journeys/seed-drives/drive-sequences.mjs:63",
     screen: "o01-sequences",
     pre: ["key:n"]
   },
   readyCard: {
-    sel: ".o01sq-rc2",
+    sel: "[data-sq-pick]",
     src: "journeys/seed-drives/drive-sequences.mjs:64",
     screen: "o01-sequences",
     pre: ["key:n"]
   },
   readyPick: {
     sel: '[data-sq-pick="r1"]',
-    src: "public/app/ui/screen-sequences.ts:361",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
     pre: ["key:n"]
   },
   useBtn: {
     sel: "[data-sq-use]",
-    src: "public/app/ui/screen-sequences.ts:378",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
     pre: ["key:n", '[data-sq-pick="r1"]']
   },
   guide: {
-    sel: ".o01sq-guide",
-    src: "public/app/ui/screen-sequences.ts:235",
+    sel: "[data-sq-guide]",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
     pre: ["key:n", '[data-sq-pick="r1"]', "[data-sq-use]"]
   },
   guideNow: {
-    sel: ".o01sq-gp.now",
-    src: "public/app/ui/screen-sequences.ts:233",
+    sel: '[data-sq-guide] [aria-current="step"]',
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
     pre: ["key:n", '[data-sq-pick="r1"]', "[data-sq-use]"]
   },
   guideCheckBtn: {
-    sel: ".o01sq-guide [data-sq-step]",
-    src: "public/app/ui/screen-sequences.ts:235",
+    sel: "[data-sq-guide] [data-sq-step]",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
     pre: ["key:n", '[data-sq-pick="r1"]', "[data-sq-use]"]
   },
   markChecked: {
     sel: "[data-sq-ok]",
-    src: "public/app/ui/screen-sequences.ts:322",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
-    pre: ["key:n", '[data-sq-pick="r1"]', "[data-sq-use]", ".o01sq-guide [data-sq-step]"]
+    pre: ["key:n", '[data-sq-pick="r1"]', "[data-sq-use]", "[data-sq-guide] [data-sq-step]"]
   },
   guideAddPeople: {
-    sel: ".o01sq-guide [data-sq-addp]",
-    src: "public/app/ui/screen-sequences.ts:235",
+    sel: "[data-sq-top]",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
     pre: [
       "key:n",
       '[data-sq-pick="r1"]',
       "[data-sq-use]",
-      ".o01sq-guide [data-sq-step]",
+      "[data-sq-guide] [data-sq-step]",
       "[data-sq-ok]",
       "[data-sq-ok]",
       "[data-sq-ok]",
@@ -345,83 +345,83 @@ const LOC = {
     ]
   },
   addSheet: {
-    sel: ".o01sq-as",
+    sel: "dialog:has([data-sq-add])",
     src: "journeys/seed-drives/drive-sequences.mjs:69",
     screen: "o01-sequences",
     pre: [
       "key:n",
       '[data-sq-pick="r1"]',
       "[data-sq-use]",
-      ".o01sq-guide [data-sq-step]",
+      "[data-sq-guide] [data-sq-step]",
       "[data-sq-ok]",
       "[data-sq-ok]",
       "[data-sq-ok]",
       "[data-sq-ok]",
-      ".o01sq-guide [data-sq-addp]"
+      "[data-sq-top]"
     ]
   },
   addCount: {
     sel: "[data-sq-addn]",
-    src: "public/app/ui/screen-sequences.ts:353",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
     pre: [
       "key:n",
       '[data-sq-pick="r1"]',
       "[data-sq-use]",
-      ".o01sq-guide [data-sq-step]",
+      "[data-sq-guide] [data-sq-step]",
       "[data-sq-ok]",
       "[data-sq-ok]",
       "[data-sq-ok]",
       "[data-sq-ok]",
-      ".o01sq-guide [data-sq-addp]"
+      "[data-sq-top]"
     ]
   },
   addTick: {
     sel: "[data-sq-addt]",
-    src: "public/app/ui/screen-sequences.ts:529",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
     pre: [
       "key:n",
       '[data-sq-pick="r1"]',
       "[data-sq-use]",
-      ".o01sq-guide [data-sq-step]",
+      "[data-sq-guide] [data-sq-step]",
       "[data-sq-ok]",
       "[data-sq-ok]",
       "[data-sq-ok]",
       "[data-sq-ok]",
-      ".o01sq-guide [data-sq-addp]"
+      "[data-sq-top]"
     ]
   },
   addStart: {
     sel: "[data-sq-addok]",
-    src: "public/app/ui/screen-sequences.ts:353",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
     pre: [
       "key:n",
       '[data-sq-pick="r1"]',
       "[data-sq-use]",
-      ".o01sq-guide [data-sq-step]",
+      "[data-sq-guide] [data-sq-step]",
       "[data-sq-ok]",
       "[data-sq-ok]",
       "[data-sq-ok]",
       "[data-sq-ok]",
-      ".o01sq-guide [data-sq-addp]"
+      "[data-sq-top]"
     ]
   },
   addDry: {
-    sel: ".o01sq-as footer .muted",
-    src: "public/app/ui/screen-sequences.ts:352",
+    sel: "[data-sq-when]",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
     pre: [
       "key:n",
       '[data-sq-pick="r1"]',
       "[data-sq-use]",
-      ".o01sq-guide [data-sq-step]",
+      "[data-sq-guide] [data-sq-step]",
       "[data-sq-ok]",
       "[data-sq-ok]",
       "[data-sq-ok]",
       "[data-sq-ok]",
-      ".o01sq-guide [data-sq-addp]"
+      "[data-sq-top]"
     ]
   },
   reasonPop: {
@@ -432,18 +432,18 @@ const LOC = {
       "key:n",
       '[data-sq-pick="r1"]',
       "[data-sq-use]",
-      ".o01sq-guide [data-sq-step]",
+      "[data-sq-guide] [data-sq-step]",
       "[data-sq-ok]",
       "[data-sq-ok]",
       "[data-sq-ok]",
       "[data-sq-ok]",
-      ".o01sq-guide [data-sq-addp]",
+      "[data-sq-top]",
       "[data-sq-addok]"
     ]
   },
   head: {
-    sel: ".o01sq-hd",
-    src: "public/app/ui/screen-sequences.ts:239",
+    sel: ".o01sq-head",
+    src: "public/app/ui/sequences/",
     screen: "o01-sequences",
     pre: ["key:n", '[data-sq-pick="r1"]', "[data-sq-use]"]
   },
@@ -623,8 +623,8 @@ test("J15: Follow up with a sequence", async ({ page, app, ids, plant }) => {
       page.locator("[data-sq-row]", { hasText: S1_NAME }),
       "J15: expected: the sequence opens beside the list"
     ).toHaveCount(1);
-    const peopleK = await at(page, "kpiBox").first().locator("b.num").innerText();
-    const rowPeople = await at(page, "row").locator(".r.num").first().innerText();
+    const peopleK = await at(page, "kpiBox").first().locator("b").innerText();
+    const rowPeople = await at(page, "row").locator("[data-sq-people]").first().innerText();
     expect(
       Number(peopleK),
       "J15: expected: the sequence opens beside the list (people = the rows' people, compare M17)"
@@ -668,11 +668,11 @@ test("J15: Follow up with a sequence", async ({ page, app, ids, plant }) => {
     MSG = "J15: expected: the step with its new wait";
     await expect(at(page, "channels"), "J15: expected: the step with its new wait (four channels)").toHaveCount(4);
     await expect(at(page, "varButtons"), "J15: expected: the step with its new wait (6 variables)").toHaveCount(6);
-    await expect(at(page, "days"), "J15: expected: the step with its new wait (3 days before)").toHaveText("3 days");
+    await expect(at(page, "days"), "J15: expected: the step with its new wait (3 days before)").toHaveValue("3");
     const before = Number(await at(page, "charCount").first().innerText());
     await go(at(page, "daysPlus"));
     await go(at(page, "varCompany"));
-    await expect(at(page, "days"), "J15: expected: the step with its new wait").toHaveText("4 days");
+    await expect(at(page, "days"), "J15: expected: the step with its new wait").toHaveValue("4");
     await expect(
       at(page, "stepList").first(),
       "J15: expected: the step with its new wait (Wait 4 days in the list of steps)"
@@ -712,7 +712,7 @@ test("J15: Follow up with a sequence", async ({ page, app, ids, plant }) => {
       at(page, "previewFilled").first(),
       "J15: expected: the step marked checked (the message filled for P01)"
     ).toBeVisible();
-    await expect(page.locator(".o01sq-pv"), "J15: expected: the step marked checked (P01 by name)").toContainText(
+    await expect(at(page, "preview"), "J15: expected: the step marked checked (P01 by name)").toContainText(
       P[0].firstName
     );
     await expect(at(page, "previewDry"), "J15: expected: the step marked checked (Not sent: dry run)").toContainText(

@@ -12,8 +12,6 @@
 @import "./lane-searches.css" layer(legacy);
 @import "./lane-search-own.css" layer(legacy);
 @import "./lane-profile.css" layer(legacy);
-@import "./lane-sequences.css" layer(legacy);
-@import "./lane-inbox.css" layer(legacy);
 @import "./lane-connections.css" layer(legacy);
 @import "./sample-tag.css" layer(legacy);
 @import "./setup-card.css" layer(legacy);

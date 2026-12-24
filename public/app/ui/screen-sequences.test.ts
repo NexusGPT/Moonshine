@@ -8,9 +8,13 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
-import { declarationsUnder, flat } from "../../../scripts/lib/source-text.ts";
 import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
-import { dayAfter, dayIn, sendDay, sendTime } from "./sequence-figures.ts";
+import { campaignRules } from "./sequences/campaign.ts";
+import { readySequences } from "./sequences/ready.ts";
+import * as said from "./sequences/said.ts";
+import { sampleList, sampleSequences } from "./sequences/sample.ts";
+import { sendingTimes } from "./sequences/times.ts";
+import { FRESH } from "./sequences/types.ts";
 import { settingsSchema } from "../../../server/settings/schema.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -18,12 +22,13 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const BRUSSELS = { start: "09:00", end: "17:00", zone: "Europe/Brussels", place: "Brussels" };
 type Fn<T = unknown> = (...args: unknown[]) => T;
 type Seq = {
-  line: Fn<{ st: string } | null>;
-  done: Fn<{ st: string }>;
+  runLine: Fn<{ st: string } | null>;
+  doneLine: Fn<{ st: string }>;
+  stateOf: Fn<{ st: string; why?: string }>;
   firstStep: Fn<string>;
-  guide: Fn<string>;
+  guide: Fn<{ at: number; start: string; check: string; add: string }>;
+  fitNote: Fn<string>;
   hours: Fn<string>;
-  pill: Fn<string>;
 } & { [method: string]: Fn };
 function sequences(
   live: boolean | null = null,
@@ -31,7 +36,7 @@ function sequences(
   sending: typeof BRUSSELS = BRUSSELS,
   page: { Date: new () => Date; Intl: typeof Intl } = { Date, Intl }
 ) {
-  const win: { [name: string]: unknown; O01SEQ?: Seq } = {
+  const win: { [name: string]: unknown; SEQ?: Seq } = {
     APPSERVICE: {
       networkHead: "The network",
       network: "the network",
@@ -47,21 +52,23 @@ function sequences(
     APPWORDS: { KEY: { replied: "Replied", contacted: "Contacted" } },
     APPBRAND: { name: "Moonshine" },
     APPSENDING: sending,
-    dayAfter,
-    dayIn,
-    sendDay,
-    sendTime,
+    campaignRules,
+    readySequences,
+    ...said,
+    sampleList,
+    sampleSequences,
+    sendingTimes,
+    FRESH,
     addEventListener() {}
   };
   vm.runInContext(
     scriptOf(path.join(HERE, "screen-sequences.ts")),
     vm.createContext({ window: win, document: { addEventListener() {} }, ...page })
   );
-  assert.ok(win.O01SEQ);
-  return win.O01SEQ;
+  assert.ok(win.SEQ);
+  return win.SEQ;
 }
-const K = { esc: s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") };
-const st = run => sequences().line(K, run)?.st ?? null;
+const st = run => sequences().runLine(run)?.st ?? null;
 
 test("a person whose next step waits shows why, in the job's words", () => {
   assert.equal(st({ steps: {}, held: "no value for {sector}" }), "Waiting: no value for {sector}");
@@ -75,8 +82,8 @@ test("a person whose next step waits shows why, in the job's words", () => {
   );
   assert.equal(
     st({ steps: {}, held: "could not check for a reply: <b>refused</b>" }),
-    "Waiting: could not check for a reply: &lt;b&gt;refused&lt;/b&gt;",
-    "written as text"
+    "Waiting: could not check for a reply: <b>refused</b>",
+    "the words as they are: React writes them as text"
   );
   assert.equal(st({ steps: { 0: { dry: true } } }), null, "nothing waits: the line of the step stays");
 });
@@ -86,8 +93,8 @@ test("a person the job stopped on a reply shows they replied; one stopped on the
   assert.equal(st({ steps: {}, stopped: true }), "Stopped by you");
   assert.equal(
     st({ steps: {}, stopped: "do not contact <in the CRM>" }),
-    "Stopped: do not contact &lt;in the CRM&gt;",
-    "the job's own words, written as text"
+    "Stopped: do not contact <in the CRM>",
+    "the job's own words, which React writes as text"
   );
 });
 
@@ -108,9 +115,9 @@ test("a person's steps done say dry run only when every one of them was a dry ru
       ]
     },
     Q = sequences(true);
-  assert.equal(Q.done({ steps: { 0: { dry: true } } }, s, 1).st, "Step 1 done, dry run");
-  assert.equal(Q.done({ steps: { 0: { dry: false } } }, s, 1).st, "Step 1 done");
-  assert.equal(Q.done({ steps: { 0: { dry: false }, 1: { dry: false } } }, s, 2).st, "Every step done");
+  assert.equal(Q.doneLine({ steps: { 0: { dry: true } } }, s, 1).st, "Step 1 done, dry run");
+  assert.equal(Q.doneLine({ steps: { 0: { dry: false } } }, s, 1).st, "Step 1 done");
+  assert.equal(Q.doneLine({ steps: { 0: { dry: false }, 1: { dry: false } } }, s, 2).st, "Every step done");
 });
 
 test("when the messaging connection runs each sequence as a campaign: an invitation first and messages only, no note, and a started sequence keeps its steps", () => {
@@ -203,19 +210,18 @@ test("a ready sequence turned into a campaign says each step it left out, moved 
     [["inv", "msg"], []],
     "nothing to change: nothing said"
   );
-  const Kg = { ...K, ic: () => "" },
-    draft = {
-      fresh: true,
-      ready: "Specific mission",
-      people: 0,
-      steps: [
-        { ch: "inv", ok: false },
-        { ch: "msg", ok: false }
-      ],
-      fitted: ["step 3 (email) was left out: a campaign sends an invitation and messages only"]
-    };
+  const draft = {
+    fresh: true,
+    ready: "Specific mission",
+    people: 0,
+    steps: [
+      { ch: "inv", ok: false },
+      { ch: "msg", ok: false }
+    ],
+    fitted: ["step 3 (email) was left out: a campaign sends an invitation and messages only"]
+  };
   assert.match(
-    C.guide(Kg, draft),
+    C.fitNote(draft),
     /Changed to run as a campaign: step 3 \(email\) was left out: a campaign sends an invitation and messages only\./,
     "the draft's guide says what changed"
   );
@@ -226,22 +232,21 @@ test("with no sequence open (the New sequence sheet) nothing is locked: a click 
 });
 
 test("the guide says dry run only when the messaging connection sends dry runs", () => {
-  const Kg = { ...K, ic: () => "" },
-    s = people => ({
-      fresh: true,
-      ready: "Open to work",
-      people,
-      steps: [
-        { ch: "inv", ok: true },
-        { ch: "msg", ok: true }
-      ]
-    });
-  assert.match(sequences(false).guide(Kg, s(0)), /Then it starts, in dry run/);
-  assert.match(sequences(false).guide(Kg, s(1)), /1 people, dry run/);
+  const s = people => ({
+    fresh: true,
+    ready: "Open to work",
+    people,
+    steps: [
+      { ch: "inv", ok: true },
+      { ch: "msg", ok: true }
+    ]
+  });
+  assert.match(sequences(false).guide(s(0)).add, /Then it starts, in dry run/);
+  assert.match(sequences(false).guide(s(1)).add, /1 people, dry run/);
   for (const live of [true, null]) {
-    const g = [0, 1].map(n => sequences(live).guide(Kg, s(n))).join(" ");
+    const g = [0, 1].map(n => sequences(live).guide(s(n)).add).join(" | ");
     assert.doesNotMatch(g, /dry run/, `live ${live}`);
-    assert.match(g, /Then it starts</);
+    assert.match(g, /Then it starts( \||$)/);
   }
 });
 
@@ -258,32 +263,29 @@ test("a running sequence whose campaign does not send says Waiting with the camp
   const C = sequences(true, true),
     plain = sequences(true, false),
     s = { id: "s1", state: "active" };
-  const k = { ...K, ic: n => `[${n}]`, pill: t => t };
-  const runs = c => ({ s1: { "@campaign": c } });
-  const off = C.pill(
-    k,
-    s,
-    runs({ campaign: "cmp_1", status: "paused", held: "real sending is off: the campaign starts once it is on" })
+  const runs = c => ({ s1: { "@campaign": c } }),
+    said = (Q, c) => {
+      const { st, why = "" } = Q.stateOf(s, runs(c));
+      return [st, why];
+    };
+  assert.deepEqual(
+    said(C, { campaign: "cmp_1", status: "paused", held: "real sending is off: the campaign starts once it is on" }),
+    ["Waiting", "Waiting: real sending is off: the campaign starts once it is on"]
   );
-  assert.match(off, /Waiting<\/span>$/);
-  assert.match(off, /data-tip="Waiting: real sending is off: the campaign starts once it is on"/);
-  assert.match(
-    C.pill(k, s, runs({ campaign: "cmp_1", status: "paused" })),
-    /data-tip="Waiting: its campaign is paused"/
+  assert.deepEqual(said(C, { campaign: "cmp_1", status: "paused" }), ["Waiting", "Waiting: its campaign is paused"]);
+  assert.deepEqual(
+    said(C, { campaign: "cmp_1", status: "active", held: "a <b>held</b> why" }),
+    ["Waiting", "Waiting: a <b>held</b> why"],
+    "the words as they are: React writes them as text"
   );
-  assert.match(
-    C.pill(k, s, runs({ campaign: "cmp_1", status: "active", held: "a <b>held</b> why" })),
-    /data-tip="Waiting: a &lt;b&gt;held&lt;\/b&gt; why"/,
-    "written as text"
-  );
-  assert.match(C.pill(k, s, runs({ campaign: "cmp_1", status: "active" })), /Running/);
-  assert.match(
-    plain.pill(k, s, runs({ campaign: "cmp_1", status: "paused" })),
-    /Running/,
+  assert.deepEqual(said(C, { campaign: "cmp_1", status: "active" }), ["Running", ""]);
+  assert.deepEqual(
+    said(plain, { campaign: "cmp_1", status: "paused" }),
+    ["Running", ""],
     "the own setup has no campaign"
   );
   assert.equal(
-    C.pill(k, { id: "s1", state: "paused" }, runs({ status: "paused", held: "x" })),
+    C.stateOf({ id: "s1", state: "paused" }, runs({ status: "paused", held: "x" })).st,
     "Paused",
     "a sequence paused on the page says Paused"
   );
@@ -300,9 +302,12 @@ test("Add people only adds: those ticked join the people already in the sequence
   );
   assert.deepEqual(js(Q.added(["p-1"], ["p-4", "p-1"])), ["p-1", "p-4"]);
   assert.deepEqual(js(Q.added(undefined, ["p-1"])), ["p-1"], "a sequence's first add");
-  const src = fs.readFileSync(path.join(HERE, "screen-sequences.ts"), "utf8"),
-    ok = flat(declarationsUnder(src, "ids", 't.hasAttribute("data-sq-addok")')[0] ?? "");
-  assert.ok(ok && ok.includes("added(Q.D.enrolled[s.id]"), "the sheet's Add keeps the people already in the sequence");
+  const src = fs.readFileSync(path.join(HERE, "screen-sequences.ts"), "utf8");
+  assert.match(
+    src,
+    /const ids = added\(\s*Q\.D\.enrolled\[s\.id\]/,
+    "the window's Start keeps the people already in the sequence"
+  );
 });
 
 test("the Replied count of a sequence that runs for real is the people its runs stopped as replied, not the sample's figure", () => {
@@ -318,8 +323,12 @@ test("the Replied count of a sequence that runs for real is the people its runs 
   };
   assert.equal(Q.replied({ id: "s1", real: true, replied: 0 }, runs), 1);
   assert.equal(Q.replied({ id: "s9", real: false, replied: 4 }, runs), 4, "a sample sequence keeps its sample figure");
-  const src = fs.readFileSync(path.join(HERE, "screen-sequences.ts"), "utf8");
-  assert.ok(!/\$\{s\.replied\}/.test(src), "no list or panel draws the stored figure directly");
+  for (const file of ["list.tsx", "one.tsx", "people.tsx"])
+    assert.doesNotMatch(
+      fs.readFileSync(path.join(HERE, "sequences", file), "utf8"),
+      /\bs\.replied\b/,
+      "no list or panel draws the stored figure directly"
+    );
 });
 
 test("words.ts hands the screen the hours of the boot answer; with no answer, the settings' own defaults", () => {
@@ -373,5 +382,5 @@ test("a person who replies in a campaign ends as replied, and the sequence's Rep
   applyMove(s, r, "Europe/Brussels", { at: "2026-12-21T11:00:00.000Z", done: 2, state: "replied", reason: null });
   assert.equal(r.stopped, "replied", "replied, not taken out");
   assert.equal(sequences(true, true).replied(s, { s1: { "olga-invented": r } }), 1);
-  assert.equal(sequences(true, true).line({ esc: x => x }, r)?.st, "Stopped: they replied");
+  assert.equal(sequences(true, true).runLine(r)?.st, "Stopped: they replied");
 });
