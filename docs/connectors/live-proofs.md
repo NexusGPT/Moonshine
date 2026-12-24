@@ -13,7 +13,7 @@ A connector that is not listed in the first table has not run against its live s
 | `people-search/renidly` | 10 December 2026 | the connection test; searches on the criteria of two needs | connected; people in the contract's shape |
 | `ai-steps/nexus` | 10 December 2026 | one step, sent to the real service | an answer in the step's output format |
 | `ai-steps/direct` | 10 December 2026 | the fixture step `fixture-echo`, 3 cases, on a hosted small chat model | 3 answers in the step's output format in 5 s; see the note below |
-| `crm/hubspot` | 24 December 2026 | reads only, on a developer test account that held invented records: the connection test; the lists of people, clients and needs; one search; one person, one client, one need, its owner and its stages; the test again with a wrong key, and without the permission to read deals | connected, and marked as a test account; each read answered 200 and the need had its client; the wrong key was a 401 and the missing permission a 403, and the test told them apart; see the note below |
+| `crm/hubspot` | 24 December 2026 | reads only, on a developer test account that held invented records: the connection test; the lists of people, clients and needs; one search; one person, one client, one need, its owner and its stages; the test again with a wrong key, and without the permission to read deals. Then, on Moonshine's own screen: a developer test account connected with a key that was already made, and "Copy now" | connected, and marked as a test account; each read answered 200 and the need had its client; the wrong key was a 401 and the missing permission a 403, and the test told them apart. On screen: the account shown by its name and marked as a test account; 2 people, 1 client and 1 need copied in 1.4 s, and no page failed; see the note below |
 | `crm/salesforce` | 24 December 2026 | reads only, on a new Developer Edition that held no person, client or need: the connection test, which signs in and asks for one person, one client, one need and the account; the test again with a wrong secret, with a wrong consumer key, with the app's flow off in its policies, and as three users | connected, and marked as a test account, as the person's own administrator account and as the built-in integration user; each of the three reads answered 200 with no record; the three mistakes were each a 400, and the test told them apart; as a user with no right to the three objects each read was a 400, and the test named the three rights; see the note below |
 | `typing-suggestions/ai-autocomplete` | 10 December 2026 | the connection test; one suggestion for an invented sentence | connected in 1.8 s; 1 suggestion in 1.3 s |
 | `file-reading/address` | 10 December 2026 | the connection test, which sends a small invented text file | connected in 0.2 s; a wrong token is refused |
@@ -22,9 +22,8 @@ A connector that is not listed in the first table has not run against its live s
 Note on `messaging/prism`: the proof read and sent nothing. A send, a campaign started and a do-not-contact entry have not run
 from this repository against a real LinkedIn account.
 
-Note on `crm/hubspot`: the copy into Moonshine, the connection on screen and a person saved to HubSpot are not proven yet.
-Nor are a contact's notes, an owner that is a queue and a search that finds someone: none was met. A permission added to
-a key took up to a few minutes to apply.
+Note on `crm/hubspot`: a person saved to HubSpot is not proven yet, and nobody has yet made a key from the window's steps alone. Nor are a contact's notes, an owner that is a queue and
+a search that finds someone: none was met. A permission added to a key took up to a few minutes to apply.
 
 Note on `crm/salesforce`: the account was empty, so no record was read. The copy into Moonshine, the connection on
 screen, one right missing out of three, a hidden field, an app that belongs to another address and a limit are not proven.
