@@ -12,6 +12,7 @@ import pg from "pg";
 import { createDatabase } from "../../../db/index.ts";
 import { createAppRouter } from "../../../router.ts";
 import { loadState } from "../../../seed/index.ts";
+import { MARK } from "../../../usecases/setup/start.ts";
 import { streamHub } from "../../../stream/index.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -39,7 +40,12 @@ export async function scratch() {
   return {
     name,
     db,
-    load: state => loadState(state, { db, now: new Date(), env: { APP_TWIN: "1" } }),
+    /* a named state is invented, so it stands with the mark of the sample agency: without it the sample CRM refuses */
+    load: async state => {
+      const out = await loadState(state, { db, now: new Date(), env: { APP_TWIN: "1" } });
+      await db.query("insert into app_state (key, value) values ($1, '{}'::jsonb)", [MARK]);
+      return out;
+    },
     async drop() {
       await db.close();
       const a = new pg.Client({ connectionString: adminUrl });

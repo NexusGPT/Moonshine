@@ -4,10 +4,13 @@
      logs why; the job goes on with the other source).
    - CRM sample: the consultants of the need's unit (`listBench`) and every past candidate
      (`listPastCandidates("")`) of the sample CRM adapter, as thin persons, id = the CRM record id.
+   Without the sample agency (usecases/setup/start.ts) no invented person comes: the LinkedIn sample is left out, and the
+   CRM too unless CRM_MODE is "real", where its people are the agency's own.
    Every person carries `sample: true` and a `source` kind. A profile's `key` is its person id. */
 
 import { castPeople } from "../../seed/builders/people.ts";
-import { createCrmPort } from "../../../../src/contracts/crm-connector.ts";
+import { createCrmPort, crmMode } from "../../../../src/contracts/crm-connector.ts";
+import { sampleChosen } from "../../usecases/setup/start.ts";
 
 import type { Database } from "../../db/database.ts";
 import type { Person, CrmAdapter } from "../../../../src/contracts/types.ts";
@@ -94,7 +97,7 @@ export async function crmSample({
   ];
 }
 
-/** Both sources, LinkedIn first, one profile per key (the first seen wins). */
+/** Both sources, LinkedIn first, one profile per key (the first seen wins); without the sample agency only a real CRM's own people. */
 export async function samplePeople({
   db,
   unit,
@@ -104,7 +107,11 @@ export async function samplePeople({
   unit: string | null;
   now: () => Date;
 }): Promise<Profile[]> {
-  const all = [...(await linkedinSample()), ...(await crmSample({ db, unit, now }))];
+  const chosen = await sampleChosen(db);
+  const all = [
+    ...(chosen ? await linkedinSample() : []),
+    ...(chosen || crmMode() === "real" ? await crmSample({ db, unit, now }) : [])
+  ];
   const seen = new Set();
   return all.filter(p => (seen.has(p.key) ? false : (seen.add(p.key), true)));
 }
