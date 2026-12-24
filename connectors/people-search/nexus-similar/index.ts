@@ -12,10 +12,11 @@
      APP_LINKDAPI_TOOL_ID, APP_LINKDAPI_CREDENTIAL_ID   the tool and its sign-in on Nexus (the similar route's own two)
      CRM_RELAY_API_KEY (or the file CRM_RELAY_KEY_FILE)  the firm's Nexus key; a key typed in the Connect window wins
      CRM_RELAY_BASE_URL (else NEXUS_BASE_URL)            the firm's Nexus address
-   With neither id set the connector answers from its recorded replies (lib/recorded/replies.json: invented people,
-   written by hand), and connect.test says it is not connected and why. With one of them set it calls the tool, and a
-   missing setting is the error not-connected. Errors are ConnectorError words; no message carries a key, a name or the
-   vendor's own words. */
+   With neither id set the connector, loaded alone, answers from its recorded replies (lib/recorded/replies.json: invented
+   people, written by hand), and connect.test says it is not connected and why. With one of them set it calls the tool, and
+   a missing setting is the error not-connected. connect.needsKey says that it waits in both cases: a running server
+   refuses it then, so no invented person is shown as found. Errors are ConnectorError words; no message carries a key,
+   a name or the vendor's own words. */
 
 import { typedNow } from "../../_lib/typed-now.ts";
 import { ConnectorError } from "../../../server/connectors/errors.ts";
@@ -173,6 +174,7 @@ export default function create({
   const connector = {
     label: "Similar people through the Nexus tool",
     connect: {
+      needsKey: async () => !setup(await keyNow()).tool,
       async test({ key } = {}) {
         const s = setup(filled(key) ? key.trim() : await keyNow());
         if (s.recorded)
