@@ -5,7 +5,8 @@
             last   the last run that ended (done, failed or stopped), same fields, or null
             counts the lines of the copy not marked removed: { company, contact, opportunity, candidate, resource, positioning, action }
      POST /api/v3/crm-sync/start  body { kind: "first" | "manual" }  -> { started: true, id } or { started: false, reason }
-            reason "already-running" while a run runs. When the last run was stopped, start resumes THAT run at its cursor (same id).
+            reason "already-running" while a run runs, "not-connected" while the CRM waits for its key (nothing is written then).
+            When the last run was stopped, start resumes THAT run at its cursor (same id).
      POST /api/v3/crm-sync/stop   -> { stopped: true } (the run ends its current step and takes the state "stopped"), or
             { stopped: false, reason: "not-running" }
      POST /api/v3/crm-sync/tick   body { nightly?: true } -> { resumed: <run id>|null, started: <run id>|null }
@@ -24,8 +25,14 @@
 
 import type { Ctx } from "../../router.ts";
 /** The CRM connector the copy reads, with its name. */
-export type CrmSource = { name: string; connector: () => Promise<CrmConnector> };
+export type CrmSource = {
+  name: string;
+  connector: () => Promise<CrmConnector>;
+  /** why the connector may not answer now, or null (server/connectors/gate.ts) */
+  refused?: () => Promise<ConnectorError | null>;
+};
 import type { CrmConnector } from "../../../connectors/contracts/crm.ts";
+import type { ConnectorError } from "../../../connectors/errors.ts";
 /** The engine's clock, as a test gives it. */
 export type Clock = { now: () => number; sleep: (ms: number) => Promise<unknown> };
 import { resolveCaller } from "../../identity/caller.ts";
@@ -75,10 +82,14 @@ async function caller(ctx: Ctx) {
   return c;
 }
 
-/** The CRM connector the settings name, as the registry loaded it (a key typed on Connections reaches it there): { name, connector }. */
+/** The CRM connector the settings name, as the registry loaded it (a key typed on Connections reaches it there): { name, connector, refused }. */
 const fromSettings = async () => {
-  const c = (await currentConnectors(loadSettings())).crm;
-  return { name: c.name, connector: () => currentConnectors(loadSettings()).then(m => m.crm.connector) };
+  const now = async () => (await currentConnectors(loadSettings())).crm;
+  return {
+    name: (await now()).name,
+    connector: async () => (await now()).connector,
+    refused: async () => (await (await now()).refused?.()) ?? null
+  };
 };
 let settingsCrm: () => Promise<CrmSource | null> = fromSettings;
 /** Tests: the CRM connector of the copy (a function answering { name, connector } or null); no argument puts back the settings'. */
@@ -147,6 +158,7 @@ export const routes = [
       const s = await source();
       if (s.stop) return s.stop;
       const body = await bodyOf(ctx, syncStartBodySchema);
+      if (await s.crm?.refused?.()) return { started: false, reason: "not-connected" };
       /* a copy through the connector names who started it by the session's e-mail */
       return engineFor(ctx, s).start({
         kind: body.kind,

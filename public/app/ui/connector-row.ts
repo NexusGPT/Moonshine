@@ -61,18 +61,18 @@ const ON_SERVER = ["sign-in", "scheduled-jobs"];
 /* what waits while an account is stopped */
 const ON_HOLD: { [kind: string]: string } = { "messaging": "messages, replies", "people-search": "searches" };
 
-/* each state: its colour, its word, the main action, and whether a member can do it (with the key the server keeps, or on
-   their own account) */
-const STATES: { [state: string]: [string, string, string, boolean] } = {
-  "connected": ["good", "Connected", "Change", false],
-  "waits for its key": ["warn", "Not connected", "Connect", false],
-  "not connected": ["warn", "Not connected", "Connect", true],
-  "failed": ["bad", "Failed", "Try again", true],
-  "stopped": ["bad", "Stopped", "Reconnect", true],
-  "switched off": ["plain", "Off", "Connect", false]
+/* each state: its colour, its icon (a colour alone tells some people nothing), its word, the main action, and whether a member
+   can do it (with the key the server keeps, or on their own account) */
+const STATES: { [state: string]: [string, string, string, string, boolean] } = {
+  "connected": ["good", "check", "Connected", "Change", false],
+  "waits for its key": ["warn", "key-round", "Waiting for its key", "Connect", false],
+  "not connected": ["warn", "unplug", "Not connected", "Connect", true],
+  "failed": ["bad", "circle-alert", "Failed", "Try again", true],
+  "stopped": ["bad", "circle-pause", "Stopped", "Reconnect", true],
+  "switched off": ["plain", "power-off", "Off", "Connect", false]
 };
 
-const SAMPLE: (typeof STATES)[string] = ["plain", "Sample data", "Connect", false];
+const SAMPLE: (typeof STATES)[string] = ["plain", "flask-conical", "Sample data", "Connect", false];
 
 const logoOf = (esc: RowKit["esc"], { box, paths = [] }: Logo) =>
   `<svg viewBox="${esc(box)}" aria-hidden="true">${paths.map(([fill, d]) => `<path fill="${esc(fill)}" d="${esc(d)}"/>`).join("")}</svg>`;
@@ -94,7 +94,13 @@ function why(c: Card, v: RowView) {
 export function connectorRow(K: RowKit, c: Card, v: RowView): string {
   const e = K.esc,
     [icon, , does] = PARTS[c.kind] ?? ["plug", "", ""],
-    [tone, state, action, anyone] = (isSample(c) ? SAMPLE : STATES[c.state]) ?? ["plain", c.state, "Connect", false],
+    [tone, sign, state, action, anyone] = (isSample(c) ? SAMPLE : STATES[c.state]) ?? [
+      "plain",
+      "plug",
+      c.state,
+      "Connect",
+      false
+    ],
     name = partName(c.kind, v.network),
     id = `${c.kind}/${c.name}`,
     fixed = ON_SERVER.includes(c.kind),
@@ -110,7 +116,7 @@ export function connectorRow(K: RowKit, c: Card, v: RowView): string {
   return `<div class="o01cx-row${acts ? " can" : ""}" role="group" data-cx-tile="${e(id)}" aria-label="${e(name)}: ${e(state)}">
     <div class="o01cx-line"><span class="o01cx-tile">${c.logo && c.state !== "switched off" ? logoOf(e, c.logo) : K.ic(icon)}</span><div class="o01cx-tt"><b>${e(name)}</b><small>${e(does)}</small></div>
     <span class="o01cx-by">${c.state === "switched off" ? "" : e(c.label || c.name)}</span>
-    <span class="o01cx-chip ${tone}">${v.testing ? `<i class="o01cx-spin"></i>Testing` : e(state)}</span>
+    <span class="o01cx-chip ${tone}">${v.testing ? `<i class="o01cx-spin"></i>Testing` : `${K.ic(sign)}${e(state)}`}</span>
     <span class="o01cx-do">${fixed ? "Set on the server" : acts ? `<button class="o01cx-btn${action === "Change" || c.state === "switched off" ? "" : " pri"}" data-cx-open="${e(id)}" aria-label="${action}: ${e(name)}" ${v.testing ? "disabled" : ""}>${action}</button>` : ""}</span></div>
     ${words.join("")}${way}${v.below ?? ""}</div>`;
 }

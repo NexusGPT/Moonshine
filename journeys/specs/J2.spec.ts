@@ -357,7 +357,7 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     const row = page.locator('[data-cx-tile="crm/talmerei"]'),
       open = page.locator('[data-cx-open="crm/talmerei"]'),
       win = page.locator("[data-ck-veil]");
-    await expect(row, msg).toHaveAttribute("aria-label", "Your CRM: Not connected");
+    await expect(row, msg).toHaveAttribute("aria-label", "Your CRM: Waiting for its key");
     // a connector that waits for its key is under "Needs attention"
     await expect(page.locator(".o01cx-card", { hasText: "Needs attention" }).locator(row), msg).toBeVisible();
     // a key the CRM refuses: the window says the connector's own reason and stays open, and nothing is connected
@@ -367,7 +367,10 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     await expect(win, `${msg} (a refused key says why)`).toContainText(
       "Not connected: the outside service refused the key or the request. Nothing has changed."
     );
-    await expect(row, `${msg} (a refused key connects nothing)`).toHaveAttribute("aria-label", /: Not connected$/);
+    await expect(row, `${msg} (a refused key connects nothing)`).toHaveAttribute(
+      "aria-label",
+      /: Waiting for its key$/
+    );
     const bodies: Promise<string>[] = [];
     page.on("response", r => {
       bodies.push(r.text().catch(() => ""));

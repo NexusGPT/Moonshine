@@ -14,7 +14,7 @@ import { connectorRow, partName, type Card, type RowView } from "./connector-row
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const K = {
   esc: (s: unknown) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"),
-  ic: () => ""
+  ic: (name: string) => `<i data-lucide="${name}"></i>`
 };
 const VIEW: RowView = {
   admin: true,
@@ -58,6 +58,32 @@ test("each state shows one main action", () => {
 test("what is off can wait: its button is quiet, the ones to do first are not", () => {
   const leads = (state: string) => row({ state }).doc.querySelector("[data-cx-open]")?.classList.contains("pri");
   assert.deepEqual([leads("waits for its key"), leads("failed"), leads("switched off")], [true, true, false]);
+});
+
+test("a CRM without its key says that it waits for it, in words and with a key, and offers one way on", () => {
+  const { doc, said, main } = row({ state: "waits for its key" });
+  const chip = doc.querySelector(".o01cx-chip");
+  assert.equal(chip?.textContent, "Waiting for its key");
+  assert.equal(chip?.querySelector("[data-lucide]")?.getAttribute("data-lucide"), "key-round");
+  assert.equal(chip?.classList.contains("warn"), true);
+  assert.equal(said, "Your CRM: Waiting for its key");
+  assert.deepEqual(main, ["Connect"]);
+  assert.equal(doc.querySelector("[data-cx-open]")?.classList.contains("pri"), true);
+
+  const member = row({ state: "waits for its key" }, { admin: false, leaveWords: null });
+  assert.match(member.text, /Waiting for its key .*An administrator connects it\./);
+  assert.equal(member.doc.querySelectorAll("button").length, 0);
+});
+
+test("no state is told by its colour alone: each chip has an icon of its own and words", () => {
+  const states = ["connected", "waits for its key", "not connected", "failed", "stopped", "switched off"];
+  const icons = [...states.map(state => row({ state })), row({ sample: true })].map(r => {
+    const chip = r.doc.querySelector(".o01cx-chip");
+    assert.ok(chip?.textContent?.trim());
+    return chip?.querySelector("[data-lucide]")?.getAttribute("data-lucide");
+  });
+  assert.ok(icons.every(Boolean), `${icons}`);
+  assert.equal(new Set(icons).size, icons.length, `${icons}`);
 });
 
 test("the button names its connector, for the screen and for a screen reader", () => {
@@ -123,6 +149,8 @@ test("a member is offered only what a member can do", () => {
 test("while it is tested the row says so and its button waits", () => {
   const r = row({}, { testing: true });
   assert.match(r.text, /Testing/);
+  assert.ok(r.doc.querySelector(".o01cx-chip .o01cx-spin"));
+  assert.equal(r.doc.querySelector(".o01cx-chip [data-lucide]"), null, "the state it had is not shown beside it");
   assert.equal(r.doc.querySelector("[data-cx-open]")?.hasAttribute("disabled"), true);
 });
 

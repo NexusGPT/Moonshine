@@ -226,7 +226,7 @@ test("two people: Lena's messaging account stops; Omar's Connections shows nothi
     assert.equal(await op.locator(".o01cx-chip.bad").count(), 0, "Omar's screen: no red state");
     assert.ok(!/Stopped/.test(await op.textContent("#view")), "Omar's screen: the word Stopped nowhere");
     const tile = await op.getAttribute('[data-cx-tile^="messaging/"]', "aria-label");
-    assert.match(tile, /Not connected/, "Omar's messaging row: not connected");
+    assert.match(tile, /Waiting for its key/, "Omar's messaging row: not connected");
     const doc = await op.evaluate(() => JSON.stringify(window.moonshine.AppStore.get("x.connections", () => null, 1)));
     assert.ok(!doc.includes("down") && !doc.includes(STOP), "Omar's own document holds no stop");
     const bodies = await Promise.all(seen);
