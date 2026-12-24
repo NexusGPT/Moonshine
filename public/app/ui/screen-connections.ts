@@ -49,7 +49,7 @@ import { O01X } from "./data.ts";
 import { APP } from "../_kit/app.ts";
 import { shared } from "./shared.ts";
 import { connectorChoices } from "./connector-pick.ts";
-import { connectorGroups, isSample, partName } from "./connector-row.ts";
+import { canTest, connectorGroups, isSample, partName } from "./connector-row.ts";
 import { windowKit } from "./connector-window.ts";
 import {
   connectionsDoc,
@@ -450,8 +450,8 @@ export function start() {
     }
     async function testAll(K: App) {
       if (N.all || !N.cards) return;
-      const list = N.cards.filter(c => (c.can || []).includes("test"));
-      if (!list.length) return K.toast("No connector of the settings has a test.");
+      const list = N.cards.filter(canTest);
+      if (!list.length) return K.toast("Nothing is connected yet.");
       N.all = { done: 0, of: list.length };
       redraw();
       for (const c of list) {
@@ -459,7 +459,7 @@ export function start() {
         N.all.done++;
         redraw();
       }
-      const failed = cardsNow().filter(c => c.state === "failed").length;
+      const failed = cardsNow().filter(c => canTest(c) && c.state === "failed").length;
       N.all = null;
       K.toast(failed ? `${list.length} tested: ${failed} failed` : `${list.length} tested: all connected`);
       redraw();

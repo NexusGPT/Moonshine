@@ -10,7 +10,7 @@ import { JSDOM } from "jsdom";
 import { tryConnector } from "../../../server/connectors/registry.ts";
 import type { Mount } from "../../../server/connectors/contracts/_shapes.ts";
 import { loadSettings } from "../../../server/settings/load.ts";
-import { connectorGroups, connectorRow, partName, type Card, type RowView } from "./connector-row.ts";
+import { canTest, connectorGroups, connectorRow, partName, type Card, type RowView } from "./connector-row.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const K = {
@@ -412,4 +412,24 @@ test("a row shows the logo of the service in use, and nothing of it once it is o
   assert.equal(doc.querySelector(".o01cx-tile path")?.getAttribute("fill"), "#123456");
   assert.equal(doc.querySelector("script"), null, "a connector's words never become HTML");
   assert.equal(row({}).doc.querySelector(".o01cx-tile svg"), null);
+});
+
+test("only a service that was set up can be tested: Test all never counts another as connected", () => {
+  const card = (state: string, more: { sample?: boolean; can?: string[] } = {}): Card => ({
+    kind: "crm",
+    name: "x",
+    source: null,
+    last4: null,
+    state,
+    can: ["test"],
+    ...more
+  });
+  assert.deepEqual(
+    [card("connected"), card("failed"), card("not connected"), card("waits for its key"), card("switched off")].map(
+      canTest
+    ),
+    [true, true, false, false, false]
+  );
+  assert.equal(canTest(card("connected", { sample: true })), false, "a sample service would always pass");
+  assert.equal(canTest(card("connected", { can: [] })), false);
 });

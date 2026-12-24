@@ -11,7 +11,8 @@ import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
 import { cardOf as serverCard } from "../../../server/app/usecases/connections/connector-keys.ts";
 import { loadConnector } from "../../../server/connectors/registry.ts";
 import { connectorChoices } from "./connector-pick.ts";
-import { connectorGroups, isSample, partName, type Card } from "./connector-row.ts";
+import * as rowParts from "./connector-row.ts";
+import type { Card } from "./connector-row.ts";
 import type { WindowDeps } from "./connector-window.ts";
 import { accountCard, messagingService } from "./own-account.ts";
 import { safeWords } from "./safe-words.ts";
@@ -70,9 +71,7 @@ function screen(
     signInNext: () => steps.push("kept"),
     offerSignIn: async () => steps.push("offered"),
     connectorChoices,
-    connectorGroups,
-    isSample,
-    partName,
+    ...rowParts,
     openConnector: async (card: Card, deps: WindowDeps) => {
       windows.push({ card, deps });
     },

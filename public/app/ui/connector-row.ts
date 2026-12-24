@@ -28,6 +28,9 @@ export type Card = Omit<TestFacts, "field"> & {
 };
 /** The service shows invented data: it works, and nothing of the person's own is connected. */
 export const isSample = (c: Card) => c.sample === true && c.state === "connected";
+/** Set up here, so a test says something. A service nobody set up has nothing to test, and a sample one would always pass. */
+export const canTest = (c: Card) =>
+  /^(connected|failed)$/.test(c.state) && !isSample(c) && (c.can || []).includes("test");
 export type RowKit = { esc: (s: unknown) => string; ic: (name: string, cls?: string) => string };
 export type RowView = {
   admin: boolean;
