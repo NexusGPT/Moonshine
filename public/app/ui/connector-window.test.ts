@@ -349,6 +349,26 @@ test("with no CRM in use the window asks which one first: one tile each, never t
   }
 });
 
+test("a part that is not connected asks which service first too; with the sample agency its sample window opens, as before", async () => {
+  const choices = {
+    current: "canned",
+    file: "canned",
+    options: [option("canned", true), option("direct"), option("nexus")]
+  };
+  const shown = async (state: string, sample: boolean) => {
+    const { asked, load } = windows(copies);
+    const card = { kind: "ai-steps", name: "canned", state, sample, source: null, last4: null };
+    const w = await opened(card, { choices, leave: null, load });
+    try {
+      return [asked, [...w.doc.querySelectorAll("[data-ck-pick]")].map(t => t.querySelector("span")?.textContent)];
+    } finally {
+      w.restore();
+    }
+  };
+  assert.deepEqual(await shown("not connected", false), [[], ["The direct", "The nexus"]]);
+  assert.deepEqual(await shown("connected", true), [["ai-steps/canned"], []]);
+});
+
 test("the tiles closed say so; a window that does not come says that too", async () => {
   const w = await opened(SAMPLE, { choices: NO_CRM, leave: null });
   try {
