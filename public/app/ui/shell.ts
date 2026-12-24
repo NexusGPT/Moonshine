@@ -106,7 +106,7 @@ export function start() {
         if (
           e.key !== "Escape" ||
           (e.target instanceof Element && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) ||
-          one(document, "#cmd.open,#help.open,#pop.on,#peek.open")
+          one(document, "#cmd.open,#help.open,#pop.on,#peek.open,[data-ck-veil]")
         )
           return;
         const id = (((one(document, "#view .scr") || {}).className || "").match(/v-(\S+)/) || [])[1],

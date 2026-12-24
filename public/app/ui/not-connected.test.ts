@@ -7,7 +7,9 @@ import { registerHooks } from "node:module";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 import { JSDOM } from "jsdom";
+import { untypedText, withImports } from "../../../scripts/lib/module-as-script.ts";
 import { type Card, connectorRow } from "./connector-row.ts";
 import { mountNotConnected, nothingConnected, type PartState, partState } from "./not-connected.ts";
 import { readAnew } from "./read-ahead.ts";
@@ -244,4 +246,29 @@ test("closed with nothing connected: the part stays, with the focus on its butto
   assert.equal(h.document.activeElement, h.connect());
   await h.press();
   assert.equal(h.windows(), 1);
+});
+
+test("Escape in a connect window closes the window alone: the screen behind it keeps its open conversation", () => {
+  const shell = untypedText(new URL("./shell.ts", import.meta.url));
+  const from = shell.indexOf("document.addEventListener(", shell.indexOf("The kit keeps Escape for its own layers"));
+  const listener = shell.slice(from, shell.indexOf("/* A text cut with an ellipsis", from));
+  const { window } = new JSDOM(`<!doctype html><body><div id="view"><div class="scr v-o01-inbox"></div></div></body>`);
+  const { document, Element, HTMLElement, KeyboardEvent } = window;
+  let closed = 0;
+  const SC = { "o01-inbox": { esc: () => ++closed > 0 } };
+  vm.runInContext(
+    withImports(shell, `(() => { const SC = window.SC, K = {}; ${listener} })();`),
+    vm.createContext({ window: { SC }, document, Element, HTMLElement })
+  );
+  const pressEscape = () => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  let reached = 0;
+  document.addEventListener("keydown", () => reached++);
+  const veil = document.createElement("div");
+  veil.dataset.ckVeil = "";
+  document.body.append(veil);
+  pressEscape();
+  assert.deepEqual([closed, reached], [0, 1], "the window hears it, the screen does not");
+  veil.remove();
+  pressEscape();
+  assert.deepEqual([closed, reached], [1, 1], "with no window the screen closes its own layer, as before");
 });
