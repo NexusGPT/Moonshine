@@ -104,13 +104,6 @@ const WORDS_KEPT: Kept[] = [
     file: "public/app/ui/crm-write.ts",
     part: 'fld("state", "State", "flag", "Sourced", { pick: STATES }) /* Moonshine\'s choice: a new candidate starts at "Sourced" */,',
     why: "the first state value sent to the CRM for a new candidate, and the comment naming it; drawn through APPWORDS.stageOf"
-  },
-  /* column heads over the people of a team (the lead among them): not quoted on their own, so the count above does not see
-     them; named here so the kept places are listed in one place */
-  {
-    file: "public/app/ui/screen-team.ts",
-    part: '<div class="o01tm-tr o01tm-th"><span>Member</span>',
-    why: "a member of the team: the plain word, not a role"
   }
 ];
 const NOTES: { [rule: string]: string } = {};

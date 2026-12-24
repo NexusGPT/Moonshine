@@ -1,24 +1,22 @@
 /* The first steps on Home (public/app/ui/setup-card.ts). Invented data only. Run: node --test public/app/ui/setup-card.test.ts */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { setupCard } from "./setup-card.ts";
+import { setup } from "./setup-card.ts";
 
-const K = { esc: String, ic: (n: string) => `<i>${n}</i>`, redraw() {} };
-
-test("the card shows what is left to the administrator, nothing to a member, and goes once all is done", () => {
-  const card = (state: import("./setup-card.ts").Setup, o: { need?: boolean } = {}) => setupCard(K, o, state);
+test("the steps show what is left to the administrator, nothing to a member, and go once all is done", () => {
   const none = { search: false, messaging: false, need: false },
     all = { search: true, messaging: true, need: true };
-  assert.equal(card({ admin: false }), "");
-  const first = card({ admin: true, steps: none, sample: true });
-  assert.match(first, /Get set up[\s\S]*Connect a people search[\s\S]*Create your first need[\s\S]*Clear sample data/);
-  assert.doesNotMatch(card({ admin: true, steps: none, sample: false }, { need: false }), /first need|Clear sample/);
-  assert.equal(
-    card({ admin: true, steps: { ...none, search: true }, sample: false }).match(/class="done"/g)?.length,
-    1
+  assert.equal(setup({}, { admin: false }), null);
+  const first = setup({}, { admin: true, steps: none, sample: true });
+  assert.deepEqual(
+    first?.rows.map(r => r.title),
+    ["Connect a people search", "Connect messaging", "Create your first need"]
   );
-  const last = card({ admin: true, steps: all, sample: true });
-  assert.match(last, /Ready for your own work[\s\S]*Clear sample data/);
-  assert.doesNotMatch(last, /<ol>/);
-  assert.equal(card({ admin: true, steps: all, sample: false }), "");
+  assert.equal(first?.sample, true);
+  const onlyTwo = setup({ need: false }, { admin: true, steps: none, sample: false });
+  assert.doesNotMatch(JSON.stringify(onlyTwo), /first need/);
+  assert.equal(onlyTwo?.sample, false);
+  assert.equal(setup({}, { admin: true, steps: { ...none, search: true }, sample: false })?.done, 1);
+  assert.deepEqual(setup({}, { admin: true, steps: all, sample: true }), { rows: [], done: 3, sample: true });
+  assert.equal(setup({}, { admin: true, steps: all, sample: false }), null);
 });

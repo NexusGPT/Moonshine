@@ -13,7 +13,7 @@ const ROW0 = '[data-tp="people"] [data-t-row] >> nth=0';
 const TICK0 = `[data-tp="people"] [data-t-row]:has([data-t-menu^="st:"]:text-is("${STAGES[0]}")) input[type="checkbox"] >> nth=0`; // a Sourced row (the seed click test takes the same)
 const TICK1 = `[data-tp="people"] [data-t-row]:has([data-t-menu^="st:"]:text-is("${STAGES[0]}")) input[type="checkbox"] >> nth=1`;
 const L = {
-  needsList: ['a.lnk[data-go="o01-needs"]', "o01-home", "screen.ts:90"],
+  needsList: ["[data-hm-all]", "o01-home", "home/home.tsx"],
   needCard: [".o01nl-card", "o01-needs", "drive-need.mjs:36"],
   row: ['[data-tp="people"] [data-t-row]', V, "drive-need.mjs:20"],
   tick: ['[data-tp="people"] [data-t-row] input[type="checkbox"]', V, "drive-need.mjs:76"],

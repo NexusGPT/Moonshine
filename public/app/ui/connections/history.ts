@@ -1,0 +1,75 @@
+/* The history of Connections, worked out from the cards' own last test and key, and from the log of x.connections, where the
+   hourly check writes one line per check (ev "check", "stop" when the account stopped). */
+import { CONN, type Card, type LogLine } from "../screen-connections.ts";
+
+const { OWN, doc, nameOf, safeMsg } = CONN;
+const WEEK = 7 * 864e5;
+export type Event = { at: string; what: string; more: string };
+
+/** The tests, the kept keys, the stops and the repairs, the newest first. */
+export function events(cards: Card[]): Event[] {
+  const out: Event[] = [];
+  for (const c of cards) {
+    const name = nameOf(c);
+    if (c.testedAt)
+      out.push(
+        c.state === "failed"
+          ? { at: c.testedAt, what: `${name} tested: failed`, more: safeMsg(c.reason, "no reason was given") }
+          : {
+              at: c.testedAt,
+              /* the test of a messaging connector asks its account only, it sends no message: the line says so */
+              what: `${name} tested: connected${c.kind === "messaging" ? ". A dry run: Nothing was sent" : ""}`,
+              more: c.last4 ? `The key that ends in ${c.last4} works.` : "The connector answered."
+            }
+      );
+    if (c.typedAt)
+      out.push({
+        at: c.typedAt,
+        what: `${name}: a key was kept`,
+        more: `Typed on this page. It ends in ${c.last4 || "····"}.`
+      });
+  }
+  for (const l of doc().log || []) {
+    const c = l && cards.find(x => OWN[x.kind] === l.id);
+    if (!c || !(l.ev === "stop" || l.ev === "repair") || Date.now() - Date.parse(l.at) > WEEK) continue;
+    const name = c.kindWords || c.kind;
+    out.push(
+      l.ev === "stop"
+        ? {
+            at: l.at,
+            what: `Stopped: ${name}`,
+            more: safeMsg(l.reason, "the hourly check could not reach the account")
+          }
+        : { at: l.at, what: `Repaired: ${name}`, more: "Connected again; the test passed." }
+    );
+  }
+  return out
+    .filter(e => !Number.isNaN(Date.parse(e.at)))
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+    .slice(0, 40);
+}
+
+const checked = (l: LogLine) => l && (l.ev === "check" || l.ev === "stop");
+/** the own accounts the hourly check looked at, the one that stopped last first */
+export function checkedCards(cards: Card[]): Card[] {
+  const log = doc().log || [],
+    stopped = log.find(l => l?.ev === "stop")?.id;
+  return cards
+    .filter(c => log.some(l => checked(l) && l.id === OWN[c.kind]))
+    .sort((a, b) => +(OWN[b.kind] === stopped) - +(OWN[a.kind] === stopped));
+}
+/** The hourly checks of one account: seven days, today last, each with its 24 hours ("" for an hour with no check). */
+export function hours(c: Card, now = new Date()): { day: string; cells: ("" | "good" | "bad")[] }[] {
+  const days = Array.from({ length: 7 }, (_, i) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + i)),
+    cells = days.map(() => Array<"" | "good" | "bad">(24).fill(""));
+  for (const l of doc().log || []) {
+    if (!checked(l) || l.id !== OWN[c.kind]) continue;
+    const d = new Date(l.at),
+      row = cells[days.findIndex(day => day.toDateString() === d.toDateString())];
+    if (row) row[d.getHours()] = l.ev === "stop" || l.ok === false ? "bad" : row[d.getHours()] || "good";
+  }
+  return days.map((d, i) => ({
+    day: d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric" }),
+    cells: cells[i]
+  }));
+}

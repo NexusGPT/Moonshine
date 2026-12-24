@@ -68,8 +68,8 @@ const SCREENS: { q: string; says: (w: typeof PRODUCT) => string[]; at?: string; 
   { q: "view=o01-sequences", says: w => [w.stages[3], w.email] },
   { q: "view=o01-inbox", says: w => [w.search] },
   { q: "view=o01-inbox", says: w => [w.stages[3]], click: "[data-s-prof]", at: "[data-ib-needs]" },
-  { q: "view=o01-team", says: w => [w.lead], at: ".o01tm-tr .pill" },
-  { q: "view=o01-team", says: w => [w.recruiter], press: "i", at: ".o01tm-inv .o01tm-roles" },
+  { q: "view=o01-team", says: w => [w.lead], at: "[data-ta-rolew]" },
+  { q: "view=o01-team", says: w => [w.recruiter], press: "i", at: "[data-tm-roles]" },
   { q: "view=o01-dash", says: w => [w.stages[2]] }
 ];
 
@@ -149,7 +149,7 @@ test("J33: The words a person reads", async ({ page, app }: Fixtures) => {
     await expect(page.locator(".o01cl2r-foot").first(), msg).toHaveText(/^\s*From the CRM(\. .+)?\.\s*$/);
     // Team: the sends nobody counted yet are marked as a sample, on the card and on the column
     await open("view=o01-team");
-    for (const at of [".o01tm-k", ".o01tm-th span"])
+    for (const at of ["[data-tm-figures] .ms-fig", "[data-tm-members] th"])
       await expect(page.locator(at).filter({ hasText: "Sends this week" }).first(), msg).toContainText("sample");
     // Dashboard: a name that may be cut carries itself whole in its tip
     await open("view=o01-dash");

@@ -266,10 +266,10 @@ test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
     // the app of the copy, started at J4#6 with the direct runner (not the runner's own app)
     await app.signIn(page, "A0", { url: startedOf().url });
     await expect(page.getByText("Noor Example", { exact: true }).first(), msg).toBeVisible();
-    // "Create new" button [data-s-new] and its menu item "Need" a[data-go=o01-newneed]: public/app/ui/screen.ts:51 and 86; New need opens with the client search box [data-s-cq]: screen-newneed.ts:360.
+    // "Create new" button [data-s-new] and its menu item "Need" a[data-go=o01-newneed]: public/app/ui/home/home.tsx; New need opens with the client search box [data-s-cq]: screen-newneed.ts:360.
     await expect(page.locator("[data-s-cq]"), msg).toHaveCount(0);
     await page.locator("[data-s-new]").click();
-    await page.locator("a[data-go=o01-newneed]").click();
+    await page.locator("[role=menuitem][data-go=o01-newneed]").click();
     await expect(page.locator("[data-s-cq]"), msg).toBeVisible();
   });
 

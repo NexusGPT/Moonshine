@@ -16,6 +16,7 @@ import * as data from "./data.ts";
 import * as copy from "./copy.ts";
 import * as flow from "./flow.ts";
 import * as writerWait from "./writer-wait.ts";
+import * as screenHome from "./screen-home.ts";
 import * as screen from "./screen.ts";
 import * as screenTable from "./screen-table.ts";
 import * as needDoc from "./need-doc.ts";
@@ -78,6 +79,7 @@ const modules = [
   copy,
   flow,
   writerWait,
+  screenHome,
   screen,
   screenTable,
   needDoc,
@@ -176,6 +178,7 @@ if (O01MODE?.mode !== "real") (await import("./copy-sample.ts")).start();
 copy.start();
 flow.start();
 writerWait.start();
+screenHome.start();
 screen.start();
 screenTable.start();
 needDoc.start();

@@ -26,6 +26,7 @@ const ROOT = path.resolve(HERE, "../../../..");
 const SERVER = path.join(ROOT, "server/server.ts");
 const PASSWORD = "Invented-pass-5521!";
 const PICS = process.env.OWN_PAGE_PICS || "";
+const STOPPED_CARD = '[data-cx-card][data-state="stopped"] [role="alert"]';
 const STOP = "invented: the account stopped";
 const made: string[] = [];
 let browser: Browser | null = null,
@@ -213,16 +214,20 @@ test("two people: Lena's messaging account stops; Omar's Connections shows nothi
     assert.equal(out.note, "1 account of 1 person checked; stopped: 1");
 
     const lp = await connections(lena);
-    await lp.waitForSelector(".o01cx-ban", { timeout: 10_000 });
-    assert.match(await lp.textContent(".o01cx-ban"), /stopped/i, "Lena's screen: the banner of her stopped account");
+    await lp.waitForSelector(STOPPED_CARD, { timeout: 10_000 });
+    assert.match(await lp.textContent(STOPPED_CARD), /stopped/i, "Lena's screen: the line of her stopped account");
     assert.equal((await lp.locator("[data-cx-repair]").count()) > 0, true, "Lena's screen: Repair");
     await shot(lp, "connections-lena-stopped-1440.png");
 
     const seen: Promise<string>[] = [];
     const op = await connections(omar, seen);
     await op.waitForTimeout(800);
-    assert.equal(await op.locator(".o01cx-ban").count(), 0, "Omar's screen: no stop banner");
-    assert.equal(await op.locator(".o01cx-chip.bad").count(), 0, "Omar's screen: no stopped card");
+    assert.equal(await op.locator(STOPPED_CARD).count(), 0, "Omar's screen: no stop line");
+    assert.equal(
+      await op.locator('[data-cx-card]:is([data-state="stopped"], [data-state="failed"])').count(),
+      0,
+      "Omar's screen: no stopped card"
+    );
     assert.ok(!/Stopped/.test(await op.textContent("#view")), "Omar's screen: the word Stopped nowhere");
     const tile = await op.getAttribute('[data-cx-tile^="messaging/"]', "aria-label");
     assert.match(tile, /Not connected/, "Omar's messaging tile: not connected");
@@ -237,11 +242,10 @@ test("two people: Lena's messaging account stops; Omar's Connections shows nothi
 
     /* Lena's Team tab: one line per member, Omar not connected */
     await lp.click('[data-cn-tab="team"]');
-    await lp.waitForSelector(".o01cn-trw:not(.th)", { timeout: 10_000 });
-    assert.equal(await lp.locator(".o01cn-trw:not(.th)").count(), 2);
-    assert.match(await lp.textContent('.o01cn-trw:not(.th):has-text("Omar Recruiter")'), /Not connected/);
-    await lp.click('.o01cn-trw:not(.th):has-text("Omar Recruiter")');
-    await lp.click("[data-cn-remind]");
+    await lp.waitForSelector("[data-cn-row]", { timeout: 10_000 });
+    assert.equal(await lp.locator("[data-cn-row]").count(), 2);
+    assert.match(await lp.textContent('[data-cn-row]:has-text("Omar Recruiter")'), /Not connected/);
+    await lp.click('[data-cn-row]:has-text("Omar Recruiter") [data-cn-remind]');
     await lp.waitForFunction(
       () => /Not sent: dry run/.test(document.querySelector("#toast")?.textContent || ""),
       null,

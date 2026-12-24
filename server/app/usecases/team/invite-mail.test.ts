@@ -158,7 +158,7 @@ after(async () => {
   await admin.end();
 });
 
-/* The Team screen's list (team-list.ts) in jsdom; its fetch goes to this server as the team lead. */
+/* What the Team screen says of an invitation (team-list.ts) in jsdom; its fetch goes to this server as the team lead. */
 function teamScreen() {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only", url: base });
   const w = dom.window;
@@ -172,13 +172,9 @@ function teamScreen() {
     return Response.json(r.body, { status: r.status });
   };
   w.eval(scriptOf(path.join(ROOT, "public/app/ui/team-list.ts")));
-  const K = {
-    esc: s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c),
-    ic: () => ""
-  };
   const words = () => {
-    w.document.body.innerHTML = w.O01TLIST.html(K);
-    return w.document.querySelector("[data-ta-code]")?.textContent.replace(/\s+/g, " ").trim() ?? "";
+    const c = w.O01TLIST.codeWords();
+    return c ? `${c.title} ${c.text} ${c.code}` : "";
   };
   return { T: w.O01TLIST, words };
 }
@@ -187,9 +183,9 @@ test("with e-mail on, the invitation sends one e-mail with the code and the app'
   const page = teamScreen();
   const to = "noor.halvik@example.test";
   assert.equal(await page.T.invite({ name: "Noor Halvik", email: to, role: "member" }), null);
-  const code = page.T.state().code.code;
+  const code = page.T.state.code.code;
   assert.match(code, /^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
-  assert.equal(page.T.state().code.sent, "sent");
+  assert.equal(page.T.state.code.sent, "sent");
 
   assert.equal(standIn.received.length, 1, "one e-mail received");
   const m = standIn.received[0];
@@ -209,8 +205,8 @@ test("with e-mail on, the invitation sends one e-mail with the code and the app'
   await standIn.stop();
   const to2 = "ilse.marrow@example.test";
   assert.equal(await page.T.invite({ name: "Ilse Marrow", email: to2, role: "member" }), null);
-  const code2 = page.T.state().code.code;
-  assert.equal(page.T.state().code.sent, "failed");
+  const code2 = page.T.state.code.code;
+  assert.equal(page.T.state.code.sent, "failed");
   const pending = (await raw.query("select identity_kind from member where identity = $1", [to2])).rows;
   assert.deepEqual(pending, [{ identity_kind: "local-pending" }], "the invitation exists");
   const failWords = page.words();

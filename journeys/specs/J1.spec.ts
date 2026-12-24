@@ -278,10 +278,10 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
         .getByText(/Data engineer/),
       "J1: expected: New need opens"
     ).toBeVisible();
-    // "Create new" button [data-s-new] and its menu item "Need" (a[data-go=o01-newneed]): public/app/ui/screen.ts:51 and 86. New need opens with the client search box [data-s-cq]: screen-newneed.ts:360.
+    // "Create new" button [data-s-new] and its menu item "Need" (data-go=o01-newneed): public/app/ui/home/home.tsx. New need opens with the client search box [data-s-cq]: screen-newneed.ts:360.
     await expect(page.locator("[data-s-cq]"), "J1: expected: New need opens").toHaveCount(0);
     await page.locator("[data-s-new]").click();
-    await page.locator("a[data-go=o01-newneed]").click();
+    await page.locator("[role=menuitem][data-go=o01-newneed]").click();
     await expect(page.locator("[data-s-cq]"), "J1: expected: New need opens").toBeVisible();
     state.keyBoxes += await keyBoxCount();
   });

@@ -1,5 +1,5 @@
 /* Moonshine version on the Juicebox structure, in the Moonshine look. One version per screen.
-   Screens: o01-home (dashboard, no chat box) · o01-search (start of a search: sentence box, six checks, four other ways). */
+   Screen: o01-search (start of a search: sentence box, six checks, four other ways). */
 import type {
   AiRead,
   BoxAnswer,
@@ -19,9 +19,6 @@ import type {
   AiValue,
   App,
   CrmRequestRow,
-  Counts,
-  Member,
-  Need,
   Needs,
   ReadNeedAnswer,
   ReadSearchAnswer,
@@ -30,7 +27,6 @@ import type {
   SearchField,
   WriteSearchAnswer
 } from "../../../src/screen-types.ts";
-export type HomeView = { client: string; mine?: boolean; days?: number };
 export type Det = [label: string, ic: string, re: RegExp, max?: number];
 export type Alt = { v: string; ic: string; tag?: string; typed?: number };
 export type SearchFor = {
@@ -88,22 +84,16 @@ export type Writing = {
 };
 export type DetSpan = { i: number; a: number; b: number; v: string };
 import { AppStore } from "./store.ts";
-import { APPBRAND, APPSERVICE, APPWORDS, plural } from "./words.ts";
+import { APPBRAND, APPSERVICE } from "./words.ts";
 import { AiSampleLine } from "./ai-sample-line.ts";
-import { O01LOGO, O01ME, O01MODE, O01SNAME, O01X } from "./data.ts";
-import { O01COPY } from "./copy.ts";
-import { O01FLOW } from "./flow.ts";
+import { O01LOGO, O01SNAME, O01X } from "./data.ts";
 import { O01NEED, O01NEEDPPL, O01NEEDSRCH } from "./screen-need.ts";
 import { O01PK } from "./place-pick.ts";
 import { O01SRL } from "./screen-searches-crit.ts";
 import { O01LISTOUT, O01PDL, O01PSVEND, O01READ, O01SIM, O01SRGO } from "./screen-searches.ts";
 import { O01RUNMAX, O01SREAD } from "./screen-search-read.ts";
-import { O01INBOX } from "./screen-inbox.ts";
-import { O01TEAM } from "./screen-team.ts";
-import { O01FIG } from "./screen-dash.ts";
 import { APP } from "../_kit/app.ts";
 import { DRAFT, shared } from "./shared.ts";
-import { mountSetupCard, setupCard } from "./setup-card.ts";
 import { nameOf } from "./verdicts.ts";
 import { near, oneOf, one, qsa, hit as hits, field as textField, must } from "./dom.ts";
 
@@ -128,179 +118,9 @@ export function start() {
       if (!shared.O01) throw new Error("Missing shared.O01");
       return (XX = shared.O01(K));
     };
-    const hr = new Date().getHours(),
-      greet = hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
-    const status = (K: App, n: Need) =>
-      n.state === "paused"
-        ? K.pill("Paused", "mute", "pause")
-        : O01NEED && typeof O01NEED.running === "function" && O01NEED.running(n)
-          ? `<span class="pill t-good"><i class="live"></i>Searching</span>`
-          : K.pill("Open", "good", "briefcase");
     /* real mode (X.real, docs/CRM-MAP.md): a calm empty state with its one next action; no invented value */
     const EMPTY = (K: App, icn: string, text: string, action: string) =>
       `<div class="o01sl-empty">${K.ic(icn)}<span>${K.esc(text)}</span>${action || ""}</div>`;
-    const fig = (v: number, l: string) => `<span class="o01n"><b class="num">${v}</b><small>${l}</small></span>`;
-
-    /* ---------------- Home: a dashboard ---------------- */
-    const spark = (a: number[]) => {
-      const mx = Math.max(...a, 1),
-        w = 60,
-        h = 22,
-        st = w / (a.length - 1);
-      return `<svg class="o01sp" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><polyline points="${a.map((v, i) => `${(i * st).toFixed(1)},${(h - 3 - (v / mx) * (h - 6)).toFixed(1)}`).join(" ")}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-    };
-    /* Home reads X live: the needs of the client chosen in "All clients" (kept in ui.home), their sums, the tasks. */
-    const HOME: () => HomeView = () => AppStore.get("ui.home", { client: "" }, 1);
-    /* closed-everywhere r1 (K2): the needs of Home are the open needs; a closed need is neither listed nor counted (the Needs page's rule, O01NEEDSHUT of screen-dash.ts) */
-    const homeNeeds = (X: Needs) => {
-      const h = HOME(),
-        c = h.client;
-      return X.needs.filter(n => X.needOpen(n) && (!c || n.client === c) && (!h.mine || n.mine));
-    };
-    const FK: (keyof Counts)[] = ["found", "kept", "contacted", "replied", "interview", "submitted"];
-    const cnts = (K: App, n: Need) => {
-      const F = O01FIG;
-      if (F && typeof F.needCounts === "function") {
-        try {
-          const c = F.needCounts(K, n);
-          if (Array.isArray(c) && c.length === 6) return c.map(v => +v || 0);
-        } catch (e) {
-          /* the stored figures below */
-        }
-      }
-      return FK.map(k => +(n[k] ?? 0) || 0);
-    };
-    const sumC = (K: App, ns: Need[], i: number) => ns.reduce((a, n) => a + cnts(K, n)[i], 0);
-    /* "you" among the owners is O01TEAM.me() (the person the sidebar shows), as on the Dashboard */
-    const youOwn = (K: App, list: Member[]) => {
-      const m = O01TEAM && typeof O01TEAM.me === "function" ? O01TEAM.me() : null;
-      if (!m || !m.n) return list || [];
-      const ini = String(m.n)
-        .split(/\s+/)
-        .filter(Boolean)
-        .map(w => w[0])
-        .join("")
-        .slice(0, 2)
-        .toUpperCase();
-      return (list || []).map(b => (b && b.me && b.n !== m.n ? { ...b, n: m.n, i: ini } : b));
-    };
-    function kpis(K: App, X: Needs) {
-      const ns = homeNeeds(X),
-        rows: [string, number, string, string, number[], string][] = [
-          [
-            "Open needs",
-            ns.length,
-            "briefcase",
-            `${ns.filter(n => n.state !== "paused").length} searching`,
-            [3, 3, 4, 4, 5, 5],
-            "o01-needs"
-          ],
-          [
-            "People to review",
-            ns.reduce((a, n) => a + O01NEED.review(n), 0),
-            "sparkles",
-            `in ${plural(ns.filter(n => O01NEED.review(n)).length, "need")}`,
-            [2, 5, 3, 6, 4, 8],
-            "o01-people"
-          ],
-          [
-            "Replies waiting",
-            (() => {
-              const own = X.real ? 0 : K.H.replies_waiting || 0;
-              if (!(O01INBOX && typeof O01INBOX.waiting === "function")) return own;
-              try {
-                const v = +O01INBOX.waiting(K);
-                return Number.isFinite(v) ? v : own;
-              } catch (e) {
-                return own;
-              }
-            })(),
-            "reply",
-            /* real mode: never the sample figure */ "oldest since yesterday",
-            [1, 0, 2, 1, 3, 2],
-            "o01-inbox"
-          ],
-          ["Interviews", sumC(K, ns, 4), "video", "1 this week", [0, 1, 0, 1, 1, 2], "o01-people"]
-        ];
-      return `<section class="o01k">${rows.map(([l, v, icn, sub, sp, go], i) => `<a class="card hov o01kp" data-go="${go}" style="--i:${i}"><span class="tile sm t-soft">${K.ic(icn)}</span><span class="tx"><small>${l}</small><b class="num">${v}</b></span><span class="rt">${X.real ? "" : spark(sp)}<em>${X.real && (i === 2 || i === 3) ? "" : sub}</em></span></a>`).join("")}</section>`; /* real mode: no drawn trend and no drawn note */
-    }
-    /* REAL: the weeks drawn from the needs' own people: a person added to a need and selected (step 1 or further) counts in the week
-     of the add's date; the last eight weeks, the newest last. One story with the funnel beside it. */
-    const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    const weeksOfNeeds = (X: Needs) => {
-      const W8 = 8,
-        wk = 7 * 864e5,
-        now = Date.now(),
-        n0 = new Date(now - (now % 864e5)),
-        cnt = Array(W8).fill(0);
-      (X.needs || []).forEach(n =>
-        (Array.isArray(n.added) ? n.added : []).forEach(a => {
-          if (!a || typeof a !== "object" || !((a.s ?? 0) >= 1)) return;
-          const t = Date.parse(a.at ?? "");
-          if (isNaN(t)) return;
-          const back = Math.floor((now - t) / wk);
-          if (back >= 0 && back < W8) cnt[W8 - 1 - back]++;
-        })
-      );
-      const labels = cnt.map((_, i) => {
-        const d = new Date(n0.getTime() - (W8 - 1 - i) * wk);
-        return `${d.getDate()} ${MON[d.getMonth()]}`;
-      });
-      return { labels, linkedin: cnt, app: cnt.map(() => 0), recent: 4 };
-    };
-    function weekly(K: App, X: Needs) {
-      if (X.real && !X.weeks.linkedin.some((v, i) => v + (X.weeks.app[i] || 0) > 0)) {
-        const own = weeksOfNeeds(X);
-        if (own.linkedin.some(v => v > 0)) X = Object.assign(Object.create(X), { weeks: own });
-      }
-      if (X.real && !X.weeks.linkedin.some((v, i) => v + (X.weeks.app[i] || 0) > 0))
-        return `<div class="card o01card" style="--i:4"><div class="mh"><h3>People selected per week</h3></div>${EMPTY(K, "users", "No person selected yet. The weeks fill in as people are selected in a need.", "")}</div>`;
-      const w = X.weeks,
-        days = HOME().days || 30,
-        rc = days === 7 ? 1 : w.recent,
-        tot = w.linkedin.map((v, i) => v + w.app[i]),
-        mx = Math.max(...tot),
-        from = tot.length - rc;
-      const add = (a: number[]) => a.reduce((x, y) => x + y, 0),
-        now = add(tot.slice(from)),
-        prev = add(tot.slice(Math.max(0, from - rc), from)),
-        d = prev ? Math.round(((now - prev) / prev) * 100) : 0;
-      return `<div class="card o01card" style="--i:4"><div class="mh"><h3>People selected per week</h3><span class="sp"></span><span class="o01lg"><i class="a"></i>${APPSERVICE.searchHead}<i class="b"></i>CRM</span></div>
-      <div class="o01big"><b class="num">${now}</b><span>in the last ${days} days</span>${prev ? `<span class="pill ${d < 0 ? "t-mute" : "t-good"}">${K.ic(d < 0 ? "trending-down" : "trending-up")}${d > 0 ? "+" : ""}${d}%</span>` : ""}<span class="muted">${prev} in the ${days} days before</span></div>
-      <div class="o01bars">${tot.map((t, i) => `<div class="o01bar ${i >= from ? "on" : ""}" style="--i:${i};--h:${(t / mx).toFixed(3)}" data-tip="Week of ${w.labels[i]}: ${w.linkedin[i]} from ${APPSERVICE.search}, ${w.app[i]} from the CRM"><div class="well"><span class="v num">${t}</span><span class="col"><i class="b" style="flex:${w.app[i]}"></i><i class="a" style="flex:${w.linkedin[i]}"></i></span></div><span class="x">${w.labels[i]}</span></div>`).join("")}</div></div>`;
-    }
-    function funnel(K: App, X: Needs) {
-      if (X.real && !homeNeeds(X).length)
-        return `<div class="card o01card" style="--i:5"><div class="mh"><h3>Outreach funnel</h3></div>${EMPTY(K, "filter", X.count(X.needs) ? "No need for this filter." : "No need yet, so no funnel. It follows the people of your needs.", X.count(X.needs) ? "" : `<button class="btn sm" data-go="o01-newneed">${K.ic("plus")}Create a need</button>`)}</div>`;
-      const F = O01FLOW,
-        ns = homeNeeds(X),
-        f: [string, number, string][] = X.funnel.map(([l, v, icn], i) => [l, sumC(K, ns, i), icn]);
-      const layers = ns.map(n => ({ col: n.col, v: cnts(K, n) })),
-        leg = [...new Map(ns.map(n => [n.client, n.col])).entries()];
-      return `<div class="card o01card" style="--i:5"><div class="mh"><h3>Outreach funnel</h3><span class="muted">${plural(ns.length, "open need")}</span><span class="sp"></span><span class="o01leg">${leg.map(([c, col]) => `<span><i style="background:${F.paint(col)}"></i>${K.esc(c)}</span>`).join("")}</span></div>
-      <div class="o01flow home">${F.svg(layers, { h: 130, glow: true })}<div class="o01fcs">${f.map(([l, v, icn], i) => F.col(K, APPWORDS.short(i), icn, v, i ? f[i - 1][1] : 0, `data-go="o01-people" data-arg="step=${APPWORDS.KEYS[i].toLowerCase()}" style="--w:${f[0][1] ? Math.min(1, v / f[0][1]).toFixed(3) : 0}"`)).join("")}</div></div>
-      <div class="o01ft">${K.ic("info")}A percent is the share of the step before</div></div>`;
-    }
-    const createMenu = (K: App) =>
-      `<div class="o01menu"><a data-go="o01-newneed"><span class="tile sm t-ink">${K.ic("briefcase")}</span><span class="tx"><b>Need</b><small>A client's request, with its searches and its people</small></span>${K.kbd("N")}</a><a data-go="o01-sequences"><span class="tile sm t-soft">${K.ic("workflow")}</span><span class="tx"><b>Sequence</b><small>Steps of contact on a schedule</small></span>${K.kbd("S")}</a></div>`;
-    /* Shown when, and only when, the app is in real mode AND the person
-     holds no need: the Needs page's own test for its "No need yet" state (screen-need.ts, html of o01-needs: !X.count(X.needs)). Sample mode never.
-     The two buttons carry the attributes of the Needs page's two buttons (data-e29-crm, data-e29-jd): empty-popups.ts opens the same popups.
-     The three tiles are REAL counts of the app's copy of CRM, one cheap read each, once per page load (the copy keeps an answer 60 s):
-     people  O01COPY.people({ limit: 0, removed: "without" })  the People page's own count form (no line read);
-     clients O01COPY.clients({ limit: 1, offset: 0 })          the Clients page's route, one line (the route's least);
-     requests POST /api/v3/copy/requests { open: true, limit: 1 } the Needs page's route, one line (the route's least).
-     A count that cannot be read (the copy off, the route failing, no number) hides its tile; no tile left, no row, and the sentence is
-     "Moonshine is ready." alone. No number is ever made up. */
-    const HF: { st: string; n: { [key: string]: number | null } } = {
-      st: "idle",
-      n: { people: null, clients: null, requests: null }
-    };
-    type HfRead = { available?: boolean; stale?: boolean; total?: number } | null | undefined;
-    const hfNum = (r: HfRead) =>
-      r && r.available !== false && !r.stale && typeof r.total === "number" && Number.isFinite(r.total) && r.total >= 0
-        ? r.total
-        : null;
     const hfAsk = async (
       route: string,
       body: { open: boolean; limit: number; offset: number; sort?: string; dir?: string }
@@ -318,193 +138,6 @@ export function start() {
         return null;
       }
     };
-    function hfLoad(K: App) {
-      HF.st = "wait";
-      const C = O01COPY,
-        safe = (p: () => HfRead | Promise<HfRead>) =>
-          Promise.resolve()
-            .then(p)
-            .catch(() => null);
-      Promise.all([
-        safe(() => C && C.people({ limit: 0, removed: "without" }, "o01hf")),
-        safe(() => C && C.clients({ limit: 1, offset: 0 }, "o01hf-c")),
-        safe(() => hfAsk("requests", { open: true, limit: 1, offset: 0 }))
-      ]).then(([p, c, q]) => {
-        HF.n = { people: hfNum(p), clients: hfNum(c), requests: hfNum(q) };
-        HF.st = "ok";
-        if (document.querySelector("#view [data-o01hf]")) K.redraw();
-      });
-    }
-    const hfFirst = (X: Needs) => {
-      const me = typeof X.teamMe === "function" ? X.teamMe() : null,
-        f = me && String(me.first || "").trim();
-      const M = O01ME;
-      return (
-        f ||
-        (M && M.named
-          ? String(M.name || "")
-              .trim()
-              .split(/\s+/)[0]
-          : "")
-      );
-    }; /* the first name CRM gives, else the one typed at sign-up; never the one guessed from the email */ /* the first name CRM gives; never the one guessed from the email */
-    function first(K: App, X: Needs) {
-      if (HF.st === "idle") setTimeout(() => hfLoad(K), 0);
-      const f = (n: number | null) => (+(n ?? 0)).toLocaleString("en-US"),
-        nm = hfFirst(X);
-      const T =
-        HF.st === "ok"
-          ? [
-              ["people", "users", "People"],
-              ["clients", "building", "Clients"],
-              ["requests", "database", "Open Requests in CRM"]
-            ].filter(([k]) => HF.n[k] != null)
-          : [];
-      const block = (cap: string, capIc: string, ic: string, t: string, s: string, i: number) =>
-        `<section class="card o01hf-blk" style="--i:${i}"><div class="o01hf-cap">${K.ic(capIc)}${cap}</div><div class="o01hf-s"><div><span class="tile">${K.ic(ic)}</span><h3>${t}</h3><p>${s}</p><div class="o01hf-acts"></div></div></div></section>`;
-      /* the sentence follows the counts read: people or clients there, or none (also when no count could be read) */
-      const some = T.some(([k]) => k !== "requests" && (HF.n[k] ?? 0) > 0),
-        sub = some
-          ? `${K.esc(APPBRAND.name)} is ready. Your people and your clients are already here.`
-          : HF.st === "ok"
-            ? `${K.esc(APPBRAND.name)} is ready. Start with your first need.`
-            : `${K.esc(APPBRAND.name)} is ready.`;
-      /* a CRM connected (the mode answer: a live CRM can be asked): start from its request; none: the job description first, and the CRM button says what it needs */
-      const crm = !!(O01MODE && O01MODE.available === true);
-      const start = crm
-        ? `<span class="t">Pick a request from the CRM: ${K.esc(APPBRAND.name)} writes the search from its job description.</span></div><button class="btn pri" data-e29-crm>${K.ic("database")}Start from a CRM request</button><button class="btn" data-e29-jd>${K.ic("file-text")}From a job description</button>`
-        : `<span class="t">Paste or upload a job description: ${K.esc(APPBRAND.name)} writes the search from it.</span></div><button class="btn pri" data-e29-jd>${K.ic("file-text")}From a job description</button><button class="btn" data-go="o01-connections" data-o01hf-crm>${K.ic("plug")}Connect a CRM first</button>`;
-      return `<div class="o01 o01hf" data-o01hf><div style="--i:0"><h1>${nm ? `${greet}, ${K.esc(nm)}` : greet}</h1><div class="o01hf-sub">${sub}</div></div>${setupCard(K, { need: false })}
-      <section class="card o01hf-start" style="--i:1"><span class="tile">${K.ic("briefcase")}</span><div class="o01hf-st"><b>Start your first need</b>${start}</section>
-      ${T.length ? `<div class="o01hf-tiles" style="--n:${T.length};--i:2">${T.map(([k, ic, l]) => `<section class="card o01hf-tile" data-o01hf-n="${k}"><span class="tile">${K.ic(ic)}</span><div><b>${f(HF.n[k])}</b><span class="t">${l}</span></div></section>`).join("")}</div>` : ""}
-      <div class="o01hf-zero">${block("Needs you today", "inbox", "check", "Nothing waits for you", "Replies to answer and people to review show here.", 3)}${block("Where your needs stand", "chart-column", "chart-column", "No need yet", "Each need shows here with its people: found, contacted, replied, interview.", 4)}</div></div>`;
-    }
-    reg("o01-home", {
-      title: "Home",
-      icon: "house",
-      nav: "o01-home",
-      states: [
-        ["loaded", "Dashboard"],
-        ["create", "Create new, open"]
-      ],
-      html(K: App, st) {
-        const X = data(K);
-        if (X.real && !X.count(X.needs))
-          return first(
-            K,
-            X
-          ); /* home-first r1 (H1): the Needs page's "No need yet" test (screen-need.ts, o01-needs html) */
-        return `<div class="o01 o01h"><header class="o01hd"><h1>${X.real ? (hfFirst(X) ? `${greet}, ${K.esc(hfFirst(X))}` : greet) : `${greet}, ${K.esc(K.H.member)}`}</h1><span class="sp"></span>
-          <div class="o01hd-f">${[
-            ["calendar", `Last ${HOME().days || 30} days`, 'data-s-days data-tip="Last 30 or 7 days"'],
-            ["building-2", HOME().client || "All clients", 'data-s-client data-tip="Next client"'],
-            [
-              "users-round",
-              "My needs",
-              `data-s-mine aria-pressed="${!!HOME().mine}" data-tip="${HOME().mine ? "Showing my needs only" : "Show my needs only"}"`
-            ]
-          ]
-            .map(
-              ([i, l, a]) => `<button class="btn o01f" ${a}>${K.ic(i)}${K.esc(l)}${K.ic("chevron-down", "cv")}</button>`
-            )
-            .join("")}</div>
-          <div class="o01cn"><button class="btn pri" data-s-new data-phone-main>${K.ic("plus")}Create new${K.ic("chevron-down", "cv")}</button>${st === "create" ? createMenu(K) : ""}</div></header>
-        ${setupCard(K)}${kpis(K, X)}
-        <section class="o01c2">${weekly(K, X)}${funnel(K, X)}</section>
-        <section class="o01c2 b">
-          <div class="card o01card" style="--i:6"><div class="mh"><h3>Recent needs</h3><span class="cntb">${homeNeeds(X).length > 4 ? `4 of ${homeNeeds(X).length}` : homeNeeds(X).length}</span><a class="lnk" data-go="o01-needs">All needs${K.ic("arrow-right")}</a></div>
-            <div class="list">${X.real && !homeNeeds(X).length ? EMPTY(K, "briefcase", X.count(X.needs) ? "No need for this filter." : "No need yet. Create one from a CRM request.", `<button class="btn sm" data-go="o01-newneed">${K.ic("plus")}Create a need</button>`) : ""}${homeNeeds(
-              X
-            )
-              .slice(0, 4)
-              .map(
-                n =>
-                  `<a class="li hov" data-s-open="${X.needs.indexOf(n)}" data-go="o01-need">${O01LOGO(K, n, "sm")}<span class="t"><b>${K.esc(n.need)}</b><small>${K.esc(n.client)}${n.clientTeam ? ` · ${K.esc(n.clientTeam)}` : ""}</small></span>${(c => fig(c[0], "sourced") + fig(c[4], "interviewed") + fig(c[5], "submitted"))(cnts(K, n))}${K.bfaces(youOwn(K, n.own), 22)}${status(K, n)}</a>`
-              )
-              .join("")}</div></div>
-          <div class="card o01card" style="--i:7"><div class="mh"><h3>Tasks</h3><span class="cntb">${X.count(X.tasks)}</span><a class="lnk" data-s-rem>${K.ic("plus")}Add reminder</a></div>
-            <div class="list">${X.real && !X.count(X.tasks) ? EMPTY(K, "list-checks", "No task yet. A reminder you add shows here.", "") : ""}${X.tasks.map((t, i) => `<a class="li hov o01t ${t.done ? "done" : ""}" data-i="${i}" data-go="${t.go}"><span class="o01ck" data-s-done data-tip="Mark as done"></span><span class="tile sm t-soft">${K.ic(t.ic)}</span><span class="t"><b>${K.esc(t.t)}</b><small>${K.esc(t.s)}</small></span>${K.pill(t.due, t.tone)}</a>`).join("")}</div></div>
-        </section></div>`;
-      },
-      mount(root, K: App) {
-        mountSetupCard(root, K);
-        const X = data(K);
-        root.addEventListener("click", e => {
-          const o = near(e, "[data-s-open]");
-          if (o) {
-            const i = Number(o.dataset.sOpen);
-            if (X.needs[i] && X.ui.open !== i) {
-              X.ui.open = i;
-              X.open = X.needs[i];
-              X.save("ui");
-            }
-          }
-          const t = near(e, "[data-s-new],[data-s-done],[data-s-rem],[data-s-client],[data-s-days],[data-s-mine]");
-          if (!t) {
-            if (K.state() === "create" && !near(e, ".o01menu")) K.setState("loaded");
-            return;
-          }
-          e.stopPropagation();
-          e.preventDefault();
-          if (t.hasAttribute("data-s-days")) {
-            const h = HOME();
-            h.days = (h.days || 30) === 30 ? 7 : 30;
-            AppStore.save("ui.home");
-            return K.redraw();
-          }
-          if (t.hasAttribute("data-s-mine")) {
-            const h = HOME();
-            h.mine = !h.mine;
-            AppStore.save("ui.home");
-            return K.redraw();
-          }
-          if (t.hasAttribute("data-s-client")) {
-            const h = HOME(),
-              cs = [...new Set(X.needs.filter(Boolean).map(n => n.client))],
-              i = cs.indexOf(h.client);
-            h.client = i + 1 < cs.length ? cs[i + 1] : "";
-            AppStore.save("ui.home");
-            return K.redraw();
-          }
-          if (t.hasAttribute("data-s-new")) return K.setState(K.state() === "create" ? "loaded" : "create");
-          if (t.hasAttribute("data-s-done")) {
-            const li = t.closest(".li");
-            if (!(li instanceof HTMLElement)) return;
-            const x = X.tasks[Number(li.dataset.i)];
-            if (x) {
-              x.done = !x.done;
-              X.save("tasks");
-            }
-            return li.classList.toggle("done", !!(x && x.done));
-          }
-          /* Add reminder: a task for the open need, due tomorrow, kept in X.tasks */
-          const n = X.open || X.needs.find(Boolean);
-          X.tasks.push({
-            t: "Follow up on " + (n ? n.need : "this need"),
-            s: n ? n.need : "",
-            due: "Tomorrow",
-            tone: "mute",
-            ic: "bell",
-            go: n ? "o01-need" : "o01-needs"
-          });
-          X.save("tasks");
-          K.redraw();
-        });
-      },
-      esc(K: App) {
-        if (K.state() !== "loaded") {
-          K.setState("loaded");
-          return true;
-        }
-      },
-      key(k, e, K: App) {
-        if (k === "n") {
-          K.go("o01-newneed");
-          return true;
-        }
-      } /* N = New need, as the needs list's button */
-    });
-
     /* ---------------- Start of a search ---------------- */
     /* The small model that reads the sentence: one detector per field. In the build it is one decision model; here a pattern each. */
     const DET: Det[] = [
