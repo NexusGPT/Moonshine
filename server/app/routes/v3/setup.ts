@@ -6,7 +6,8 @@
                           their own was made
             skipped       the parts the agency does without, while they are not connected
             parts         each service: the word of its card, the account, its logo and the logos to pick from
-            copy          how the copy of the CRM stands (crm-copy/copy-state.ts), null when no CRM is connected
+            copy          how the copy of the CRM stands (crm-copy/copy-state.ts), null when no CRM is connected; one that was
+                          refused reads "stopped" once the key passed a later test
             sample        the sample agency's records are still there
             mayAddSample  the sample agency can still be added (usecases/setup/start.ts), with the CRM it is made for
    PUT  /api/v3/setup/skip          the administrator, { part: "crm" | "ai-steps" } -> { ok, skipped }: the agency does without
@@ -24,6 +25,7 @@ import type { CopyState, SetupAnswer, SetupPart, Skippable } from "../../../../s
 import { currentConnectors, installed, tryConnector } from "../../../connectors/registry.ts";
 import { loadSettings, ROOT } from "../../../settings/load.ts";
 import type { Settings } from "../../../settings/schema.ts";
+import { sinceTest } from "../../crm-copy/copy-state.ts";
 import { ensureState } from "../../crm-copy/schema.ts";
 import type { Ctx as RouterCtx } from "../../router.ts";
 import { readCards, STATE_WORDS } from "../../usecases/connections/connector-keys.ts";
@@ -57,7 +59,14 @@ type Part = (typeof PARTS)[number];
 type Logo = NonNullable<SetupPart["logo"]>;
 type Logos = { [kind in Part]: Logo[] };
 /** What is read of a card of Connections (usecases/connections/connector-keys.ts). */
-type Card = { kind: string; state: string; account?: string | null; testAccount?: boolean; logo?: Logo };
+type Card = {
+  kind: string;
+  state: string;
+  account?: string | null;
+  testAccount?: boolean;
+  testedAt?: string | null;
+  logo?: Logo;
+};
 
 /** The logos of the connectors in one kind's folder that can really be used: not a sample, not an example to copy. */
 async function logosIn(kind: Part, settings: Settings) {
@@ -118,7 +127,7 @@ export function setupOf(given: {
       messaging: part("messaging"),
       "ai-steps": part("ai-steps")
     },
-    copy: copy?.now ?? null,
+    copy: copy ? sinceTest(copy.now, card("crm")?.testedAt) : null,
     sample: holdsSample(docs),
     mayAddSample: given.mayAddSample
   };

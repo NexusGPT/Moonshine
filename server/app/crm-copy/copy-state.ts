@@ -52,6 +52,13 @@ export function copyStateOf(
   return { state: "none", people: 0, at: null };
 }
 
+/** The copy, seen with the last test of the CRM's key: a key that passed one since the copy was refused works, and the copy only
+    stopped. A run keeps what it was told, so nothing else would clear it before the next copy. */
+export const sinceTest = (copy: CopyState, testedAt: string | null | undefined): CopyState =>
+  copy.state === "refused" && Date.parse(testedAt ?? "") > Date.parse(copy.at ?? "")
+    ? { ...copy, state: "stopped" }
+    : copy;
+
 function stateOf(run: Run, kept: Kept, now: Date): CopyState["state"] {
   const alive = now.getTime() - Date.parse(run.heartbeatAt) <= STALE_HEARTBEAT_SECONDS * 1000;
   if (run.state === "running" && alive) return "copying";

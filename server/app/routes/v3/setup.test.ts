@@ -83,6 +83,19 @@ test("the CRM step is done once a copy was whole; a later one that did less show
   assert.equal(answer({ copy: copy("whole") }).steps.crm, false, "a CRM that is not connected now");
 });
 
+test("a key that passed a test since the copy was refused works: the copy only stopped", () => {
+  const at = "2026-03-02T09:00:00.000Z";
+  const now = (testedAt: string | null | undefined, state: CopyState["state"] = "refused") =>
+    answer({
+      cards: [{ ...CRM, testedAt }],
+      copy: { now: { state, people: 12, at }, onceWhole: false }
+    }).copy;
+  assert.deepEqual(now("2026-03-02T09:05:00.000Z"), { state: "stopped", people: 12, at });
+  for (const before of ["2026-03-02T08:55:00.000Z", at, null, undefined])
+    assert.equal(now(before)?.state, "refused", String(before));
+  assert.equal(now("2026-03-02T09:05:00.000Z", "partial")?.state, "partial", "a test says nothing about the pages");
+});
+
 test("AI is one step: the service picked is connected", () => {
   assert.equal(answer({ cards: [{ kind: "ai-steps", state: "connected" }] }).steps.ai, true);
 });
