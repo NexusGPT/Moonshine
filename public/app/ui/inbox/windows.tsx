@@ -8,7 +8,7 @@ import { Window } from "../../_kit/react/window.tsx";
 import { Logo } from "../need-parts.tsx";
 import { INBOX } from "../screen-inbox.ts";
 import { APPBRAND } from "../words.ts";
-import type { NewThread as Pick } from "./types.ts";
+import type { Starting } from "./types.ts";
 import type { Of } from "./parts.tsx";
 
 const Needs = (props: {
@@ -39,7 +39,7 @@ const Needs = (props: {
   </RadioList>
 );
 
-export function NewThread({ K, nt }: { K: App; nt: Pick }) {
+export function NewThread({ K, nt }: { K: App; nt: Starting }) {
   const close = () => INBOX.set(K, { nt: null }),
     taken = (ch: string) => INBOX.taken(nt.p, ch, nt.need);
   return (

@@ -90,7 +90,7 @@ export type Entry = {
   application?: { file?: string[]; via?: string } | null;
 };
 export type InboxDoc = { c: { [id: string]: Entry }; made?: Made[] };
-export type NewThread = { p: number; ch: string; need: number | null };
+export type Starting = { p: number; ch: string; need: number | null };
 /** what is open on the screen */
 export type State = {
   /** the state the address asks for */
@@ -110,7 +110,7 @@ export type State = {
   prof: boolean;
   /** another conversation of the same person, read beside the open one */
   beside: string | null;
-  nt: NewThread | null;
+  nt: Starting | null;
   /** "Add to a need" is open, on the need `pick` */
   add: boolean;
   pick: number | null;
