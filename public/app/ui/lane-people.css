@@ -1,32 +1,4 @@
-/* Lane people: every new class starts with o01pp- . The People page: the strip above the table, the cells of the people table,
-   the person beside the list, and the sheets (add to a need, duplicates, removed). The table itself comes from lane-need.css (o01nt-). */
-/* review-fix-b P1 (takeover-b): the People list's Owner column keeps its drawn widths (136 px at 1440, drive-people-copy r2.2); an owner's name
-   longer than one line goes on to a second line, whole, 1 px smaller (so a 24-letter name with a 14-letter word holds on two lines at 136 px),
-   instead of ending in dots; a name beyond two lines ends in dots, its full text in the tip */
-
-/* sheets */
-/* up to 1360 px the six view tabs sit closer, as on the Clients page, so the general views fit beside the connector's at 1280 px */
-
-/* 4 Dec, real mode (REAL-MODE.md): the CRM search above the table, its result lines, the first day, the label Do not contact */
-
-/* copy mode (lane people-copy): the lines of CRM, the import banner, the foot, the person of the copy */
-.o01pp-sk {
-  pointer-events: none;
-  border-bottom: 1px solid var(--line);
-}
-.o01pp-skb {
-  display: block;
-  height: 12px;
-  width: 62%;
-  border-radius: 6px;
-  background: linear-gradient(90deg, var(--inset), #eef0f3, var(--inset));
-  background-size: 200% 100%;
-  animation: o01pp-sh 1.2s linear infinite;
-}
-.o01pp-skb.w1 {
-  width: 46%;
-  margin-left: 44px;
-}
+/* Lane people: every new class starts with o01pp- . What parts still written as HTML take from the old People page. */
 @keyframes o01pp-sh {
   from {
     background-position: 200% 0;
@@ -34,86 +6,6 @@
   to {
     background-position: -200% 0;
   }
-}
-@keyframes o01pp-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-.o01pp-ft {
-  position: sticky;
-  bottom: 0;
-  z-index: 3;
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  padding: 9px 16px;
-  border-top: 1px solid var(--line);
-  background: #fff;
-  border-radius: 0 0 var(--r) var(--r);
-  font-size: 12px;
-  color: var(--sub);
-}
-.o01pp-ft b {
-  font: 600 12px / 1 var(--num);
-  color: var(--ink);
-}
-.o01pp-ft:empty {
-  display: none;
-}
-.o01pp-fm {
-  min-width: 260px;
-  max-height: 360px;
-  overflow: auto;
-}
-.o01pp-ff {
-  margin: 2px 2px 6px;
-  display: flex;
-}
-.o01pp-fm .h {
-  display: block;
-  padding: 2px 8px 6px;
-}
-@keyframes o01pp-bn {
-  from {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes o01pp-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@keyframes o01pp-pn {
-  from {
-    opacity: 0;
-    transform: translateX(14px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .o01pp-skb {
-    animation: none !important;
-  }
-}
-html.still .o01pp-skb {
-  animation: none !important;
-}
-.o01nt-pop.o01pp-popin {
-  animation: o01pp-pop 0.16s var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1)) both;
 }
 @keyframes o01pp-pop {
   from {
@@ -125,84 +17,14 @@ html.still .o01pp-skb {
     transform: none;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .o01nt-pop.o01pp-popin {
-    animation: none !important;
-  }
-}
-html.still .o01nt-pop.o01pp-popin {
-  animation: none !important;
-}
 
-.o01nt-card .o01nt-mc {
-  z-index: 9;
-}
-
-.o01ptw.big.o01nt-card .mh.o01nt-mh {
-  z-index: 10;
-}
-
-.o01tr.th:not(.grp) > .bc:has(> .o01sh) {
-  cursor: pointer;
-}
-.o01tr.th:not(.grp) > .bc:has(> .o01sh:focus-visible) {
-  outline: 2px solid var(--blue);
-  outline-offset: -2px;
-  border-radius: 6px;
-}
-
-/* owed reads: at 1280 the first tile keeps its width and the sources line wraps inside it, whole */
 /* L2: the find mark is a highlight of the matched letters (screen-people.js paintMarks): the ellipsis of a cut text is never painted */
 ::highlight(pp-find) {
   background-color: #fff1a8;
   color: inherit;
 }
 /* L4: a one-choice list (More views): a tick beside the chosen item, no square box; the slot keeps the labels aligned */
-.o01nt-ok {
-  display: inline-grid;
-  place-items: center;
-  width: 15px;
-  height: 15px;
-  flex: none;
-  color: var(--blue);
-  opacity: 0;
-  transform: scale(0.6);
-  transition:
-    opacity 0.12s var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1)),
-    transform 0.12s var(--ease, cubic-bezier(0.2, 0.8, 0.2, 1));
-}
-.o01nt-ok .ic,
-.o01nt-ok svg {
-  width: 14px;
-  height: 14px;
-  stroke-width: 2.4;
-}
-.o01nt-ok.on {
-  opacity: 1;
-  transform: none;
-}
 .o01nt-menu button.on > span {
   color: var(--ink);
   font-weight: 500;
 }
-@media (prefers-reduced-motion: reduce) {
-  .o01nt-ok {
-    transition: none;
-  }
-}
-html.still .o01nt-ok {
-  transition: none;
-}
-/* L5: at 1280 the second line of the removed and duplicates tiles wraps inside the tile instead of being cut */
-
-/* the picture of a line and of the panel: its rules are in lane-person.css (one circle, three places) */
-
-/* person-cv r1 */
-/* L4: at 1280 the tiles keep their height of 1440: the Removed tile's second line is one line (its hint holds it), the first tile's lines are tighter */
-
-/* read8 (judge-people-8) */
-/* line 13: "Gone from the CRM" is longer than "Gone from CRM": at 1440 the Removed tile's second line wraps inside the tile (as at 1280 before L4), never cut */
-/* line 13 at 1280: "Gone from the CRM" shows whole on the Removed tile's one line (L4): Furthest step and CRM give it room, the strip's total stays */
-
-/* People on a phone: the tiles as one row that scrolls inside itself, the views as chips, the search at full width and one Filter
-   button whose sheet holds the quick filters, Filter and Sort; each person a card; the person beside the list as a sheet of the full height */

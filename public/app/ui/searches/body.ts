@@ -1,4 +1,4 @@
-import type { NotSearchedField, SearchCrit, SearchField, SearchLike } from "../../../../src/screen-types.ts";
+import type { SearchCrit, SearchField, SearchLike } from "../../../../src/screen-types.ts";
 import { APP } from "../../_kit/app.ts";
 import { O01X } from "../data.ts";
 import { O01PK } from "../place-pick.ts";
@@ -115,17 +115,6 @@ function fieldsBody(S: SearchLike) {
   if (out.titles && S.employer?.titles) out.titles.employer = { concept: S.employer.titles.concept };
   return out;
 }
-/* The fields the paid search could not use (the answer's notSearched): one quiet line above the people, at rest too. Nothing when it named none. */
-/* an answer's notSearched in words: the fields not used (loose false), or those asked only loosely (loose true: approximate) */
-export const nsWords = (list: NotSearchedField[] | undefined, loose: boolean) =>
-  (Array.isArray(list) ? list : [])
-    .filter(x => x && (x.approximate === true) === loose)
-    .map(x => {
-      const l = str(x.label || x.id),
-        vs = Array.isArray(x.values) ? x.values.map(str).filter(Boolean) : [];
-      return l && vs.length ? `${l} (${vs.join(", ")})` : l;
-    })
-    .filter(Boolean);
 export const WHEN = [
   ["current", "Current"],
   ["past", "Past"],

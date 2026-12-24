@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
 import { start as places } from "./li-places.ts";
 import { start as picks, O01PK } from "./place-pick.ts";
-import { dfltPlace, listOut, listVal, nsWords, pdlBody } from "./searches/body.ts";
+import { dfltPlace, listOut, listVal, pdlBody } from "./searches/body.ts";
 import { counters, notUsed, runNotes } from "./searches/notes.ts";
 import { missText, rnRun, zeroOf } from "./searches/why.ts";
 import { shared } from "./shared.ts";
@@ -298,11 +298,9 @@ test("a field asked only loosely is said so, never as 'not searched' or 'not use
     /Asked loosely: Spoken languages \(Dutch, French\)\. Why: any of these is asked in the text, not as a strict filter/
   );
   assert.match(notes, /Not searched: Postal code \(9000 Ghent\)\. Why: the people search has no filter for it/);
-  assert.deepEqual(
-    [nsWords(ns, false), nsWords(ns, true)],
-    [["Postal code (9000 Ghent)"], ["Spoken languages (Dutch, French)"]]
+  const used = said(
+    notUsed(part({ crit: [], notSearched: ["Postal code (9000 Ghent)"], loose: ["Spoken languages (Dutch, French)"] }))
   );
-  const used = said(notUsed(part({ crit: [], notSearched: nsWords(ns, false), loose: nsWords(ns, true) })));
   assert.match(used, /Not used by this search: Postal code \(9000 Ghent\)\./);
   assert.match(used, /Asked loosely, not as a filter: Spoken languages \(Dutch, French\)\./);
 });

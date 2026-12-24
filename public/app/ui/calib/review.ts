@@ -34,7 +34,6 @@ export function propose(criteria: Criterion[], reviews: Pick<Review, "verdict" |
   return { name: criteria[i].name, count: most, weights };
 }
 
-export type Single = ReturnType<typeof createReview>;
 export function createReview(cfg: Config, redraw: () => void) {
   const { criteria, musts, people } = cfg,
     byId = new Map(people.map(p => [key(p), p])),

@@ -478,20 +478,6 @@ html.still .o01cl-c .add {
 .o01lg i.b {
   background: var(--ink);
 }
-.o01ck {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  border: 1.5px solid #c7ccd4;
-  flex: none;
-  cursor: pointer;
-  transition:
-    background 0.15s,
-    border-color 0.15s;
-}
-.o01ck:hover {
-  border-color: var(--blue);
-}
 /* the four other ways, each in a sheet over the page */
 .o01ov {
   position: absolute;
@@ -533,41 +519,6 @@ html.still .o01cl-c .add {
   padding: 11px 14px;
   border-top: 1px solid var(--line-2);
   background: #fcfcfd;
-}
-.o01in {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 36px;
-  padding: 0 11px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  flex: 1;
-  min-width: 0;
-  transition:
-    border-color 0.15s,
-    box-shadow 0.15s;
-}
-.o01in:focus-within {
-  border-color: var(--blue);
-  box-shadow: 0 0 0 3px var(--blue-soft);
-}
-.o01in input {
-  border: 0;
-  outline: 0;
-  flex: 1;
-  min-width: 0;
-  background: transparent;
-}
-.o01in .ic {
-  color: var(--faint);
-}
-.o01in.ask {
-  border-style: dashed;
-  flex: none;
-}
-.o01in.ask .ic {
-  color: var(--blue);
 }
 .o01lab {
   display: flex;
@@ -659,112 +610,7 @@ html.still .o01cl-c .add {
   overflow: auto;
   position: relative;
 }
-.o01in.q {
-  flex: none;
-  width: 240px;
-  height: 32px;
-}
 /* tables of this version */
-.o01tb {
-  display: flex;
-  flex-direction: column;
-}
-.o01tr {
-  display: grid;
-  align-items: center;
-  gap: 10px;
-  padding: 0 14px;
-  min-height: 52px;
-  border-top: 1px solid var(--line-2);
-  cursor: pointer;
-  transition: background 0.12s;
-}
-.o01tr.th {
-  min-height: 38px;
-  border-top: 0;
-  background: #fcfcfd;
-  border-bottom: 1px solid var(--line-2);
-  cursor: default;
-  font: 500 11.5px / 1.2 var(--font);
-  color: var(--faint);
-}
-.o01tr.th + .o01tr {
-  border-top: 0;
-}
-.o01tr:not(.th):hover {
-  background: var(--hover);
-}
-.o01tr.on,
-.o01tr.on:hover {
-  background: var(--blue-soft);
-}
-.o01tr .r {
-  text-align: right;
-  justify-self: end;
-}
-.o01tr .e {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-  max-width: 100%;
-}
-.o01tr .who {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-.o01tr .who .t {
-  min-width: 0;
-}
-.o01tr .who b {
-  display: block;
-  font-weight: 500;
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.o01tr .who small {
-  display: block;
-  color: var(--sub);
-  font-size: 12px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.o01tb.needs .o01tr {
-  grid-template-columns: minmax(190px, 1.7fr) minmax(104px, 1fr) 70px repeat(6, minmax(62px, 0.55fr)) minmax(
-      92px,
-      0.8fr
-    ) 100px;
-}
-.o01tb.ppl .o01tr {
-  grid-template-columns: minmax(210px, 1.6fr) 48px repeat(var(--cc, 5), minmax(56px, 1fr)) 128px 96px;
-}
-.o01tr .cc {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  min-width: 0;
-  text-align: center;
-}
-.o01tr.th .cc small {
-  font-size: 10.5px;
-  color: var(--blue-ink);
-}
-.o01tr .src {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12px;
-}
-.o01tr .src .ic {
-  width: 13px;
-  height: 13px;
-}
 .o01mk {
   display: inline-grid;
   place-items: center;
@@ -866,10 +712,6 @@ html.still .o01cl-c .add {
   padding: 10px 12px;
   border-top: 1px solid var(--line-2);
   background: #fcfcfd;
-}
-.o01ptw {
-  overflow: hidden;
-  min-width: 0;
 }
 .o01pb > * {
   flex: none;
@@ -988,12 +830,6 @@ html.still .o01cl-c .add {
   width: 100%;
   height: 34px;
 }
-.o01tr.th .cc > .ic {
-  display: none;
-  width: 14px;
-  height: 14px;
-  color: var(--sub);
-}
 /* ===== 4 Dec 01:44: client logos, flat need cards in three versions ===== */
 .o01lgo {
   width: 32px;
@@ -1055,137 +891,7 @@ html.still .o01cl-c .add {
   width: 13px;
   height: 13px;
 }
-.o01ptw.big {
-  overflow: visible;
-}
-.o01ptw.big .mh {
-  position: relative;
-  z-index: 5;
-}
-.o01bw {
-  overflow-x: auto;
-  overflow-y: hidden;
-  border-top: 1px solid var(--line-2);
-  border-radius: 0 0 var(--r) var(--r);
-}
-.o01bw {
-  display: block;
-}
-.o01tb.big {
-  width: max-content;
-  min-width: 100%;
-  flex: none;
-}
-.o01tb.big .o01tr {
-  background: #fff;
-}
-.o01tb.big .o01tr.th {
-  background: #fcfcfd;
-}
-.o01tb.big .o01tr:not(.th):hover {
-  background: #f7f8fa;
-}
-.o01tb.big .o01tr.tk,
-.o01tb.big .o01tr.tk:hover {
-  background: #f4f9fe;
-}
-.o01tb.big .o01tr.on,
-.o01tb.big .o01tr.on:hover {
-  background: var(--blue-soft);
-}
-.o01tr[hidden] {
-  display: none;
-}
-.o01tb.big .grp .bc.g0 {
-  overflow: visible;
-}
-.o01tb.big .grp .bc em {
-  font-style: normal;
-  position: sticky;
-  left: var(--stk, 273px);
-  white-space: nowrap;
-}
-.o01tb.big .bc {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  padding: 0 11px;
-  overflow: hidden;
-}
-.o01tb.big .bc.g0 {
-  border-left: 1px solid var(--line-2);
-}
-.o01tb.big .bs0,
-.o01tb.big .bs1 {
-  position: sticky;
-  z-index: 2;
-  background: inherit;
-}
-.o01tb.big .bs0 {
-  left: 0;
-  padding: 0 0 0 12px;
-}
-.o01tb.big .bs1 {
-  left: 38px;
-  border-right: 1px solid var(--line-2);
-  transition: box-shadow 0.15s;
-  padding-left: 6px;
-}
-.o01tb.big .bsx {
-  border-right: 1px solid var(--line-2);
-  padding-left: 16px;
-}
-.o01bw.o01scd .bs1,
-.o01bw.o01scd .bsx {
-  box-shadow: 8px 0 10px -8px rgba(20, 20, 20, 0.2);
-}
-.o01tb.big .who .t {
-  flex: 1;
-}
-.o01tb.big .pf {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-  color: var(--faint);
-}
-.o01tb.big .pf .ic {
-  width: 14px;
-  height: 14px;
-}
-.o01tb.big .pf a {
-  display: inline-grid;
-  color: #0a66c2;
-}
-.o01tb.big .pf i {
-  display: inline-grid;
-}
-.o01ck {
-  display: inline-grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  cursor: pointer;
-}
-label.o01ck,
-label.o01ck:hover,
-label.o01ck:focus-within {
-  border: 0;
-  border-radius: 0;
-  background: none;
-}
 /* 4 Dec, v3-need: the round Home tick above never draws around the square tick box of a table */
-.o01ck input {
-  width: 15px;
-  height: 15px;
-  margin: 0;
-  accent-color: var(--blue);
-  cursor: pointer;
-}
-.o01tb.big .e {
-  display: block;
-}
 .o01na {
   color: var(--faint);
   font-size: 12px;
@@ -1218,49 +924,6 @@ label.o01ck:focus-within {
   color: var(--sub);
   flex: none;
 }
-.o01tb.big .bc.cr em {
-  font-style: normal;
-  font-size: 12px;
-  color: var(--text);
-}
-.o01tb.big .th .bc.cr {
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 3px;
-}
-.o01tb.big .th .bc.cr .e {
-  max-width: 100%;
-  color: var(--sub);
-  white-space: normal;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  line-height: 1.2;
-}
-.o01tb.big .th .bc.cr small {
-  font-size: 10.5px;
-  color: var(--blue-ink);
-}
-.o01sh {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  border: 0;
-  background: transparent;
-  padding: 0;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.o01sh .ic {
-  width: 11px;
-  height: 11px;
-}
-.o01sh.on {
-  color: var(--ink);
-}
 .o01ib {
   display: inline-flex;
   align-items: center;
@@ -1269,248 +932,16 @@ label.o01ck:focus-within {
   color: var(--text);
   white-space: nowrap;
 }
-.o01ib .ic,
-.o01tb.big .bc > .ic {
+.o01ib .ic {
   width: 13px;
   height: 13px;
   color: var(--faint);
   flex: none;
-}
-.o01cm {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 9;
-  width: 430px;
-  padding: 10px 12px 0;
-  background: #fff;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  box-shadow: var(--sh-lg);
-  animation: o01in 0.16s var(--ease);
-}
-@supports (position-try-fallbacks: flip-inline) {
-  /* the Columns menu opens under its button, its right edge on the button's; when that would run past the left edge of the box that holds it
-   (a button at the start of a wrapped bar) it opens with its left edge on the button's. A browser with no anchors keeps the first placement */
-  .o01nt-pw:has(> .o01cm) {
-    position: static;
-    anchor-name: --o01cm;
-  }
-  .o01cm {
-    position-anchor: --o01cm;
-    top: calc(anchor(bottom) + 6px);
-    right: anchor(right);
-    position-try-fallbacks: flip-inline;
-  }
-}
-.o01cm .cols {
-  columns: 2;
-  column-gap: 14px;
-}
-.o01cm .g {
-  break-inside: avoid;
-  margin-bottom: 8px;
-}
-.o01cm .g small {
-  display: block;
-  font: 600 10.5px / 1 var(--font);
-  color: var(--faint);
-  margin: 4px 0 4px 6px;
-}
-.o01cm .g button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  height: 27px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  font: inherit;
-  color: var(--sub);
-  cursor: pointer;
-  text-align: left;
-}
-.o01cm .g button:hover {
-  background: var(--hover);
-}
-.o01cm .g button span {
-  flex: 1;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.o01cm .ck {
-  display: inline-grid;
-  place-items: center;
-  width: 15px;
-  height: 15px;
-  border-radius: 4px;
-  border: 1.5px solid #c9ced6;
-  flex: none;
-}
-.o01cm .ck .ic {
-  width: 10px;
-  height: 10px;
-  color: #fff;
-  opacity: 0;
-}
-.o01cm .g button.on {
-  color: var(--ink);
-}
-.o01cm .g button.on .ck {
-  background: var(--blue);
-  border-color: var(--blue);
-}
-.o01cm .g button.on .ck .ic {
-  opacity: 1;
-}
-.o01cm footer {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 2px -12px 0;
-  padding: 8px 12px;
-  border-top: 1px solid var(--line-2);
-  font-size: 12px;
-}
-.o01cm footer .muted {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.o01cm footer .ic {
-  width: 12px;
-  height: 12px;
-}
-.o01cm footer .btn[disabled] {
-  opacity: 0.45;
-  cursor: default;
 }
 /* ===== 4 Dec, fix-table: the shared table at narrow widths. A view tab is never cut in a word (the tabs that do not fit go under
    "More views"), a quick filter hidden for room is counted under "More filters", and the right edge says how many columns lie beyond it ===== */
-.o01nt-vt button[hidden],
-.o01nt-vmw[hidden],
-.o01nt-qmw[hidden],
-.o01nt-menu button[hidden],
-.o01nt-mc[hidden],
-.o01nt-rf[hidden] {
+.o01nt-menu button[hidden] {
   display: none !important;
-}
-.o01nt-vmw {
-  flex: none;
-}
-.o01nt-vm,
-.o01nt-qm {
-  white-space: nowrap;
-}
-.o01nt-vm .ic:last-child,
-.o01nt-qm .ic:last-child {
-  width: 11px !important;
-  height: 11px !important;
-  opacity: 0.6;
-}
-.o01nt-rf {
-  position: absolute;
-  right: 0;
-  width: 36px;
-  pointer-events: none;
-  background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff 85%);
-  z-index: 3;
-  border-radius: 0 0 var(--r) 0;
-}
-.o01nt-mc {
-  position: absolute;
-  right: 8px;
-  z-index: 4;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  height: 22px;
-  padding: 0 5px 0 9px;
-  border: 1px solid var(--blue-line);
-  border-radius: 999px;
-  background: #fff;
-  color: var(--blue-ink);
-  font: 500 11.5px / 1 var(--font);
-  white-space: nowrap;
-  cursor: pointer;
-  box-shadow: var(--sh-sm, 0 1px 2px rgba(20, 20, 20, 0.08));
-}
-.o01nt-mc:hover {
-  background: var(--blue-soft);
-}
-.o01nt-mc .ic {
-  width: 13px;
-  height: 13px;
-}
-/* with a panel open the view tabs take their own line: "More" stays at the end of that line, and the search gives room to "More" filters */
-.o01nt-bar:has(> .o01nt-qmw:not([hidden])) .o01nt-q {
-  flex: 0 0 150px;
-  width: 150px;
-  min-width: 0;
-}
-/* ===== 4 Dec, fix2-table (DECISIONS T1 to T4). T1: a criterion header shows its full name at rest, on up to three lines, and its
-   "must" or weight keeps its place at the end of the last line (or under it); no header ends with dots. T2 and T3: a column cut by
-   an edge is hidden in full (.o01nt-xh, set by O01TABLE.edge), the right edge keeps a soft white edge. ===== */
-.o01tb.big .th .bc.cr {
-  justify-content: center;
-}
-.o01tb.big .th .bc.cr > .o01sh {
-  display: block;
-  white-space: normal;
-  text-align: left;
-  max-width: 100%;
-  line-height: 1.2;
-}
-.o01tb.big .th .bc.cr .e {
-  display: inline;
-  white-space: normal;
-  overflow: visible;
-  text-overflow: clip;
-  -webkit-line-clamp: unset;
-  max-width: none;
-  overflow-wrap: break-word;
-}
-.o01tb.big .th .bc.cr > .e {
-  display: block;
-}
-.o01tb.big .th .bc.cr > .o01sh small {
-  display: inline-block;
-  margin-left: 4px;
-  white-space: nowrap;
-}
-.o01tb.big .th .bc.cr > .o01sh .ic {
-  display: inline-block;
-  vertical-align: -1px;
-  margin-left: 2px;
-}
-.o01tb.big .th .bc.cr > .o01sh sup {
-  margin-left: 1px;
-}
-.o01nt-xh {
-  visibility: hidden !important;
-}
-.o01nt-xg {
-  opacity: 0 !important;
-  pointer-events: none;
-}
-.o01nt-rf {
-  background: linear-gradient(to right, rgba(255, 255, 255, 0), #fff);
-  border-radius: 0;
-}
-@media (max-width: 1360px) {
-  /* the list of needs as a table, at 1360px and below: every column fits inside the card, the status pills keep a margin inside the
-   border and two step headers never touch */
-  .o01tb.needs .o01tr {
-    grid-template-columns: minmax(160px, 1.7fr) minmax(96px, 1fr) 64px repeat(6, minmax(66px, 0.55fr)) minmax(
-        86px,
-        0.8fr
-      ) 104px;
-    gap: 8px;
-  }
 }
 /* shell.js shows the popup layer in the browser's
    top layer (showPopover), so no parent can clip it; the dark, blurred layer is its ::backdrop. One rule for every popup of the app. */
@@ -1607,7 +1038,6 @@ label.o01ck:focus-within {
     transition: none;
   }
 }
-/* sidebar-real r1 */
 /* Real mode, no need yet: one muted line, the same type and place as the sample mode's message (the "+" of the head stays). */
 .o01cl-e.o01cl-r1e {
   color: var(--faint);
@@ -1694,8 +1124,6 @@ label.o01ck:focus-within {
     transition: none !important;
   }
 }
-/* home on a phone: greeting, filter chips, figures 2 by 2, Tasks, Recent needs, the funnel as a list, people selected per week */
-/* the list of needs on a phone: Open | Closed, the three scopes and the search, one under the other; cards only; the CRM requests as rows */
 /* a client's name opens its page, the title of the group the list of all clients (shell.ts); the arrow still folds */
 :is(.o01cl-c .nm, .o01cl-h b) {
   cursor: pointer;

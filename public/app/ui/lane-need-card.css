@@ -1,9 +1,0 @@
-/* the open field: the app's inline field (o01in), as wide as the value's column and no taller than the line */
-@keyframes o01nc-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}

@@ -1,10 +1,5 @@
 /* What screens in the old way still take from the old page of searches: New need its value chips, the page of a person its contact
    lines and the turning ring, every place field its list. Each part goes with the last screen that uses it. */
-@keyframes o01sr-rot {
-  to {
-    transform: rotate(360deg);
-  }
-}
 
 .o01sr-ct {
   display: flex;
