@@ -24,6 +24,7 @@
    the server refuses (409) and sends the current document; this page then merges (AppStore.merge: records of a list
    by their id or key, the rest by place; what this page changed wins, what the other page changed stays) into its own
    copy, in place, and saves once more. */
+import type { ServiceState, Skippable } from "../../../src/contracts/setup.ts";
 import type { Store } from "../../../src/screen-types.ts";
 import { DATA_VERSION } from "../_data/data.ts";
 import { APPBRAND } from "./words.ts";
@@ -34,12 +35,16 @@ import { idOf, isObj, merge, placed, records } from "./store-merge.ts";
 
 export type CrmBody = { available?: boolean; reason?: string };
 export type SigninData = { access?: string };
-export type BootConnector = { name: string; label?: string; sample?: boolean };
+export type BootConnector = { name: string; label?: string; state?: ServiceState; sample?: boolean };
 export type BootChannel = { id: string; label?: string };
 export type BootApp = {
   words?: { roles?: { recruiter?: string; lead?: string }; stages?: string[] };
   brand?: { name?: string; logo?: string | null; colour?: string; accent?: string; chart?: string };
   connectors?: { [kind: string]: BootConnector };
+  /** the parts the agency said it does without, connected since or not */
+  skipped?: Skippable[];
+  /** the person may connect a part for everybody */
+  admin?: boolean;
   crm?: { views?: { id: string; label: string }[] };
   messaging?: { channels?: BootChannel[]; live?: boolean; campaigns?: boolean; replies?: boolean };
   search?: { defaultPlace?: string; contact?: boolean };

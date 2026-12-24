@@ -12,6 +12,11 @@ export type CopyState = {
   at: string | null;
 };
 
+/** Whether a part of the app may be used now (server/app/usecases/connections/service-states.ts), as the start answer says it
+    in app.connectors[kind].state. ready: its service may be asked; waiting: a service was picked and its key is missing or
+    cannot be used; none: nothing is connected, a sample service without the sample agency included. */
+export type ServiceState = "ready" | "waiting" | "none";
+
 type WindowLogo = import("../../server/connectors/contracts/_shapes.ts").WindowLogo;
 /** One of the four services of "Get set up". */
 export type SetupPart = {

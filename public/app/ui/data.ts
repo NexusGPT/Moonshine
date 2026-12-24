@@ -1272,7 +1272,7 @@ export function start() {
      holds, only who is in the need, or whom a screen names (X.judge). A screen learns of a new reading by "app:readings" ({ id }). */
     const needKey = (n: Need) => `${(n && (n.need || n.title)) || "need"}|${(n && n.client) || ""}`;
     const openNeed = () => needs[UI.open] || needs.find(() => true);
-    const noAi = APPBOOT?.app?.connectors?.["ai-steps"]?.sample === true;
+    const noAi = [APPBOOT?.app?.connectors?.["ai-steps"]].some(c => c?.sample || (c?.state ?? "ready") !== "ready");
     const verdict = (p: Person, c: Criterion) => {
       const own = (p.evaluation || []).find(e => e.criterion === c.id); /* a criterion id is used by one need only */
       return own ? { status: own.status, ev: own.evidence } : verdictOf(p, needKey(openNeed()), crit, c.id);

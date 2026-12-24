@@ -13,19 +13,26 @@
    - person: the caller's own name and team name (personPart below): { status, body: { memberId, name, team, role } }; the state part's rule.
    The three parts run in parallel. A refused part never refuses the others: the route answers 200 unless ?skip or ?scope is wrong.
    - app (only with ?with=app, so the answer without it is unchanged): the settings part, appPart() below:
-     { words: { roles, stages }, brand: { name, logo, colour, accent, chart? }, connectors: { <kind>: { name, label } },
-       crm: { views }, messaging: { channels, live, campaigns, replies }, search: { defaultPlace, contact },
-       sending: { start, end, zone, place } } (brand.chart only when the settings name one; with none the pages draw #0078d7; connectors, crm,
-       messaging, search and sending only for a caller with a session; defaultPlace "" when the settings name none). GET /api/v3/boot/app answers the same
+     { words: { roles, stages }, brand: { name, logo, colour, accent, chart? },
+       connectors: { <kind>: { name, label, state, sample? } }, skipped, admin, crm: { views },
+       messaging: { channels, live, campaigns, replies }, search: { defaultPlace, contact },
+       sending: { start, end, zone, place } }
+     brand.chart only when the settings name one; with none the pages draw #0078d7. All but words and brand only for a caller with a
+     session. state: "ready", "waiting" or "none" (usecases/connections/service-states.ts); sample: true only when the sample agency
+     was chosen; skipped: the parts the agency said it does without, connected since or not; admin: the caller may connect a part;
+     views: [] while the CRM is not ready; defaultPlace "" when the settings name none. GET /api/v3/boot/app answers the same
      part alone. */
 
 import type { Ctx, Route } from "../../router.ts";
-import type { Rows } from "../../db/database.ts";
+import type { Database, Rows } from "../../db/database.ts";
 import type { StateRow, Own } from "./state.ts";
+import type { Skippable } from "../../../../src/contracts/setup.ts";
+import type { Caller } from "../../identity/caller.ts";
 import { faultOf } from "../../db/database.ts";
 import { resolveCaller } from "../../identity/caller.ts";
 import { readPersonByIdentity } from "../../identity/person-query.ts";
 import { ApiError, ERROR_STATUS } from "../../router.ts";
+import { adminOf } from "./connections.ts";
 import { routes as crmRoutes } from "./crm.ts";
 import { routes as signinRoutes } from "../settings/signin.ts";
 import { LIST_SCOPED, LIST_NORMAL, SERVER_SCOPES, readOwn, listDocs, ownerOf } from "./state.ts";
@@ -33,6 +40,8 @@ import { loadSettings } from "../../../settings/load.ts";
 import { currentConnectors } from "../../../connectors/registry.ts";
 import { KINDS } from "../../../connectors/kinds.ts";
 import { zonePlace } from "../../schedule/when.ts";
+import { serviceStates } from "../../usecases/connections/service-states.ts";
+import { skippedParts } from "../../usecases/setup/start.ts";
 
 const SCOPE = /^[a-z0-9-]{1,20}$/;
 const PREFIX = /^[a-z0-9._-]{1,80}$/;
@@ -139,11 +148,11 @@ async function part<T>(
   }
 }
 
-/* The settings part ("app"): the words and the brand of the settings file, with no connector call. With a session only (withSession),
-   also the name and label each loaded connector declares, the CRM connector's views() and the messaging connector's channels()
-   (an optional function a connector lacks: []; one that fails: [] and its error word): describing calls, made at most once per
-   connector every DESCRIBE_KEEP_MS and kept in this module's memory (DESCRIBED), never on every request. Read through
-   server/settings/load.ts and server/connectors/registry.ts, as the server's start loaded them. */
+/* The settings part ("app"): the words and the brand of the settings file, with no connector call. With a session only,
+   also what each loaded connector declares and whether it is ready, the views() of the CRM connector once it is, and the messaging
+   connector's channels() (an optional function a connector lacks: []; one that fails: [] and its error word): describing calls,
+   made at most once per connector every DESCRIBE_KEEP_MS and kept in this module's memory (DESCRIBED), never on every request.
+   Read through server/settings/load.ts and server/connectors/registry.ts, as the server's start loaded them. */
 export const DESCRIBE_KEEP_MS = 60_000;
 const DESCRIBED = new Map(); /* "<kind>/<name>.<fn>" -> { at, value: Promise<{ list, error? }> } */
 /** The optional describing functions a connector may have: the CRM's views, the messaging connector's channels and live. */
@@ -170,7 +179,18 @@ async function described(c: { kind: string; name: string; connector: Describing 
 /** Tests: forget the kept descriptions. */
 export const forgetDescribed = () => DESCRIBED.clear();
 
-export async function appPart({ withSession = false } = {}) {
+/* The parts the agency does without; none before the first save made the table. */
+async function skippedNow(db: Database): Promise<Skippable[]> {
+  try {
+    return await skippedParts(db);
+  } catch (e) {
+    if (faultOf(e).pgCode === NO_TABLE) return [];
+    throw e;
+  }
+}
+
+/** The settings part for a caller: the words and the brand, and with a session what is connected, skipped, and theirs to connect. */
+async function appPart({ db, caller }: { db: Database; caller: Caller }) {
   const settings = loadSettings();
   const connectors = await currentConnectors(settings);
   const p = settings.product;
@@ -186,9 +206,11 @@ export async function appPart({ withSession = false } = {}) {
       ...(p.chart ? { chart: p.chart } : {})
     }
   };
-  if (!withSession) return bare;
+  if (!hasSession(caller)) return bare;
+  const [states, skipped] = await Promise.all([serviceStates({ db, connectors }), skippedNow(db)]);
   const [views, channels, live] = await Promise.all([
-    described(connectors.crm, "views"),
+    /* the views of a sample CRM are the sample's, and one that waits for its key has none yet: not asked, so nothing is kept of it */
+    states.crm.state === "ready" ? described(connectors.crm, "views") : { list: [] },
     described(connectors.messaging, "channels"),
     described(connectors.messaging, "live")
   ]);
@@ -196,10 +218,13 @@ export async function appPart({ withSession = false } = {}) {
     ...bare,
     connectors: Object.fromEntries(
       KINDS.map(k => {
-        const { name, label, connector } = connectors[k];
-        return [k, { name, label, ...(connector.sample === true ? { sample: true } : {}) }];
+        const { name, label } = connectors[k];
+        const { state, sample } = states[k];
+        return [k, { name, label, state, ...(sample ? { sample: true } : {}) }];
       })
     ) /* sample: a stand-in (invented data, nothing sent, no AI); the page says so in its top bar */,
+    skipped,
+    admin: adminOf(caller).admin,
     crm: { views: views.list, ...(views.error ? { error: views.error } : {}) },
     messaging: {
       channels: channels.list,
@@ -221,11 +246,9 @@ export async function appPart({ withSession = false } = {}) {
   };
 }
 
-/** Whether the caller holds a session (or is the app's own token): only then the views and the channels. */
-async function hasSession(ctx: Ctx) {
-  const c = await resolveCaller(ctx);
-  return (c.via === "session" && Boolean(c.userId)) || c.via === "app-token";
-}
+/** Whether the caller holds a session (or is the app's own token): only then what the installation uses. */
+const hasSession = (c: Caller) => (c.via === "session" && Boolean(c.userId)) || c.via === "app-token";
+const appOf = async (ctx: Ctx) => appPart({ db: ctx.db, caller: await resolveCaller(ctx) });
 
 export const routes = [
   {
@@ -238,7 +261,7 @@ export const routes = [
         part(ctx, () => readState(ctx, q)),
         part(ctx, () => modeHandler(ctx)),
         part(ctx, () => signinHandler(ctx)),
-        withApp ? part(ctx, async () => appPart({ withSession: await hasSession(ctx) })) : null,
+        withApp ? part(ctx, () => appOf(ctx)) : null,
         part(ctx, () => personPart(ctx))
       ]);
       return {
@@ -254,9 +277,9 @@ export const routes = [
   {
     /* The settings part alone (ui/words.ts asks it when the start read did not carry it). It answers every caller (the allow list of
        identity/gate.ts): with no session only the product's words and brand, with no connector
-       call; the connectors' names and labels, the views and the channels only with a session. Never a document or a key. */
+       call; the connectors' names, labels and states, the views and the channels only with a session. Never a document or a key. */
     method: "GET",
     path: "/api/v3/boot/app",
-    handler: async (ctx: Ctx) => appPart({ withSession: await hasSession(ctx) })
+    handler: appOf
   }
 ];
