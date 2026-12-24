@@ -13,12 +13,17 @@ A connector that is not listed in the first table has not run against its live s
 | `people-search/renidly` | 10 December 2026 | the connection test; searches on the criteria of two needs | connected; people in the contract's shape |
 | `ai-steps/nexus` | 10 December 2026 | one step, sent to the real service | an answer in the step's output format |
 | `ai-steps/direct` | 10 December 2026 | the fixture step `fixture-echo`, 3 cases, on a hosted small chat model | 3 answers in the step's output format in 5 s; see the note below |
+| `crm/hubspot` | 24 December 2026 | reads only, on a developer test account that held invented records: the connection test; the lists of people, clients and needs; one search; one person, one client, one need, its owner and its stages; the test again with a wrong key, and without the permission to read deals | connected, and marked as a test account; each read answered 200 and the need had its client; the wrong key was a 401 and the missing permission a 403, and the test told them apart; see the note below |
 | `typing-suggestions/ai-autocomplete` | 10 December 2026 | the connection test; one suggestion for an invented sentence | connected in 1.8 s; 1 suggestion in 1.3 s |
 | `file-reading/address` | 10 December 2026 | the connection test, which sends a small invented text file | connected in 0.2 s; a wrong token is refused |
 | `company-logos/site` | 10 December 2026 | the icon named by one public web site | a PNG of 1,313 bytes in 0.3 s; no request is made for a company with no site |
 
 Note on `messaging/prism`: the proof read and sent nothing. A send, a campaign started and a do-not-contact entry have not run
 from this repository against a real LinkedIn account.
+
+Note on `crm/hubspot`: the copy into Moonshine, the connection on screen and a person saved to HubSpot are not proven yet.
+Nor are a contact's notes, an owner that is a queue and a search that finds someone: none was met. A permission added to
+a key took up to a few minutes to apply.
 
 Note on `ai-steps/direct`: the connector reached the model and took its answers. The three cases of `fixture-echo`
 did not pass on a real model: the model repeated the whole message it was sent, where the cases expect the text alone.
@@ -28,7 +33,7 @@ The fixture's prompt was written for the stand-in and needs one clearer sentence
 
 | Connector | Why |
 |---|---|
-| `crm/hubspot`, `crm/salesforce` | written against each vendor's public documentation; no test account has been used |
+| `crm/salesforce` | written against the vendor's public documentation; no test account has been used |
 | the connector of one agency's own CRM (its folder under `connectors/crm/` carries the product's name) | reads that agency's CRM; it has not run from this repository |
 | `messaging/unipile` | needs the address of an account; a proof may read, and must send no message |
 | `email/smtp` | a proof would send an e-mail; none is sent |
