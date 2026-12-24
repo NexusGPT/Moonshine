@@ -118,7 +118,9 @@ function view(person: string, id: string) {
   const over = document.createElement("div");
   over.className = "o01ov o01fl-ov";
   over.setAttribute("popover", "manual");
-  over.innerHTML = `<div class="o01fl-slot"></div>`;
+  const slot = document.createElement("div");
+  slot.className = "o01fl-slot";
+  over.append(slot);
   document.body.append(over);
   over.showPopover();
   const v: Viewer = { over, person, id, doc: null };

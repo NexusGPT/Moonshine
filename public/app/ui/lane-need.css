@@ -1967,13 +1967,6 @@ html.still .o01nt-pop.o01nx-menu {
     text-overflow: ellipsis;
     color: var(--sub);
   }
-  .v-o01-need .o01nt-tb .o01cv[data-ph-top] b {
-    flex: none;
-    font-size: 13px;
-  }
-  .v-o01-need .o01nt-tb .o01cv[data-ph-top] i {
-    display: none;
-  }
   .v-o01-need .o01nt-tb .o01tr.grp:not(.th) {
     box-shadow: none;
     border: 0;

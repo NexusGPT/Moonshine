@@ -3072,45 +3072,6 @@ label.o01ck:focus-within {
   background: var(--inset);
   color: var(--sub);
 }
-.o01cv {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-width: 0;
-  width: 100%;
-}
-.o01cv b {
-  font: 600 13px / 1 var(--num);
-  color: var(--ink);
-}
-.o01cv b small {
-  font: 400 11px / 1 var(--num);
-  color: var(--faint);
-  margin-left: 1px;
-}
-.o01cv i {
-  display: block;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--line);
-  overflow: hidden;
-  max-width: 66px;
-}
-.o01cv u {
-  display: block;
-  height: 100%;
-  border-radius: 2px;
-  background: var(--blue);
-}
-.o01cv u.t-good {
-  background: var(--good);
-}
-.o01cv u.t-warn {
-  background: var(--warn);
-}
-.o01cv u.t-bad {
-  background: var(--bad);
-}
 .o01tb.big .bc.cr em {
   font-style: normal;
   font-size: 12px;
@@ -3676,4 +3637,8 @@ label.o01ck:focus-within {
 :is(.o01cl-c .nm, .o01cl-h b):hover {
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+/* the space that pushes what follows it to the end of a row */
+.sp {
+  flex: 1;
 }

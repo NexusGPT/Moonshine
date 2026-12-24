@@ -15,6 +15,7 @@
   text-underline-offset: 3px;
 }
 :where(.pe-facts) .ic {
+  vertical-align: -1px;
   color: #fff;
 }
 .pe-acts {

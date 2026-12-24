@@ -14,8 +14,8 @@ export type CrmRecord = { st: "loading" | "done" | "off"; why: string; copy: Crm
 const records = new Map<string, CrmRecord>();
 export const recordOf = (id: Id) => (id ? (records.get(String(id)) ?? null) : null);
 export const copyOf = (id: Id) => recordOf(id)?.copy.person ?? null;
-/** the person page is on screen: what came is drawn there */
-const here = () => document.body.dataset.cur === "o01-person";
+/** a page of a person is on screen: what came is drawn there */
+const here = () => /^o01-(person|profile)$/.test(document.body.dataset.cur ?? "");
 export const redraw = () => {
   if (here()) APP.redraw();
 };
@@ -36,6 +36,8 @@ const historyLine = (h: CrmEvent) => ({
 export async function readRecord(K: App, p: Person) {
   const id = p.bo?.id;
   if (!isReal(K) || !id || records.has(String(id))) return;
+  /* a record made here a moment ago is not in the copy before the next read of the CRM */
+  if (Date.now() - Date.parse(p.bo?.since ?? "") < 3600000) return;
   const r: CrmRecord = { st: "loading", why: "", copy: {}, history: [] };
   records.set(String(id), r);
   const a = await O01COPY.person(String(id)).catch(() => null);

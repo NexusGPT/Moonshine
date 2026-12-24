@@ -25,6 +25,8 @@ export type NeedPage = {
   open: boolean;
   /** the person beside the table, by place */
   person: number | null;
+  /** who to open beside the table at the next drawing */
+  beside?: number | null;
   /** the state of the address drawn last */
   last: string;
   own: { [place: number]: string };
@@ -2398,6 +2400,8 @@ function build() {
       T.set(table);
       if (!table) tickLoad(K);
     }
+    /* a page that sends a person here opens them beside the table */
+    if (Q.beside != null) Object.assign(Q, { tab: "people", person: Q.beside, beside: null });
     /* "To review" of the side bar: the people at the first step; read once, then gone from the address */
     const u = new URL(location.href);
     if (u.searchParams.get("filter") === "review") {
@@ -2588,7 +2592,6 @@ function build() {
     setNeutral,
     peopleCount,
     searchesOf: (n: Need) => searchesOf(data(APP), n),
-    peopleOfSearch: (s: Search) => peopleOfSearch(APP, data(APP), s),
     runOf,
     noteCount,
     noteList,

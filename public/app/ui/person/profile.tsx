@@ -15,7 +15,7 @@ import { type Spoken, between, decode, languages, list, newest, span } from "./t
 import type { CrmPerson } from "./types.ts";
 
 type Of = { K: App; p: Person };
-type Shown = {
+export type Shown = {
   summary: string;
   jobs: Job[];
   schools: Job[];
@@ -26,7 +26,7 @@ type Shown = {
 const names = (xs: (string | { name?: string } | null)[] | undefined) =>
   (xs ?? []).flatMap(s => decode(typeof s === "string" ? s : s?.name) || []);
 
-function fromCopy(q: CrmPerson, p: Person): Shown {
+export function fromCopy(q: CrmPerson, p: Person): Shown {
   const spoken: Spoken[] | undefined = q.languageLevels?.length ? q.languageLevels : q.languages;
   return {
     summary: q.summary?.trim() ?? "",
@@ -42,8 +42,8 @@ function fromCopy(q: CrmPerson, p: Person): Shown {
     spoken: languages(spoken)
   };
 }
-const fromPerson = (p: Person): Shown => ({
-  summary: decode(p.summary).trim(),
+export const fromPerson = (p: Person): Shown => ({
+  summary: decode(p.summary || p.about).trim(),
   jobs: (p.positions ?? []).map(x => ({
     title: decode(x.title) || "Not stated",
     at: [decode(x.company), decode(x.industry)].filter(Boolean).join(" · "),

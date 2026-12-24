@@ -1,0 +1,276 @@
+/* The page of a person in a need (person.tsx). In no layer, so it wins over the app's older CSS and over Astryx. */
+.pf-page {
+  grid-template-columns: minmax(0, 1fr) 420px;
+  align-items: start;
+  gap: 16px 36px;
+}
+.pf-walk {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+:where(.pf-walk) > small {
+  color: #fff;
+}
+
+/* the status, what can be done, and the other needs */
+.pf-do,
+.pf-ask {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.pf-do,
+.pf-also {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.pf-also {
+  gap: 4px 14px;
+  margin-left: auto;
+}
+.pf-need > span:first-child > span:only-child {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.pf-need:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* the profile */
+.pf-profile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+  max-width: 860px;
+}
+.pf-jump {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 0;
+  margin: -6px 0 -14px -10px;
+  background: #fff;
+  border-bottom: 1px solid var(--line-2);
+}
+.pf-part,
+:where(.pf-part) [data-pf-hit] {
+  scroll-margin-top: 96px;
+}
+.pf-about {
+  max-width: 80ch;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+:where(.pf-profile) mark {
+  padding: 1px 2px;
+  border-radius: 3px;
+  color: inherit;
+  background: color-mix(in srgb, var(--c0) 20%, #fff);
+}
+:where(.pf-profile) [data-now] {
+  border-radius: 4px;
+  outline: 2px solid var(--c0);
+  outline-offset: 3px;
+}
+.pf-mb {
+  display: flex;
+  align-items: center;
+  gap: 2px 8px;
+  margin-left: auto;
+  font-size: 13px;
+}
+
+/* beside it: the score, then one part at a time, as tall as the window and still while the profile scrolls */
+.pf-side {
+  position: sticky;
+  top: 12px;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100cqh - 24px);
+}
+.pf-sc {
+  flex: none;
+  padding-bottom: 10px;
+}
+.pf-sc > span:first-child > span:only-child {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+:where(.pf-sc) .ms-html + span,
+:where(.pf-sc) span:has(> b:first-child) {
+  display: grid;
+  justify-items: start;
+  text-align: left;
+}
+.pf-no {
+  color: var(--bad);
+}
+.pf-pane {
+  flex: 1;
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  min-height: 0;
+  padding: 16px 2px 12px;
+  overflow: auto;
+}
+
+/* the steps of the score */
+.pf-score {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+:where(.pf-steps) > li {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line-2);
+}
+:where(.pf-steps) > li:first-child {
+  padding-top: 4px;
+  border-top: 0;
+}
+:where(.pf-steps) button[data-pf-pick] {
+  margin-left: 16px;
+}
+.pf-step {
+  width: 100%;
+}
+.pf-step > span:first-child > span:only-child {
+  display: grid;
+  gap: 6px;
+}
+.pf-step-h {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 13px;
+}
+:where(.pf-step-h) > :first-child {
+  flex: 1;
+  text-align: left;
+}
+:where(.pf-step-h) .ic {
+  align-self: center;
+  color: var(--sub);
+}
+.pf-bar {
+  position: relative;
+  display: block;
+  height: 8px;
+  background: linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0 / 25% 100%;
+}
+/* the weight of the criterion, then the points it gave over it */
+:where(.pf-bar) > i {
+  position: absolute;
+  inset-block: 0;
+  border-radius: 2px;
+  background: var(--ink);
+}
+:where(.pf-bar) > i:first-child:not(:last-child) {
+  opacity: 0.22;
+}
+.pf-read {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 8px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.pf-more {
+  display: grid;
+  gap: 4px;
+  padding-left: 26px;
+  font-size: 13px;
+  color: var(--sub);
+}
+.pf-sum {
+  display: grid;
+  gap: 6px;
+  padding: 10px 0 14px;
+  border-top: 1px solid var(--line);
+}
+
+/* the messages */
+.pf-seq {
+  display: flex;
+  gap: 10px;
+}
+.pf-seq > span {
+  display: grid;
+}
+:where(.pf-seq) > .ic {
+  margin-top: 2px;
+  color: var(--sub);
+}
+.pf-answer {
+  display: grid;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+:where(.pf-pane) .o01ib-letters > article > .ic {
+  justify-self: center;
+  margin-top: 2px;
+  color: var(--sub);
+}
+.pf-sheet {
+  display: grid;
+  gap: 10px;
+}
+
+@media (max-width: 1080px) {
+  .pf-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* where they stand comes before the long profile */
+  .pf-side {
+    position: static;
+    order: 1;
+    max-height: none;
+  }
+  .pf-profile {
+    order: 2;
+  }
+}
+@media (max-width: 640px) {
+  .pf-also {
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+  :where(.pf-jump) > button {
+    flex: none;
+  }
+  /* the marks take the line of the links */
+  .pf-jump:has(> .pf-mb) > button {
+    display: none;
+  }
+  .pf-mb {
+    flex: 1;
+    margin-left: 10px;
+  }
+  :where(.pf-mb) > small {
+    flex: 1;
+  }
+  .pf-jump {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}

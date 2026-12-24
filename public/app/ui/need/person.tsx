@@ -1,14 +1,15 @@
 /* A person of the need beside the table: how each criterion reads for them, what to ask, and what to do with them. */
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import type { App, Criterion, Person } from "../../../../src/screen-types.ts";
 import { Html, Icon, Press } from "../../_kit/react/kit.tsx";
 import { Side, Walk } from "../../_kit/react/side.tsx";
-import { O01REASON, type Reason } from "../reason.ts";
+import type { Reason } from "../reason.ts";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
 import { saidOf } from "../verdicts.ts";
 import { NoContact, Pill, StepPill } from "../table/cells.tsx";
+import { Why } from "./why.tsx";
 
 /** a criterion that reads well goes to the strong points of a reason, any other to the weak ones */
 const reading = (K: App, p: Person, c: Criterion) => {
@@ -81,54 +82,6 @@ function Criteria({ K, p, reason }: { K: App; p: Person; reason: Reason | null }
   );
 }
 
-/** why this person is selected or skipped: nothing changes before it is saved */
-function Why({ K, p, onChange }: { K: App; p: Person; onChange: (r: Reason) => void }) {
-  const host = useRef<HTMLDivElement>(null),
-    { Q } = P,
-    kind = Q.rs?.kind ?? "yes",
-    [ok, setOk] = useState(false);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the line is made once for this person and this question
-  useEffect(() => {
-    if (!host.current) return;
-    const X = P.data(K),
-      line = O01REASON.line(host.current, {
-        K,
-        X,
-        need: X.open,
-        person: p,
-        kind,
-        up: true,
-        onChange: r => {
-          if (Q.rs) Q.rs.reason = r;
-          setOk(O01REASON.valid(r));
-          onChange({ ...r, good: [...r.good], weak: [...r.weak] });
-        },
-        onSave: P.saveReason
-      });
-    if (Q.rs?.reason) line.set(Q.rs.reason);
-    Q.rsLine = line;
-    line.focus();
-    return () => {
-      if (Q.rsLine === line) Q.rsLine = null;
-      line.destroy();
-    };
-  }, [p, kind]);
-  return (
-    <div className="nd-why" data-s-rspanel="">
-      <div data-s-rsline="" ref={host} />
-      <Button size="sm" variant="ghost" label="Cancel" data-s-rsundo="" onClick={() => P.askReason(K.idx(p), null)} />
-      <Button
-        size="sm"
-        variant="primary"
-        label={kind === "yes" ? "Select" : "Skip"}
-        isDisabled={!ok}
-        data-s-rssave=""
-        onClick={P.saveReason}
-      />
-    </div>
-  );
-}
-
 export function PersonPanel({ K, p }: { K: App; p: Person }) {
   const { Q } = P,
     i = K.idx(p),
@@ -189,7 +142,19 @@ export function PersonPanel({ K, p }: { K: App; p: Person }) {
             />
           </>
         ) : asked ? (
-          <Why key={Q.rs?.kind} K={K} p={p} onChange={setReason} />
+          <Why
+            key={Q.rs?.kind}
+            K={K}
+            p={p}
+            ask={Q.rs}
+            up
+            onLine={line => {
+              Q.rsLine = line;
+            }}
+            onChange={setReason}
+            onCancel={() => P.askReason(i, null)}
+            onSave={P.saveReason}
+          />
         ) : (
           <>
             <Button

@@ -86,11 +86,15 @@ export function CopyPhoto(props: {
   );
 }
 
-/** a text cut at a few lines, with "More" only when something is cut */
-export function Clip({ text, lines }: { text: string; lines: number }) {
+/** the words of a text that a criterion rests on: `show` draws them marked */
+export type Marks = { has: (text: string) => boolean; show: (text: string) => ReactNode };
+/** a text cut at a few lines, with "More" only when something is cut; one with a marked word is shown whole */
+export function Clip({ text, lines, marks }: { text: string; lines: number; marks?: Marks | null }) {
   const p = useRef<HTMLParagraphElement>(null),
-    [open, setOpen] = useState(false),
-    [cut, setCut] = useState(false);
+    [asked, setOpen] = useState(false),
+    [cut, setCut] = useState(false),
+    marked = !!marks?.has(text),
+    open = asked || marked;
   useEffect(() => {
     const el = p.current;
     if (!el || open) return;
@@ -101,9 +105,9 @@ export function Clip({ text, lines }: { text: string; lines: number }) {
   return (
     <div className="pe-clip">
       <p ref={p} style={open ? undefined : { WebkitLineClamp: lines }}>
-        {text.trim()}
+        {marked ? marks?.show(text.trim()) : text.trim()}
       </p>
-      {cut || open ? (
+      {!marked && (cut || open) ? (
         <Press
           label={open ? "Less" : "More"}
           className="ms-lnk"
@@ -120,7 +124,8 @@ export function Clip({ text, lines }: { text: string; lines: number }) {
 
 export type Job = { title: string; at?: string; site?: string | null; when?: string; text?: string };
 /** jobs and schools: the mark of the place, what, where and when; without `K` the marks are left out */
-export function Jobs({ K, xs, first, lines = 4 }: { K?: App; xs: Job[]; first?: number; lines?: number }) {
+export function Jobs(props: { K?: App; xs: Job[]; first?: number; lines?: number; marks?: Marks | null }) {
+  const { K, xs, first, lines = 4, marks } = props;
   const [all, setAll] = useState(false),
     shown = all || !first ? xs : xs.slice(0, first);
   return (
@@ -128,12 +133,18 @@ export function Jobs({ K, xs, first, lines = 4 }: { K?: App; xs: Job[]; first?: 
       <ul className="pe-jobs">
         {shown.map((x, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: a job has no id and the list keeps its order
-          <li key={i} data-pn-job="">
+          <li key={i} data-pn-job="" data-pf-hit={marks?.has([x.title, x.at, x.text].join(" ")) ? "" : undefined}>
             {K ? <Html html={O01CO(K, x.at || x.title, x.site)} /> : null}
             <div>
-              <b>{x.title}</b>
-              {x.at || x.when ? <small>{[x.at, x.when].filter(Boolean).join(" · ")}</small> : null}
-              {x.text ? <Clip text={x.text} lines={lines} /> : null}
+              <b>{marks ? marks.show(x.title) : x.title}</b>
+              {x.at || x.when ? (
+                <small>
+                  {x.at && marks ? marks.show(x.at) : x.at}
+                  {x.at && x.when ? " · " : ""}
+                  {x.when}
+                </small>
+              ) : null}
+              {x.text ? <Clip text={x.text} lines={lines} marks={marks} /> : null}
             </div>
           </li>
         ))}
@@ -145,15 +156,19 @@ export function Jobs({ K, xs, first, lines = 4 }: { K?: App; xs: Job[]; first?: 
   );
 }
 /** short values as tokens; past `first` the others wait behind a button */
-export function Values({ xs, first = 20 }: { xs: string[]; first?: number }) {
-  const [all, setAll] = useState(false),
+export function Values({ xs, first = 20, marks }: { xs: string[]; first?: number; marks?: Marks | null }) {
+  const [asked, setAll] = useState(false),
+    all = asked || xs.slice(first).some(x => marks?.has(x)),
     shown = all ? xs : xs.slice(0, first);
   return (
     <div className="pe-toks">
-      {shown.map((x, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: the same value can come twice
-        <Token key={i} size="sm" label={x} />
-      ))}
+      {shown.map((x, i) => {
+        const on = !!marks?.has(x);
+        return (
+          // biome-ignore lint/suspicious/noArrayIndexKey: the same value can come twice
+          <Token key={i} size="sm" label={x} color={on ? "yellow" : undefined} data-pf-hit={on ? "" : undefined} />
+        );
+      })}
       {shown.length < xs.length ? (
         <Button size="sm" variant="ghost" label={`${xs.length - shown.length} more`} onClick={() => setAll(true)} />
       ) : null}

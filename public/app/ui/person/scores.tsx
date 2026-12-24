@@ -16,7 +16,7 @@ import { APPBRAND } from "../words.ts";
 import { S } from "./state.ts";
 
 /** each criterion with what the AI read, then the points it gave */
-function Criteria({ K, p, score }: { K: App; p: Person; score: number | null }) {
+export function Criteria({ K, p, score }: { K: App; p: Person; score: number | null }) {
   const { model, noAi } = data(K),
     { musts, scored, S: scale } = model,
     whole = scored.reduce((a, c) => a + scale.w[c.id], 0) || 1;

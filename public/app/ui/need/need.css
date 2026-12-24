@@ -528,14 +528,3 @@
 :where(.nd-sidebody) h3:first-child {
   margin-top: 0;
 }
-.nd-why {
-  flex: 1;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-}
-:where(.nd-why) > [data-s-rsline] {
-  flex: 1 1 100%;
-  font-size: 13px;
-}

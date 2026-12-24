@@ -5,10 +5,10 @@
    Red first today: J14#1, "J14: expected: Person in a need opens" (no person is signed in; the page draws its own sample need).
 
    Differences from the plan (findings, listed in HANDOFF.md):
-     J14#4  signed 9 December 2026: the screen's sample line "AI not reached: sample shown" (screen-profile.ts:41).
+     J14#4  signed 9 December 2026: the screen's sample line "AI not reached: sample shown" (profile/messages.tsx).
      J14#5  data home: the settled table of docs/DATA-MAP.md puts a note on a person in the document ui.person, field notes (screen-person.ts:27); the row names the table note.
-     J14#6  signed 9 December 2026: "Moonshine would create this candidate record" (screen-profile.ts, crm tab);
-            the head shows the button "CRM record" (screen-profile.ts:98) and the table column "In CRM".
+     J14#6  signed 9 December 2026: "Moonshine would create this candidate record" (profile/crm.tsx);
+            the head shows the button "CRM record" (profile/person.tsx) and the table column "In CRM".
    This step needs a runner part the plan lists as lacking: J14#4 (L9).
 
    The block between LOC-BEGIN and LOC-END is read by the locator probe (out/probe, not committed): entry =
@@ -43,47 +43,47 @@ const LOC: { [name: string]: [string, string, string, string, boolean] } = {
     "need-panel",
     true
   ],
-  who: ["css", ".o01pf-who h1", "screen-profile.ts:89|o01pf-who", "profile", true],
-  scoreCard: ["css", ".o01pf-sc", "screen-profile.ts:93|o01pf-sc", "profile", true],
-  tabScore: ["css", '.tab[data-pf-tab="score"]', "screen-profile.ts:93|data-pf-tab", "profile", true], // .tab: the score card of the head carries data-pf-tab="score" too
-  tabActivity: ["css", '.tab[data-pf-tab="activity"]', "screen-profile.ts:93|data-pf-tab", "profile", true],
-  tabMessages: ["css", '.tab[data-pf-tab="messages"]', "screen-profile.ts:93|data-pf-tab", "profile", true],
-  tabCrm: ["css", '.tab[data-pf-tab="crm"]', "screen-profile.ts:93|data-pf-tab", "profile", true],
-  tabNotes: ["css", '.tab[data-pf-tab="notes"]', "screen-profile.ts:93|data-pf-tab", "profile", true],
-  stepRow: ["css", "[data-sb-step]", "screen-profile.ts:412|data-sb-step", "profile", true],
-  critOpen: ["css", ".sb-h[data-sb-open]", "screen-profile.ts:436|data-sb-open", "profile", true], // .sb-h: a client line of the side bar carries data-sb-open too (shell.ts:179)
-  see: ["css", ".sb-see[data-pf-pick]", "screen-profile.ts:406|sb-see", "profile", true],
-  markClear: ["css", ".o01pf-mb [data-pf-pick]", "screen-profile.ts:132|o01pf-mb", "profile", true],
-  hit: ["css", ".o01pf-prof .o01pf-hit", "screen-profile.ts:116|o01pf-hit", "profile", true],
-  hits: ["css", "[data-pf-hits]", "screen-profile.ts:132|data-pf-hits", "profile", true],
-  hitNext: ["css", '[data-pf-hitnav="1"]', "screen-profile.ts:132|data-pf-hitnav", "profile", true],
-  mustLine: ["text", "Passes the 2 must-haves", "screen-profile.ts:81|Passes the", "profile", true],
-  draft: ["css", "[data-pf-draft]", "screen-profile.ts:195|data-pf-draft", "profile-messages", true],
-  write: ["css", "[data-pf-write]", "screen-profile.ts:195|data-pf-write", "profile-messages", true],
+  who: ["css", "[data-pf-who]", "profile/person.tsx|data-pf-who", "profile", true],
+  scoreCard: ["css", "[data-pf-score]", "profile/person.tsx|data-pf-score", "profile", true],
+  tabScore: ["css", '[data-pf-tab="score"]', "profile/person.tsx|data-pf-tab", "profile", true],
+  tabActivity: ["css", '[data-pf-tab="activity"]', "profile/person.tsx|data-pf-tab", "profile", true],
+  tabMessages: ["css", '[data-pf-tab="messages"]', "profile/person.tsx|data-pf-tab", "profile", true],
+  tabCrm: ["css", '[data-pf-tab="crm"]', "profile/person.tsx|data-pf-tab", "profile", true],
+  tabNotes: ["css", '[data-pf-tab="notes"]', "profile/person.tsx|data-pf-tab", "profile", true],
+  stepRow: ["css", "[data-sb-step]", "profile/score.tsx|data-sb-step", "profile", true],
+  critOpen: ["css", "[data-pf-pane] [data-sb-step][data-sb-open]", "profile/score.tsx|data-sb-open", "profile", true], // the pane: a client line of the side bar carries data-sb-open too (shell.ts:179)
+  see: ["css", "[data-pf-pane] [data-pf-pick]", "profile/score.tsx|data-pf-pick", "profile", true],
+  markClear: ["css", "[data-pf-mb] [data-pf-pick]", "profile/profile.tsx|data-pf-mb", "profile", true],
+  hit: ["css", "[data-pf-profile] [data-pf-hit]", "profile/profile.tsx|data-pf-hit", "profile", true],
+  hits: ["css", "[data-pf-hits]", "profile/profile.tsx|data-pf-hits", "profile", true],
+  hitNext: ["css", '[data-pf-hitnav="1"]', "profile/profile.tsx|data-pf-hitnav", "profile", true],
+  mustLine: ["text", "Passes the 2 must-haves", "profile/person.tsx|Passes the", "profile", true],
+  draft: ["css", "[data-pf-draft]", "profile/messages.tsx|data-pf-draft", "profile-messages", true],
+  write: ["css", "[data-pf-write]", "profile/messages.tsx|data-pf-write", "profile-messages", true],
   sampleLine: [
     "text",
     "AI not reached: sample shown",
-    "screen-profile.ts:41|AI not reached: sample shown",
+    "profile/messages.tsx|AI not reached: sample shown",
     "profile-messages",
     true
   ], // the profile's own sample line (the plan writes "Sample answer: no AI is connected")
-  send: ["css", "[data-pf-send]", "screen-profile.ts:195|data-pf-send", "profile-messages", true],
-  dryMsg: ["css", ".o01pf-msg.dry", "screen-profile.ts:199|o01pf-msg", "profile-messages", true],
-  dryText: ["text", "Not sent: dry run", "screen-profile.ts:199|Not sent: dry run", "profile-messages", true],
-  noteBox: ["css", "[data-pf-note]", "screen-profile.ts:257|data-pf-note", "profile-notes", true],
-  noteAdd: ["css", "[data-pf-addnote]", "screen-profile.ts:257|data-pf-addnote", "profile-notes", true],
+  send: ["css", "[data-pf-send]", "profile/messages.tsx|data-pf-send", "profile-messages", true],
+  dryMsg: ["css", "[data-pf-pane] [data-ib-dry]", "profile/messages.tsx|data-ib-dry", "profile-messages", true],
+  dryText: ["text", "Not sent: dry run", "profile/talk.ts|Not sent: dry run", "profile-messages", true],
+  noteBox: ["css", "[data-pn-note]", "person/tabs.tsx|data-pn-note", "profile-notes", true],
+  noteAdd: ["css", "[data-pn-addnote]", "person/tabs.tsx|data-pn-addnote", "profile-notes", true],
   crmWould: [
     "text",
     productName() + " would create this candidate record",
-    "screen-profile.ts:219|would create this candidate record",
+    "profile/crm.tsx|would create this candidate record",
     "profile-crm",
     true
   ],
-  crmAdd: ["css", ".o01pf-wide[data-pf-crm]", "screen-profile.ts:222|o01pf-wide", "profile-crm", true],
-  inCrm: ["css", '[data-pf-crm]:has-text("CRM record")', "screen-profile.ts:98|CRM record", "profile-crm", true], // signed J14.6: the head shows the button "CRM record"
-  nextToast: ["css", "[data-pf-nx]", "screen-profile.ts:88|data-pf-nx", "profile", true],
-  select: ["css", "[data-pf-select]", "screen-profile.ts:95|data-pf-select", "profile", true],
-  skip: ["css", "[data-pf-skip]", "screen-profile.ts:96|data-pf-skip", "profile", true],
+  crmAdd: ["css", "[data-pf-pane] [data-pf-crm]", "profile/crm.tsx|data-pf-crm", "profile-crm", true],
+  inCrm: ["css", '[data-pf-crm]:has-text("CRM record")', "profile/person.tsx|CRM record", "profile-crm", true], // signed J14.6: the head shows the button "CRM record"
+  nextToast: ["css", "[data-pf-nx]", "profile/person.tsx|data-pf-nx", "profile", true],
+  select: ["css", "[data-pf-select]", "profile/person.tsx|data-pf-select", "profile", true],
+  skip: ["css", "[data-pf-skip]", "profile/person.tsx|data-pf-skip", "profile", true],
   journalCalls: ["css", "app.journal.calls", "docs/TEST-PLAN.md:27|L9", "runner", false]
 };
 /*LOC-END*/
@@ -145,7 +145,7 @@ async function plantHead({ plant, ids }) {
       bo: false, // P04 kept and stopped on the reply (the stage keys: words.ts:39-40; app.ts:31)
       about: aboutOf(i),
       /* the two team notes on P04 where the Person page reads and writes them: p.pf[<place of the need>].notes in "data"
-       (screen-profile.ts:31-35, :253, :368), each { t, at, by: { userId, email } } */
+       (person-notes.ts), each { t, at, by: { userId, email } } */
       ...(i === 3
         ? {
             pf: {
