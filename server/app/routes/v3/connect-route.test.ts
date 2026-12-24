@@ -30,6 +30,7 @@ const SESSIONS = {
 };
 const signIn = { personOf: async ({ session }) => SESSIONS[session] ?? null };
 const calls: unknown[] = [];
+const db = fakeDb();
 let server, base, saved;
 
 before(async () => {
@@ -42,7 +43,7 @@ before(async () => {
     return real(body);
   };
   useSignIn(signIn, "stand-in");
-  const app = await createAppRouter({ db: fakeDb(), twin: false, roots: [here] });
+  const app = await createAppRouter({ db, twin: false, roots: [here] });
   let handleApi: ((req: IncomingMessage, res: ServerResponse, url: URL) => unknown) | undefined;
   server = http.createServer((req, res) => handleApi?.(req, res, new URL(req.url ?? "/", "http://x")));
   await new Promise(ok => server.listen(0, "127.0.0.1", ok));
@@ -130,13 +131,21 @@ test("no session answers 401; a member who types a key 403; another origin 403; 
   assert.equal(calls.length, 0);
 });
 
-test("a member tests a connector with the key the server uses now: the test runs", async () => {
+test("a member tests a connector with the key the server uses now: the test runs, unless one just did", async () => {
   calls.length = 0;
   const r = await send("POST", "/api/v3/connections/people-search/fixture/test", {
     session: "inv-session-member",
     body: {}
   });
   assert.equal(r.status, 200);
+  assert.equal(r.body.state, "connected");
+  assert.equal(calls.length, 0, "the administrator tested it a moment ago: that answer comes back");
+  db.rows.clear();
+  const first = await send("POST", "/api/v3/connections/people-search/fixture/test", {
+    session: "inv-session-member",
+    body: {}
+  });
+  assert.equal(first.body.state, "connected");
   assert.equal(calls.length, 1);
 });
 
