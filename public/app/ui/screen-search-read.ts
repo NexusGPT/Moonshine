@@ -50,6 +50,10 @@ export function endOfBox(K: RowKit, sources: string, paid: { count: string; ques
     ? paid.count + (paid.question || run)
     : `<span class="o01s-rn"><b>Ready to run</b></span>${run}`;
 }
+/** Beside the fields found in a text the AI did not read: they were found by this page, never invented. */
+export const unreadLine = (K: RowKit) =>
+  nothingConnected(K, "ai-steps", "line") ||
+  `<span class="o01loc" data-s-ainote>${K.ic("info")}Read on this computer: the AI did not answer</span>`;
 
 /** The most people one run reads. */
 export let O01RUNMAX: number;

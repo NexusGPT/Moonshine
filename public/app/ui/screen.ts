@@ -96,7 +96,7 @@ import { O01FLOW } from "./flow.ts";
 import { O01NEED, O01NEEDPPL, O01NEEDSRCH } from "./screen-need.ts";
 import { O01PK } from "./place-pick.ts";
 import { O01SRL } from "./screen-searches-crit.ts";
-import { askedOf } from "./screen-search-read.ts";
+import { askedOf, unreadLine } from "./screen-search-read.ts";
 import { O01LISTOUT, O01PDL, O01PSVEND, O01READ, O01SIM, O01SRGO } from "./screen-searches.ts";
 import { O01RUNMAX, O01SREAD } from "./screen-search-read.ts";
 import { O01INBOX } from "./screen-inbox.ts";
@@ -1267,10 +1267,7 @@ export function start() {
               ]
         );
       const miss = r.filter(x => !x[2]),
-        note =
-          file && M.file && M.file.text && M.ai && M.ai.off
-            ? `<span class="o01loc" data-s-ainote>${K.ic("info")}AI not reached: sample shown</span>`
-            : "";
+        note = file && M.file && M.file.text && M.ai && M.ai.off ? unreadLine(K) : "";
       return `<div class="o01chips">${r.map(([l, icn, v, ff], i) => `<span class="o01chip ${v ? "on" : ""}" data-f="${i}">${K.ic(v ? (ff ? "file-text" : "check") : icn)}<b>${l}</b><em>${v ? "found" : "not said"}</em></span>`).join("")}${note}<span class="o01loc" data-tip="${file ? "The agent of this search read the file and filled the fields." : "A small decision model on this computer finds the fields in the text. No language model is called."}">${K.ic(file ? "sparkles" : "cpu")}${file ? "Read from the file by the agent of this search" : svcShown(M.q) ? "Read by Intent-1 as you type" : "Read on this computer as you type"}</span></div>
       ${miss.length ? `<div class="o01add">${K.ic("corner-down-right")}<span>Add ${miss[0][0].toLowerCase()}</span>${ADD[miss[0][0]].map(v => `<button class="chip sm" data-s-add="${K.esc(v)}">${K.ic("plus")}${K.esc(v)}</button>`).join("")}</div>` : `<div class="o01add ok">${K.ic("check-check")}<span>${K.esc(APPBRAND.name)} has what it needs for a first search</span></div>`}`;
     }
@@ -1285,7 +1282,7 @@ export function start() {
         }
       ).join(
         ""
-      )}<span class="o01loc" ${M.ai && M.ai.off ? "data-s-ainote" : ""}>${K.ic(M.ai && M.ai.off ? "info" : "sparkles")}${M.ai && M.ai.off ? "AI not reached: sample shown" : w ? `${K.esc(APPBRAND.name)} is reading the text` : M.ai && M.ai.local ? "Read on this computer. Paste or edit to ask the agent" : M.ai && M.ai.sample ? "Sample reading" : "Read by the agent of this search"}</span></div>`;
+      )}${M.ai?.off ? unreadLine(K) : `<span class="o01loc">${K.ic("sparkles")}${w ? `${K.esc(APPBRAND.name)} is reading the text` : M.ai && M.ai.local ? "Read on this computer. Paste or edit to ask the agent" : M.ai && M.ai.sample ? "Sample reading" : "Read by the agent of this search"}</span>`}</div>`;
     };
     const fileRow = (K: App) => {
       const f = M.file;
@@ -2160,7 +2157,7 @@ export function start() {
         if (lang.prof == null) lang.prof = 2;
       }
       const ra = GS.find(g => g.id === "ract");
-      if (ra && LS.ract) ra.note = `Sample activity types: ${APPSERVICE.searchCap} does not publish the list.`;
+      if (ra && LS.ract) ra.note = `${APPSERVICE.searchCap} does not publish its list of activity types.`;
       const ky = GS.find(g => g.id === "key");
       if (ky && LS.key_stop) ky.stop = LS.key_stop.values.map(x => x.v);
     }
@@ -2208,8 +2205,7 @@ export function start() {
         const sm = [...new Set([...(g.sug || []), ...g.inc])].filter(v => !nq || nrm(v).includes(nq));
         if (q && !sm.some(v => nrm(v) === nq))
           body += `<a class="o01sl-o add ${T.i === 0 ? "act" : ""}" data-s-tav="${K.esc(q)}" data-n="${items.push({ t: "v", v: q }) - 1}"><i class="o01sl-ck">${K.ic("plus")}</i><span class="t"><b>Add “${K.esc(q)}”</b><small>${APPSERVICE.searchCap} matches it as you type</small></span></a>`;
-        if (sm.length) body += gh("Sample suggestions", sm.length) + sm.map(v => row({ v })).join("");
-        foot = `${K.ic("linkedin")}<span>Sample. ${APPSERVICE.searchCap} suggests live</span>`;
+        if (sm.length) body += gh("Suggestions", sm.length) + sm.map(v => row({ v })).join("");
       } else {
         const used = (name: string) => list.some(x => x.g === name && (on(x.v) || off(x.v))),
           gs = groupsOf(list).sort((a, b) => Number(used(b)) - Number(used(a)));

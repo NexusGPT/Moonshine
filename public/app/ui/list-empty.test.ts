@@ -3,14 +3,16 @@
    (public/app/ui/screen-search-read.ts). Invented data only.
    Run: node --test public/app/ui/list-empty.test.ts */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { mock, test, type TestContext } from "node:test";
 import { JSDOM } from "jsdom";
 import type { CopyState } from "../../../src/contracts/setup.ts";
 import { type EmptyGiven, emptyList, listCopy } from "./list-empty.ts";
 import type { PartState } from "./not-connected.ts";
 import { readAnew, SETUP_URL } from "./read-ahead.ts";
-import { askedOf, endOfBox, missingLine } from "./screen-search-read.ts";
+import { askedOf, endOfBox, missingLine, unreadLine } from "./screen-search-read.ts";
 import { APPBOOT, start as startStore, startAddresses } from "./store.ts";
+import { APPSERVICE, start as startWords } from "./words.ts";
 
 const K = {
   esc: (s: unknown) => String(s ?? "").replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`),
@@ -282,4 +284,23 @@ test("the box: Connect stands where the run was, a CRM alone runs without a coun
   await withParts(t, { "crm": "ready", "people-search": "ready" });
   assert.deepEqual(end(BOTH), ["12 people match.", "Run the search"], "connected over the box: the run is back");
   assert.deepEqual(end(BOTH, "<i>for 300 credits?</i>"), ["12 people match.for 300 credits?"]);
+});
+
+test("a text the AI did not read: No AI connected, or read on this computer; no screen of the search promises a sample", async t => {
+  await withParts(t, { "ai-steps": "none" });
+  assert.equal(drawn(unreadLine(K)).textContent, "No AI connectedConnect");
+  await withParts(t, { "ai-steps": "ready" });
+  assert.equal(drawn(unreadLine(K)).textContent, "Read on this computer: the AI did not answer");
+  const screen = readFileSync(new URL("./screen.ts", import.meta.url), "utf8");
+  for (const words of ["sample shown", "Sample suggestions", "Sample activity", "<span>Sample. "])
+    assert.ok(!screen.includes(words), `"${words}" can be read by an agency with its own data`);
+});
+
+test("a people search that is not connected has no name: the sample service that stands in for it is not one", async t => {
+  await withParts(t, { "people-search": "none" });
+  startWords();
+  assert.deepEqual([APPSERVICE.searchHead, APPSERVICE.search], ["People search", "the people search"]);
+  await withParts(t, { "people-search": "waiting" });
+  startWords();
+  assert.equal(APPSERVICE.searchHead, "Folio");
 });
