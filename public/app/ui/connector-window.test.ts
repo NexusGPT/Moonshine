@@ -99,13 +99,19 @@ test("picking another service opens its window in place of this one, and says th
   try {
     await w.press('[data-ck-service="hubspot"]');
     assert.equal(w.veils(), 1, "one window at a time");
-    assert.equal(w.title(), "Connect HubSpot");
+    assert.equal(w.title(), "Connect your CRM");
+    assert.equal(
+      w.doc.querySelector("[data-ck-service][aria-pressed=true]")?.getAttribute("data-ck-service"),
+      "hubspot"
+    );
     assert.doesNotMatch(w.doc.body.textContent ?? "", /7f3a/, "the kept key is the other service's");
     assert.equal(w.doc.querySelectorAll("[data-ck-leave]").length, 0, "there is nothing to stop using here");
     assert.deepEqual(w.answers, [], "looking at another service changes nothing");
     w.type("invented-key-0002");
     await w.press(".ck-test");
     assert.equal(w.posts[0].url, "/api/v3/connections/crm/hubspot/test");
+    assert.equal(w.veils(), 1, "it stays open on the account it reached");
+    await w.press(".ck-close");
     assert.deepEqual(w.answers, [{ result: "connected", changed: true, copy: false }]);
   } finally {
     w.restore();

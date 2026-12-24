@@ -29,7 +29,6 @@ test("every connector of the installation has a window", () => {
 
 const KEY_PAGES: { [service: string]: string } = {
   "ai-steps/direct": "https://platform.openai.com/api-keys",
-  "crm/hubspot": "https://app.hubspot.com/l/private-apps",
   "email/smtp": "https://myaccount.google.com/apppasswords",
   "messaging/prism": "https://tryprism.com/developers",
   "messaging/unipile": "https://dashboard.unipile.com",
