@@ -1,6 +1,6 @@
 # The HubSpot CRM connector (connectors/crm/hubspot/)
 
-A CRM connector (docs/connectors/crm.md) that reads HubSpot's CRM API v3 at `https://api.hubapi.com` with the access token of a HubSpot private app. It only reads: it has the five functions of the contract and no write.
+A CRM connector (docs/connectors/crm.md) that reads HubSpot's CRM API, version `2026-09`, at `https://api.hubapi.com` with a key of the HubSpot account. It only reads: it has the five functions of the contract and no write.
 
 Choose it in `moonshine.settings.yaml`, under `connectors:`:
 
@@ -8,14 +8,19 @@ Choose it in `moonshine.settings.yaml`, under `connectors:`:
 
 Check it: `pnpm run test:connector crm hubspot` (the contract tests) and `node --test connectors/crm/hubspot/hubspot.test.ts` (its own tests). Both run on the recorded invented replies and call nothing.
 
-## Checked against HubSpot's documentation on 10 December 2026
+## Checked against HubSpot's documentation on 24 December 2026
 
-The names of this connector were checked against HubSpot's public documentation pages, saved as text on 10 December 2026 (addresses below). Nothing was called at HubSpot for this check.
+The names of this connector were checked against HubSpot's public documentation pages, first on 10 December 2026 for version 3, then on 24 December 2026 for the move to `2026-09` (addresses below). Nothing was called at HubSpot for either check.
 
 Not yet run against a live HubSpot account.
 
+Everything on this page follows the documentation until that run.
+
+The version: HubSpot dates its versions, supports each for 18 months, and ends its support of version 3 in September 2027. The version is written once, in the constant `VERSION` of `index.ts`. It stands after the family of an address: `/crm/objects/2026-09/`, `/crm/owners/2026-09/`, `/crm/pipelines/2026-09/`. In what the connector reads, the pages show no other change, except that an owner may be a queue (`type: QUEUE`), with no first or last name.
+
 What matched the documentation:
 
+- the scope of the deal pipelines and their stages: `crm.objects.deals.read` is accepted, so they need no scope of their own;
 - the paths and methods: the lists, the single reads and the search of contacts, the lists and single reads of companies and deals, the notes batch read, the owner by id;
 - the query parameters `limit`, `after`, `properties`, `associations`, and the search body fields `query`, `limit`, `after`, `properties`, and the batch read body `properties` and `inputs[].id`;
 - the paging fields `results`, `paging.next.after` (and `link`);
@@ -27,8 +32,8 @@ What matched the documentation:
 What was changed to agree with the documentation:
 
 1. The rate limit answer: HubSpot's 429 body carries `errorType` (`RATE_LIMIT`) and `policyName` (for example `DAILY` or `TEN_SECONDLY_ROLLING`), not `category`. An error's message now names `category`, or `errorType` when there is no `category`. The search routes allow five requests per second per account and their answers carry no rate limit headers: a 429 there is `rate-limited` like any 429, and the connector never retries a call.
-2. The recorded answers of the owners route now carry the field `type` (`PERSON`), which the documentation requires in that answer.
-3. Won, lost or open: a deal's stage is won when the stage's `metadata.probability` in its pipeline is 1.0, lost when it is 0.0, else open (custom pipelines have numeric stage ids). The connector reads the deal pipelines once per connector, with `GET /crm/v3/pipelines/deals` and then `GET /crm/v3/pipelines/deals/<pipelineId>/stages` for each pipeline, and keeps each stage's probability in memory. When that read fails (any error answer, including a refused scope or a 429), the connector falls back to the stage ids of HubSpot's default pipeline, `closedwon` (won) and `closedlost` (lost), for as long as it runs. The recorded replies hold the pipelines and their stages.
+2. The recorded answers of the owners route now carry the field `type` (`PERSON`), which the documentation requires in that answer. A need whose owner is a queue, or whose owner could not be read, keeps its place with no owner's name.
+3. Won, lost or open: a deal's stage is won when the stage's `metadata.probability` in its pipeline is 1.0, lost when it is 0.0, else open (custom pipelines have numeric stage ids). The connector reads the deal pipelines once per connector, with `GET /crm/pipelines/2026-09/deals` and then `GET /crm/pipelines/2026-09/deals/<pipelineId>/stages` for each pipeline, and keeps each stage's probability in memory. When that read fails (any error answer, including a refused scope or a 429), the connector falls back to the stage ids of HubSpot's default pipeline, `closedwon` (won) and `closedlost` (lost), for as long as it runs. The recorded replies hold the pipelines and their stages.
 4. Notes of a person: an object batch read takes at most 100 inputs, so the note ids go in groups of at most 100.
 5. Associations: in an object read, the associations of each object type are paged (`paging.next.after`). The documentation gives no route to read the further pages of an object read's associations, so the connector reads only the first page of the contact's note associations: a person's history holds the notes of that first page only, and any note after it is left out. The documentation does not say how many associations the first page holds. A deal's client is the first associated company, so for deals only the first page is needed.
 
@@ -37,9 +42,18 @@ What the documentation does not say:
 - the key under `associations` in an answer (the connector reads `associations.notes` and `associations.companies`, the names it asks for in `?associations=`); the answer is only described as a map of associated object types;
 - the error categories `OBJECT_NOT_FOUND` and `INVALID_AUTHENTICATION` (used in the recorded 404 replies and the tests) are on none of the saved pages;
 - the answers of the pipeline and stage reads are described in words (each pipeline's and each stage's `id`, `label`, `displayOrder`, when it was created and updated), not shown as JSON; the recorded ones follow the stage fields of the pipeline examples (`metadata.probability` as text, such as "1.0"), in a `results` list;
-- the scope that reading deal pipelines needs.
+- whether the list of deals is answered on `/deals` only: its guide writes the name, its reference page writes the number `0-3`.
 
-The documentation pages used:
+The documentation pages used for `2026-09`:
+
+- https://developers.hubspot.com/docs/api-reference/latest/crm/objects/contacts/guide.md
+- https://developers.hubspot.com/docs/api-reference/latest/crm/search-the-crm.md
+- https://developers.hubspot.com/docs/api-reference/latest/crm/associations/associate-records/guide.md
+- https://developers.hubspot.com/docs/api-reference/legacy/migration-guide.md
+- https://developers.hubspot.com/docs/developer-tooling/platform/versioning.md
+- https://developers.hubspot.com/docs/developer-tooling/platform/usage-guidelines.md
+
+The documentation pages used for the names and the shapes, on version 3:
 
 - https://developers.hubspot.com/docs/api-reference/legacy/crm/objects/contacts/guide.md
 - https://developers.hubspot.com/docs/api-reference/legacy/crm/objects/contacts/get-contact.md
@@ -62,21 +76,19 @@ The documentation pages used:
 - https://developers.hubspot.com/docs/api-reference/legacy/crm/associations/v3/associate-records.md
 - https://developers.hubspot.com/docs/api-reference/legacy/crm/associations/associate-records/guide.md
 - https://developers.hubspot.com/docs/api-reference/latest/error-handling.md
-- https://developers.hubspot.com/docs/developer-tooling/platform/usage-guidelines.md
 - https://developers.hubspot.com/docs/apps/legacy-apps/private-apps/overview.md
 - https://developers.hubspot.com/docs/apps/legacy-apps/authentication/scopes.md
-- https://developers.hubspot.com/docs/developer-tooling/platform/versioning.md
 
 ## What it reaches
 
 | HubSpot | Moonshine | Call |
 |---|---|---|
-| contacts | people | `GET /crm/v3/objects/contacts`; `POST /crm/v3/objects/contacts/search` with a query; `GET /crm/v3/objects/contacts/<id>?associations=notes` |
-| notes of a contact | a person's history | `POST /crm/v3/objects/notes/batch/read` |
-| companies | clients | `GET /crm/v3/objects/companies`; `GET /crm/v3/objects/companies/<id>` |
-| deals | needs | `GET /crm/v3/objects/deals?associations=companies`; `GET /crm/v3/objects/deals/<id>` |
-| owners | a need's owner | `GET /crm/v3/owners/<ownerId>` |
-| deal pipelines | a need's state | `GET /crm/v3/pipelines/deals`; `GET /crm/v3/pipelines/deals/<pipelineId>/stages` (once per connector) |
+| contacts | people | `GET /crm/objects/2026-09/contacts`; `POST /crm/objects/2026-09/contacts/search` with a query; `GET /crm/objects/2026-09/contacts/<id>?associations=notes` |
+| notes of a contact | a person's history | `POST /crm/objects/2026-09/notes/batch/read` |
+| companies | clients | `GET /crm/objects/2026-09/companies`; `GET /crm/objects/2026-09/companies/<id>` |
+| deals | needs | `GET /crm/objects/2026-09/deals?associations=companies`; `GET /crm/objects/2026-09/deals/<id>` |
+| owners | a need's owner | `GET /crm/owners/2026-09/<ownerId>` |
+| deal pipelines | a need's state | `GET /crm/pipelines/2026-09/deals`; `GET /crm/pipelines/2026-09/deals/<pipelineId>/stages` (once per connector) |
 
 Pages: each list asks `limit` (the setting `page_size`, at most 100) and passes HubSpot's `paging.next.after` back as `after`; no `paging.next` is the last page.
 

@@ -1,13 +1,15 @@
-/* The HubSpot CRM connector (kind crm, docs/connectors/crm.md). It reads HubSpot's CRM API v3 at https://api.hubapi.com
-   with a private app access token (Authorization: Bearer <token>); it only reads.
-     contacts  -> people    GET /crm/v3/objects/contacts?limit=&after=&properties=      a page: { results, paging.next.after }
-                            POST /crm/v3/objects/contacts/search { query, limit, after, properties }   (listPeople with a query)
-                            GET /crm/v3/objects/contacts/<id>?properties=&associations=notes
-     notes     -> history   POST /crm/v3/objects/notes/batch/read { properties, inputs: [{ id }] }
-     companies -> clients   GET /crm/v3/objects/companies?limit=&after=&properties=;  /crm/v3/objects/companies/<id>
-     deals     -> needs     GET /crm/v3/objects/deals?limit=&after=&properties=&associations=companies;  /crm/v3/objects/deals/<id>
-     owners    -> a need's owner   GET /crm/v3/owners/<ownerId>
-     pipelines -> a need's state   GET /crm/v3/pipelines/deals, then GET /crm/v3/pipelines/deals/<pipelineId>/stages
+/* The HubSpot CRM connector (kind crm, docs/connectors/crm.md). It reads HubSpot's CRM API at https://api.hubapi.com
+   with a key of the account (Authorization: Bearer <key>); it only reads. HubSpot dates its versions, and the date stands
+   after the family of an address: /crm/objects/<version>, /crm/owners/<version>, /crm/pipelines/<version>. Below, <v> is
+   VERSION, the one place it is written.
+     contacts  -> people    GET /crm/objects/<v>/contacts?limit=&after=&properties=      a page: { results, paging.next.after }
+                            POST /crm/objects/<v>/contacts/search { query, limit, after, properties }   (listPeople with a query)
+                            GET /crm/objects/<v>/contacts/<id>?properties=&associations=notes
+     notes     -> history   POST /crm/objects/<v>/notes/batch/read { properties, inputs: [{ id }] }
+     companies -> clients   GET /crm/objects/<v>/companies?limit=&after=&properties=;  /crm/objects/<v>/companies/<id>
+     deals     -> needs     GET /crm/objects/<v>/deals?limit=&after=&properties=&associations=companies;  /crm/objects/<v>/deals/<id>
+     owners    -> a need's owner   GET /crm/owners/<v>/<ownerId>
+     pipelines -> a need's state   GET /crm/pipelines/<v>/deals, then GET /crm/pipelines/<v>/deals/<pipelineId>/stages
                                    (once per connector): a stage's metadata.probability 1.0 is won, 0.0 lost, else open
    Every object and property name of HubSpot is in the table NAMES below; connector_settings.crm.hubspot overrides each
    one by its setting name (for example person_job_title: my_title_property).
@@ -31,6 +33,10 @@ const LOGO =
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const F = contract.functions;
 const BASE = "https://api.hubapi.com";
+const VERSION = "2026-09";
+const OBJECTS = `/crm/objects/${VERSION}`;
+const OWNERS = `/crm/owners/${VERSION}`;
+const DEAL_PIPELINES = `/crm/pipelines/${VERSION}/deals`;
 const TIMEOUT_MS = 10000;
 
 /** What HubSpot answers: an object, a page of objects, an owner, a pipeline or a stage; each field is there only for some. */
@@ -266,7 +272,7 @@ export function createHubspot({
     N.need_description
   );
   const route = (object: string | number, id?: string | number | null) =>
-    `/crm/v3/objects/${encodeURIComponent(object)}${id != null ? "/" + encodeURIComponent(id) : ""}`;
+    `${OBJECTS}/${encodeURIComponent(object)}${id != null ? "/" + encodeURIComponent(id) : ""}`;
   const next = (r: Hs) => r.paging?.next?.after ?? null;
   const text = (v: unknown) => (v == null || String(v).trim() === "" ? null : String(v).trim());
 
@@ -315,30 +321,39 @@ export function createHubspot({
     }
     return companyNames.get(id);
   }
+  /* A name must not cost a need: an owner that could not be read is null. A refused or unknown owner is not asked again;
+     one HubSpot was too busy for is, at the next reading, or the name would be missing for as long as the connector runs. */
   const ownerNames: Map<string, string | null> = new Map();
+  const ownersToAskAgain: Set<string> = new Set();
+  function forgetUnansweredOwners() {
+    for (const id of ownersToAskAgain) ownerNames.delete(id);
+    ownersToAskAgain.clear();
+  }
   async function ownerName(id: string) {
     if (!ownerNames.has(id)) {
       let name = null;
       try {
-        const o = await call("GET", `/crm/v3/owners/${encodeURIComponent(id)}`);
+        const o = await call("GET", `${OWNERS}/${encodeURIComponent(id)}`);
         name = [o.firstName, o.lastName].map(text).filter(Boolean).join(" ") || null;
       } catch (e) {
-        if (codeOf(e) !== "not-found") throw e;
+        const code = codeOf(e);
+        if (code === undefined) throw e;
+        if (code === "rate-limited" || code === "unavailable") ownersToAskAgain.add(id);
       }
       ownerNames.set(id, name);
     }
-    return ownerNames.get(id);
+    return ownerNames.get(id) ?? null;
   }
   /* The probability of each deal stage, by stage id: read once per connector, or null when the read failed. */
   let stagesRead: Promise<Map<string, number> | null> | null = null;
   function stageProbabilities() {
     stagesRead ??= (async () => {
       try {
-        const pipelines = (await call("GET", "/crm/v3/pipelines/deals")).results ?? [];
+        const pipelines = (await call("GET", DEAL_PIPELINES)).results ?? [];
         const map: Map<string, number> = new Map();
         for (const p of pipelines) {
           const stages =
-            (await call("GET", `/crm/v3/pipelines/deals/${encodeURIComponent(String(p.id))}/stages`)).results ?? [];
+            (await call("GET", `${DEAL_PIPELINES}/${encodeURIComponent(String(p.id))}/stages`)).results ?? [];
           for (const s of stages) {
             const v = Number(s.metadata?.probability);
             if (s.id != null && s.metadata?.probability != null && Number.isFinite(v)) map.set(String(s.id), v);
@@ -419,6 +434,7 @@ export function createHubspot({
 
     async listNeeds(args: unknown) {
       const { state = "open", after } = input("listNeeds", F.listNeeds.input, args);
+      forgetUnansweredOwners();
       const r = await call("GET", route(N.object_need), {
         query: { limit: N.pageSize, after, properties: NEED_PROPS, associations: N.object_client },
         mark: { after }
@@ -434,6 +450,7 @@ export function createHubspot({
 
     async getNeed(args: unknown) {
       const { id } = input("getNeed", F.getNeed.input, args);
+      forgetUnansweredOwners();
       const d = await call("GET", route(N.object_need, id), {
         query: { properties: NEED_PROPS, associations: N.object_client }
       });

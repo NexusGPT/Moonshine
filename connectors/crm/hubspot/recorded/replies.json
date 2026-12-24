@@ -1,7 +1,7 @@
 {
-  "_invented": "Invented recorded replies of HubSpot's CRM API v3: every person, company, owner, address, id and text here is invented. Each key is one request (method, path, then the after of a page, the query of a search or the ids of a batch read); each value is the status and body HubSpot would answer.",
+  "_invented": "Invented recorded replies of HubSpot's CRM API 2026-09: every person, company, owner, address, id and text here is invented. Each key is one request (method, path, then the after of a page, the query of a search or the ids of a batch read); each value is the status and body HubSpot would answer.",
   "replies": {
-    "GET /crm/v3/objects/contacts": {
+    "GET /crm/objects/2026-09/contacts": {
       "status": 200,
       "body": {
         "results": [
@@ -78,10 +78,12 @@
             "archived": false
           }
         ],
-        "paging": { "next": { "after": "51005", "link": "https://api.hubapi.com/crm/v3/objects/contacts?after=51005" } }
+        "paging": {
+          "next": { "after": "51005", "link": "https://api.hubapi.com/crm/objects/2026-09/contacts?after=51005" }
+        }
       }
     },
-    "GET /crm/v3/objects/contacts?after=51005": {
+    "GET /crm/objects/2026-09/contacts?after=51005": {
       "status": 200,
       "body": {
         "results": [
@@ -142,7 +144,7 @@
         ]
       }
     },
-    "POST /crm/v3/objects/contacts/search?query=ounsley": {
+    "POST /crm/objects/2026-09/contacts/search?query=ounsley": {
       "status": 200,
       "body": {
         "total": 1,
@@ -168,7 +170,7 @@
         ]
       }
     },
-    "GET /crm/v3/objects/contacts/51001": {
+    "GET /crm/objects/2026-09/contacts/51001": {
       "status": 200,
       "body": {
         "id": "51001",
@@ -194,7 +196,7 @@
         }
       }
     },
-    "POST /crm/v3/objects/notes/batch/read?ids=71001%2C71002": {
+    "POST /crm/objects/2026-09/notes/batch/read?ids=71001%2C71002": {
       "status": 200,
       "body": {
         "status": "COMPLETE",
@@ -230,7 +232,7 @@
         "completedAt": "2026-11-25T10:00:00.120Z"
       }
     },
-    "GET /crm/v3/objects/contacts/51002": {
+    "GET /crm/objects/2026-09/contacts/51002": {
       "status": 200,
       "body": {
         "id": "51002",
@@ -251,7 +253,7 @@
         "archived": false
       }
     },
-    "GET /crm/v3/objects/contacts/51003": {
+    "GET /crm/objects/2026-09/contacts/51003": {
       "status": 200,
       "body": {
         "id": "51003",
@@ -272,7 +274,7 @@
         "archived": false
       }
     },
-    "GET /crm/v3/objects/contacts/51004": {
+    "GET /crm/objects/2026-09/contacts/51004": {
       "status": 200,
       "body": {
         "id": "51004",
@@ -293,7 +295,7 @@
         "archived": false
       }
     },
-    "GET /crm/v3/objects/contacts/51005": {
+    "GET /crm/objects/2026-09/contacts/51005": {
       "status": 200,
       "body": {
         "id": "51005",
@@ -314,7 +316,7 @@
         "archived": false
       }
     },
-    "GET /crm/v3/objects/contacts/51006": {
+    "GET /crm/objects/2026-09/contacts/51006": {
       "status": 200,
       "body": {
         "id": "51006",
@@ -335,7 +337,7 @@
         "archived": false
       }
     },
-    "GET /crm/v3/objects/contacts/51007": {
+    "GET /crm/objects/2026-09/contacts/51007": {
       "status": 200,
       "body": {
         "id": "51007",
@@ -356,7 +358,7 @@
         "archived": false
       }
     },
-    "GET /crm/v3/objects/contacts/no-such-person": {
+    "GET /crm/objects/2026-09/contacts/no-such-person": {
       "status": 404,
       "body": {
         "status": "error",
@@ -366,7 +368,7 @@
         "category": "OBJECT_NOT_FOUND"
       }
     },
-    "GET /crm/v3/objects/companies": {
+    "GET /crm/objects/2026-09/companies": {
       "status": 200,
       "body": {
         "results": [
@@ -398,11 +400,11 @@
           }
         ],
         "paging": {
-          "next": { "after": "61003", "link": "https://api.hubapi.com/crm/v3/objects/companies?after=61003" }
+          "next": { "after": "61003", "link": "https://api.hubapi.com/crm/objects/2026-09/companies?after=61003" }
         }
       }
     },
-    "GET /crm/v3/objects/companies?after=61003": {
+    "GET /crm/objects/2026-09/companies?after=61003": {
       "status": 200,
       "body": {
         "results": [
@@ -435,7 +437,7 @@
         ]
       }
     },
-    "GET /crm/v3/objects/companies/61001": {
+    "GET /crm/objects/2026-09/companies/61001": {
       "status": 200,
       "body": {
         "id": "61001",
@@ -445,7 +447,7 @@
         "archived": false
       }
     },
-    "GET /crm/v3/objects/companies/61002": {
+    "GET /crm/objects/2026-09/companies/61002": {
       "status": 200,
       "body": {
         "id": "61002",
@@ -455,7 +457,7 @@
         "archived": false
       }
     },
-    "GET /crm/v3/objects/companies/61003": {
+    "GET /crm/objects/2026-09/companies/61003": {
       "status": 200,
       "body": {
         "id": "61003",
@@ -465,7 +467,7 @@
         "archived": false
       }
     },
-    "GET /crm/v3/objects/deals": {
+    "GET /crm/objects/2026-09/deals": {
       "status": 200,
       "body": {
         "results": [
@@ -504,10 +506,12 @@
             "associations": { "companies": { "results": [{ "id": "61001", "type": "deal_to_company" }] } }
           }
         ],
-        "paging": { "next": { "after": "81003", "link": "https://api.hubapi.com/crm/v3/objects/deals?after=81003" } }
+        "paging": {
+          "next": { "after": "81003", "link": "https://api.hubapi.com/crm/objects/2026-09/deals?after=81003" }
+        }
       }
     },
-    "GET /crm/v3/objects/deals?after=81003": {
+    "GET /crm/objects/2026-09/deals?after=81003": {
       "status": 200,
       "body": {
         "results": [
@@ -563,7 +567,7 @@
         ]
       }
     },
-    "GET /crm/v3/objects/deals/81001": {
+    "GET /crm/objects/2026-09/deals/81001": {
       "status": 200,
       "body": {
         "id": "81001",
@@ -583,7 +587,7 @@
         "associations": { "companies": { "results": [{ "id": "61003", "type": "deal_to_company" }] } }
       }
     },
-    "GET /crm/v3/objects/deals/81002": {
+    "GET /crm/objects/2026-09/deals/81002": {
       "status": 200,
       "body": {
         "id": "81002",
@@ -603,7 +607,7 @@
         "associations": { "companies": { "results": [{ "id": "61001", "type": "deal_to_company" }] } }
       }
     },
-    "GET /crm/v3/objects/deals/81005": {
+    "GET /crm/objects/2026-09/deals/81005": {
       "status": 200,
       "body": {
         "id": "81005",
@@ -622,7 +626,7 @@
         "archived": false
       }
     },
-    "GET /crm/v3/objects/deals/no-such-need": {
+    "GET /crm/objects/2026-09/deals/no-such-need": {
       "status": 404,
       "body": {
         "status": "error",
@@ -632,7 +636,7 @@
         "category": "OBJECT_NOT_FOUND"
       }
     },
-    "GET /crm/v3/pipelines/deals": {
+    "GET /crm/pipelines/2026-09/deals": {
       "status": 200,
       "body": {
         "results": [
@@ -655,7 +659,7 @@
         ]
       }
     },
-    "GET /crm/v3/pipelines/deals/default/stages": {
+    "GET /crm/pipelines/2026-09/deals/default/stages": {
       "status": 200,
       "body": {
         "results": [
@@ -698,7 +702,7 @@
         ]
       }
     },
-    "GET /crm/v3/pipelines/deals/77001/stages": {
+    "GET /crm/pipelines/2026-09/deals/77001/stages": {
       "status": 200,
       "body": {
         "results": [
@@ -732,7 +736,7 @@
         ]
       }
     },
-    "GET /crm/v3/owners/91001": {
+    "GET /crm/owners/2026-09/91001": {
       "status": 200,
       "body": {
         "id": "91001",
@@ -746,7 +750,7 @@
         "archived": false
       }
     },
-    "GET /crm/v3/owners/91002": {
+    "GET /crm/owners/2026-09/91002": {
       "status": 200,
       "body": {
         "id": "91002",
