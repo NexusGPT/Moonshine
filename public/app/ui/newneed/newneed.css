@@ -93,6 +93,13 @@
 :where(.nn) :is(section, .nn-win) > * + :is(.nn-row, .nn-line, .nn-note, .nn-picks, .nn-add, small, p) {
   margin-top: 8px;
 }
+/* a small is inline, where a top margin does nothing */
+:where(.nn) section > small {
+  display: block;
+}
+:where(.nn) section > p + .astryx-text-area {
+  margin-top: 8px;
+}
 .nn-sample {
   display: block;
   margin-top: 8px;

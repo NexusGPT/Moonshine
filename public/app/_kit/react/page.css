@@ -199,7 +199,7 @@
   justify-self: start;
   max-width: 100%;
   height: auto;
-  padding: 0;
+  padding: 0 2px 0 0; /* the name ends on a part of a pixel, which the hidden overflow would cut */
   overflow: hidden;
   font: inherit;
   font-weight: 600;

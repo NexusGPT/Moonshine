@@ -569,6 +569,6 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
     await expect(note).toHaveCount(0);
     await group.hover();
     await group.locator("[data-sb-add]").click();
-    await expect(page.locator("[data-s-pool]").getByRole("checkbox")).toBeChecked();
+    await expect(page.locator("[data-s-pool]").getByRole("radio")).toBeChecked();
   });
 });

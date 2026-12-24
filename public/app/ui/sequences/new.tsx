@@ -4,6 +4,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { SelectableCard } from "@astryxdesign/core/SelectableCard";
+import { SelectableCardGroup } from "@astryxdesign/core/SelectableCardGroup";
 import { Selector } from "@astryxdesign/core/Selector";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import type { App } from "../../../../src/screen-types.ts";
@@ -17,14 +18,8 @@ import { Chain, forWhom, length, Outline } from "./parts.tsx";
 
 type Start = { id: string; name: string; text: string; steps: Step[]; replied: ReactNode };
 
-const Card = ({ K, of }: { K: App; of: Start }) => (
-  <SelectableCard
-    label={of.name}
-    isSelected={SEQ.Q.pick === of.id}
-    onChange={() => SEQ.setNew(K, { pick: of.id })}
-    className="o01sq-start"
-    data-sq-pick={of.id}
-  >
+const Card = ({ of }: { of: Start }) => (
+  <SelectableCard label={of.name} value={of.id} className="o01sq-start" data-sq-pick={of.id}>
     <b>{of.name}</b>
     <small>{of.text}</small>
     <Chain steps={of.steps} />
@@ -104,11 +99,17 @@ export function NewSequence({ K }: { K: App }) {
       </div>
       <div className={`o01sq-nb ${blank ? "one" : ""}`}>
         {blank ? null : (
-          <div className="o01sq-starts">
+          <SelectableCardGroup
+            label="Sequence to start from"
+            isLabelHidden
+            controlClassName="o01sq-starts"
+            value={picked?.id ?? null}
+            onChange={pick => SEQ.setNew(K, { pick })}
+          >
             {starts.map(x => (
-              <Card key={x.id} K={K} of={x} />
+              <Card key={x.id} of={x} />
             ))}
-          </div>
+          </SelectableCardGroup>
         )}
         <aside>
           {blank ? (

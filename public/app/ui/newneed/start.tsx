@@ -4,6 +4,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { List, ListItem } from "@astryxdesign/core/List";
 import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
 import { SelectableCard } from "@astryxdesign/core/SelectableCard";
+import { SelectableCardGroup } from "@astryxdesign/core/SelectableCardGroup";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import type { Needs } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
@@ -94,15 +95,16 @@ function Clients({ K, X }: StepOf) {
       {X.real && !list.length && !crmClients.err && (!crmClients.done || crmClients.busy) ? (
         <Loading label="Reading the companies in the CRM" />
       ) : null}
-      <div className="nn-clients">
+      {/* the empty value is "No client" */}
+      <SelectableCardGroup
+        label="Client"
+        isLabelHidden
+        controlClassName="nn-clients"
+        value={S.pool ? "" : (mine ?? null)}
+        onChange={name => (name ? pickClient(X, name) : pickPool())}
+      >
         {cards.map(c => (
-          <SelectableCard
-            key={c.name}
-            label={c.name}
-            isSelected={mine === c.name}
-            onChange={() => pickClient(X, c.name)}
-            data-s-client={c.name}
-          >
+          <SelectableCard key={c.name} label={c.name} value={c.name} data-s-client={c.name}>
             <span className="nn-client">
               <ClientLogo K={K} X={X} name={c.name} size="lg" />
               <span>
@@ -112,7 +114,7 @@ function Clients({ K, X }: StepOf) {
             </span>
           </SelectableCard>
         ))}
-        <SelectableCard label="No client" isSelected={S.pool} onChange={pickPool} data-s-pool="">
+        <SelectableCard label="No client" value="" data-s-pool="">
           <span className="nn-client">
             <span className="nn-ico">
               <Icon name="users" size={18} />
@@ -123,7 +125,7 @@ function Clients({ K, X }: StepOf) {
             </span>
           </span>
         </SelectableCard>
-      </div>
+      </SelectableCardGroup>
       {list.length > FIRST ? (
         <Button
           size="sm"
