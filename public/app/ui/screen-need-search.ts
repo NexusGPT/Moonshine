@@ -165,7 +165,7 @@ export function start() {
       if (f && f.host && CTX) f.host(CTX.key);
       const sc = SC("o01-search");
       if (!sc) return "";
-      return `<div class="scr v-o01-search o01nsx-in" data-st="${K.esc(st)}">${sc.html(KS(K), st)}</div>`;
+      return `<div class="scr v-o01-search o01nsx-in" data-st="${K.esc(st)}">${sc.html?.(KS(K), st) ?? ""}</div>`;
     }
     function searchInner(K: App) {
       const sc = SC("o01-searches"),
@@ -173,7 +173,7 @@ export function start() {
       if (!sc) return "";
       if (h) h.on = true;
       try {
-        return `<div class="scr v-o01-searches o01nsx-in" data-st="one">${sc.html(KR(K), "one")}</div>`;
+        return `<div class="scr v-o01-searches o01nsx-in" data-st="one">${sc.html?.(KR(K), "one") ?? ""}</div>`;
       } finally {
         if (h) h.on = false;
       }

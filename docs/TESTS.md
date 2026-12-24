@@ -38,7 +38,7 @@ drive-criteria-check.mjs | dropped: the word rules and their formula editor are 
 drive-criteria.mjs | dropped: the word rules and their formula editor are gone; the AI reads each person (public/app/ui/verdicts.test.ts, J12)
 drive-crm-write.mjs | dropped: checked by J36 steps 7 to 10, and the write route by crm-write.test.ts
 drive-dash-names.mjs | dropped: a name that may be cut carries its whole text in its tip, checked by J33 step 3; not carried over: measured layout (which names of 16 and 20 letters show whole at 1280 and 1440, the head's legend and switch, row heights, the room under a card)
-drive-dash.mjs | dropped: checked by J19 step 1 (tiles and the Selected panel), J19 step 2 (split per need, expand), J19 step 3 (Escape), J19 step 4 (member row), J19 step 5 (week and source split), J19 step 6 (edit mode, resize, remove) and J19 step 7 (add Reply rate, kept after reload)
+drive-dash.mjs | dropped: checked by J19 step 1 (the figures and the Selected panel), J19 step 2 (split per need), J19 step 3 (Escape), J19 step 4 (member row), J19 step 5 (this week), J19 step 6 (one client) and J19 step 7 (kept after reload)
 drive-empty-spacing.mjs | green
 drive-empty-sweep.mjs | green
 drive-empty-view-2.mjs | green
@@ -56,7 +56,7 @@ drive-icons.mjs | green
 drive-inbox-made.mjs | dropped: checked by J32 steps 2, 3 and 5 (a started thread stays with its person in any order of the people, shows under nobody once the person is gone, and opening a page writes nothing) and by public/app/ui/inbox-who.test.ts (the sample's entries, an entry with a place only, a need that is gone), which the checks run
 drive-inbox-threads.mjs | dropped: checked by J33 steps 5, 6 and 7 (a colleague's thread read beside one's own, a new thread, the filter by who holds a thread)
 drive-inbox.mjs | dropped: checked by J16 step 1 (my turn rows), J16 step 2 (one conversation open), J16 step 3 (U drafts), J16 step 4 (dry-run send, E done), J16 step 5 (add to a need) and J16 step 6 (every conversation)
-drive-index.mjs | dropped: checked by J19 step 1 (Dashboard tiles), J7 step 7 (next person), J14 step 1 (full profile) and J20 step 6 (person page); its search step feeds the answer of a named outside people search
+drive-index.mjs | dropped: checked by J19 step 1 (Dashboard figures), J7 step 7 (next person), J14 step 1 (full profile) and J20 step 6 (person page); its search step feeds the answer of a named outside people search
 drive-job-blocks.mjs | green
 drive-job-width.mjs | green
 drive-labels-two.mjs | dropped: checked by J33 step 3 (a client nobody holds) and J33 step 4 (the group labels over the People columns), and by J32 step 1 (the foot of the Clients list when a page of it does not answer)

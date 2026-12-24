@@ -6,173 +6,63 @@ import { scriptOf } from "../../scripts/lib/module-as-script.ts";
 
 // LOC-BEGIN
 const LOC = {
-  menuDash: {
-    sel: '.side .nav a[data-go="o01-dash"]',
-    src: "journeys/seed-drives/drive-dash.mjs:31",
-    screen: "o01-home",
-    pre: []
-  },
-  tiles: { sel: ".o01ds-t", src: "journeys/seed-drives/drive-dash.mjs:31", screen: "o01-dash", pre: [] },
-  funnelValues: {
-    sel: ".t-funnel .o01fc .v b",
-    src: "journeys/seed-drives/drive-dash.mjs:22",
-    screen: "o01-dash",
-    pre: []
-  },
-  funnelSteps: { sel: ".t-funnel .o01fc", src: "journeys/seed-drives/drive-dash.mjs:34", screen: "o01-dash", pre: [] },
-  funnelSelected: {
-    sel: '.t-funnel .o01fc[data-s-a="1"]',
-    src: "journeys/seed-drives/drive-dash.mjs:34",
-    screen: "o01-dash",
-    pre: []
-  },
-  statesTile: { sel: ".t-states", src: "journeys/seed-drives/drive-dash.mjs:45", screen: "o01-dash", pre: [] },
-  repliesTile: {
-    sel: ".t-replies",
-    src: "public/app/ui/screen-dash.ts:300 (the class is t-<tile id>, the id replies is in the library at line 67)",
-    screen: "o01-dash",
-    pre: []
-  },
+  menuDash: { sel: '.side .nav a[data-go="o01-dash"]', src: "public/app/ui/shell.ts", screen: "o01-home", pre: [] },
+  figures: { sel: ".o01ds-step b", src: "public/app/ui/dash/tiles.tsx", screen: "o01-dash", pre: [] },
+  selected: { sel: '.o01ds-step[data-s-a="1"]', src: "public/app/ui/dash/tiles.tsx", screen: "o01-dash", pre: [] },
+  headline: { sel: ".o01ds-say", src: "public/app/ui/dash/dashboard.tsx", screen: "o01-dash", pre: [] },
+  needRows: { sel: ".o01ds-ndr", src: "public/app/ui/dash/dashboard.tsx", screen: "o01-dash", pre: [] },
+  memberRows: { sel: ".o01ds-mr", src: "public/app/ui/dash/dashboard.tsx", screen: "o01-dash", pre: [] },
   panel: {
     sel: "aside.o01ds-pn",
-    src: "journeys/seed-drives/drive-dash.mjs:34",
+    src: "public/app/ui/dash/panel.tsx",
     screen: "o01-dash",
-    pre: ['.t-funnel .o01fc[data-s-a="1"]']
+    pre: ['.o01ds-step[data-s-a="1"]']
   },
   panelCount: {
     sel: "aside.o01ds-pn .o01ds-pc",
-    src: "journeys/seed-drives/drive-dash.mjs:35",
+    src: "public/app/ui/dash/panel.tsx",
     screen: "o01-dash",
-    pre: ['.t-funnel .o01fc[data-s-a="1"]']
+    pre: ['.o01ds-step[data-s-a="1"]']
   },
   panelNeedValues: {
     sel: "aside.o01ds-pn .o01ds-nv b",
-    src: "journeys/seed-drives/drive-dash.mjs:35",
+    src: "public/app/ui/dash/panel.tsx",
     screen: "o01-dash",
-    pre: ['.t-funnel .o01fc[data-s-a="1"]']
+    pre: ['.o01ds-step[data-s-a="1"]']
   },
   panelPeopleFirst: {
     sel: "aside.o01ds-pn .o01ds-nb >> nth=0 >> .o01ds-pr",
-    src: "journeys/seed-drives/drive-dash.mjs:36",
+    src: "public/app/ui/dash/panel.tsx",
     screen: "o01-dash",
-    pre: ['.t-funnel .o01fc[data-s-a="1"]']
+    pre: ['.o01ds-step[data-s-a="1"]']
   },
-  expand: {
-    sel: "aside.o01ds-pn [data-s-full]",
-    src: "journeys/seed-drives/drive-dash.mjs:39",
-    screen: "o01-dash",
-    pre: ['.t-funnel .o01fc[data-s-a="1"]']
-  },
-  panelFull: {
-    sel: "aside.o01ds-pn.full",
-    src: "journeys/seed-drives/drive-dash.mjs:41",
-    screen: "o01-dash",
-    pre: ['.t-funnel .o01fc[data-s-a="1"]', "aside.o01ds-pn [data-s-full]"]
-  },
-  places: {
-    sel: "aside.o01ds-pn .o01ds-pr .o01ds-x",
-    src: "journeys/seed-drives/drive-dash.mjs:40",
-    screen: "o01-dash",
-    pre: ['.t-funnel .o01fc[data-s-a="1"]', "aside.o01ds-pn [data-s-full]"]
-  },
-  grid: { sel: ".o01ds-g", src: "journeys/seed-drives/drive-dash.mjs:39", screen: "o01-dash", pre: [] },
-  memberRow: {
-    sel: '.o01ds-mr[data-s-a="1"]',
-    src: "journeys/seed-drives/drive-dash.mjs:43",
-    screen: "o01-dash",
-    pre: []
-  },
-  memberRowAny: { sel: ".o01ds-mr:not(.th)", src: "public/app/ui/screen-dash.ts:184", screen: "o01-dash", pre: [] },
-  memberNeeds: {
+  panelNeeds: {
     sel: "aside.o01ds-pn .o01ds-nb",
-    src: "journeys/seed-drives/drive-dash.mjs:43",
+    src: "public/app/ui/dash/panel.tsx",
     screen: "o01-dash",
-    pre: ['.o01ds-mr[data-s-a="1"]']
+    pre: [".o01ds-mr"]
   },
-  periodWeek: {
-    sel: '[data-s-per="week"]',
-    src: "journeys/seed-drives/drive-dash.mjs:46",
+  onlyMember: {
+    sel: 'aside.o01ds-pn footer button:has-text("Show only this")',
+    src: "public/app/ui/dash/panel.tsx",
+    screen: "o01-dash",
+    pre: [".o01ds-mr"]
+  },
+  everyone: {
+    sel: '.o01ds-fil button:has-text("Ilse Marvent")',
+    src: "public/app/ui/dash/dashboard.tsx",
+    screen: "o01-dash",
+    pre: [".o01ds-mr", 'aside.o01ds-pn footer button:has-text("Show only this")']
+  },
+  splitSource: { sel: '[data-s-split="source"]', src: "public/app/ui/dash/tiles.tsx", screen: "o01-dash", pre: [] },
+  legend: { sel: ".o01ds-leg b", src: "public/app/ui/dash/tiles.tsx", screen: "o01-dash", pre: [] },
+  periodWeek: { sel: '[data-s-per="week"]', src: "public/app/ui/dash/dashboard.tsx", screen: "o01-dash", pre: [] },
+  client: {
+    sel: ".o01ds-fil button[aria-haspopup]",
+    src: "public/app/ui/dash/dashboard.tsx",
     screen: "o01-dash",
     pre: []
   },
-  splitSource: {
-    sel: '[data-s-split="source"]',
-    src: "journeys/seed-drives/drive-dash.mjs:47",
-    screen: "o01-dash",
-    pre: ['[data-s-per="week"]']
-  },
-  legend: {
-    sel: ".o01ds-leg b",
-    src: "journeys/seed-drives/drive-dash.mjs:47",
-    screen: "o01-dash",
-    pre: ['[data-s-per="week"]', '[data-s-split="source"]']
-  },
-  editBar: { sel: ".o01ds-eh", src: "journeys/seed-drives/drive-dash.mjs:48", screen: "o01-dash", pre: ["key:e"] },
-  editTools: { sel: ".o01ds-et", src: "journeys/seed-drives/drive-dash.mjs:48", screen: "o01-dash", pre: ["key:e"] },
-  fitText: { sel: "[data-s-fit]", src: "journeys/seed-drives/drive-dash.mjs:48", screen: "o01-dash", pre: ["key:e"] },
-  addTileBtn: {
-    sel: "[data-s-lib]",
-    src: "journeys/seed-drives/drive-dash.mjs:54",
-    screen: "o01-dash",
-    pre: ["key:e"]
-  },
-  resetBtn: {
-    sel: "[data-s-reset]",
-    src: "journeys/seed-drives/drive-dash.mjs:64",
-    screen: "o01-dash",
-    pre: ["key:e"]
-  },
-  cancelBtn: {
-    sel: "[data-s-cancel]",
-    src: "journeys/seed-drives/drive-dash.mjs:63",
-    screen: "o01-dash",
-    pre: ["key:e"]
-  },
-  sizeMemberLarge: {
-    sel: '[data-s-size="member:l"]',
-    src: "journeys/seed-drives/drive-dash.mjs:50",
-    screen: "o01-dash",
-    pre: ["key:e"]
-  },
-  memberTile: { sel: ".t-member", src: "journeys/seed-drives/drive-dash.mjs:50", screen: "o01-dash", pre: [] },
-  memberLarge: {
-    sel: ".o01ds-mb.l",
-    src: "journeys/seed-drives/drive-dash.mjs:50",
-    screen: "o01-dash",
-    pre: ["key:e", '[data-s-size="member:l"]']
-  },
-  removeWeek: {
-    sel: '[data-s-rm="week"]',
-    src: "journeys/seed-drives/drive-dash.mjs:53",
-    screen: "o01-dash",
-    pre: ["key:e"]
-  },
-  weekTile: { sel: ".t-week", src: "journeys/seed-drives/drive-dash.mjs:53", screen: "o01-dash", pre: [] },
-  library: {
-    sel: "aside.o01ds-lib",
-    src: "journeys/seed-drives/drive-dash.mjs:55",
-    screen: "o01-dash",
-    pre: ["key:e", "[data-s-lib]"]
-  },
-  librarySearch: {
-    sel: "[data-s-lq]",
-    src: "journeys/seed-drives/drive-dash.mjs:56",
-    screen: "o01-dash",
-    pre: ["key:e", "[data-s-lib]"]
-  },
-  addRate: {
-    sel: '[data-s-add="rate"]',
-    src: "journeys/seed-drives/drive-dash.mjs:56",
-    screen: "o01-dash",
-    pre: ["key:e", "[data-s-lib]"]
-  },
-  rateTile: {
-    sel: ".t-rate",
-    src: "journeys/seed-drives/drive-dash.mjs:56",
-    screen: "o01-dash",
-    pre: ["key:e", "[data-s-lib]", '[data-s-add="rate"]']
-  },
-  done: { sel: "[data-s-done]", src: "journeys/seed-drives/drive-dash.mjs:62", screen: "o01-dash", pre: ["key:e"] },
   signInNotBuilt: {
     sel: "app.signIn",
     src: "not built: sign-in (runner part L3, docs/TEST-PLAN.md)",
@@ -183,14 +73,10 @@ const LOC = {
 // LOC-END
 const at = (page, k) => page.locator(LOC[k].sel);
 let MSG = "";
-// every wait for a screen element is inside an expect() with the row's message (rule T14), also the one before a click or a fill
+// every wait for a screen element is inside an expect() with the row's message (rule T14), also the one before a click
 const go = async loc => {
   await expect(loc, MSG).toBeVisible();
   await loc.click();
-};
-const put = async (loc, text) => {
-  await expect(loc, MSG).toBeVisible();
-  await loc.fill(text);
 };
 
 /* The people document in the shape of the page's own sample file. P01 and P02 are Selected (kept) in N1; the other eight are to review. */
@@ -251,8 +137,7 @@ test("J19: Read the team dashboard", async ({ page, app, ids, plant }) => {
   const roster = plant.roster().people;
   const n = ids.next();
   const r1 = { n: "Ilse Marvent", i: "IM", ind: [], rev: 0, rep: 0, int: 0 },
-    r2 = { n: "Jodie Varn", i: "JV", ind: [], rev: 0, rep: 0, int: 0 },
-    l1 = { n: "Bram Tollen", i: "BT", me: true, ind: [], rev: 0, rep: 0, int: 0 };
+    r2 = { n: "Jodie Varn", i: "JV", ind: [], rev: 0, rep: 0, int: 0 };
   const D = plantedData(roster).d;
   await plant.data({ invented: true, people: D.people });
   /* stages over N1 (Selected P01, P02), N2 (Selected P05), N3 (none selected); this week: P01 from the people search, P05 from the CRM.
@@ -314,8 +199,8 @@ test("J19: Read the team dashboard", async ({ page, app, ids, plant }) => {
     rules: { lim: { inv: 40, msg: 40, inm: 40, mail: 40 }, wait: 7, who: 1, free: 2, clients: null, back: [], why: {} },
     seq: n
   });
-  await plant.doc("ui.dash", { by: {} }); // the 7 default tiles: no layout chosen yet
-  const funnel = async () => (await at(page, "funnelValues").allInnerTexts()).map(Number);
+  await plant.doc("ui.dash", { by: {} }); // no period and no client chosen yet
+  const figures = async () => (await at(page, "figures").allInnerTexts()).map(Number);
 
   await step("J19#1", async () => {
     MSG = "J19: expected: the panel of that step";
@@ -323,169 +208,75 @@ test("J19: Read the team dashboard", async ({ page, app, ids, plant }) => {
     if (typeof app.signIn === "function") await app.signIn(page, "L1");
     else await page.goto("/app/ui/index.html");
     await go(at(page, "menuDash"));
-    await expect(at(page, "tiles"), "J19: expected: the panel of that step (7 tiles)").toHaveCount(7);
-    await expect(
-      at(page, "funnelSteps"),
-      "J19: expected: the panel of that step (the funnel of six steps)"
-    ).toHaveCount(6);
-    await expect(at(page, "repliesTile"), "J19: expected: the panel of that step (replies waiting 2)").toContainText(
-      "2"
-    );
-    // the funnel's Selected reads the planted 3 (red today: the page draws its own sample)
-    await expect.poll(async () => (await funnel())[1], { message: MSG }).toBe(3);
-    await expect(at(page, "panel"), "J19: expected: the panel of that step (absent before the click)").toHaveCount(0);
-    await go(at(page, "funnelSelected"));
+    await expect(at(page, "figures"), `${MSG} (the six steps)`).toHaveCount(6);
+    await expect(at(page, "headline"), `${MSG} (2 replies wait)`).toContainText("2 people wait for an answer");
+    await expect.poll(async () => (await figures())[1], { message: MSG }).toBe(3);
+    await expect(at(page, "panel"), `${MSG} (absent before the click)`).toHaveCount(0);
+    await go(at(page, "selected"));
     await expect(at(page, "panel"), MSG).toHaveCount(1);
-    expect(
-      Number(await at(page, "panelCount").innerText()),
-      "J19: expected: the panel of that step (the panel counts the tile's 3, compare M17)"
-    ).toBe(3);
+    expect(Number(await at(page, "panelCount").innerText()), `${MSG} (the panel counts the figure's 3)`).toBe(3);
   });
 
   await step("J19#2", async () => {
-    MSG = "J19: expected: the panel on the whole area";
+    MSG = "J19: expected: the people behind the figure";
     const split = (await at(page, "panelNeedValues").allInnerTexts()).map(Number);
-    expect(split, "J19: expected: the panel on the whole area (the split bar by need: N1 2, N2 1)").toEqual([2, 1]);
-    expect(
-      split.reduce((a, b) => a + b, 0),
-      "J19: expected: the panel on the whole area (the needs add up to the tile's 3, compare M2)"
-    ).toBe(3);
-    await expect(
-      at(page, "panelPeopleFirst"),
-      "J19: expected: the panel on the whole area (the first need's people: P01 and P02)"
-    ).toHaveCount(2);
-    await expect(at(page, "panel"), "J19: expected: the panel on the whole area (P01 91)").toContainText(
-      roster[0].name
-    );
-    await expect(
-      at(page, "panelFull"),
-      "J19: expected: the panel on the whole area (absent before expand)"
-    ).toHaveCount(0);
-    await go(at(page, "expand"));
-    await expect(at(page, "panelFull"), MSG).toHaveCount(1);
+    expect(split, `${MSG} (by need: N1 2, N2 1, together the figure's 3)`).toEqual([2, 1]);
+    await expect(at(page, "panelPeopleFirst"), `${MSG} (the first need's people: P01 and P02)`).toHaveCount(2);
+    await expect(at(page, "panel"), `${MSG} (P01)`).toContainText(roster[0].name);
   });
 
   await step("J19#3", async () => {
-    MSG = "J19: expected: the tiles again";
-    await expect(
-      at(page, "places"),
-      "J19: expected: the tiles again (the place of each of the 3 people, compare with 3)"
-    ).toHaveCount(3);
-    await page.keyboard.press("Escape");
+    MSG = "J19: expected: the page again";
     await page.keyboard.press("Escape");
     await expect(at(page, "panel"), MSG).toHaveCount(0);
-    await expect(at(page, "tiles"), MSG).toHaveCount(7);
+    await expect(at(page, "figures"), MSG).toHaveCount(6);
   });
 
   await step("J19#4", async () => {
-    MSG = "J19: expected: the tiles again";
-    const row = at(page, "memberRowAny").filter({ hasText: "Ilse Marvent" });
-    await expect(at(page, "panel"), "J19: expected: the tiles again (absent before the click)").toHaveCount(0);
+    MSG = "J19: expected: the member beside the page, then the page again";
+    const row = at(page, "memberRows").filter({ hasText: "Ilse Marvent" });
     await go(row);
-    await expect(at(page, "panel"), "J19: expected: the tiles again (the member beside the tiles)").toHaveCount(1);
-    expect(
-      Number(await at(page, "panelCount").innerText()),
-      "J19: expected: the tiles again (selected 3 = N1 2 + N2 1, compare M17)"
-    ).toBe(3);
-    await expect(at(page, "memberNeeds"), "J19: expected: the tiles again (her needs N1 and N2)").toHaveCount(2);
+    await expect(at(page, "panel"), MSG).toHaveCount(1);
+    expect(Number(await at(page, "panelCount").innerText()), `${MSG} (selected 3 = N1 2 + N2 1)`).toBe(3);
+    await expect(at(page, "panelNeeds"), `${MSG} (her needs N1 and N2)`).toHaveCount(2);
     await go(row);
     await expect(at(page, "panel"), MSG).toHaveCount(0);
+    await go(row);
+    await go(at(page, "onlyMember"));
+    await expect(at(page, "needRows"), `${MSG} (only N1 and N2)`).toHaveCount(2);
+    await go(at(page, "everyone"));
+    await expect(at(page, "needRows"), `${MSG} (every need again)`).toHaveCount(3);
   });
 
   await step("J19#5", async () => {
-    MSG = "J19: expected: the ribbon split by source";
+    MSG = "J19: expected: the figures of this week";
     await go(at(page, "periodWeek"));
-    await expect
-      .poll(async () => (await funnel())[1], {
-        message: "J19: expected: the ribbon split by source (selected 2 this week)"
-      })
-      .toBe(2);
+    await expect.poll(figures, { message: `${MSG} (P01 and P05 were added and selected)` }).toEqual([2, 2, 0, 0, 0, 0]);
     await go(at(page, "splitSource"));
-    expect(
-      (await at(page, "legend").allInnerTexts()).map(Number),
-      "J19: expected: the ribbon split by source (people search 1, CRM 1, compare with the plant)"
-    ).toEqual([1, 1]);
+    await expect(at(page, "legend"), `${MSG} (people search 1, CRM 1)`).toHaveText(["1", "1"]);
   });
 
   await step("J19#6", async () => {
-    MSG = "J19: expected: the tiles in their new sizes";
-    await page.keyboard.press("e");
-    await expect(at(page, "editBar"), MSG).toHaveCount(1);
-    await expect(at(page, "fitText"), "J19: expected: the tiles in their new sizes (Fits one screen)").toContainText(
-      "Fits one screen"
-    );
-    await expect(
-      at(page, "editTools"),
-      "J19: expected: the tiles in their new sizes (a small bar per tile)"
-    ).toHaveCount(7);
-    const before = Number(
-      await at(page, "memberTile").evaluate(e => getComputedStyle(e).getPropertyValue("--w").trim())
-    );
-    await go(at(page, "sizeMemberLarge"));
-    await expect
-      .poll(
-        async () =>
-          Number(await at(page, "memberTile").evaluate(e => getComputedStyle(e).getPropertyValue("--w").trim())),
-        { message: "J19: expected: the tiles in their new sizes (Per member wider than before)" }
-      )
-      .toBeGreaterThan(before);
-    await expect(
-      at(page, "weekTile"),
-      "J19: expected: the tiles in their new sizes (the week tile before its removal)"
-    ).toHaveCount(1);
-    await go(at(page, "removeWeek"));
-    await expect(at(page, "weekTile"), MSG).toHaveCount(0);
-    await expect(at(page, "tiles"), MSG).toHaveCount(6);
+    MSG = "J19: expected: the figures of one client";
+    await expect(at(page, "needRows"), `${MSG} (every need before)`).toHaveCount(3);
+    await go(at(page, "client"));
+    await go(page.getByRole("option", { name: "Ibervane NV" }));
+    await expect(at(page, "needRows"), MSG).toHaveCount(1);
+    await expect.poll(figures, { message: `${MSG} (nobody added this week)` }).toEqual([0, 0, 0, 0, 0, 0]);
   });
 
   await step("J19#7", async () => {
-    MSG = "J19: expected: the new tile on the dashboard";
-    await expect(
-      at(page, "library"),
-      "J19: expected: the new tile on the dashboard (absent before Add a tile)"
-    ).toHaveCount(0);
-    await page.keyboard.press("a"); // key A in the edit mode opens the library (screen-dash.ts:406)
-    await expect(
-      at(page, "library"),
-      "J19: expected: the new tile on the dashboard (the library beside the tiles)"
-    ).toHaveCount(1);
-    await put(at(page, "librarySearch"), "Reply rate");
-    await go(at(page, "addRate"));
-    await go(at(page, "done"));
-    await expect(at(page, "rateTile"), MSG).toHaveCount(1);
-    await page.reload();
-    await expect(
-      at(page, "rateTile"),
-      "J19: expected: the new tile on the dashboard (after a reload: Reply rate present)"
-    ).toHaveCount(1);
-    await expect(
-      at(page, "memberLarge"),
-      "J19: expected: the new tile on the dashboard (after a reload: Per member Large)"
-    ).toHaveCount(1);
-    await expect(
-      at(page, "weekTile"),
-      "J19: expected: the new tile on the dashboard (after a reload: the week tile absent)"
-    ).toHaveCount(0);
+    MSG = "J19: expected: the period and the client kept after a reload";
     // read until the page's write has landed (the store writes a moment after the change)
-    const mine = async () =>
-      Object.values<{ tiles: { id: string; sz?: string }[] }>(
-        (await plant.sql("select value from app_state where key = 'ui.dash'"))[0].value.d.by
-      )[0];
     await expect
-      .poll(async () => (await mine()).tiles.map(t => t.id), {
-        message:
-          "J19: expected: the new tile on the dashboard (data home ui.dash: the tiles hold Reply rate, no week tile)"
-      })
-      .toEqual(expect.arrayContaining(["rate"]));
-    await expect
-      .poll(async () => (await mine()).tiles.map(t => t.id), {
-        message: "J19: expected: the new tile on the dashboard (data home ui.dash: no week tile)"
-      })
-      .not.toContain("week");
-    await expect
-      .poll(async () => (await mine()).tiles.find(t => t.id === "member")?.sz, {
-        message: "J19: expected: the new tile on the dashboard (data home ui.dash: Per member Large)"
-      })
-      .toBe("l");
+      .poll(
+        async () =>
+          Object.values((await plant.sql("select value from app_state where key = 'ui.dash'"))[0].value.d.by)[0],
+        { message: MSG }
+      )
+      .toEqual({ per: "week", client: "Ibervane NV", member: "", split: "source" });
+    await page.reload();
+    await expect(at(page, "needRows"), MSG).toHaveCount(1);
+    await expect.poll(figures, { message: MSG }).toEqual([0, 0, 0, 0, 0, 0]);
   });
 });

@@ -153,7 +153,7 @@ test("J33: The words a person reads", async ({ page, app }: Fixtures) => {
       await expect(page.locator(at).filter({ hasText: "Sends this week" }).first(), msg).toContainText("sample");
     // Dashboard: a name that may be cut carries itself whole in its tip
     await open("view=o01-dash");
-    const cut = page.locator(".o01ds-mr:not(.th) .who b, .o01ds-cr .t b");
+    const cut = page.locator(".o01ds-mr .who b, .o01ds-cr .who b, .o01ds-ndr .who b");
     await expect(cut.first(), msg).toBeVisible();
     expect(
       // the first text is the name; the reader's own is followed by a small "you"

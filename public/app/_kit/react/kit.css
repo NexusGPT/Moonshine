@@ -1,0 +1,47 @@
+/* Astryx's components count on its reset.css. That file changes the whole page (and follows the computer's dark mode), so
+   the parts they need are given here to the React screens alone, in the lowest layer. */
+@layer reset {
+  .ms-react :where(*, *::before, *::after) {
+    box-sizing: border-box;
+    border: 0 solid currentColor;
+  }
+  .ms-react :where(h1, h2, h3, h4, p, ul, ol) {
+    margin: 0;
+    padding: 0;
+    font-size: inherit;
+    font-weight: inherit;
+    list-style: none;
+  }
+  .ms-react :where(button, input) {
+    margin: 0;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    background: none;
+  }
+  .ms-react :where(button) {
+    cursor: pointer;
+  }
+  .ms-react :where(table) {
+    border-collapse: collapse;
+  }
+}
+/* The looks kit.tsx adds to Astryx: in no layer, so they win over the app's older CSS and over Astryx. */
+.ms-html {
+  display: contents;
+}
+.ms-me .astryx-avatar-fallback {
+  background: var(--ink);
+  color: #fff;
+}
+.astryx-badge.ms-ink {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+/* an open menu stands clear of the cards under it */
+.astryx-selector-popup {
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--sh-lg);
+}

@@ -18,8 +18,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BASELINE = path.join(ROOT, "scripts/code-rules-baseline.json");
 const MAX_LINES = 800;
 
-const isCode = (f: string) => /\.(mjs|js|ts|mts)$/.test(f);
-const isScreen = (f: string) => f.startsWith("public/") && f.endsWith(".ts") && !f.endsWith(".test.ts");
+const isCode = (f: string) => /\.(mjs|js|tsx?|mts)$/.test(f);
+const isScreen = (f: string) => f.startsWith("public/") && /\.tsx?$/.test(f) && !f.endsWith(".test.ts");
 const isRoute = (f: string) => f.startsWith("server/app/routes/") && /\.(ts|mjs)$/.test(f) && !f.endsWith(".test.ts");
 const count = (text: string, re: RegExp) => (text.match(re) || []).length;
 /* The comments of a file: block comments and line comments (a "//" inside a string can be read as one; it only adds). */
@@ -95,6 +95,12 @@ export const RULES: Rule[] = [
     says: "HTML goes in through the escaping helper, never a string written to innerHTML, outerHTML or insertAdjacentHTML",
     applies: isScreen,
     count: t => count(t, /\.(?:innerHTML|outerHTML)\s*=(?!=)|\.insertAdjacentHTML\(/g)
+  },
+  {
+    id: "hand-made-controls",
+    says: "a button or a pill is an Astryx component (Button, IconButton, Badge) in a React screen; the hand-made ones only go away",
+    applies: isScreen,
+    count: t => count(t, /<button\b|\bclass="(?:btn|pill)\b/g)
   },
   {
     id: "plain-comments",

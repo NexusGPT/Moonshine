@@ -163,10 +163,11 @@ form {
   gap: 16px;
 }
 h1 {
-  font-size: 30px;
+  font-family: "EB Garamond", Georgia, serif;
+  font-size: 40px;
   line-height: 1.08;
-  font-weight: 650;
-  letter-spacing: -0.035em;
+  font-weight: 500;
+  letter-spacing: -0.015em;
 }
 .sub {
   color: var(--sub);
@@ -424,7 +425,7 @@ input[readonly] {
     width: 100%;
   }
   h1 {
-    font-size: 26px;
+    font-size: 34px;
   }
   .rf {
     margin-top: 22px;

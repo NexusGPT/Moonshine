@@ -14,7 +14,7 @@ import { compare, ratchet } from "./lib/ratchet.ts";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const TSC = path.join(ROOT, "node_modules/typescript/bin/tsc");
 
-const TEST = /\.(test|spec)\.(m?js|ts)$|(^|\/)tests?\/|^journeys\//;
+const TEST = /\.(test|spec)\.(m?js|tsx?)$|(^|\/)tests?\/|^journeys\//;
 
 /** Runs the type check with one settings file. */
 const tsc = (config: string): Promise<{ config: string; code: number | null; out: string }> =>
