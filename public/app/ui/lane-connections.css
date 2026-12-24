@@ -3162,6 +3162,7 @@
   z-index: 1;
   margin: 8px 0 0 50px;
   width: fit-content;
+  max-width: calc(100% - 50px);
 }
 .o01cx-leave {
   display: flex;
@@ -3276,45 +3277,52 @@
   width: 15px;
   height: 15px;
 }
+/* how the copy stands, under the CRM's row: its tile, its words, the one thing to do. The line is as high with a button as without */
 .o01cx-copy {
-  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  outline: 0;
+}
+.o01cx-cpt {
   display: grid;
-  gap: 8px;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: var(--inset);
+  color: var(--sub);
+}
+.o01cx-cpt .ic {
+  width: 15px;
+  height: 15px;
+}
+.o01cx-cpt.good {
+  background: var(--good-soft);
+  color: var(--good);
+}
+.o01cx-cpt.warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.o01cx-cpt.bad {
+  background: var(--bad-soft);
+  color: var(--bad);
+}
+.o01cx-cpw {
+  overflow: hidden;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.o01cx-cpw:empty {
+  display: none;
 }
 .o01cx-copy > .o01cx-btn {
-  justify-self: start;
-}
-.o01cx-cl {
-  color: var(--sub);
-  font-size: 12.5px;
-}
-.o01cx-ct {
-  display: grid;
-  grid-template-columns: 1fr repeat(3, 70px);
-  gap: 4px 10px;
-  font-size: 12.5px;
-}
-.o01cx-ct b {
-  font-weight: 600;
-  color: var(--sub);
-  font-size: 11.5px;
-}
-.o01cx-ct i {
-  font-style: normal;
-  font-variant-numeric: tabular-nums;
-  text-align: left;
-}
-.o01cx-kv2 {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 4px 10px;
-  font-size: 12.5px;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-}
-.o01cx-kv2 span {
-  color: var(--sub);
-  text-align: left;
+  flex: none;
 }
 /* the hourly checks of 7 days of an own account */
 .o01cx-heat {
@@ -3381,6 +3389,14 @@
 @media (prefers-reduced-motion: reduce) {
   .o01cx-spin {
     animation: none;
+  }
+  /* a spinner that does not turn says nothing: its word shows */
+  .o01cx-cpt:has(.o01cx-spin) + .o01cx-cps {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    font-size: 13px;
   }
 }
 /* The Connect window on this page (public/app/_kit/connect-kit.js draws it; no stylesheet of the kit names its parts yet):
@@ -4191,10 +4207,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
-  .o01cx-msg,
-  .o01cx-cl,
-  .o01cx-ct,
-  .o01cx-kv2 {
+  .o01cx-msg {
     font-size: 13px;
   }
   /* a row: the name, its state, the service, then the button as wide as the row */
@@ -4249,8 +4262,20 @@
     width: 44px;
     height: 44px;
   }
+  .o01cx-row .o01cx-copy {
+    flex-wrap: wrap;
+    width: auto;
+    max-width: none;
+    margin-left: 0;
+  }
+  .o01cx-cpt {
+    margin-left: 48px;
+  }
+  .o01cx-cpw {
+    flex: 1;
+    font-size: 14px;
+  }
   .o01cx-copy > .o01cx-btn {
-    justify-self: stretch;
     width: 100%;
   }
   /* the Team tab: All | Needs attention as two halves; each member a card (the name, then the accounts and the limits two a row) */

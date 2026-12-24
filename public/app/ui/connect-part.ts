@@ -9,13 +9,14 @@ import { APP } from "../_kit/app.ts";
 import { connectorChoices } from "./connector-pick.ts";
 import { partName } from "./connector-row.ts";
 import { openConnector, windowKit } from "./connector-window.ts";
+import { keepRefusedStart } from "./crm-copy-state.ts";
 import { messagingService, offerSignIn, signInNext } from "./own-account.ts";
 import { readAnew } from "./read-ahead.ts";
 import { SETUP_URL } from "./setup-card.ts";
 import { APPBOOT, AppStore, type BootApp } from "./store.ts";
 import { APPBRAND, APPSERVICE, start as readNames } from "./words.ts";
 
-export type Account = {
+type Account = {
   kind: string;
   state: string;
   real: boolean;
@@ -210,7 +211,10 @@ async function settled(card: Card, a: AfterConnect, page: ConnectPage) {
   document.dispatchEvent(new CustomEvent("app:connected", { detail: card.kind }));
   /* the sample agency's people leave every list with its CRM, and the lists are filled once, when the page loads */
   const leaves = card.kind === "crm" && a.changed && invented && agency;
-  if (leaves && !typing() && !document.querySelector("[data-ck-veil]")) return location.reload();
+  if (leaves && !typing() && !document.querySelector("[data-ck-veil]")) {
+    keepRefusedStart();
+    return location.reload();
+  }
   page.redraw();
   if (!a.copy) APP?.toast(`${partName(card.kind, APPSERVICE.networkHead)}: connected`);
   if (card.kind === "messaging") await ownSignIn(messagingService([{ ...card, ...inUse("messaging") }]), page);

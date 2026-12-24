@@ -432,20 +432,20 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
   });
 
   await step("J2#9", async () => {
-    const msg = "J2: expected: the CRM card shows the counts of the last copy";
+    const msg = "J2: expected: the CRM card says the copy is whole, and the History holds its counts";
     expect(typeof app.standIn?.service, `J2#9: needs the runner part L5: ${L5}`).toBe("function");
     expect(typeof app.startCopy, `J2#9: needs the runner part L2: ${L2}`).toBe("function");
     const before = (await dbOf().sql("select count(*)::int as n from crm_sync_run"))[0].n;
     expect(before, msg).toBe(0);
-    // "Copy now" [data-cx-copy] is under the row of the connected CRM (public/app/ui/screen-connections.ts copyBlock())
+    // "Copy now" [data-cx-copy] is under the row of the connected CRM (public/app/ui/crm-copy-state.ts copyLine())
     const card = page.locator('[data-cx-tile="crm/talmerei"]');
     await card.locator("[data-cx-copy]").click();
-    // waits for the end: the card says how the last copy ended, and when
-    await expect(card.locator(".o01cx-cl"), msg).toContainText(/the last copy/i, { timeout: 30_000 });
-    await expect(card, msg).toContainText(/read[^0-9]*3/i);
-    await expect(card, msg).toContainText(/written[^0-9]*3/i);
-    await expect(card, msg).toContainText(/failed[^0-9]*0/i);
-    st.cardTime = ((await card.textContent()) ?? "").match(/\d{1,2}[:h.]\d{2}/)?.[0] ?? "";
+    // waits for the end: the green check stands only over a whole copy; how many lines it read, and when, is one line of the History
+    await expect(card.locator(".o01cx-cpt.good"), msg).toBeVisible({ timeout: 30_000 });
+    const line = page.locator("[data-cx-ev]", { hasText: "Your CRM: copied" });
+    await line.click();
+    await expect(page.locator(".o01cx-evp"), msg).toContainText("People: 3 read, 3 written, 0 failed.");
+    st.cardTime = ((await line.textContent()) ?? "").match(/\d{1,2}[:h.]\d{2}/)?.[0] ?? "";
     expect(st.cardTime !== "", msg).toBe(true);
     // the run's record may land a moment after the card says so: read until it holds (expect.poll), then read it once more
     await expect.poll(async () => (await dbOf().sql("select * from crm_sync_run")).length, { message: msg }).toBe(1);

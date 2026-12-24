@@ -6,7 +6,6 @@
 import type { TestFacts, WindowCtx, WindowKit } from "../../../server/connectors/contracts/_shapes.ts";
 import { actOn, type Card } from "./connector-row.ts";
 import type { Choices, Option } from "./connector-pick.ts";
-import type { CopyState } from "./screen-connections.ts";
 
 export type KitAnswer = { result?: string; reason?: string; next?: string } | undefined;
 export type KitWindow = {
@@ -65,18 +64,6 @@ export function windowKit(): Promise<ConnectKitApi> {
       throw new Error("the window kit did not load");
     });
   return coming;
-}
-
-/* kept for this tab: another service reloads the page before the person can read why the copy did not start */
-const COPY = "app.connections.copy";
-export const keepCopySaid = (copy: CopyState | null) => {
-  if (copy && !copy.busy) sessionStorage.setItem(COPY, copy.line);
-};
-/** What the last copy had to say before the page was read again, once. */
-export function copySaid(): CopyState | null {
-  const line = sessionStorage.getItem(COPY);
-  sessionStorage.removeItem(COPY);
-  return line ? { busy: false, line, rows: null } : null;
 }
 
 /** The services to offer. A CRM that only shows how a connector is written is left out, unless it is in use or set up. */

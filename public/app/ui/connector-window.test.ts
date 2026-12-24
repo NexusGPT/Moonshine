@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { JSDOM } from "jsdom";
 import type { Mount, WindowCtx } from "../../../server/connectors/contracts/_shapes.ts";
-import { keepCopySaid, copySaid, openConnector, windowKit, type WindowDeps } from "./connector-window.ts";
+import { openConnector, windowKit, type WindowDeps } from "./connector-window.ts";
 import type { Option } from "./connector-pick.ts";
 import type { Card } from "./connector-row.ts";
 
@@ -458,22 +458,6 @@ test("the window gets all that the last test found, so it opens on the same mark
     ]);
   } finally {
     w.restore();
-  }
-});
-
-test("a copy that did not start is still said after the page is read again, once; one that runs says it by itself", () => {
-  const before = globalThis.sessionStorage;
-  Object.assign(globalThis, { sessionStorage: new JSDOM("", { url: "http://127.0.0.1/" }).window.sessionStorage });
-  try {
-    assert.equal(copySaid(), null);
-    keepCopySaid({ busy: true, line: "Copying", rows: null });
-    keepCopySaid(null);
-    assert.equal(copySaid(), null);
-    keepCopySaid({ busy: false, line: "The copy did not start.", rows: null });
-    assert.deepEqual(copySaid(), { busy: false, line: "The copy did not start.", rows: null });
-    assert.equal(copySaid(), null);
-  } finally {
-    Object.assign(globalThis, { sessionStorage: before });
   }
 });
 

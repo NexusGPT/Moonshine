@@ -11,7 +11,6 @@ import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
 import { connectorChoices } from "./connector-pick.ts";
 import { connectorGroups, connectorRow, isSample, partName, type Card } from "./connector-row.ts";
 import type { WindowDeps } from "./connector-window.ts";
-import type { CopyState } from "./screen-connections.ts";
 import { accountCard, messagingService } from "./own-account.ts";
 import { safeWords } from "./safe-words.ts";
 
@@ -42,13 +41,12 @@ type Win = {
 function screen(
   answers: { [address: string]: Answer },
   saved: Drawing | null = null,
-  copySaid: CopyState | null = null
+  kept = new Map<string, string>()
 ) {
   const asked: { url: string; method: string; body: unknown }[] = [],
     opened: string[] = [],
     timers: (() => void)[] = [],
     steps: string[] = [],
-    kept: (CopyState | null)[] = [],
     windows: { card: Card; deps: WindowDeps }[] = [];
   const fetch = async (url: string, init: { method?: string; body?: string } = {}) => {
     asked.push({ url, method: init.method || "GET", body: init.body ? JSON.parse(init.body) : undefined });
@@ -78,8 +76,6 @@ function screen(
       windows.push({ card, deps });
     },
     windowKit: async () => ({ open: () => ({}) }),
-    copySaid: () => copySaid,
-    keepCopySaid: (copy: CopyState | null) => kept.push(copy),
     safeWords,
     AppStore: {
       off: false,
@@ -94,8 +90,12 @@ function screen(
   };
   /** what the page shows: the Connections screen or another one, and a window over it */
   const at = { here: true, window: false, reloads: 0 };
+  const element = () => ({ textContent: "", className: "", append() {}, setAttribute() {} });
   const document = {
     addEventListener() {},
+    querySelectorAll: () => [],
+    createElement: element,
+    body: element(),
     querySelector: (sel: string) =>
       (sel === ".scr.v-o01-connections" && at.here) || (sel === "[data-ck-veil]" && at.window) ? {} : null
   };
@@ -113,6 +113,11 @@ function screen(
       console,
       setTimeout: fn => timers.push(fn),
       clearTimeout() {},
+      sessionStorage: {
+        getItem: (k: string) => kept.get(k) ?? null,
+        setItem: (k: string, v: string) => kept.set(k, v),
+        removeItem: (k: string) => kept.delete(k)
+      },
       CSS: { escape: v => v },
       /* the elements of this fake page are plain objects */
       Element: Object,
@@ -598,11 +603,11 @@ test("Stop using it on a failed row says what comes back, and switches on the se
 });
 
 test("Copy now sits under the CRM's own row, and only once a CRM is connected", async () => {
-  assert.match(await drawn(asAdmin("connected")), /data-cx-tile="crm\/folio"[\s\S]*data-cx-copy /);
-  assert.doesNotMatch(await drawn(asAdmin("failed")), /data-cx-copy /);
-  const sample = { cards: [{ ...CRM, state: "connected", sample: true }], me: { admin: true } };
-  const invented = await drawn(asAdmin("connected", { "GET /api/v3/connections": () => [200, sample] }));
-  assert.doesNotMatch(invented, /data-cx-copy /, "invented clients are not copied");
+  const { html } = await copyRow(copied("none"));
+  assert.match(html, /data-cx-tile="crm\/folio"[\s\S]*data-cx-copy=/);
+  assert.doesNotMatch((await copyRow(copied("none"), { state: "failed" })).html, /data-cx-copy=/);
+  const invented = await copyRow(copied("none"), { sample: true });
+  assert.doesNotMatch(invented.html, /data-cx-copy=/, "invented clients are not copied");
 });
 
 test("Try again on the CRM's row tests from there: no window opens, and the row reads what the test found", async () => {
@@ -623,12 +628,82 @@ test("Try again on the CRM's row tests from there: no window opens, and the row 
   assert.match(t.s.html(K), /aria-label="Your CRM: Connected"[\s\S]*Invented agency/);
 });
 
+/** What the server says of the copy. */
+const copied =
+  (state: string, people = 0, more: object = {}): Answer =>
+  () => [200, { available: true, copy: { state, people, at: "2026-12-24T10:00:00Z" }, ...more }];
+/** The CRM's row once the state of its copy was read. */
+async function copyRow(answer: Answer, card: object = {}, admin = true) {
+  const cards = [{ ...CRM, state: "connected", testedAt: "2026-12-24T09:00:00Z", ...card }];
+  const t = asAdmin("connected", {
+    "GET /api/v3/connections": () => [200, { cards, me: { admin } }],
+    "GET /api/v3/crm-sync": answer
+  });
+  await drawn(t);
+  for (const run of t.timers.splice(0)) run();
+  for (let i = 0; i < 4; i++) await tick();
+  const html = t.s.html(K);
+  return { ...t, html, chip: html.match(/aria-label="Your CRM: ([^"]*)"/)?.[1] };
+}
+const copyButton = (html: string) => html.match(/<button class="([^"]*)" data-cx-copy="(\w+)"[^>]*>([^<]*)</)?.slice(1);
+
+test("a copy shows below the CRM's row, and leaves its chip alone: the key works", async () => {
+  const black = "o01cx-btn pri";
+  for (const [state, words, button] of [
+    ["none", "", [black, "copy", "Copy now"]],
+    ["whole", "Invented agency", ["o01cx-btn", "copy", "Copy now"]],
+    ["partial", "Copied in part", [black, "copy", "Copy now"]],
+    ["stopped", "The copy stopped.", [black, "copy", "Copy now"]]
+  ] satisfies [string, string, string[]][]) {
+    const r = await copyRow(copied(state, 12), { account: "Invented agency" });
+    assert.equal(r.chip, "Connected", state);
+    assert.equal(r.html.match(/data-copy-people>([^<]*)</)?.[1], words, state);
+    assert.deepEqual(copyButton(r.html), button, state);
+    assert.equal(/o01cx-cpt good/.test(r.html), state === "whole", `${state}: a check only over a whole copy`);
+  }
+  const running = await copyRow(copied("copying", 1240));
+  assert.match(running.html, /o01cx-spin[\s\S]*1,240 people/);
+  assert.equal(copyButton(running.html), undefined);
+  assert.doesNotMatch(running.html, /Written|Failed \d/, "one figure, not a table of them");
+});
+
+test("a key refused during the copy: the row says it, and Reconnect opens the window on it", async () => {
+  const r = await copyRow(copied("refused", 12), { account: "Invented agency" });
+  assert.equal(r.chip, "Key refused");
+  assert.match(r.html, /class="o01cx-btn pri" data-cx-open="crm\/folio"[^>]*>Reconnect</);
+  assert.equal(copyButton(r.html), undefined, "one thing to do");
+  assert.doesNotMatch(r.html, /tested: failed/, "no test failed: the History does not say one did");
+  r.clickOn("cxOpen", "crm/folio");
+  await tick();
+  assert.deepEqual([r.windows[0].card.state, r.windows[0].card.code], ["failed", "refused"]);
+  const member = await copyRow(copied("refused", 12), {}, false);
+  assert.match(member.html, /An administrator connects it\./);
+  assert.doesNotMatch(member.html, /Reconnect/);
+});
+
+test("a key that passed a test since the copy was refused works: what is left to do is to copy", async () => {
+  const r = await copyRow(copied("refused", 12), { testedAt: "2026-12-24T11:00:00Z" });
+  assert.equal(r.chip, "Connected");
+  assert.match(r.html, /The copy stopped\./);
+  assert.equal(copyButton(r.html)?.[2], "Copy now");
+});
+
+test("Copy now on the row starts the copy, and what it read of each list ends in the History", async () => {
+  const last = { progress: { objects: { people: { read: 3, written: 2, failed: 1 } } } };
+  const t = await copyRow(copied("partial", 3, { last }));
+  assert.match(t.html, /Your CRM: copied in part/);
+  t.clickOn("cxEv", "0");
+  assert.match(t.s.html(K), /People: 3 read, 2 written, 1 failed\./);
+  t.clickOn("cxCopy", "copy");
+  await tick();
+  assert.deepEqual(t.asked.find(a => a.method === "POST")?.url, "/api/v3/crm-sync/start");
+});
+
 /** The window of the CRM's row, once it was opened. */
 async function crmWindow(started: Answer) {
-  const run = { progress: {}, state: "running" };
   const t = asAdmin("connected", {
     "POST /api/v3/crm-sync/start": started,
-    "GET /api/v3/crm-sync": () => [200, { run }]
+    "GET /api/v3/crm-sync": copied("copying", 1240)
   });
   await drawn(t);
   t.clickOn("cxOpen", "crm/folio");
@@ -651,7 +726,8 @@ test("Copy now in the window starts the copy here, and the row follows it; conne
     [["/api/v3/crm-sync/start", { kind: "manual" }]]
   );
   await tick();
-  assert.match(t.s.html(K), /data-cx-copy disabled[\s\S]*Copying/);
+  await tick();
+  assert.match(t.s.html(K), /o01cx-spin[\s\S]*Copying[\s\S]*1,240 people/);
   assert.equal(t.win.toasts.length, 1, "the row says it, a toast would say it twice");
 });
 
@@ -669,33 +745,27 @@ test("another CRM: the copy is started before the page is read again, and a star
   const refused = await crmWindow(() => [200, { started: false, reason: "not-connected" }]);
   await refused.answered({ result: "connected", changed: true, copy: true });
   assert.equal(refused.at.reloads, 1);
-  assert.deepEqual(
-    refused.kept.map(c => [c?.busy, c?.line]),
-    [[false, "The copy did not start."]]
-  );
+  assert.equal(refused.kept.size, 1);
 });
 
 test("a copy that did not start says so on the row, in words, also when the page was read again since", async () => {
   const t = await crmWindow(() => [200, { started: false, reason: "not-connected" }]);
-  await t.answered({ result: "connected", changed: false, copy: true });
-  assert.match(t.s.html(K), /The copy did not start\./);
+  await t.answered({ result: "connected", changed: true, copy: true });
+  assert.match(t.s.html(K), /The copy stopped\./);
   assert.doesNotMatch(t.s.html(K), /not-connected/, "a code word is for the program");
   const cards = [{ ...CRM, state: "connected" }];
   const again = screen(
-    base("not connected", { "GET /api/v3/connections": () => [200, { cards, me: { admin: true } }] }),
+    base("not connected", {
+      "GET /api/v3/connections": () => [200, { cards, me: { admin: true } }],
+      "GET /api/v3/crm-sync": copied("whole", 7)
+    }),
     null,
-    {
-      busy: false,
-      line: "The copy did not start.",
-      rows: null
-    }
+    t.kept
   );
-  assert.match(await drawn(again), /The copy did not start\./);
-  assert.equal(
-    again.asked.filter(a => a.url === "/api/v3/crm-sync").length,
-    0,
-    "the last copy does not take its place"
-  );
+  await drawn(again);
+  for (const run of again.timers.splice(0)) run();
+  for (let i = 0; i < 4; i++) await tick();
+  assert.match(again.s.html(K), /The copy stopped\./, "the last copy does not take its place");
 });
 
 /* one key of the agency serves everybody's people search: a member who never opened its window can search all the same */

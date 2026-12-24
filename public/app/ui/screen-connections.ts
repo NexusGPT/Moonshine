@@ -43,7 +43,6 @@ export type Body = {
   members?: { [id: string]: MemberAccounts };
   error?: { message?: string; field?: string; code?: string };
 };
-export type { CopyState } from "./crm-copy-state.ts";
 import { AppStore } from "./store.ts";
 import { APPBRAND, APPSERVICE } from "./words.ts";
 import { O01X } from "./data.ts";
@@ -51,7 +50,7 @@ import { APP } from "../_kit/app.ts";
 import { shared } from "./shared.ts";
 import { connectorChoices } from "./connector-pick.ts";
 import { connectorGroups, connectorRow, isSample, partName } from "./connector-row.ts";
-import { copySaid, keepCopySaid, windowKit } from "./connector-window.ts";
+import { windowKit } from "./connector-window.ts";
 import {
   connectionsDoc,
   connectPart,
@@ -62,7 +61,7 @@ import {
   signInWindow,
   type LogLine
 } from "./connect-part.ts";
-import { copyFollower } from "./crm-copy-state.ts";
+import { copyFollower, copyLine, copySince, copyView, keepRefusedStart } from "./crm-copy-state.ts";
 import { accountCard, messagingService, offerSignIn, type MeData, type OwnAccount } from "./own-account.ts";
 import { safeWords } from "./safe-words.ts";
 
@@ -263,14 +262,11 @@ export function start() {
     const API = "/api/v3/connections";
     const nameOf = (c: Card) => partName(c.kind, APPSERVICE.networkHead);
     const safeMsg = (m: unknown, fallback: string) => safeWords(m, fallback, !!N.me?.admin);
-    const cap1 = (s: string | null | undefined) => {
-      const t = String(s || "");
-      return t ? t[0].toUpperCase() + t.slice(1) : t;
-    };
     const keyOf = (c: Card) => c.kind + "/" + c.name;
     /* The hourly check writes into x.connections: accounts.<id>.state "down" with .reason and .downAt when an account stops, and one
      line per check in log: { at, id, ev: "check", ok } (ev "stop" when it stops). An own account that stopped is "stopped". */
     /* the messaging connector's own account is the member's network account: its connection row connected (meOn), it is not "off" */
+    /* a CRM that refused its key during the copy is one to reconnect, whatever its last test said */
     const view = (c: Card): Card => {
       const a = ownOf(c);
       if (a && a.state === "down")
@@ -280,11 +276,17 @@ export function start() {
           reason: a.reason || "the hourly check could not reach the account",
           downAt: a.downAt || null
         };
+      const copy = canCopy(c) && copyNow(c);
+      if (copy && copy !== "unread" && copy.state === "refused")
+        return { ...c, state: "failed", code: "refused", missing: undefined, read: undefined, mark: undefined };
       return a && a.state === "off" && c.state === "connected" && c.kind === "messaging" && !meOn()
         ? { ...c, state: "not connected" }
         : c;
     };
     const cardsNow = () => (N.cards || []).map(view);
+    const canCopy = (c: Card) =>
+      c.kind === "crm" && c.state === "connected" && !isSample(c) && (c.can || []).includes("test");
+    const copyNow = (c: Card) => copySince(COPY.now(), c.testedAt);
     const PHONE = () => !!(typeof window.matchMedia === "function" && matchMedia("(max-width:760px)").matches);
     /* on a phone the history is below the connectors: the top bar's button goes to it */
     document.addEventListener("click", e => {
@@ -365,7 +367,7 @@ export function start() {
     const redraw = () => {
       if (APP && onScreen()) {
         const at = document.activeElement
-          ?.closest(".o01cx-do")
+          ?.closest(".o01cx-do, .o01cx-copy")
           ?.closest("[data-cx-tile]")
           ?.getAttribute("data-cx-tile");
         N.top = document.querySelector("#view .scr")?.scrollTop ?? 0;
@@ -374,6 +376,7 @@ export function start() {
         if (at) toRow(at, true);
       }
     };
+    const COPY = copyFollower({ redraw, here: onScreen });
     const readChoices = () => connectorChoices({ reload: () => location.reload(), say: safeMsg });
     let CHOICES = readChoices();
     /* a part was connected over another screen: what this one read before is old */
@@ -468,6 +471,7 @@ export function start() {
       const now = N.stale && onScreen() && !document.querySelector("[data-ck-veil]");
       if (!now) return false;
       N.stale = false;
+      keepRefusedStart();
       location.reload();
       return true;
     }
@@ -487,7 +491,6 @@ export function start() {
         async answered(a) {
           /* "Copy now" in the window: started before the page is read again, and its row says how it goes */
           if (a.copy) await COPY.start();
-          if (a.copy && a.changed) keepCopySaid(COPY.now());
           N.stale ||= a.changed;
           if (readAgain()) return;
           if (a.result === "connected" && !a.copy && APP) APP.toast(`${nameOf(c)}: connected`);
@@ -722,7 +725,6 @@ export function start() {
         ? t
         : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }) + " " + t;
     };
-    const COPY = copyFollower({ redraw, say: safeMsg, when, here: onScreen, said: copySaid() });
     const row = (K: App, c: Card) =>
       connectorRow(K, c, {
         admin: !!N.me?.admin,
@@ -733,19 +735,11 @@ export function start() {
         says: N.says[keyOf(c)],
         reason: safeMsg,
         when,
-        below:
-          c.kind === "crm" && c.state === "connected" && !isSample(c) && (c.can || []).includes("test")
-            ? copyBlock(K)
-            : ""
+        below: canCopy(c) ? copyBlock(K, c) : ""
       });
-    function copyBlock(K: App) {
-      if (!OFFLINE) COPY.follow();
-      const C = COPY.now();
-      /* one line per object, each count with its word: People · Read 3 · Written 3 · Failed 0 */
-      return `<div class="o01cx-copy"><button class="o01cx-btn" data-cx-copy ${C && C.busy ? "disabled" : ""}>${C && C.busy ? `<i class="o01cx-spin"></i>Copying` : `${K.ic("refresh-cw")}Copy now`}</button>${C ? `<span class="o01cx-cl" role="status">${K.esc(C.line)}</span>` : ""}
-      ${C && C.rows && C.rows.length ? `<div class="o01cx-ct" data-cx-copy-counts>${C.rows.map(([o, r, w, f]) => `<span>${K.esc(cap1(o))}</span><i>Read ${r}</i><i>Written ${w}</i><i>Failed ${f}</i>`).join("")}</div>` : ""}
-      ${C && !C.busy && C.counts && C.counts.length ? `<div class="o01cx-kv2">${C.counts.map(([o, n]) => `<span>${K.esc(cap1(o))}</span><b>${Number(n).toLocaleString("en")}</b>`).join("")}</div>` : ""}</div>`;
-    }
+    /* the row above keeps its own state while a copy runs, or stops: the key works */
+    const copyBlock = (K: App, c: Card) =>
+      copyLine(K, copyView(K, copyNow(c), { account: (N.me?.admin && c.account) || null, product: APPBRAND.name }));
     function events(cards: Card[]): { at: string; c: Card; t: string; d: string }[] {
       const out: { at: string; c: Card; t: string; d: string }[] = [];
       cards.forEach(c => {
@@ -771,6 +765,9 @@ export function start() {
             d: c.last4 && c.last4 !== "····" ? `Typed on this page. It ends in ${c.last4}.` : "Typed on this page."
           });
       });
+      const crm = cards.find(c => c.kind === "crm"),
+        copy = COPY.last();
+      if (crm && copy) out.push({ at: copy.at, c: crm, t: `${nameOf(crm)}: ${copy.how}`, d: copy.lists });
       /* the stops and repairs of the person's own accounts, from the log of x.connections */
       const since = Date.now() - 7 * 864e5;
       (connectionsDoc().log || []).forEach(l => {
@@ -816,7 +813,7 @@ export function start() {
       return `${pick}<div class="o01cx-heat" data-cx-heat="${K.esc(keyOf(c))}" aria-label="Hourly checks of 7 days: ${K.esc(nameOf(c))}"><small>${K.esc(nameOf(c))}: the hourly checks of 7 days</small><span>${cell.map(x => `<i class="${x}"></i>`).join("")}</span></div>`;
     }
     function right(K: App, cards: Card[]) {
-      const ev = events(cards),
+      const ev = events(N.cards || []),
         sel = N.ev != null ? ev[N.ev] : null;
       if (!ev.length) return ""; /* nothing was tested yet: nothing to tell */
       return `<div class="o01cx-right">
@@ -828,6 +825,7 @@ export function start() {
       if (!me) loadMe();
       if (!N.cards || !me)
         return `<div class="o01cx"><p class="o01cx-wait" role="status">Reading the connectors of the settings…</p></div>`;
+      if (N.cards.some(canCopy) && !OFFLINE) COPY.follow();
       const cards = cardsNow();
       const tabs = `<div class="o01cx-tabs" role="tablist" aria-label="Connections">${[
         ["connectors", "Connectors", "plug"],
@@ -861,7 +859,7 @@ export function start() {
       /* on a phone "Test all" and History are in the top bar's "more actions" sheet */
       acts: (K: App) =>
         PHONE() && N.cards && N.tab !== "team"
-          ? `<button class="btn" data-cx-test>${K.ic("play")}<span class="lbl">Test all</span></button>${events(cardsNow()).length ? `<button class="btn" data-cx-history>${K.ic("history")}<span class="lbl">History</span></button>` : ""}`
+          ? `<button class="btn" data-cx-test>${K.ic("play")}<span class="lbl">Test all</span></button>${events(N.cards || []).length ? `<button class="btn" data-cx-history>${K.ic("history")}<span class="lbl">History</span></button>` : ""}`
           : "",
       html(K: App) {
         if (!onScreen()) COPY.leave(); /* opened from another screen: the copy is asked about again */
@@ -920,7 +918,7 @@ export function start() {
             N.ev = null;
             return redraw();
           }
-          if (t.hasAttribute("data-cx-copy")) return COPY.start();
+          if (d.cxCopy) return d.cxCopy === "read" ? COPY.again() : COPY.start();
           if (d.cxHeatOf) {
             N.heatOf = d.cxHeatOf;
             return redraw();

@@ -99,7 +99,7 @@ The contract test runs `viewPeople()` on the first view `views()` answers, then 
 - a line your CRM no longer lists is marked removed, never deleted, and only when its whole list was read with no failed page;
 - a page that throws counts 1 failed for its object and ends that list; the copy goes on with the next object. A copy that read nothing ends "failed" with a plain reason;
 - a page that throws `not-connected` (the CRM lost its key half-way) stops the copy at its place: no other list is read, that page does not count as failed, and nobody is marked removed. Once the CRM has its key again, "Copy now" goes on from the same page;
-- the CRM's row on Connections shows, per object, read, written and failed, then the time of the last copy. Stop and start again resume at the cursor of the page reached, and so does "Copy now" after a restart of the server that cut a copy short.
+- under the CRM's row, Connections shows how many people were read so far, then how the copy ended: a green check only when every page of every list was read, "Copied in part" when a page could not be, "The copy stopped." when it ended before its lists did or never started. The History holds the time of the last copy and, per object, read, written and failed. Stop and start again resume at the cursor of the page reached, and so does "Copy now" after a restart of the server that cut a copy short.
 
 The log lines of the copy carry the object, counts and a code: never a name, an e-mail, a phone or a text of your CRM.
 
