@@ -1,0 +1,81 @@
+/* "No CRM connected" (not-connected.ts), in the place of a result: a block in an empty list, a line beside anything else */
+.nc-block {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  padding: 52px 20px 60px;
+  text-align: center;
+}
+.nc-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+  background: var(--inset);
+  color: var(--text);
+}
+.nc-tile > .ic {
+  width: 22px;
+  height: 22px;
+}
+.nc-mark {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--canvas);
+  color: var(--sub);
+}
+.nc-mark .ic {
+  width: 11px;
+  height: 11px;
+  stroke-width: 2.2;
+}
+.nc-block b {
+  max-width: 100%;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.nc-who {
+  margin-top: -8px;
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.nc-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.nc-line > .ic {
+  width: 14px;
+  height: 14px;
+}
+.nc-line > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.nc-line .btn {
+  flex: none;
+}
+@media (max-width: 760px) {
+  .nc-block .btn,
+  .nc-line .btn {
+    height: 44px;
+    padding: 0 16px;
+  }
+}

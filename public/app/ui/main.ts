@@ -53,6 +53,8 @@ import * as clientTabsRecords from "./client-tabs-records.ts";
 import * as screenClients from "./screen-clients.ts";
 import * as kitApp from "../_kit/app.ts";
 import { SETUP_URL } from "./setup-card.ts";
+import { mountNotConnected } from "./not-connected.ts";
+import { safeWords } from "./safe-words.ts";
 import * as shell from "./shell.ts";
 import * as crmWrite from "./crm-write.ts";
 import * as emptyPopups from "./empty-popups.ts";
@@ -212,6 +214,11 @@ clientTabs.start();
 clientTabsRecords.start();
 screenClients.start();
 kitApp.start();
+/* every "Connect" that stands where a result would be, on any screen */
+mountNotConnected({
+  redraw: () => kitApp.APP.redraw(),
+  say: (message, fallback) => safeWords(message, fallback, APPBOOT?.app?.admin === true)
+});
 shell.start();
 crmWrite.start();
 emptyPopups.start();
