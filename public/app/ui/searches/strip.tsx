@@ -11,7 +11,7 @@ import { Icon } from "../../_kit/react/kit.tsx";
 import { MY, R, data, nf } from "./base.ts";
 import { againCrm, later, laterKey, moreCrm, newRun, readRecords, setCv, setMode, stop } from "./moves.ts";
 import { model } from "./model.ts";
-import { counters, notUsed, reading, runNotes } from "./notes.ts";
+import { counters, notUsed, reading, runNotes, unsaid } from "./notes.ts";
 import { ASKED, MOST, best, byFree, linesOf, on } from "./own.ts";
 import { isRunning } from "./people-table.ts";
 import { inList } from "./rows.ts";
@@ -236,6 +236,17 @@ export function Miss({ K, S, over }: { K: App; S: SearchRec; over: boolean }) {
   );
 }
 
+/** people left out only for what their profile does not mention: one press brings them */
+export function Unsaid({ K, S }: { K: App; S: SearchRec }) {
+  const text = isRunning() || S.o01skGo ? "" : unsaid(S);
+  return text ? (
+    <Line hook={{ "data-run-unsaid": "" }}>
+      {text} They may still fit. Adding them is a new paid run.
+      <Ask label="Add these people" hook={{ "data-run-unsaid-add": "" }} run={() => newRun(K, true)} />
+    </Line>
+  ) : null;
+}
+
 export function Strip({ K, S }: { K: App; S: SearchRec }) {
   const X = data(K),
     running = isRunning(),
@@ -271,6 +282,7 @@ export function Strip({ K, S }: { K: App; S: SearchRec }) {
         </small>
       ))}
       <Miss K={K} S={S} over />
+      <Unsaid K={K} S={S} />
     </div>
   );
 }

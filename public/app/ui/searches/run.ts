@@ -50,7 +50,7 @@ export const endState = (S: SearchRec, st: string | undefined) => {
           ? "Scheduled"
           : "Done";
 };
-export function askPDL(K: App, i: number, more?: boolean, key?: string) {
+export function askPDL(K: App, i: number, more?: boolean, key?: string, notShown?: boolean) {
   const M = model(K),
     S = M.L[i];
   if ((noPDL() && !window.__appPdlAsk) || !R.run || R.run.s !== i)
@@ -181,7 +181,7 @@ export function askPDL(K: App, i: number, more?: boolean, key?: string) {
           ? { runId }
           : more
             ? { runId: S.runId, max: mx }
-            : { criteria: pdlBody(S).criteria, exclude, max: mx, key: ckey }
+            : { criteria: pdlBody(S).criteria, exclude, max: mx, key: ckey, ...(notShown ? { notShown } : {}) }
       ),
       signal: ac.signal
     })

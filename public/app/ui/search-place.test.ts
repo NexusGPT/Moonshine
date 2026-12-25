@@ -14,7 +14,7 @@ import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
 import { start as places } from "./li-places.ts";
 import { start as picks, O01PK } from "./place-pick.ts";
 import { dfltPlace, listOut, listVal, pdlBody } from "./searches/body.ts";
-import { counters, notUsed, runNotes } from "./searches/notes.ts";
+import { counters, notUsed, runNotes, unsaid } from "./searches/notes.ts";
 import { missText, rnRun, zeroOf } from "./searches/why.ts";
 import { shared } from "./shared.ts";
 import { APPSEARCH, start as words } from "./words.ts";
@@ -421,4 +421,32 @@ test("a place the picker offered is used as written, whatever the page's own pla
     "a typed place neither the list nor the picker holds is still left out"
   );
   assert.match(said(notUsed(part(T))), /Not used by this search: Invented Town\./);
+});
+
+test("people left out only for what their profile does not mention are offered, until a run asked for them; who is never listed is said", () => {
+  const ran = (progress: object, lb = [{ label: "Locations: Ghent", notMet: 4, notShown: 3 }]) =>
+    part({
+      at: 0,
+      runP: {
+        taken: 2,
+        done: true,
+        ...rnRun({ source: "inv-search", progress: { taken: 2, done: true, leftOutBy: lb, ...progress } })
+      }
+    });
+  assert.equal(unsaid(ran({ asksNotShown: true })), "3 profiles do not mention Locations: Ghent.");
+  assert.equal(
+    unsaid(
+      ran({ asksNotShown: true }, [
+        { label: "Locations: Ghent", notMet: 0, notShown: 1 },
+        { label: "Schools: invented", notMet: 0, notShown: 2 }
+      ])
+    ),
+    "At least 2 profiles do not mention everything you asked for: Locations: Ghent; Schools: invented."
+  );
+  assert.equal(unsaid(ran({})), "", "a people search that cannot answer them offers nothing");
+  assert.equal(unsaid(ran({ asksNotShown: true, notShown: true })), "", "this run has them already");
+  assert.equal(unsaid(ran({ asksNotShown: true }, [{ label: "Locations: Ghent", notMet: 4, notShown: 0 }])), "");
+  const notes = said(runNotes(ran({ asksNotShown: true, notShown: true, leavesOut: "People written to before" })));
+  assert.match(notes, /Never listed: People written to before/);
+  assert.match(notes, /does not mention a criterion are included/);
 });

@@ -133,6 +133,7 @@ function received(K: App, it: ServerThread, me: Who): Thread | null {
     unread: wait,
     time: lm ? timeOf(ms) : "",
     since: theirs ? ms : Number.NaN,
+    meaning: theirs && !since.length ? it.meaning : null,
     msgs: [
       ...(lm ? [{ day }, { by: theirs ? "them" : (own ?? 0), at: hhmm(ms), ms, t: lm.text }] : []),
       ...(since.length && day !== "Today" ? [{ day: "Today" }] : []),

@@ -666,3 +666,18 @@ test("a reply keeps the service's thread with its conversation, so the Inbox can
   const [id] = [...db.threads.keys()];
   assert.deepEqual(db.state.get(`@server/messaging-thread.${id}`), { threadId: "thr_svc_7", accountId: "acc_1" });
 });
+
+test("what a reply means is kept with its conversation; the next reply's own reading replaces it, none included", async () => {
+  const db = tables();
+  const read = async (id: string, more: object) => {
+    const c = connector({
+      "": { events: [said(id, `Invented ${id}.`, { threadId: "thr_svc_7", ...more })], after: id, more: false }
+    });
+    db.state.delete(CURSOR_KEY);
+    await runMessagingEvents({ db, messaging: c, publish: () => {}, now: NOW });
+    const [thread] = [...db.threads.keys()];
+    return db.state.get(`@server/messaging-thread.${thread}`)?.meaning ?? null;
+  };
+  assert.equal(await read("evt_1", { meaning: "later" }), "later");
+  assert.equal(await read("evt_2", {}), null);
+});

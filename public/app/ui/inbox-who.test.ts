@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { messagesIn } from "./last-contact.ts";
 import { channels } from "./inbox/channels.ts";
 import { askNeed, askReply } from "./inbox/ask.ts";
-import { dayOf, sayings } from "./inbox/said.ts";
+import { dayOf, meansOf, sayings } from "./inbox/said.ts";
 import { postReply, readThreads } from "./inbox/server.ts";
 import { sampleThreads } from "./inbox/sample.ts";
 import { entryOf, joinPeople, madeAt, newest, placesOf, storedThreads, whoOf } from "./inbox/stored.ts";
@@ -18,6 +18,7 @@ import { dayLabel } from "./inbox/times.ts";
 import { colleagues, firstName, nameIn } from "./inbox-team.ts";
 import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
 
+const part = v => v;
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /* the page file is a plain browser script: it runs in a context whose window holds the few parts it reads at a load */
 type Line = { id: string; [field: string]: unknown };
@@ -61,6 +62,7 @@ function page(
     joinPeople,
     madeAt,
     entryOf,
+    meansOf,
     newest,
     placesOf,
     postReply,
@@ -373,4 +375,30 @@ test("a real answer pressed again after a refusal carries the same key; another 
   mock.restoreAll();
   assert.equal(keys[0], keys[1]);
   assert.notEqual(keys[1], keys[2], "a text that went is a new send when it is written again");
+});
+
+test("what a reply means, as the messaging service read it, shows until it is answered; a word it adds later shows nothing", () => {
+  const read = (more: object) =>
+    storedThreads(
+      part({ P: K.P }),
+      part({ needs: [] }),
+      { c: {} },
+      [
+        {
+          kind: "thread",
+          threadId: "t",
+          person: { id: "sample-1" },
+          waiting: true,
+          meaning: "later",
+          lastMessage: { at: "2026-01-02T10:00:00Z", direction: "in", text: "Not now (invented)" },
+          ...more
+        }
+      ],
+      0,
+      {}
+    )[0];
+  assert.equal(meansOf(read({})), "Open later");
+  assert.equal(meansOf(read({ sent: [{ at: "2026-01-02T11:00:00Z", text: "Thank you (invented)" }] })), "");
+  assert.equal(meansOf(read({ meaning: null })), "");
+  assert.equal(meansOf(read({ meaning: "a-new-word" })), "");
 });

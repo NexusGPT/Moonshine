@@ -6,7 +6,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
-import { offerSignIn, signInNext, type MeData } from "./own-account.ts";
+import { accountSaid, offerSignIn, signInNext, type MeData } from "./own-account.ts";
 
 const KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../_kit/connect-kit.js");
 const NOT_YET: MeData = { state: "not connected", ready: true };
@@ -96,4 +96,29 @@ test("nothing is offered when nothing was just connected, when the account works
       w.restore();
     }
   }
+});
+
+test("an account the network asked to slow down says so and when it goes on; once the time is past it is an ordinary one", () => {
+  const view = {
+      admin: true,
+      when: () => "28 Dec 09:00",
+      cards: [
+        { kind: "messaging", label: "Pier", sample: false, state: "connected", source: null, last4: null, can: [] }
+      ]
+    },
+    me = (restsUntil: string | null) =>
+      accountSaid({ state: "connected", ready: true, product: "Harbour", restsUntil }, view);
+  assert.deepEqual(me(new Date(Date.now() + 3_600_000).toISOString()), {
+    tone: "warning",
+    state: "Resting",
+    line: "Harbour asked this account to slow down. Sending goes on by itself from 28 Dec 09:00: nothing to do.",
+    does: ""
+  });
+  for (const past of [null, new Date(Date.now() - 1000).toISOString()])
+    assert.deepEqual(me(past), {
+      tone: "success",
+      state: "Connected",
+      line: "Messages are sent from your account.",
+      does: ""
+    });
 });

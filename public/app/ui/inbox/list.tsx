@@ -11,6 +11,7 @@ import { Html, Icon } from "../../_kit/react/kit.tsx";
 import { INBOX } from "../screen-inbox.ts";
 import { size } from "../needs/angles.ts";
 import { Facts, NewThreadRow, type Of } from "./parts.tsx";
+import { meansOf } from "./said.ts";
 import { ageOf } from "./times.ts";
 import type { Thread } from "./types.ts";
 
@@ -52,7 +53,8 @@ const Name = ({ K, t, unread, quiet }: Of & { unread: boolean; quiet?: boolean }
 /** one conversation; under its person when they have several */
 function Line({ K, t, under }: Of & { under?: boolean }) {
   const c = INBOX.entry(t),
-    said = INBOX.last(K, t);
+    said = INBOX.last(K, t),
+    means = INBOX.waited(t) == null ? "" : meansOf(t);
   return (
     <ListItem
       className={`o01ib-line ${under ? "under" : ""} ${INBOX.Q.beside === t.id ? "beside" : ""}`}
@@ -74,6 +76,7 @@ function Line({ K, t, under }: Of & { under?: boolean }) {
           <span className="o01ib-last">
             <Whose K={K} t={t} />
             <span>
+              {means ? <b data-ib-means="">{means}: </b> : null}
               {said?.by ? `${said.by}: ` : ""}
               {said?.text}
             </span>

@@ -20,6 +20,7 @@ export function sampleThreads(K: App, X: Needs, me: string, words: Words, brand:
   return [
     {
       id: "dragos",
+      meaning: "interested",
       p: 3,
       ch: "rec",
       need: n0,
@@ -53,6 +54,7 @@ export function sampleThreads(K: App, X: Needs, me: string, words: Words, brand:
     },
     {
       id: "dragos-li",
+      meaning: "interested",
       p: 3,
       ch: "li",
       need: ten,
@@ -114,6 +116,7 @@ export function sampleThreads(K: App, X: Needs, me: string, words: Words, brand:
     },
     {
       id: "esra",
+      meaning: "interested",
       p: 5,
       ch: "li",
       need: n0,
@@ -164,6 +167,7 @@ export function sampleThreads(K: App, X: Needs, me: string, words: Words, brand:
     },
     {
       id: "bernard",
+      meaning: "interested",
       p: 1,
       ch: "ol",
       need: n0,
@@ -249,6 +253,7 @@ export function sampleThreads(K: App, X: Needs, me: string, words: Words, brand:
     },
     {
       id: "kevin",
+      meaning: "interested",
       p: 4,
       ch: "li",
       need: n0,
@@ -285,6 +290,7 @@ export function sampleThreads(K: App, X: Needs, me: string, words: Words, brand:
     },
     {
       id: "ronny",
+      meaning: "later",
       p: 6,
       ch: "ol",
       need: n0,

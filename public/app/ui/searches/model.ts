@@ -13,7 +13,7 @@ import { keepPriv, pdlPerson, rnHead } from "./person.ts";
 import { readSentence } from "./read-sentence.ts";
 import { readSched, schedOf, schedText } from "./schedule.ts";
 import { samples } from "./samples.ts";
-import { lbOf } from "./why.ts";
+import { lbOf, saidOf } from "./why.ts";
 
 export function model(K: App) {
   if (HELD.m && HELD.m.n === data(K).count(data(K).searches)) return HELD.m;
@@ -148,7 +148,8 @@ export function model(K: App) {
               src: it.run.src,
               filtered: Number(it.run.filtered) || 0,
               ns: Array.isArray(it.run.ns) ? it.run.ns : [],
-              lb: lbOf(it.run.lb)
+              lb: lbOf(it.run.lb),
+              ...saidOf(it.run)
             }
           : {})
       };

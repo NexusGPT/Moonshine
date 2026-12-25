@@ -382,6 +382,30 @@ for (const name of ["fixture", "sample"]) {
       );
     });
 
+    it("a run asks for people whose profile does not mention a criterion only when it was started so, on every page, and says so with its progress", async () => {
+      const seen: (boolean | undefined)[] = [];
+      DOOR.plantForTests(name, "searchCriteria", async ({ page, notShown }) => {
+        seen.push(notShown);
+        return {
+          people: [],
+          total: null,
+          next: page < 2 ? page + 1 : null,
+          asksNotShown: true,
+          leavesOut: "People written to before (invented)"
+        };
+      });
+      const plain = await startRun();
+      const asked = await startRun({ notShown: true });
+      assert.deepEqual(seen, [undefined, undefined, true, true]);
+      assert.deepEqual(
+        [plain, asked].map(r => [r.progress.asksNotShown, r.progress.notShown, r.progress.leavesOut]),
+        [
+          [true, undefined, "People written to before (invented)"],
+          [true, true, "People written to before (invented)"]
+        ]
+      );
+    });
+
     it("a school, a degree or years alone start a run and are counted on a connector with searchCriteria(); without it, refused before any call", async () => {
       const crit = { criteria: { fields: { degree: { inc: ["Master"] }, years: { inc: [], range: [5, null] } } } };
       await assert.rejects(call("POST", "/api/v3/people-search/run", { ...crit, max: 10 }), fails("invalid"));

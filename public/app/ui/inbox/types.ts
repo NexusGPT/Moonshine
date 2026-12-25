@@ -39,6 +39,8 @@ export type Thread = {
   /** in the sample, which stores no time: how many minutes the person has waited */
   ago?: number;
   msgs: Msg[];
+  /** how the messaging service read their last reply, one of its own words */
+  meaning?: string | null;
   draft?: Draft;
   why?: string[][];
   /** what to do next, a word about it, and when */
@@ -75,6 +77,7 @@ export type ServerThread = {
   /** sent from here since the read */
   sent?: { at: string; text: string }[];
   waiting?: boolean;
+  meaning?: string | null;
   product?: string;
   ownedByMe?: boolean;
   owner?: { id: string } | null;

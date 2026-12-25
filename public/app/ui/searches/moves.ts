@@ -78,14 +78,14 @@ export function stop(K: App, clicks: number) {
   }
   again(K);
 }
-/** a new run in place of one whose answer never came: it has a key of its own */
-export function newRun(K: App) {
+/** a new run with a key of its own: in place of one whose answer never came, or for the people whose profile does not mention a criterion */
+export function newRun(K: App, notShown = false) {
   const S = openOne(K);
   if (!S || R.sel == null || S.o01skGo) return;
   Object.assign(S, { runKey: "", pdlMiss: null });
   put(K, S, ["runKey", "pdlMiss"]);
   startRun(K, R.sel, 0);
-  askPDL(K, R.sel);
+  askPDL(K, R.sel, false, undefined, notShown);
   again(K);
 }
 /** the same run reads more of the people it found */

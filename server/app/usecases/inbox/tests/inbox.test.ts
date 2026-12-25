@@ -147,6 +147,13 @@ describe("api-inbox", () => {
     assert.equal(item.source, "proactive email");
     assert.equal(item.noMatchYet, true);
     assert.equal(item.waiting, true);
+    assert.equal(item.meaning, null, "nobody said what this message means");
+    await s.db.query("insert into app_state (key, value) values ($1, $2)", [
+      `@server/messaging-thread.${threadId}`,
+      JSON.stringify({ threadId: "thr_svc", accountId: "acc_1", meaning: "interested" })
+    ]);
+    const read = (await call(srv.base, "GET", "/api/screens/inbox", { person: LENA })).body.data.items;
+    assert.equal(read.find(i => i.threadId === threadId).meaning, "interested");
     assert.equal(item.person.name, "Odette Varnier");
     assert.equal(feed.sourceCounts.find(c => c.source === "proactive email").count, 1);
     assert.equal(feed.sourceCounts.find(c => c.source === "website form").count, 1);

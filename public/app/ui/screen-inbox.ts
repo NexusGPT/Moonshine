@@ -10,7 +10,7 @@ import { colleagues, firstName, nameIn } from "./inbox-team.ts";
 import { askNeed, askReply } from "./inbox/ask.ts";
 import { sampleThreads } from "./inbox/sample.ts";
 import { channels } from "./inbox/channels.ts";
-import { dayOf, sayings } from "./inbox/said.ts";
+import { dayOf, meansOf, sayings } from "./inbox/said.ts";
 import { postReply, readThreads } from "./inbox/server.ts";
 import { joinPeople, madeAt, placesOf, storedThreads, whoOf, entryOf, newest } from "./inbox/stored.ts";
 import { tab } from "./inbox/tab.ts";
@@ -423,7 +423,9 @@ function model() {
     const says = (t: Thread) => {
       const p = K.P[t.p],
         n = needOf(t);
-      return [p.name, p.current, n?.need, n?.client, last(K, t)?.text, CH[t.ch].name].join(" ").toLowerCase();
+      return [p.name, p.current, n?.need, n?.client, last(K, t)?.text, meansOf(t), CH[t.ch].name]
+        .join(" ")
+        .toLowerCase();
     };
     const wait = (g: { ts: Thread[]; rank: number }) =>
       Math.max(0, ...g.ts.map(t => (RANK[turnOf(t)] === g.rank ? (waited(t) ?? 0) : 0)));
