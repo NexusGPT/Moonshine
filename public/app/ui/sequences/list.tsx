@@ -31,7 +31,7 @@ const STATES: { [state: string]: { tab: string; many: string; none: string } } =
 };
 
 const Sent = ({ by, brief }: { by: number[]; brief?: boolean }) => (
-  <Weeks by={by} what="Steps sent" none="Nothing sent" brief={brief} />
+  <Weeks by={by} what="Steps sent" none="Nothing sent" sign="" brief={brief} />
 );
 
 function Overview({ K }: { K: App }) {

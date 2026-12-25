@@ -22,6 +22,7 @@ test("the direction is this week against the last one, and a silence is said", (
   assert.equal(pace([0, 7, 3])?.icon, "trending-down");
   assert.equal(pace([0, 3, 3])?.icon, "arrow-right");
   assert.equal(pace([0, 3, 0])?.said, "0 this week, +3 last");
+  assert.equal(pace([0, 42, 36], "Nothing sent", "")?.said, "36 this week, 42 last", "sent, not added: no plus");
   assert.deepEqual(pace([3, 0, 0, 0]), { icon: "trending-down", now: 0, said: "Nobody added for 3 weeks" });
 });
 

@@ -432,9 +432,9 @@ function build() {
     (Array.isArray(n.people) && n.people.length > 0);
   const critOkN = (X: Needs) => critOwn(X.open) && X.critOK();
   O01NEEDCRIT = (n: Need) => critOwn(n);
-  /* lane need-people (A4): in real mode a card shows the figures of the need's people now (O01FIG.needCounts, the Dashboard's, built on O01NEEDPPL), never a stored n.found */
+  /* a card shows the figures of the need's people now (O01FIG.needCounts, the Dashboard's, built on O01NEEDPPL), never a stored n.found */
   const counts = (n: Need) => {
-    if (REAL() && O01FIG && typeof O01FIG.needCounts === "function" && APP) {
+    if (O01FIG && typeof O01FIG.needCounts === "function" && APP) {
       try {
         const c = O01FIG.needCounts(APP, n);
         if (Array.isArray(c) && c.length === 6) return c.map(v => (Number.isFinite(Number(v)) ? Number(v) : 0));

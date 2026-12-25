@@ -4,9 +4,22 @@ import { pace } from "./needs/angles.ts";
 
 /** @param what what is counted, as a sentence starts: "People added"
  *  @param none what a quiet time is called: "Nobody added"
+ *  @param sign what stands before a figure: a plus, unless nothing is added
  *  @param brief this week's figure alone, the words in the tip */
-export function Weeks({ by, what, none, brief }: { by: number[]; what: string; none?: string; brief?: boolean }) {
-  const p = pace(by, none),
+export function Weeks({
+  by,
+  what,
+  none,
+  sign,
+  brief
+}: {
+  by: number[];
+  what: string;
+  none?: string;
+  sign?: string;
+  brief?: boolean;
+}) {
+  const p = pace(by, none, sign),
     top = Math.max(...by);
   if (!p) return null;
   return (
