@@ -4,7 +4,9 @@
 import { z } from "zod";
 import { asText, bool, maybe, num, raw, str, text } from "../../../_lib/outside.ts";
 
-export const Account = z.object({ id: str, status: raw, daily_limit: raw, message_daily_limit: raw }).catch({});
+export const Account = z
+  .object({ id: str, status: raw, resting_until: raw, daily_limit: raw, message_daily_limit: raw })
+  .catch({});
 /** Anything made or changed: its id and its status, with why a send failed. */
 export const Made = z.object({ id: str, status: raw, error: maybe(z.object({ code: str })) }).catch({});
 export type MadeRead = z.infer<typeof Made>;

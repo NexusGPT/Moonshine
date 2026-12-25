@@ -221,7 +221,9 @@ const spec = contract({
     },
     searchCriteria: {
       required: false,
-      input: z.object({ criteria: CRITERIA, page: pageIn.optional(), ...RUN_PARTS }).strict(),
+      input: z
+        .object({ criteria: CRITERIA, page: pageIn.optional(), notShown: z.boolean().optional(), ...RUN_PARTS })
+        .strict(),
       output: z
         .object({
           ...pageOut,
@@ -249,12 +251,14 @@ const spec = contract({
                 })
                 .strict()
             )
-            .optional()
+            .optional(),
+          asksNotShown: z.boolean().optional(),
+          leavesOut: z.string().min(1).optional()
         })
         .strict(),
       example: { criteria: exampleCriteria, page: 1 },
       words:
-        "optional: people for a need's criteria themselves, by page, as search() answers them; notSearched: the criteria the connector could not use, with why (approximate: true for one it asks only loosely, as words of its text or a nearby value); filtered: the rows of this page its own checks left out; leftOutBy: of these, the people each check left out, as not met (the profile says otherwise) and not shown (the profile does not say), in the recruiter's words (a person who missed two checks counts on both)"
+        "optional: people for a need's criteria themselves, by page, as search() answers them; notSearched: the criteria the connector could not use, with why (approximate: true for one it asks only loosely, as words of its text or a nearby value); filtered: the rows of this page its own checks left out; leftOutBy: of these, the people each check left out, as not met (the profile says otherwise) and not shown (the profile does not say), in the recruiter's words (a person who missed two checks counts on both); notShown: true asks also for the people whose profile does not say one of the criteria, after the others, and asksNotShown says the connector can; leavesOut: whom the connector always leaves out, in words"
     }
   }
 });

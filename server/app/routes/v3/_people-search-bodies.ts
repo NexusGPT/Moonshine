@@ -28,6 +28,7 @@ const MAX = `max is the most people this run takes: a whole number from 1 to ${R
 export const runBodySchema = z.preprocess(
   objectOf,
   z.looseObject({
+    notShown: z.boolean({ error: "notShown is true or false" }).optional(),
     max: z
       .int({ error: MAX })
       .min(1, { error: MAX })

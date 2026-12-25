@@ -86,6 +86,10 @@ export type Run = {
   notSearched?: CriteriaPage["notSearched"];
   filtered?: number;
   leftOutBy?: CriteriaPage["leftOutBy"];
+  /** the connector can also answer the people whose profile does not say a criterion; notShown: this run asked for them */
+  asksNotShown?: boolean;
+  notShown?: boolean;
+  leavesOut?: string;
 };
 /** One person as the people search answers it (personOf); a person read from a raw record always has its id. */
 export type Person = ReturnType<typeof personOf> & { id: string };
@@ -524,7 +528,8 @@ async function advance(ctx: Ctx, pc: PeopleDoor, run: Run, pages: number, id: st
         criteriaFirst: run.by === "criteria",
         exclude: [...seen],
         size,
-        key
+        key,
+        ...(run.notShown ? { notShown: true } : {})
       });
     } catch (err) {
       const f = failOf(err),
@@ -562,6 +567,8 @@ async function advance(ctx: Ctx, pc: PeopleDoor, run: Run, pages: number, id: st
     if (Array.isArray(r.notSearched) && !run.notSearched) run.notSearched = r.notSearched;
     if (typeof r.filtered === "number" && Number.isInteger(r.filtered)) run.filtered = (run.filtered || 0) + r.filtered;
     if (Array.isArray(r.leftOutBy)) run.leftOutBy = addLeftOut(run.leftOutBy, r.leftOutBy);
+    if (r.asksNotShown) run.asksNotShown = true;
+    if (r.leavesOut) run.leavesOut = r.leavesOut;
     if (run.found == null && Number.isInteger(r.total)) run.found = r.total;
     const room = run.max - run.taken;
     const fresh: Person[] = [];
@@ -611,7 +618,10 @@ const progressOf = (run: Partial<Run>) => ({
   found: run.found ?? null,
   max: run.max,
   ...(Number.isInteger(run.filtered) ? { filtered: run.filtered } : {}),
-  ...(Array.isArray(run.leftOutBy) ? { leftOutBy: run.leftOutBy } : {})
+  ...(Array.isArray(run.leftOutBy) ? { leftOutBy: run.leftOutBy } : {}),
+  ...(run.asksNotShown ? { asksNotShown: true } : {}),
+  ...(run.notShown ? { notShown: true } : {}),
+  ...(run.leavesOut ? { leavesOut: run.leavesOut } : {})
 });
 const answerOf = (id: string, run: Run, people: Person[], from: number) => ({
   runId: id,
@@ -697,6 +707,7 @@ export const routes = [
         error: null,
         ranked: ranks(c),
         ...(byCriteria(pc) ? { by: "criteria" } : {}),
+        ...(b.notShown ? { notShown: true } : {}),
         ...(kCut ? { keywordsCut: kCut } : {})
       };
       await put(ctx.db, RUN_PREFIX + id, {

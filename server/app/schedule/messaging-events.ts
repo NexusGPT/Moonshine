@@ -168,7 +168,11 @@ async function reply(
         sample: false
       }
     );
-    await keepServiceThread(db, r.threadId, { threadId: e.threadId, accountId: e.accountId });
+    await keepServiceThread(db, r.threadId, {
+      threadId: e.threadId,
+      accountId: e.accountId,
+      meaning: e.meaning
+    });
     if (e.optOut) await closeThread({ db, publish }, { memberId: conn.memberId, threadId: r.threadId, refused: true });
     return { written: r.written, refused: e.optOut };
   } catch (err) {

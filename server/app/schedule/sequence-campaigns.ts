@@ -35,6 +35,7 @@
 
 import type { Queryable, Rows } from "../db/database.ts";
 import type { MessagingInput } from "../../connectors/contracts/messaging.ts";
+import { roleCriteria } from "./role-criteria.ts";
 import type { PlanCtx, Owner, SequenceMessaging } from "./sequences.ts";
 import type {
   CampaignRecord,
@@ -50,6 +51,14 @@ import type {
 export type CampaignStep =
   | { type: "invitation"; text?: undefined }
   | { type: "message"; text: string; delayHours: number };
+const clockIn = (timeZone: string, at: string) =>
+  new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit"
+  }).format(new Date(at));
 /** Why a whole sequence waits. */
 export type Waits = { why: Why; steps?: undefined; owner?: undefined; account?: undefined; need?: undefined };
 /** What a campaign goes with. */
@@ -342,7 +351,8 @@ export async function runCampaigns({
   const live = !cleanup && typeof messaging.live === "function" && (await messaging.live({}))?.live === true;
   const failed: string[] = [],
     n = { started: 0, joined: 0, held: 0, moved: 0, out: 0 },
-    limited: Set<string> = new Set();
+    limited: Set<string> = new Set(),
+    rests: Map<string, Why | null> = new Map();
   /* the campaigns the service holds that this installation made, by the sequence each keeps in its metadata */
   const install = await installOf(db),
     tagged: Map<string, { id: string; status: string; metadata: { [name: string]: string } }[]> = new Map();
@@ -515,6 +525,18 @@ export async function runCampaigns({
     return { s, rec, runs, want, h, status };
   }
 
+  /** Why nothing goes from an account the network limits now; null when it is free, or the service cannot say. */
+  async function restOf(account: string): Promise<Why | null> {
+    const known = rests.get(account);
+    if (known !== undefined || !messaging.restsUntil) return known ?? null;
+    const until = (await messaging.restsUntil({ accountId: account }).catch(() => null))?.until,
+      x = until
+        ? `LinkedIn asked this account to slow down: sending goes on by itself from ${clockIn(hours.time_zone, until)}`
+        : null;
+    rests.set(account, x);
+    return x;
+  }
+
   /**
    * Who is in the campaign, read from the service: everyone active there who is no longer wanted (not enrolled, stopped on the
    * page, refused by the rules of contact on their profile link, not one person, compared by LinkedIn handle) is taken out; a
@@ -538,8 +560,9 @@ export async function runCampaigns({
       if (rec.campaign && x) await save(db, seq, one(CAMPAIGN, { status, held: x }));
     };
     /* why the campaign of a running sequence does not send now, shown on the people already in it too: null while it may */
-    const waitWhy =
+    let waitWhy =
       s.state !== "active" ? null : want !== "active" ? (h?.why ?? OFF) : status === "stopped" ? STOPPED : null;
+    if (!waitWhy && s.state === "active" && rec.campaign && h?.account) waitWhy = await restOf(h.account);
     const { wanted, refused } = await wantedOf(seq, D0, hold);
     let present: Map<
       string | null,
@@ -684,7 +707,12 @@ export async function runCampaigns({
     }
     if (!rec.role) {
       const title = str(h.need.need) || s.name,
-        input = { clientId: rec.client, title, description: str(h.need.jobText) || title, mustHaves: [title] };
+        input = {
+          clientId: rec.client,
+          title,
+          description: str(h.need.jobText) || title,
+          ...roleCriteria(title, h.need, inner((await readDoc(db, "x.spec"))?.value))
+        };
       const key = keyOf("role", String(h.need.uid ?? s.needId), input),
         pending = rec.pendingRole?.key === key ? rec.pendingRole : { key, input };
       await save(db, seq, one(CAMPAIGN, { pendingRole: pending }));

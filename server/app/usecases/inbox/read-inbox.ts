@@ -5,6 +5,7 @@ import type { z } from "zod";
 import type { contactStateSchema } from "../../../../src/contracts/screens/api-inbox.ts";
 import type { Rows, Queryable } from "../../db/database.ts";
 import { SOURCE_KINDS } from "../../../../src/contracts/index.ts";
+import { SERVICE_THREAD } from "./reply-message.ts";
 import {
   VISIBLE_THREADS,
   contactJson,
@@ -36,6 +37,7 @@ with ${VISIBLE_THREADS},
              'ownedByMe', vt.owner_member_id = $1, 'connectionId', vt.connection_id, 'product', vt.product,
              'lastMessage', case when l.thread_id is null then null else json_build_object('text', l.text, 'at', ${iso("l.at")},
                'direction', l.direction, 'sendMode', l.send_mode) end,
+             'meaning', case when l.direction = 'in' then (select k.value ->> 'meaning' from app_state k where k.key = '${SERVICE_THREAD}' || vt.id) end,
              'waiting', coalesce(vt.status = 'open' and l.direction = 'in', false), 'contact', ${contactJson},
              'noMatchYet', not exists (select 1 from pipeline_entry pe where pe.person_id = vt.person_id),
              'noteCount', (select count(*)::int from note n where n.subject ->> 'kind' = 'thread' and n.subject ->> 'id' = vt.id),

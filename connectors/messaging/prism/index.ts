@@ -121,6 +121,18 @@ const STATE_OF: Record<string, [Extract<Event, { type: "account" }>["state"], st
   paused: ["out of date", "the account is paused at the messaging service"],
   disconnected: ["not connected", "the account was removed at the messaging service"]
 };
+/** The service's reading of a reply -> the contract's word; a question, a thank-you or a word it adds later says nothing here. */
+const MEANING_OF = new Map<string | null | undefined, NonNullable<Extract<Event, { type: "reply" }>["meaning"]>>([
+  ["interested", "interested"],
+  ["open_later", "later"],
+  ["blocked_by_constraint", "constraint"],
+  ["referral", "referral"],
+  ["already_in_process", "elsewhere"],
+  ["wrong_person", "wrong-person"],
+  ["declined", "declined"],
+  ["do_not_contact", "opt-out"],
+  ["auto_reply", "automatic"]
+]);
 const NO_KEY = `no key: type the key on Connections, or set ${KEY_VAR} on the server`;
 /**
  * The service's reason a person was not added to a campaign -> the contract's word (docs/connectors/messaging.md addPeople);
@@ -277,13 +289,15 @@ export default function create({
     }
     if (!m) return { ...head, type: "reply-unread", ...who };
     if (m.direction !== "inbound") return null;
+    const meaning = MEANING_OF.get(m.intent);
     return {
       ...head,
       at: filled(m.sent_at) ? m.sent_at : head.at,
       type: "reply",
       ...who,
       text: wordsOf(m),
-      optOut: m.intent === "do_not_contact"
+      optOut: m.intent === "do_not_contact",
+      ...(meaning ? { meaning } : {})
     };
   }
 
@@ -519,13 +533,20 @@ export default function create({
     async ensureClient({ name }) {
       return { id: done(Made.parse(await call("POST", "/clients", { name }))).id };
     },
-    async ensureRole({ clientId, title, description, mustHaves, key }) {
+    async ensureRole({ clientId, title, description, mustHaves, important, niceToHave, key }) {
       if (!filled(key))
         throw new ConnectorError(
           "invalid",
           "a role is asked with the caller's own key, so asking again answers the same role"
         );
-      const body = { client_id: clientId, title, description, must_haves: mustHaves };
+      const body = {
+        client_id: clientId,
+        title,
+        description,
+        must_haves: mustHaves,
+        ...(important?.length ? { important } : {}),
+        ...(niceToHave?.length ? { nice_to_have: niceToHave } : {})
+      };
       return { id: done(Made.parse(await call("POST", "/roles", body, { idem: key }))).id };
     },
     async startCampaign({ roleId, accountId, name, steps, schedule, key, metadata }) {
@@ -632,6 +653,11 @@ export default function create({
     },
     /* the most the account sends a day, changed only where it differs from what the service says; the service's own most
        is the most asked; its answer is the one in force. It sends nothing, so it goes with real sending off. */
+    async restsUntil({ accountId }) {
+      const until = Account.parse(await call("GET", `/accounts/${enc(accountId)}`)).resting_until,
+        at = filled(until) ? Date.parse(until) : Number.NaN;
+      return { until: at > Date.now() ? new Date(at).toISOString() : null };
+    },
     async setDailyLimits({ accountId, invitations, messages }) {
       if (!filled(accountId)) throw new ConnectorError("invalid", "the daily limits are of one account");
       const a = Account.parse(await call("GET", `/accounts/${enc(accountId)}`));

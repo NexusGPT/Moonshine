@@ -25,12 +25,15 @@ export async function readConnectSignin(
     memberId,
     product,
     env = process.env,
-    own = false
+    own = false,
+    restsUntil
   }: {
     memberId: string;
     product: "LinkedIn" | "LinkedIn Recruiter" | "Outlook";
     env?: NodeJS.Dict<string>;
     own?: boolean;
+    /** the messaging connector's restsUntil(), when it has one */
+    restsUntil?: (input: { accountId: string }) => Promise<{ until: string | null }>;
   }
 ) {
   const unipile = unipileStatus(env);
@@ -45,6 +48,11 @@ export async function readConnectSignin(
   > = await db.query(SIGNIN_SQL, [memberId, product, unipile.ok || own]);
   const row = rows[0] ?? null;
   const waiting = row && NEEDS_SIGN_IN.includes(row.state);
+  /* the card is drawn without it when the service does not answer */
+  const rest =
+    restsUntil && row?.state === "connected" && row.messagingAccountId
+      ? await restsUntil({ accountId: row.messagingAccountId }).catch(() => null)
+      : null;
   return connectSigninPayloadSchema.parse({
     product,
     provider: LINE_OF[product].page,
@@ -53,6 +61,7 @@ export async function readConnectSignin(
     kind: row?.messagingAccountId ? "reconnect" : "create",
     stoppedAt: waiting ? (row.stopAt ?? null) : null,
     stopReason: waiting ? (row.stopReason ?? null) : null,
+    restsUntil: rest?.until ?? null,
     unipile,
     ready: own || !firstMissingForSignIn(env),
     sample: row?.sample ?? false

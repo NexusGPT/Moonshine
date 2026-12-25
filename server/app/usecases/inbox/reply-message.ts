@@ -15,6 +15,7 @@
 
 import type { Queryable, Rows } from "../../db/database.ts";
 import type { Publish } from "../types.ts";
+import type { Event } from "../../../connectors/contracts/messaging.ts";
 import type { RuleOfContact } from "../outreach/block-sql.ts";
 /** The messaging connector (its contract's own type): reply() is optional. */
 export type Messaging = import("../../../connectors/contracts/messaging.ts").MessagingConnector;
@@ -78,13 +79,21 @@ const ERROR_OF: { [code: string]: [import("../../router.ts").ErrorCode, string] 
   "not-found": ["not-found", SAY_REPLY.gone]
 };
 
-/** Keep the service's thread of a conversation (and the account it is on): the messaging events job, when a reply lands. */
+/** Keep the service's thread of a conversation (the account it is on, and what the service read in the last reply): the messaging events job, when a reply lands. */
 export async function keepServiceThread(
   db: Queryable,
   threadId: string,
-  { threadId: serviceThread, accountId }: { threadId: string; accountId: string }
+  {
+    threadId: serviceThread,
+    accountId,
+    meaning
+  }: { threadId: string; accountId: string; meaning?: Extract<Event, { type: "reply" }>["meaning"] }
 ) {
-  await db.query(PUT, [SERVICE_THREAD + threadId, JSON.stringify({ threadId: serviceThread, accountId }), "schedule"]);
+  await db.query(PUT, [
+    SERVICE_THREAD + threadId,
+    JSON.stringify({ threadId: serviceThread, accountId, ...(meaning ? { meaning } : {}) }),
+    "schedule"
+  ]);
 }
 
 export async function replyMessage(

@@ -22,10 +22,22 @@ export const thread = z
   .strict();
 
 /* One thing that happened at the service. reply: a message a person sent to an account, with the address it is matched by
-   and optOut when they asked not to be contacted again; reply-unread: a reply the service named that could not be read
+   optOut when they asked not to be contacted again, and meaning, what the service read in it (absent: not read, or unsure); reply-unread: a reply the service named that could not be read
    yet (to be asked again: whether it asks not to be contacted is not known); account: the state of an account now (the core's connection
    states); campaign-person: a person of a campaign moved: the steps done, and whether they still go, replied (or asked not to
    be written to) or ended for another reason; other: anything else, by the service's name for it. */
+/** What a person meant by a reply, when the service reads it. */
+export const MEANINGS = [
+  "interested",
+  "later",
+  "constraint",
+  "referral",
+  "elsewhere",
+  "wrong-person",
+  "declined",
+  "opt-out",
+  "automatic"
+] as const;
 export const event = z.discriminatedUnion("type", [
   z
     .object({
@@ -37,7 +49,8 @@ export const event = z.discriminatedUnion("type", [
       messageId: id,
       from: z.object({ name: z.string().nullable(), profileUrl: z.string().nullable() }).strict(),
       text: z.string(),
-      optOut: z.boolean()
+      optOut: z.boolean(),
+      meaning: z.enum(MEANINGS).optional()
     })
     .strict(),
   z
@@ -247,6 +260,8 @@ const spec = contract({
           title: z.string().min(1),
           description: z.string().min(1),
           mustHaves: z.array(z.string().min(1)).min(1).max(20),
+          important: z.array(z.string().min(1)).max(20).optional(),
+          niceToHave: z.array(z.string().min(1)).max(20).optional(),
           key: KEY
         })
         .strict(),
@@ -377,6 +392,13 @@ const spec = contract({
       output: z.object({ invitations: z.number().int().min(0), messages: z.number().int().min(0) }).strict(),
       example: { accountId: "account-invented", invitations: 20, messages: 40 },
       words: `optional: the most invitations and messages an account sends a day; only what differs is changed, and the answer is what is in force (the service may keep a lower most); it sends nothing${KEYLESS}`
+    },
+    restsUntil: {
+      required: false,
+      input: z.object({ accountId: id }).strict(),
+      output: z.object({ until: isoTime.nullable() }).strict(),
+      example: { accountId: "account-invented" },
+      words: `optional: until when the network limits an account, so that each send from it waits; null when it is not limited${KEYLESS}`
     },
     removePerson: {
       required: false,

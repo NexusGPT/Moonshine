@@ -34,11 +34,18 @@ export const routes = [
       const me = await requireMember(ctx);
       if (!me) return;
       const product = productOf(ctx, "LinkedIn");
-      const own = product === "LinkedIn" && signsInItself(await deps.messaging());
+      const messaging = product === "LinkedIn" ? await deps.messaging() : null;
+      const own = signsInItself(messaging);
       return envelope(
         connectSigninReadSchema,
         "connect-signin",
-        await readConnectSignin(ctx.db, { memberId: me.member.id, product, env: await envOf(ctx.db), own })
+        await readConnectSignin(ctx.db, {
+          memberId: me.member.id,
+          product,
+          env: await envOf(ctx.db),
+          own,
+          restsUntil: messaging?.restsUntil
+        })
       );
     }
   }

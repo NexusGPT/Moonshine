@@ -81,6 +81,8 @@ export const inboxItemSchema = z.discriminatedUnion("kind", [
       connectionId: idSchema,
       product: z.enum(PRODUCTS).nullable(),
       lastMessage: lastMessageSchema.nullable(),
+      /** What the messaging service read in their last reply, or null. */
+      meaning: z.string().nullable(),
       waiting: z.boolean(),
       contact: contactStateSchema,
       /** The person has no open need with a stage row yet: the row reads "no match yet". */
