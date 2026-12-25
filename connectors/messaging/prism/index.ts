@@ -3,8 +3,8 @@
    Contract: server/connectors/contracts/messaging.ts (guide docs/connectors/messaging.md).
 
    create({ settings, env, db, key }) answers the connector:
-     send({ channel, to, text, account }) -> { id, state: "dry-run" } and no request unless the live switch APP_LIVE_SENDS is
-                                     exactly "on", as the other messaging connectors read it. Live: channel "network" (or
+     send({ channel, to, text, account }) -> { id, state: "dry-run" } and no request unless real sending is on
+                                     (server/connectors/live-sends.ts), as the other messaging connectors read it. Live: channel "network" (or
                                      "linkedin", in any case) is a message (POST /messages) to `to`, a connection of the account;
                                      "invitation" is an invitation with no note (POST /invitations): its text is not sent. Any
                                      other channel is refused. `to` is a LinkedIn profile address: a bare word or an id of this
@@ -18,7 +18,7 @@
      signInLink({ member, accountId? })  -> { id, url, expiresAt }: POST /accounts/connect-links, named with the member;
                                      accountId signs that account in again. No address of this app is called back.
      readSignInLink({ id })        -> { state, accountId }: GET /accounts/connect-links/{id}
-     live()                        -> { live }: true only while the live switch APP_LIVE_SENDS is exactly "on" (no request).
+     live()                        -> { live }: true only while real sending (server/connectors/live-sends.ts) is on (no request).
      reply({ account, threadId, text, key }) -> { id, state }: one message into a thread of the member's own account
                                      (POST /messages with thread_id), key as its Idempotency-Key; gated and checked as send() is.
      optOut({ person })            -> { id, list }: the person on the team's own do-not-contact list at the service (POST /opt-outs):
@@ -66,7 +66,8 @@
 
 import { createHash, randomUUID } from "node:crypto";
 import { ConnectorError, codeOf } from "../../../server/connectors/errors.ts";
-import { BASE, BASE_VAR, KEY_VAR, settingKey } from "../../_lib/prism-client/config.ts";
+import { liveSends } from "../../../server/connectors/live-sends.ts";
+import { BASE, BASE_VAR, KEY_VAR, LOGO, settingKey } from "../../_lib/prism-client/config.ts";
 import { asText } from "../../_lib/outside.ts";
 import { prismCall } from "../../_lib/prism-client/call.ts";
 import {
@@ -89,7 +90,6 @@ export type MessagingConnector = import("../../../server/connectors/contracts/me
 export type Event = import("../../../server/connectors/contracts/messaging.ts").Event;
 export type EventDataRead = import("./lib/answers.ts").EventDataRead;
 
-export const LIVE_VAR = "APP_LIVE_SENDS";
 /** Items asked a page (the service's most), and the pages read of one list to find one item. */
 export const PAGE = 100;
 export const READ_PAGES = 20;
@@ -167,7 +167,7 @@ export default function create({
 }: import("../../../server/connectors/contracts/_shapes.ts").Given = {}) {
   const base = String(env[BASE_VAR] || "").trim() || BASE;
   /* the live switch, read at each call: send(), and a campaign started, filled or resumed (each sends) */
-  const live = () => env[LIVE_VAR] === "on";
+  const live = async () => (await liveSends({ env, db })).on;
   async function keyNow() {
     if (settings == null) return null;
     if (key) return key;
@@ -337,6 +337,8 @@ export default function create({
 
   const connector = {
     label: "Prism",
+    logo: LOGO,
+    alsoConnects: ["people-search"],
     connect: {
       needsKey: async () => !(await keyNow()),
       async test({ key: typed } = {}) {
@@ -355,7 +357,7 @@ export default function create({
       const { channel, to, text, account }: Partial<typeof input> = input && typeof input === "object" ? input : {};
       if (!filled(to)) throw new ConnectorError("invalid", "Not sent: the address is empty");
       if (!filled(text)) throw new ConnectorError("invalid", "Not sent: the text is empty");
-      if (!live()) return dryRun();
+      if (!(await live())) return dryRun();
       const route = ROUTE_OF[String(channel).toLowerCase()];
       if (!route)
         throw new ConnectorError(
@@ -391,7 +393,7 @@ export default function create({
           "invalid",
           "a reply is asked with the caller's own key, so asking again answers the same message"
         );
-      if (!live()) return dryRun();
+      if (!(await live())) return dryRun();
       const account_id = await ownAccount(account);
       const r = Made.parse(await call("POST", "/messages", { account_id, thread_id: threadId, text }, { idem: key }));
       if (!filled(r.id))
@@ -462,7 +464,7 @@ export default function create({
     },
 
     async live() {
-      return { live: live() };
+      return { live: await live() };
     },
 
     async signInLink({ member, accountId }) {
@@ -521,7 +523,7 @@ export default function create({
       return { id: done(Made.parse(await call("POST", "/roles", body, { idem: key }))).id };
     },
     async startCampaign({ roleId, accountId, name, steps, schedule, key, metadata }) {
-      if (!live()) return dryRun();
+      if (!(await live())) return dryRun();
       if (!filled(key))
         throw new ConnectorError(
           "invalid",
@@ -590,7 +592,7 @@ export default function create({
           "invalid",
           "nobody was added: each person needs a LinkedIn profile address (linkedin.com/in/...)"
         );
-      if (!live()) return dryRun();
+      if (!(await live())) return dryRun();
       const r = Added.parse(
         await call("POST", `/campaigns/${enc(campaignId)}/people`, {
           people: ok.map(p => ({ person: p.person.trim(), ...(p.variables ? { variables: p.variables } : {}) }))
@@ -619,7 +621,7 @@ export default function create({
     },
     async setCampaignStatus({ campaignId, status }) {
       /* a resume sends; a pause or a stop only sends less, so it always goes */
-      if (status === "active" && !live()) return dryRun();
+      if (status === "active" && !(await live())) return dryRun();
       return done(Made.parse(await call("PATCH", `/campaigns/${enc(campaignId)}`, { status })));
     },
     /* the most the account sends a day, changed only where it differs from what the service says; the service's own most

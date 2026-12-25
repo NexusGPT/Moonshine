@@ -42,6 +42,7 @@ export type Service = {
   campaigns: boolean;
   replies: boolean;
   searchContact: boolean;
+  searchFeedback: boolean;
 };
 export type StageKeys = {
   sourced: string;
@@ -231,7 +232,8 @@ export function start() {
       live: null,
       campaigns: false,
       replies: false,
-      searchContact: false
+      searchContact: false,
+      searchFeedback: false
     };
     /* whether the messaging connection sends for real now (its live(), boot.ts app.messaging.live); null when not known */
     const live = app.messaging && typeof app.messaging.live === "boolean" ? app.messaging.live : null;
@@ -251,5 +253,7 @@ export function start() {
     APPSERVICE.replies = !!(app.messaging && app.messaging.replies === true);
     /* whether the people search gives a found person's e-mail and phone on a click (boot.ts app.search.contact) */
     APPSERVICE.searchContact = !!(app.search && app.search.contact === true);
+    /* whether the people search wants to know who fits (boot.ts app.search.feedback, found-feedback.ts) */
+    APPSERVICE.searchFeedback = app.search?.feedback === true;
   })();
 }

@@ -90,7 +90,8 @@ async function saveRun(
     found: got.total ?? people.length,
     pages: 1,
     docs: people.length ? [{ k: 0, n: people.length }] : [],
-    ids: people.map(p => p.id)
+    ids: people.map(p => p.id),
+    ...(got.search ? { searches: [{ id: got.search, ids: people.map(p => p.id) }] } : {})
   };
   await db.query(PUT, [`${RUN_PREFIX}${id}`, JSON.stringify(run), JOB_WRITER]);
   return { id, people, at };

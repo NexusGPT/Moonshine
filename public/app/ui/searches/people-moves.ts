@@ -6,6 +6,7 @@ import { model } from "./model.ts";
 import { ticked, untick, walk } from "./people-table.ts";
 import { isOut } from "./rows.ts";
 import { widen } from "./widen.ts";
+import { tellFits } from "../found-feedback.ts";
 
 /** puts people in the need at its first step; the page shows them there at once, then says what the store kept */
 function add(K: App, places: number[], tail = "") {
@@ -13,6 +14,7 @@ function add(K: App, places: number[], tail = "") {
     k = places.length;
   for (const i of places) R.added.add(i);
   const kept = keepAdded(K, places);
+  tellFits(K, places, true);
   kept.then(done => {
     K.toast(
       model(K).real
@@ -60,6 +62,7 @@ export function step(K: App, d: number) {
 export function skip(K: App) {
   const p = personOf(K);
   if (!p) return;
+  tellFits(K, [pid(K, p)], false);
   K.toast(`${p.short} skipped in this search`);
   const ids = walk();
   R.person = ids[ids.indexOf(pid(K, p)) + 1] ?? null;

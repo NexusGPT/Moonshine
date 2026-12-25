@@ -37,7 +37,8 @@
     "J35",
     "J36",
     "J37",
-    "J38"
+    "J38",
+    "J39"
   ],
   "steps": {
     "J1#1": "copies the repository to the machine",
@@ -327,6 +328,14 @@
     "J38#12": "reaches an account with a name of 120 characters",
     "J38#13": "connects the agency's own CRM and copies it while a page fails",
     "J38#14": "copies it again, page by page, then opens People",
-    "J38#15": "looks for anything that left the machine"
+    "J38#15": "looks for anything that left the machine",
+    "J39#1": "types a wrong Prism key",
+    "J39#2": "types the right key, once",
+    "J39#3": "signs in to their own LinkedIn account",
+    "J39#4": "turns real sending on, then off",
+    "J39#5": "skips a person the search found",
+    "J39#6": "adds another one to the need",
+    "J39#7": "stops using Prism for messages while a sequence runs",
+    "J39#8": "connects messages again with the box left empty"
   }
 }

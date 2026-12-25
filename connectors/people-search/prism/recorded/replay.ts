@@ -4,6 +4,7 @@
      POST /searches/{id}/more           search-more.json
      POST /people/{person_id}/refresh   the one recorded person, else the 404 reply
      POST /people/{person_id}/contact   contact-a1b2.json for the first person of search-page1.json, else the 404 reply
+     POST, DELETE /searches/{id}/people/{person_id}/feedback   the verdict, or that it is taken back
      GET  /balance                      balance.json
    reply(method, route, body) -> { status, body }   (pure: no network) */
 
@@ -41,6 +42,14 @@ export function reply(method: string, route: string, body: ReturnType<typeof JSO
     return decodeURIComponent(ct[1]) === rec.person_id
       ? { status: 200, body: rec }
       : { status: 404, body: recorded("error-404.json") };
+  }
+  if (/^\/searches\/[^/]+\/people\/[^/]+\/feedback$/.test(route)) {
+    if (method === "POST")
+      return {
+        status: 200,
+        body: { verdict: body?.verdict, reason: null, note: null, updated_at: "2026-12-01T09:00:00.000Z" }
+      };
+    if (method === "DELETE") return { status: 200, body: { deleted: true } };
   }
   if (method === "GET" && route === "/balance") return { status: 200, body: recorded("balance.json") };
   return { status: 404, body: recorded("error-404.json") };

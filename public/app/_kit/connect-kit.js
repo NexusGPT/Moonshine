@@ -408,7 +408,11 @@
         type: "password",
         autocomplete: "off",
         spellcheck: "false",
-        placeholder: last4 ? "•••• " + String(last4).slice(-4) : "Paste the key",
+        placeholder: last4
+          ? "•••• " + String(last4).slice(-4)
+          : mine?.keyed
+            ? "Already here: leave empty to use it"
+            : "Paste the key",
         "aria-label": nameOf(label, step)
       });
       box(

@@ -6,7 +6,8 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import contract from "../../../server/connectors/contracts/messaging.ts";
-import create, { LIVE_VAR } from "./index.ts";
+import { LIVE_VAR } from "../../../server/connectors/live-sends.ts";
+import create from "./index.ts";
 
 /* an invented key, made here so no key-shaped text sits in a file */
 const KEY = ["invented", "prism", "inbox", "k3y", "0042"].join("-");

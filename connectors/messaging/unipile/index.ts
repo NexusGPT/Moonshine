@@ -4,7 +4,7 @@
 
    create({ env, key }) answers the connector:
      send({ channel, to, text, account? })
-                                  -> { id, state: "dry-run" }  unless the live switch APP_LIVE_SENDS is exactly "on";
+                                  -> { id, state: "dry-run" }  unless real sending is on (server/connectors/live-sends.ts);
                                     then { id, state: "sent" }, from the account named (account: its id), else from the
                                     one account signed in for the channel: with two or more, the send is refused, never
                                     guessed. Channel "email" sends a mail (POST /api/v1/emails). Channel "linkedin"
@@ -17,7 +17,7 @@
      listThreads({ since? })      -> { threads }: the chats of each LinkedIn account and the mail threads of each mail
                                     account, newest first; with no address or no key set, no threads (and no request).
      channels()                   -> e-mail, LinkedIn messages and invitations
-     live()                       -> { live }: true only while the live switch APP_LIVE_SENDS is exactly "on" (no request)
+     live()                       -> { live }: true only while real sending is on (no request)
      connectedWith({ to, account? })  -> { connected, invited? }: whether the profile `to` links to is a connection of the
                                     account, and whether the account's invitation to them waits (the profile lookup's
                                     network_distance FIRST_DEGREE or is_relationship; invitation { type SENT, status PENDING });
@@ -34,11 +34,12 @@
      connect.link({ key? })       -> { url, expiresAt }: one hosted sign-in link (POST /api/v1/hosted/accounts/link),
                                     for the Connect window (connect-window.js); the link is never logged.
    Settings, read at call time: the address and the key typed together on Connections (packed), else APP_UNIPILE_DSN
-   with APP_UNIPILE_API_KEY or the key file (lib/client.ts unipileSettingKey); APP_LIVE_SENDS.
+   with APP_UNIPILE_API_KEY or the key file (lib/client.ts unipileSettingKey).
    Errors: ConnectorError with the words of server/connectors/errors.ts; no message carries the key or the link. */
 
 import { randomUUID } from "node:crypto";
 import { ConnectorError } from "../../../server/connectors/errors.ts";
+import { liveSends } from "../../../server/connectors/live-sends.ts";
 import { providerKey } from "../../../server/app/adapters/providers/store.ts";
 import { unpack } from "../../_lib/packed-key.ts";
 import { callUnipile, unipileSettingDsn, unipileSettingKey } from "./lib/client.ts";
@@ -46,7 +47,6 @@ import { Account, Chat, Mail, Message, Profile, itemsOf } from "./lib/answers.ts
 import { baseUrl, isAddress } from "./lib/config.ts";
 import { DSN_VAR, KEY_VAR, LINK_MINUTES, PAGE_SIZE } from "./lib/constants.ts";
 import { UnipileAdapterError } from "./lib/errors.ts";
-import { liveSendsOn } from "./lib/send-gate.ts";
 import { toIsoTime } from "./lib/time.ts";
 
 /* The channels as [id, label] pairs: plain words, not the connector's label (the service-names rule of
@@ -104,6 +104,7 @@ function connectorError(e: unknown) {
 
 export default function create({
   env = process.env,
+  db = null,
   key: typedKey = null
 }: import("../../../server/connectors/contracts/_shapes.ts").Given = {}) {
   /** { dsn, key } read now, or { reason }. What was typed on Connections wins over the server's settings. */
@@ -341,7 +342,7 @@ export default function create({
         throw new ConnectorError("invalid", "an e-mail needs a valid address");
       if (account !== undefined && (typeof account !== "string" || !account.trim()))
         throw new ConnectorError("invalid", "an account is named by its id");
-      if (!liveSendsOn(env)) return { id: `dry-run-${randomUUID()}`, state: "dry-run" };
+      if (!(await liveSends({ env, db })).on) return { id: `dry-run-${randomUUID()}`, state: "dry-run" };
 
       const s = await connected();
       try {
@@ -418,7 +419,7 @@ export default function create({
     },
 
     async live() {
-      return { live: liveSendsOn(env) };
+      return { live: (await liveSends({ env, db })).on };
     },
 
     async connectedWith(input) {

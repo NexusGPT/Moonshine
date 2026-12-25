@@ -17,11 +17,15 @@ export default function mount(kit, ctx) {
     label: "Prism key",
     last4: ctx.state.last4,
     help: {
-      words: "Prism sends you your first key by email. One key finds people and sends messages.",
+      words:
+        "Prism sends you your first key by email. One key finds people and sends messages: connecting sets up both.",
       url: "https://tryprism.com/developers",
       action: "See how to get a key"
     }
   });
+  const cost = kit.cost(
+    "Each person a search finds costs 1 credit. Contact details and a fresh copy of a profile use credits too."
+  );
   const line = kit.stateLine(ctx.state.state);
   const test = kit.testButton(async () => {
     line.set("testing");
@@ -32,6 +36,6 @@ export default function mount(kit, ctx) {
       frame.close();
     } else failed = r.reason || "the test failed";
   });
-  frame.body.append(key.el, test.el, line.el);
+  frame.body.append(key.el, cost.el, test.el, line.el);
   return frame;
 }

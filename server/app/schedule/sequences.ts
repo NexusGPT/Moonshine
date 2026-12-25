@@ -208,7 +208,7 @@ export function textOf(
 
 /** The campaigns a messaging connector the settings no longer name made (their records' by) are paused through it, loaded
     for that alone; one that cannot be loaded or answer leaves its sequences held (unsafe), so no step goes twice. */
-async function pauseLeft(
+export async function pauseLeft(
   db: Queryable,
   now: Date,
   name: string | null | undefined,
@@ -245,6 +245,34 @@ async function pauseLeft(
       return V;
     });
   }
+}
+
+/** Once messages may not leave any more (real sending turned off, or the service left on Connections): what a service still sends by
+    itself is paused now, not at the timer's next tick, which does it again for one that did not answer. Sends nothing. Answers how
+    many campaigns may still be sending. */
+export async function pauseSends({
+  db,
+  messaging,
+  name,
+  load,
+  now = new Date()
+}: {
+  db: Queryable;
+  messaging: SequenceMessaging;
+  name: string;
+  load: NonNullable<Parameters<typeof pauseLeft>[3]>;
+  now?: Date;
+}): Promise<number> {
+  await pauseLeft(db, now, name, load);
+  const on = typeof messaging.live === "function" && (await messaging.live({})).live;
+  let failed = false;
+  if (!on && typeof messaging.startCampaign === "function")
+    failed = !(await runCampaigns({ db, messaging, now, name, hours: loadSettings().sending_hours })).ok;
+  const runs = inner((await readDoc(db, KEY))?.value)?.runs ?? {};
+  return Object.values(runs).filter(people => {
+    const c = people?.[CAMPAIGN];
+    return !!c && (c.unsafe === true || (failed && c.by === name && c.status === "active"));
+  }).length;
 }
 
 /** [{ seq, person, i }] of the document now, in this mode (countsIn). */
