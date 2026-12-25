@@ -1,8 +1,8 @@
 /* The error words of every connector. A connector throws ConnectorError with one of these codes; the core
    shows the screen's own error state for it and never the connector's raw message to a person.
    busy is a wait, not a failure: a people-search run keeps running and asks the same page again later
-   (server/app/routes/v3/people-run.ts RUN_WAITS). not-yet is a wait too: the sequences job holds the step and asks again
-   the next day (server/app/schedule/sequences.ts).
+   (server/app/routes/v3/people-run.ts RUN_WAITS). not-yet and rate-limited are waits too: the sequences job holds the
+   step and asks again the next day (server/app/schedule/sequences.ts).
    A connector adds what it knows with Object.assign(new ConnectorError(code, words), { ... }): the optional fields of the class
    below. They are only declared: an error that was given none has none, so "retryAfter" in e says whether a wait was named. */
 

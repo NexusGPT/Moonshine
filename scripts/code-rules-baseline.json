@@ -19,7 +19,7 @@
     "server/app/routes/v3/crm-copy.test.ts": 97,
     "server/app/routes/v3/people-search.test.ts": 1056,
     "server/app/routes/v3/people-search.ts": 837,
-    "server/app/schedule/sequences.test.ts": 983
+    "server/app/schedule/sequences.test.ts": 976
   },
   "hand-made-controls": {
     "public/app/_kit/app.ts": 2,

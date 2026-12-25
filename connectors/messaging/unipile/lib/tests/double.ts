@@ -25,6 +25,8 @@ export async function startDouble({ port = 0, apiKey }: { port?: number; apiKey:
   const accounts = rec("accounts.json");
   let accepting = false;
   let accountsPerPage = 50;
+  let limited = false;
+  let signedOut = false;
   const server = http.createServer((req, res) => {
     let raw = "";
     req.on("data", (c: Buffer) => {
@@ -55,6 +57,8 @@ export async function startDouble({ port = 0, apiKey }: { port?: number; apiKey:
       if (SEND_PATHS.some(re => re.test(line))) {
         if (!accepting)
           return send(500, { title: "The double refuses every send", type: "errors/double", status: 500 });
+        if (limited && line === "POST /api/v1/users/invite")
+          return send(422, { title: "Limit reached", type: "errors/cannot_resend_yet", status: 422 });
         const sends = rec("sends.json");
         if (line === "POST /api/v1/emails") return send(201, sends.email);
         if (line === "POST /api/v1/chats") return send(201, sends.chatStarted);
@@ -71,7 +75,9 @@ export async function startDouble({ port = 0, apiKey }: { port?: number; apiKey:
         });
       }
       if (line === "GET /api/v1/accounts") {
-        const all = Object.values(accounts),
+        const all = Object.values<{ sources: { status: string }[] }>(accounts).map(a =>
+            signedOut ? { ...a, sources: [{ status: "CREDENTIALS" }] } : a
+          ),
           from = Number(url.searchParams.get("cursor") ?? 0),
           next = from + accountsPerPage;
         return send(200, {
@@ -125,6 +131,12 @@ export async function startDouble({ port = 0, apiKey }: { port?: number; apiKey:
     sendHits: () => requests.filter(r => SEND_PATHS.some(re => re.test(r.line))).length,
     acceptSends: (on: unknown) => {
       accepting = on === true;
+    },
+    atInvitationLimit: (on: boolean) => {
+      limited = on;
+    },
+    signOutAll: (on: boolean) => {
+      signedOut = on;
     },
     pageAccountsBy: (n: number) => {
       accountsPerPage = n;

@@ -155,7 +155,12 @@ test("the job reads the screen's { v, d } document; with real sending off every 
   const out = await run(db, m);
   assert.equal(out.ok, true, out.note);
   assert.deepEqual(m.sends, [
-    { channel: "email", to: "ysolde.vantreck@example.test", text: "Hello Ysolde, a planner role." }
+    {
+      channel: "email",
+      to: "ysolde.vantreck@example.test",
+      text: "Hello Ysolde, a planner role.",
+      subject: "A planner role"
+    }
   ]);
   assert.equal(db.doc("x.sequences").v, 1, "written back in the envelope it was read in");
   assert.deepEqual(runOf(db).steps[0], {
@@ -990,19 +995,6 @@ test("an invitation to a person already invited is not sent again: the step coun
   await run(db, m, new Date("2026-12-14T09:30:00Z"));
   assert.equal(m.sends.length, 0);
   assert.equal(runOf(db).held, "waiting for the invitation to be accepted");
-});
-
-test("an invitation the provider refuses for another reason stays failed", async () => {
-  const db = world({ steps: INVITE }, OWNED),
-    m = inviting(
-      () => ({ connected: false, invited: false }),
-      () => {
-        throw new ConnectorError("refused", "Unipile refused a LinkedIn invitation (422): cannot_resend_yet");
-      }
-    );
-  await run(db, m);
-  assert.equal(m.sends.length, 1);
-  assert.match(runOf(db).steps[0].failed, /cannot_resend_yet/);
 });
 
 test("a live invitation through a connector that cannot tell who is already connected waits: it is never sent blind", async () => {
