@@ -10,7 +10,7 @@
      deals     -> needs     GET /crm/objects/<v>/deals?limit=&after=&properties=&associations=companies;  /crm/objects/<v>/deals/<id>
      owners    -> a need's owner   GET /crm/owners/<v>/<ownerId>
      pipelines -> a need's state   GET /crm/pipelines/<v>/deals, then GET /crm/pipelines/<v>/deals/<pipelineId>/stages
-                                   (kept once read): a stage's metadata.probability 1.0 is won, 0.0 lost, else open
+                                   (kept ten minutes): a stage's metadata.probability 1.0 is won, 0.0 lost, else open
    Every object and property name of HubSpot is in the table NAMES below; connector_settings.crm.hubspot overrides each
    one by its setting name (for example person_job_title: my_title_property).
 
@@ -48,6 +48,9 @@ const SCOPE = {
   owners: "crm.objects.owners.read"
 };
 const TIMEOUT_MS = 10000;
+/** How long the names of companies and owners and the stages of deals are kept. The connector lives as long as the server, and a
+    stage added since would tell a lost deal as open. */
+const KEEP_MS = 10 * 60 * 1000;
 
 /** What HubSpot answers: an object, a page of objects, an owner, a pipeline or a stage; each field is there only for some. */
 export type Hs = {
@@ -421,7 +424,7 @@ export function createHubspot({
     }
     return map;
   }
-  /* Kept once read; a read that failed is asked again at the next reading. HubSpot takes minutes to apply a permission and
+  /* Kept for the pages of one copy; a read that failed is asked again at the next reading. HubSpot takes minutes to apply a permission and
      may answer the deals while it refuses their stages: a won deal would then be told as open, so the refusal is the answer.
      After any other failure the reading goes on with null, the default stage ids. */
   let stagesRead: Promise<Map<string, number>> | null = null;
@@ -435,6 +438,15 @@ export function createHubspot({
       if (!(e instanceof ConnectorError) || e.code === "refused") throw e;
       return null;
     }
+  }
+  let keptSince = Date.now();
+  /** At the first page of a list, never between two: a copy keeps to its end what it began with. */
+  function forgetOld() {
+    if (Date.now() - keptSince < KEEP_MS) return;
+    keptSince = Date.now();
+    stagesRead = null;
+    companyNames.clear();
+    ownerNames.clear();
   }
   /* won or lost by the settings first, then by the stage's probability (1.0 won, 0.0 lost); with no pipelines read,
      by the default stage ids closedwon and closedlost. */
@@ -552,6 +564,7 @@ export function createHubspot({
 
     async listNeeds(args: unknown) {
       const { state = "open", after } = input("listNeeds", F.listNeeds.input, args);
+      if (!after) forgetOld();
       forgetUnansweredOwners();
       const r = await call("GET", route(N.object_need), {
         query: { limit: N.pageSize, after, properties: NEED_PROPS, associations: N.object_client },

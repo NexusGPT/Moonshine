@@ -100,7 +100,7 @@ The documentation pages used for the names and the shapes, on version 3:
 | companies | clients | `GET /crm/objects/2026-09/companies`; `GET /crm/objects/2026-09/companies/<id>` |
 | deals | needs | `GET /crm/objects/2026-09/deals?associations=companies`; `GET /crm/objects/2026-09/deals/<id>` |
 | owners | a need's owner | `GET /crm/owners/2026-09/<ownerId>` |
-| deal pipelines | a need's state | `GET /crm/pipelines/2026-09/deals`; `GET /crm/pipelines/2026-09/deals/<pipelineId>/stages` (kept once read) |
+| deal pipelines | a need's state | `GET /crm/pipelines/2026-09/deals`; `GET /crm/pipelines/2026-09/deals/<pipelineId>/stages` (kept for ten minutes, and to the end of a list) |
 
 Pages: each list asks `limit` (the setting `page_size`, at most 100) and passes HubSpot's `paging.next.after` back as `after`; no `paging.next` is the last page.
 
@@ -134,7 +134,7 @@ Each HubSpot name below is in the table `NAMES` at the top of `index.ts`; the se
 | client `id`, `name`, `site` | the company's `id`, `client_name: name`, `client_site: domain` |
 | client `own` | true for the company ids of the setting `own_company_ids` |
 | need `id`, `title` | the deal's `id`, `need_title: dealname` |
-| need `client` | the first company associated with the deal, its name read once per company |
+| need `client` | the first company associated with the deal, its name read once per company in a copy |
 | need `state` | `need_stage: dealstage`: `won` for the stages of the setting `won_stages`, `lost` for `lost_stages` (both empty by default); else by the stage's probability in its pipeline, 1.0 `won`, 0.0 `lost`, any other `open`; when the pipelines read failed without a refusal, `closedwon` `won`, `closedlost` `lost`, any other `open` |
 | need `openedOn` | `need_opened: createdate`, its day |
 | need `owner` | `need_owner: hubspot_owner_id`, answered as the owner's first and last name |

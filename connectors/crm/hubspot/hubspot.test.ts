@@ -531,6 +531,22 @@ test("two readings of the needs at once ask for the pipelines once", async () =>
   assert.equal(f.seen.filter(s => /\/stages$/.test(s.path)).length, 1);
 });
 
+test("the stages and the names are read anew for a later copy: HubSpot may have changed them since", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-24T05:00:00Z") });
+  const f = anyVersion();
+  const c = createHubspot({ key: INVENTED_KEY, fetch: f });
+  const asked = (what: RegExp) => f.seen.filter(s => what.test(s.path)).length;
+  const reads = () => [/\/stages$/, /\/companies\/61001$/, /\/owners\/.*\/91001$/].map(asked);
+  await c.listNeeds({});
+  await c.listNeeds({ after: "2" });
+  assert.deepEqual(reads(), [1, 1, 1], "once for the pages of one copy");
+  t.mock.timers.tick(24 * 60 * 60 * 1000);
+  await c.listNeeds({ after: "3" });
+  assert.deepEqual(reads(), [1, 1, 1], "a copy keeps to its end what it began with");
+  await c.listNeeds({});
+  assert.deepEqual(reads(), [2, 2, 2], "the copy of the next day");
+});
+
 test("correction 3: a deal's state comes from its stage's probability in the pipeline (1.0 won, 0.0 lost), numeric stage ids included", async () => {
   const f = dealRoutes();
   const c = createHubspot({ key: INVENTED_KEY, fetch: f });
