@@ -66,7 +66,8 @@ const EXPECTED = {
     "crm_sync_error"
   ],
   "0008_sign_in_accounts": ["user", "session", "account", "verification"],
-  "0009_removals_on_hold": []
+  "0009_removals_on_hold": [],
+  "0010_email_opt_out": []
 };
 // Tables of the stored documents, the CRM copy and the sign-in library: no record of records.ts. Records left out with the chat assistant.
 const NOT_RECORDS = new Set([...EXPECTED["0007_documents_crm_copy"], ...EXPECTED["0008_sign_in_accounts"]]);
@@ -524,7 +525,8 @@ describe("Migrations", () => {
   });
 
   it("0009 gives who was removed long ago their 30 days from now, and leaves the others as they are", async () => {
-    assert.equal(run("down").code, 0);
+    assert.equal(run("down").code, 0, "0010");
+    assert.equal(run("down").code, 0, "0009");
     const line = (id: string, removed_at: string | null) =>
       insert("crm_person", { id: `candidate:${id}`, kind: "candidate", crm_id: id, removed_at });
     await line("gone", "2020-01-02T00:00:00Z");
@@ -540,7 +542,19 @@ describe("Migrations", () => {
     await db.query("delete from crm_person");
   });
 
+  it("0010 leaves who was here with no word on e-mail or calls, and indexes only who opted out of e-mail", async () => {
+    assert.equal(run("down").code, 0);
+    await insert("crm_person", { id: "candidate:here", kind: "candidate", crm_id: "here" });
+    assert.equal(run("up").code, 0);
+    const { rows } = await db.query("select no_email, no_calls, do_not_contact from crm_person");
+    assert.deepEqual(rows, [{ no_email: null, no_calls: null, do_not_contact: false }]);
+    const index = await db.query("select indexdef from pg_indexes where indexname = 'crm_person_no_email'");
+    assert.match(index.rows[0].indexdef, /\(id\) WHERE no_email$/);
+    await db.query("delete from crm_person");
+  });
+
   it("down refuses to reverse a script whose table holds a row, and changes nothing", async () => {
+    assert.equal(run("down").code, 0, "0010 made columns only");
     assert.equal(run("down").code, 0, "0009 made columns only");
     await insert("verification", { id: "v-1", identifier: "x", value: "x", expiresAt: T });
     try {
@@ -549,7 +563,7 @@ describe("Migrations", () => {
       assert.equal(r.code, 1, r.out);
       assert.match(r.err, /refused: reversing 0008_sign_in_accounts would delete data in verification \(1 rows\)/);
       assert.deepEqual(await snapshot(), before);
-      assert.equal(run("status").lines.at(-1), `${SCRIPTS - 1} of ${SCRIPTS} applied`);
+      assert.equal(run("status").lines.at(-1), `${SCRIPTS - 2} of ${SCRIPTS} applied`);
     } finally {
       await db.query("delete from verification where id = 'v-1'");
       run("up");

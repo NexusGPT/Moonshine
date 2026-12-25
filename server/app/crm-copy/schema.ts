@@ -105,6 +105,10 @@ export type PersonRow = {
   source: unknown;
   evaluations: unknown;
   doNotContact: boolean;
+  /** opted out of e-mail; null: the CRM or the file does not say */
+  noEmail: boolean | null;
+  /** asked not to be called; null as above */
+  noCalls: boolean | null;
   mainManagerId: string | null;
   hrManagerId: string | null;
   agencyId: string | null;
@@ -313,16 +317,21 @@ create table if not exists crm_person (
   removed_at       timestamptz,
   missing_since    timestamptz,                      -- on hold: a list much shorter than before no longer names them
   erased_at        timestamptz,                      -- what was copied about them was emptied, the marks kept
+  no_email         boolean,                          -- opted out of e-mail, null when it is not said
+  no_calls         boolean,                          -- asked not to be called, null when it is not said
   constraint crm_person_id_shape check (id = kind || ':' || crm_id and crm_id <> '')
 );
 alter table crm_person add column if not exists missing_since timestamptz;
 alter table crm_person add column if not exists erased_at timestamptz;
+alter table crm_person add column if not exists no_email boolean;
+alter table crm_person add column if not exists no_calls boolean;
 create index if not exists crm_person_search on crm_person using gin (search);
 create index if not exists crm_person_name_trgm on crm_person using gin (name_search gin_trgm_ops);
 create index if not exists crm_person_kind_state on crm_person (kind, state);
 create index if not exists crm_person_updated on crm_person (crm_updated_at desc);
 create index if not exists crm_person_manager on crm_person (main_manager_id);
 create index if not exists crm_person_detail_due on crm_person (detail_synced_at) where removed_at is null;
+create index if not exists crm_person_no_email on crm_person (id) where no_email;
 
 create table if not exists crm_positioning (
   crm_id         text primary key,
