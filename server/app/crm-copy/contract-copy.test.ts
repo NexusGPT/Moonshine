@@ -501,3 +501,49 @@ test("a person's history is asked of the CRM when a page opens them: no CRM give
     wireCrmSyncConnector(null);
   }
 });
+
+test("a CRM that names the kind in its ids (candidate:12, company:5, opportunity:7) is copied under the ids the pages open", async () => {
+  await emptied();
+  const fx = createFixtureCrm({ people: PEOPLE });
+  const asked: string[] = [];
+  const connector = {
+    ...fx.connector,
+    listPeople: async () => ({ items: [{ ...PEOPLE[0], id: "candidate:12" }], next: null }),
+    listClients: async () => ({ items: [{ id: "company:5", name: "Brivane", site: null, own: false }], next: null }),
+    listNeeds: async () => ({
+      items: [
+        {
+          id: "opportunity:7",
+          title: "Planner",
+          client: { id: "company:5", name: "Brivane" },
+          state: "open",
+          openedOn: null,
+          owner: null,
+          description: null
+        }
+      ],
+      next: null
+    }),
+    getPerson: async ({ id }: { id: string }) => {
+      asked.push(id);
+      return { ...PEOPLE[0], id };
+    }
+  };
+  const crm = { name: "fixture", connector: async () => connector };
+  try {
+    wireCrmSyncConnector(async () => crm);
+    const copy = createContractCopy({ db, name: "fixture", connector, log: () => {}, sleep: atOnce });
+    await copy.start({ kind: "first" });
+    await copy.idle();
+    assert.equal((await readPerson(db, "candidate:12"))?.person.name, "Ines Vandaal");
+    const { requests } = await readOpenRequests(db, parseOpenRequests({ open: true }));
+    assert.deepEqual(
+      requests.map(r => [r.id, r.client?.id]),
+      [["opportunity:7", "company:5"]]
+    );
+    assert.deepEqual((await readLiveHistory(db, "candidate:12"))?.history, []);
+    assert.deepEqual(asked, ["candidate:12"], "the CRM is asked with its own id");
+  } finally {
+    wireCrmSyncConnector(null);
+  }
+});
