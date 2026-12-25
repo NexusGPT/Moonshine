@@ -53,14 +53,14 @@ export const Profile = ({ of, href, from = "" }: { of: string; href: string | nu
     </a>
   ) : null;
 };
-/** two of the values and the count of the others; `first` brings those that hold a searched word to the front */
-export function Tokens({ xs: all, first = [] }: { xs: string[]; first?: string[] }) {
+/** the first of the values and the count of the others; `first` brings those that hold a searched word to the front */
+export function Tokens({ xs: all, first = [], most = 2 }: { xs: string[]; first?: string[]; most?: number }) {
   const has = (x: string) => first.some(w => x.toLowerCase().includes(w)),
     xs = first.length ? [...all.filter(has), ...all.filter(x => !has(x))] : all;
   return xs.length ? (
     <span className="ms-toks" title={xs.join(", ")}>
-      <span>{xs.slice(0, 2).join(", ")}</span>
-      {xs.length > 2 ? <small className="num">+{xs.length - 2}</small> : null}
+      <span>{xs.slice(0, most).join(", ")}</span>
+      {xs.length > most ? <small className="num">+{xs.length - most}</small> : null}
     </span>
   ) : (
     <None />

@@ -16,6 +16,7 @@ import {
   inSequence,
   lastOf,
   ms,
+  noContact,
   openNeeds,
   ownerOf,
   recordNo,
@@ -46,6 +47,9 @@ export const about = {
   skills: (r: Row): string[] => (r.line ? r.line.skills : r.p?.skills) || [],
   languages: (r: Row): string[] =>
     r.line ? r.line.languages.flatMap(l => l ?? []) : (r.p?.languages || []).map(l => l.name),
+  blocked: (K: App, r: Row) => !!r.line?.doNotContact || (!!r.p && noContact(K, r.p)),
+  /** there is a state to show: someone gone from the CRM, or not to be contacted, says so whatever their state */
+  stated: (K: App, r: Row) => about.blocked(K, r) || !!about.state(r) || !!r.line?.removedAt,
   /** the step and score of the line: those of its one need when it stands under one */
   places: (K: App, r: Row): Place[] => (r.p ? ms(K, r.p) : []),
   step: (K: App, r: Row) => (r.m ? r.m.s : r.p ? furthest(K, r.p) : 0),
@@ -101,7 +105,16 @@ const copyColumns = (K: App): C[] => {
     line = (get: (l: NonNullable<Row["line"]>) => string | null | undefined) => (r: Row) =>
       (r.line && get(r.line)) || "";
   return [
-    { id: "state", g: "CRM", l: "CRM state", w: 128, t: "enum", quick: true, v: about.state },
+    {
+      id: "state",
+      g: "CRM",
+      l: "CRM state",
+      w: 128,
+      t: "enum",
+      quick: true,
+      v: about.state,
+      full: r => about.stated(K, r)
+    },
     { id: "kind", g: "CRM", l: "Type", w: 112, v: line(l => (l.kind === "consultant" ? "Consultant" : "Candidate")) },
     { id: "bnum", g: "CRM", l: "CRM record", w: 110, v: line(l => recordNo(l.id)) },
     { id: "since", g: "CRM", l: "In the CRM since", w: 140, v: line(l => l.since) },
@@ -115,14 +128,14 @@ const copyColumns = (K: App): C[] => {
     },
     { id: "avail", g: "CRM", l: "Availability", w: 150, t: "text", v: line(l => l.availability) },
     S.title,
-    { ...S.skills, quick: true },
-    S.exp,
-    { ...S.loc, quick: true },
+    { ...S.skills, quick: true, grow: true },
+    { ...S.exp, full: r => !!about.years(r) },
+    { ...S.loc, quick: true, full: r => !!about.city(K, r) },
     { id: "country", g: "Profile", l: "Country", w: 110, v: line(l => l.country) },
     S.lang,
     { ...S.source, id: "src", g: "Profile" },
-    S.owner,
-    S.needs,
+    { ...S.owner, full: r => !!about.owner(K, r) },
+    { ...S.needs, full: r => !!about.places(K, r).length },
     S.count,
     S.best,
     S.status
