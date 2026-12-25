@@ -326,6 +326,15 @@ test("a run a restart left behind is taken up at its place by the next start; on
 
 const emptied = () =>
   db.query("truncate crm_person, crm_company, crm_opportunity, crm_contact, crm_sync_run, crm_sync_error");
+/** A copy left at its second page of people, as a stop leaves it. */
+async function stoppedHalfWay(copy: ReturnType<typeof createContractCopy>) {
+  const s = await copy.start({ kind: "manual", autorun: false });
+  assert.ok(s.started);
+  await copy.runLoop(s.id, { maxSteps: 1 });
+  await copy.stop();
+  return s.id;
+}
+
 test("the CRM, or its key, changes during a copy: the copy ends, and no page of the other one is written", async () => {
   await emptied();
   const one = createFixtureCrm({ people: PEOPLE, pageSize: 1 }),
@@ -354,4 +363,29 @@ test("the CRM, or its key, changes during a copy: the copy ends, and no page of 
   assert.ok(again.started);
   assert.notEqual(again.id, s.id, "it is never gone on with");
   await copy.idle();
+});
+
+test("a copy that stopped 20 hours ago or more starts again from the first page; one stopped later goes on", async () => {
+  await emptied();
+  const fx = createFixtureCrm({ people: PEOPLE, pageSize: 1 });
+  const copy = createContractCopy({ db, name: "fixture", connector: fx.connector, log: () => {} });
+  const endedAgo = (id: string, ago: string) =>
+    db.query("update crm_sync_run set ended_at = now() - $2::interval where id = $1", [id, ago]);
+  const id = await stoppedHalfWay(copy);
+  await endedAgo(id, "19 hours 59 minutes");
+  const sameDay = await copy.start({ kind: "manual", autorun: false });
+  assert.deepEqual(sameDay, { started: true, id });
+  await copy.stop();
+  await endedAgo(id, "20 hours");
+  const later = await copy.start({ kind: "manual", autorun: false });
+  assert.ok(later.started);
+  assert.notEqual(later.id, id);
+
+  await db.query("update crm_sync_run set heartbeat_at = now() - interval '21 days' where id = $1", [later.id]);
+  assert.deepEqual(await copy.tick(), { resumed: null, started: null }, "a server that was off for three weeks");
+  assert.equal((await runOf(later.id)).state, "stopped");
+  const fresh = await copy.start({ kind: "manual", autorun: false });
+  assert.ok(fresh.started);
+  assert.notEqual(fresh.id, later.id);
+  await copy.stop();
 });

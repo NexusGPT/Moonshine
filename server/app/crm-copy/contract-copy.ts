@@ -27,8 +27,9 @@
      progress  crm_sync_run.progress = { engine: "connector", connector, objects: { people, clients, needs: { read, written, failed,
                pagesFailed, removed } }, error?, reason? }; cursor = { object, after, pages }.
      steps     one step = one page: its lines, the cursor and the progress are written in ONE transaction, so a stop or a crash never
-               loses or repeats a page. start resumes a stopped run at its cursor; start and tick take up a run of this CRM whose
-               heartbeat is old, which a restart left behind.
+               loses or repeats a page. start resumes a run stopped less than RESUME_HOURS ago at its cursor; start and tick take up a run
+               of this CRM whose heartbeat is old, which a restart left behind. An older run is left as it is: the list has moved on
+               since, so its place in it, and who it saw, say nothing any more.
      logs      the object, counts and a code (log.ts). Never a name, an e-mail, a phone or a text of the CRM. */
 
 import { randomUUID } from "node:crypto";
@@ -41,6 +42,8 @@ import { isObject, plain } from "./common.ts";
 import { searchSql } from "./upsert.ts";
 
 export const STALE_HEARTBEAT_SECONDS = 60;
+/** A copy goes on where it stopped within the same day; the daily copy starts a new one after that. */
+const RESUME_HOURS = 20;
 export const OPEN_STATE = 5;
 export const OBJECTS: CopyObject[] = ["people", "clients", "needs"];
 export const SAMPLE_CONNECTOR = "sample"; /* the sample CRM connector's name in the settings (connectors/crm/sample) */
@@ -469,29 +472,31 @@ export function createContractCopy({
   const launch = (id: string) => runLoop(id).catch(() => undefined);
 
   const isOwn = (progress: unknown) => isProgress(progress) && progress.connector === name;
-  type Live = Pick<SyncRunRow, "id" | "progress"> & { stale: boolean };
+  type Live = Pick<SyncRunRow, "id" | "progress"> & { stale: boolean; old: boolean };
+  const RESUME_SQL = `now() - make_interval(hours => ${RESUME_HOURS})`;
   async function liveRun() {
     const { rows }: Rows<Live> = await db.query(
-      `select id, progress, heartbeat_at < now() - make_interval(secs => ${STALE_HEARTBEAT_SECONDS}) as stale from crm_sync_run where state = 'running' limit 1`
+      `select id, progress, heartbeat_at < now() - make_interval(secs => ${STALE_HEARTBEAT_SECONDS}) as stale,
+        heartbeat_at <= ${RESUME_SQL} as old from crm_sync_run where state = 'running' limit 1`
     );
     return rows[0];
   }
   /**
-   * Takes up the run a restart left behind. False when it still runs, here or in another process. A run of another CRM is ended
-   * instead: its place says nothing about this one's lists.
+   * Takes up the run a restart left behind: "resumed", or "ended" for a run of another CRM, whose place says nothing about this
+   * one's lists, and for one left behind too long ago. Null when it still runs, here or in another process.
    */
-  async function takeUp(run: Live) {
-    if (!run.stale || active.has(run.id)) return false;
-    const own = isOwn(run.progress);
+  async function takeUp(run: Live): Promise<"resumed" | "ended" | null> {
+    if (!run.stale || active.has(run.id)) return null;
+    const own = isOwn(run.progress) && !run.old;
     const r = await db.query(
-      `update crm_sync_run set heartbeat_at = now()${own ? "" : ", state = 'stopped', ended_at = now()"}
+      `update crm_sync_run set heartbeat_at = now()${own ? "" : ", state = 'stopped', ended_at = heartbeat_at"}
       where id = $1 and state = 'running' and heartbeat_at < now() - make_interval(secs => ${STALE_HEARTBEAT_SECONDS})`,
       [run.id]
     );
-    if (!r.rowCount) return false;
+    if (!r.rowCount) return null;
     lg("run", "stalled");
     lg("run", own ? "run-resumed" : "run-stopped");
-    return true;
+    return own ? "resumed" : "ended";
   }
 
   async function start({
@@ -509,15 +514,16 @@ export function createContractCopy({
     try {
       const live = await liveRun();
       if (live) {
-        if (!(await takeUp(live))) return { started: false, reason: "already-running" };
-        if (isOwn(live.progress)) id = live.id;
+        const taken = await takeUp(live);
+        if (!taken) return { started: false, reason: "already-running" };
+        if (taken === "resumed") id = live.id;
       }
       const {
         rows: [last]
-      }: Rows<Pick<SyncRunRow, "id" | "state" | "progress">> = await db.query(
-        "select id, state, progress from crm_sync_run order by started_at desc limit 1"
+      }: Rows<Pick<SyncRunRow, "id" | "state" | "progress"> & { fresh: boolean }> = await db.query(
+        `select id, state, progress, ended_at > ${RESUME_SQL} as fresh from crm_sync_run order by started_at desc limit 1`
       );
-      if (!id && last && last.state === "stopped" && isOwn(last.progress)) {
+      if (!id && last && last.state === "stopped" && last.fresh && isOwn(last.progress)) {
         /* why it stopped goes with the stop: a run that then ends well must not carry it */
         const r = await db.query(
           "update crm_sync_run set state = 'running', ended_at = null, heartbeat_at = now(), progress = progress - 'reason' - 'lastCode' where id = $1 and state = 'stopped'",
@@ -567,7 +573,7 @@ export function createContractCopy({
   async function tick({ autorun = true }: { autorun?: boolean } = {}) {
     await ensureCrmCopy(db);
     const run = await liveRun();
-    if (!run || !(await takeUp(run)) || !isOwn(run.progress)) return { resumed: null, started: null };
+    if (!run || (await takeUp(run)) !== "resumed") return { resumed: null, started: null };
     if (autorun) lastLaunch = launch(run.id);
     return { resumed: run.id, started: null };
   }
