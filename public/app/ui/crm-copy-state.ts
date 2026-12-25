@@ -205,8 +205,8 @@ export function homeSaid(
 }
 
 /** Whether a person sees "Stop" on a running copy: the server lets only an administrator stop the night's. */
-export const mayStop = (run: { kind?: string | null }, admin = APPBOOT?.app?.admin === true) =>
-  admin || run.kind !== "nightly";
+export const mayStop = (run: CopyRun, admin = APPBOOT?.app?.admin === true) =>
+  admin || (run.kind !== "nightly" && !run.progress?.scheduled);
 
 /* ---------- what the server answers ---------- */
 type CopyAnswer = {
@@ -218,7 +218,11 @@ type CopyAnswer = {
 /** The run now. The built-in copy knows how long its lists are, a connector's does not. */
 export type CopyRun = {
   kind?: string | null;
-  progress?: { objects?: { [list: string]: { read?: number; total?: number | null } | null } } | null;
+  progress?: {
+    objects?: { [list: string]: { read?: number; total?: number | null } | null };
+    /** the schedule started it, of whatever kind it is */
+    scheduled?: boolean;
+  } | null;
 };
 /** How far a run is, in percent; null when that is not known. */
 export function percentOf(run: CopyRun | null | undefined) {

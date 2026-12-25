@@ -37,7 +37,7 @@
      changed   a loop keeps the connector object of its first page. Another object in its place is another CRM or another key: the run
                ends "failed" with the code changed, its next page is not asked, and no later start goes on with it. Asked once more
                before the end, where the lines of the other CRMs leave: with no connector there either, it ends the same way.
-     progress  crm_sync_run.progress = { engine: "connector", connector, group, objects: { people, clients, needs: { read, written, failed,
+     progress  crm_sync_run.progress = { engine: "connector", connector, group, scheduled?, objects: { people, clients, needs: { read, written, failed,
                pagesFailed, removed } }, error?, reason?, lastCode?, missing?, tries?, retryAt? }; cursor = { object, after, pages }.
      steps     one step = one page: its lines, the cursor and the progress are written in ONE transaction, so a stop or a crash never
                loses or repeats a page. They are written only where the cursor is still the one the step read: of two loops on one
@@ -124,6 +124,8 @@ export type Progress = {
   connector: string;
   /** the only people it reads; null, or absent in a run of before: everybody */
   group?: Group | null;
+  /** the schedule started it: its kind may be "first", when the first copy was not whole yet */
+  scheduled?: true;
   objects: Record<CopyObject, Counts>;
   lastCode?: string;
   error?: string;
@@ -294,10 +296,11 @@ export function upsertSql(object: CopyObject) {
 
 const firstCursor = (): Cursor => ({ object: OBJECTS[0], after: null, pages: 0 });
 const noCounts = (): Counts => ({ read: 0, written: 0, failed: 0, pagesFailed: 0, removed: 0 });
-const firstProgress = (connector: string, group: Group | null = null): Progress => ({
+const firstProgress = (connector: string, group: Group | null = null, scheduled = false): Progress => ({
   engine: "connector",
   connector,
   group,
+  ...(scheduled ? { scheduled } : {}),
   objects: { people: noCounts(), clients: noCounts(), needs: noCounts() }
 });
 /** The cursor a run saved, or null when it saved none of this engine's. */
@@ -816,6 +819,7 @@ export function createContractCopy({
       if (id && kind === "first")
         await db.query("update crm_sync_run set kind = 'first', started_by = $2 where id = $1", [id, by]);
       if (!id) {
+        const scheduled = kind === "nightly";
         const first = kind === "first" ? null : await firstDue();
         if (first) {
           kind = "first";
@@ -824,7 +828,7 @@ export function createContractCopy({
         id = randomUUID();
         await db.query(
           "insert into crm_sync_run (id, kind, started_by, state, cursor, progress) values ($1, $2, $3, 'running', $4::jsonb, $5::jsonb)",
-          [id, kind, by, JSON.stringify(firstCursor()), JSON.stringify(firstProgress(name, await group()))]
+          [id, kind, by, JSON.stringify(firstCursor()), JSON.stringify(firstProgress(name, await group(), scheduled))]
         );
         lg("run", "run-started");
       }

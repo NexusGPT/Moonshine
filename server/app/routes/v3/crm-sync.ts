@@ -132,7 +132,9 @@ export const routes = [
       const s = await source();
       if (s.stop) return s.stop;
       const { run } = await statusOf(ctx.db, s);
-      if (run?.kind === "nightly" && c.via === "session" && !adminOf(c).admin)
+      /* one the schedule started may be of the kind "first" (crm-copy/contract-copy.ts, start) */
+      const ofTheNight = run?.kind === "nightly" || (isObject(run?.progress) && run.progress.scheduled === true);
+      if (ofTheNight && c.via === "session" && !adminOf(c).admin)
         ctx.fail("forbidden", "only an administrator can stop the copy of the night");
       return engineFor(ctx.db, s).stop();
     }

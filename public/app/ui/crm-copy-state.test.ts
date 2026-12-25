@@ -200,6 +200,8 @@ test("Stop is offered to who may stop the copy: the night's is the administrator
     [false, true, true]
   );
   assert.equal(mayStop({ kind: "nightly" }, true), true);
+  const again = { kind: "first", progress: { scheduled: true } };
+  assert.deepEqual([mayStop(again, false), mayStop(again, true)], [false, true], "the first copy, made again at night");
 });
 
 test("what an icon says to the eye is there in words, a running copy's button waits, and only an administrator reconnects", () => {

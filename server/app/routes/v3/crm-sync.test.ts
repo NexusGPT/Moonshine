@@ -407,6 +407,41 @@ test("only an administrator starts the copy the sample leaves with: from anyone 
   }
 });
 
+test("the first copy, made again by the schedule, is the night's: an administrator alone stops it", async () => {
+  const { CRM_MODE: mode, APP_ADMIN_USERS: admins } = process.env;
+  delete process.env.CRM_MODE;
+  process.env.APP_ADMIN_USERS = "u-invented-admin";
+  await scratch.empty();
+  let answer = () => {};
+  const waits = new Promise<void>(res => {
+    answer = res;
+  });
+  const { connector } = createFixtureCrm();
+  const slow = { ...connector, listPeople: async () => waits.then(() => ({ items: [], next: null })) };
+  wireCrmSyncConnector(async () => ({ name: "fixture", connector: async () => slow }));
+  try {
+    await db.query(
+      `insert into crm_sync_run (id, kind, started_by, state, started_at, ended_at, progress) values ('r1', 'first', 'ada@example.com', 'failed',
+         $1, $1, '{"engine":"connector","connector":"fixture","objects":{}}')`,
+      [new Date(clock.now() - 3 * 86_400_000)]
+    );
+    const { started } = await call("POST", BASE + "/tick", { headers: TICK, body: { nightly: true } });
+    assert.ok(started);
+    const { run } = await call("GET", BASE);
+    assert.deepEqual([run.id, run.kind, run.progress.scheduled], [started, "first", true]);
+    assert.equal(await refused(() => call("POST", BASE + "/stop")), "forbidden");
+    const stopping = call("POST", BASE + "/stop", { headers: ADMIN });
+    answer();
+    assert.deepEqual(await stopping, { stopped: true });
+  } finally {
+    answer();
+    wireCrmSyncConnector(async () => null);
+    if (mode !== undefined) process.env.CRM_MODE = mode;
+    if (admins === undefined) delete process.env.APP_ADMIN_USERS;
+    else process.env.APP_ADMIN_USERS = admins;
+  }
+});
+
 test("the group a copy reads is named to an administrator, and to nobody else", async () => {
   await scratch.empty();
   const { CRM_MODE: mode, APP_ADMIN_USERS: admins } = process.env;
