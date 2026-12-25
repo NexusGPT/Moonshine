@@ -43,7 +43,7 @@
                loses or repeats a page. They are written only where the cursor is still the one the step read: of two loops on one
                run, one wins. A loop writes its heartbeat while it waits for a page. start resumes a run stopped less than
                RESUME_HOURS ago, and since the key in use was typed, at its cursor; start and tick take up a run of this CRM whose
-               heartbeat is old, which a restart left behind. With tick({ nightly }) the copy of the night starts at the first tick after
+               heartbeat is old, which a restart left behind, under the same two conditions. With tick({ nightly }) the copy of the night starts at the first tick after
                05:00 of the agency's time (nightDue), from its first page. An older run is left as it is: the list has moved on
                since, so its place in it, and who it saw, say nothing any more.
      logs      the object, counts and a code (log.ts). Never a name, an e-mail, a phone or a text of the CRM. */
@@ -725,13 +725,14 @@ export function createContractCopy({
   async function liveRun() {
     const { rows }: Rows<Live> = await db.query(
       `select id, progress, heartbeat_at < now() - make_interval(secs => ${STALE_HEARTBEAT_SECONDS}) as stale,
-        heartbeat_at <= ${RESUME_SQL} as old from crm_sync_run where state = 'running' limit 1`
+        heartbeat_at <= greatest(${RESUME_SQL}, $1::timestamptz) as old from crm_sync_run where state = 'running' limit 1`,
+      [await keyTypedAt()]
     );
     return rows[0];
   }
   /**
    * Takes up the run a restart left behind: "resumed", or "ended" for a run of another CRM or of another group, whose place says
-   * nothing about this one's lists, and for one left behind too long ago. Null when it still runs, here or in another process.
+   * nothing about this one's lists, and for one left behind too long ago, or before the key in use was typed. Null when it still runs, here or in another process.
    */
   async function takeUp(run: Live): Promise<"resumed" | "ended" | null> {
     if (!run.stale || active.has(run.id)) return null;

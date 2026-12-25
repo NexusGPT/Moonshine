@@ -326,6 +326,52 @@ test("a run a restart left behind is taken up at its place by the next start; on
   await other.stop();
 });
 
+test("a run a restart left behind is not gone on with once another key was typed: its place is in the other account", async () => {
+  await emptied();
+  const asked: (string | undefined)[] = [];
+  const fx = createFixtureCrm({ people: PEOPLE, pageSize: 1 });
+  const listPeople: typeof fx.connector.listPeople = async input => {
+    asked.push(input.after);
+    return fx.connector.listPeople(input);
+  };
+  let typed: string | null = null;
+  const copy = createContractCopy({
+    db,
+    name: "fixture",
+    connector: { ...fx.connector, listPeople },
+    log: () => {},
+    keyTypedAt: async () => typed
+  });
+  const leftBehind = async () => {
+    const s = await copy.start({ kind: "manual", autorun: false });
+    assert.ok(s.started);
+    await copy.runLoop(s.id, { maxSteps: 1 });
+    await db.query("update crm_sync_run set heartbeat_at = now() - interval '10 minutes' where id = $1", [s.id]);
+    return s.id;
+  };
+  const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000).toISOString();
+
+  typed = minutesAgo(11);
+  const same = await leftBehind();
+  assert.equal((await copy.tick({ autorun: false })).resumed, same, "the key is the one the run began with");
+  await copy.stop();
+
+  typed = null;
+  await emptied();
+  for (const again of [() => copy.tick(), () => copy.start({ kind: "manual" })]) {
+    const id = await leftBehind();
+    typed = minutesAgo(9);
+    asked.length = 0;
+    await again();
+    await copy.idle();
+    const run = await runOf(id);
+    assert.deepEqual([run.state, run.progress.objects.people.read], ["stopped", 1]);
+    typed = null;
+    await emptied();
+  }
+  assert.deepEqual(asked, [undefined, "1", "2"], "Copy now reads the new account from its first page");
+});
+
 const emptied = () =>
   db.query("truncate crm_person, crm_company, crm_opportunity, crm_contact, crm_sync_run, crm_sync_error");
 /** A copy left at its second page of people, as a stop leaves it. */
