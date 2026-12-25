@@ -43,7 +43,7 @@ const STEPS = {
         { copy: "Opportunity: Read", permission: true },
         { copy: "Access Activities", permission: true },
         /* a field, hidden in many organisations: the copy works without it, and then nobody is known to have opted out */
-        { copy: "Email Opt Out: visible", permission: true },
+        { copy: "Email Opt Out", permission: true },
         { press: "Save" }
       ]
     },

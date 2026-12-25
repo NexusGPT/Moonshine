@@ -27,7 +27,7 @@ const RIGHTS = [
   "Account: Read",
   "Opportunity: Read",
   "Access Activities",
-  "Email Opt Out: visible"
+  "Email Opt Out"
 ];
 const FLOW = "Enable Client Credentials Flow";
 const settle = () => new Promise(r => setTimeout(r, 20));
