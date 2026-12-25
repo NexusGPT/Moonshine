@@ -27,7 +27,8 @@ import {
   type AnyConnector,
   type ConnectTestOutput,
   connectTestFailed,
-  connectTestOutput
+  connectTestOutput,
+  connectTestPassed
 } from "../../../connectors/contracts/_shapes.ts";
 import { group as groupShape } from "../../../connectors/contracts/crm.ts";
 import type { Database, Queryable, Rows } from "../../db/database.ts";
@@ -57,7 +58,8 @@ const entrySchema = z.object({
       reason: z.string().optional(),
       at: z.string().optional(),
       account: z.string().nullable().optional(),
-      testAccount: z.boolean().optional()
+      testAccount: z.boolean().optional(),
+      hidden: connectTestPassed.shape.hidden.catch(undefined)
     })
     .optional()
     .catch(undefined),
@@ -289,7 +291,11 @@ export async function cardOf(
     ...base,
     state: STATE_WORDS.connected,
     ...(test
-      ? { testedAt: test.at ?? null, account: test.account ?? null, ...said({ testAccount: test.testAccount }) }
+      ? {
+          testedAt: test.at ?? null,
+          account: test.account ?? null,
+          ...said({ testAccount: test.testAccount, hidden: test.hidden })
+        }
       : {}),
     ...(c.kind === "people-search" && !mayRunAlone(c.name, e, env) ? { held: true } : {}),
     can

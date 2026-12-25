@@ -540,9 +540,10 @@ test("the window gets all that the last test found, so it opens on the same mark
     read: ["a.read"],
     mark: "rights",
     retryAfter: 42,
-    testAccount: true
+    testAccount: true,
+    hidden: ["Opt-out"]
   } as const;
-  const facts = { ...found, missing: [...found.missing], read: [...found.read] };
+  const facts = { ...found, missing: [...found.missing], read: [...found.read], hidden: [...found.hidden] };
   const w = await opened(
     { state: "failed", reason: "a right is missing", account: "Invented agency", ...facts },
     { load, choices: { ...NO_CRM, current: "folio" } }

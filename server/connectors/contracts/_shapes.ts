@@ -55,7 +55,7 @@ export type ConnectorOf<C extends { functions: Record<string, FunctionSpec> }> =
 
 /** What the last test found, as a window reads it: the parts of connectTestOutput below, each only when it was said. */
 export type TestFacts = Pick<ConnectTestFailed, "code" | "missing" | "read" | "retryAfter" | "mark"> &
-  Pick<ConnectTestPassed, "testAccount"> & {
+  Pick<ConnectTestPassed, "testAccount" | "hidden"> & {
     /** the box the server refused before any test ran */
     field?: string;
   };
@@ -195,10 +195,10 @@ export type WindowKit = {
   }) => { el: HTMLElement; set: (answer: Partial<WindowAnswer>) => void; clear: () => void };
   /** The account that was reached, in place of the steps and the boxes, with "Copy now". again: puts back what the body held,
       for "Use another key", which shows when the window opened on a service in use. choice: which people are copied, asked above
-      the button. */
+      the button. hidden: by its name, what it costs that the service keeps a thing from this key, and what to do. */
   connected: (
-    answer: Pick<WindowAnswer, "account" | "testAccount" | "group">,
-    given: { again: () => void; choice?: WindowChoice }
+    answer: Pick<WindowAnswer, "account" | "testAccount" | "hidden" | "group">,
+    given: { again: () => void; choice?: WindowChoice; hidden?: { [name: string]: string } }
   ) => { el: HTMLElement; focus: () => void };
   pack: (values: string[]) => string;
   testButton: (onTest: () => Promise<void>) => { el: HTMLElement };
@@ -315,12 +315,14 @@ export type Given = {
    code: which failure it is, a word of errors.ts. refused with missing is a permission that was not given; refused without it is
    a wrong key. Every part is optional: a connector that cannot tell says only its reason. */
 export const connectTestInput = z.object({ key: z.string().optional() }).strict();
-const connectTestPassed = z
+export const connectTestPassed = z
   .object({
     state: z.literal("connected"),
     /* null: the service answers, and nobody is signed in there */
     account: z.string().min(1).max(120).nullable().optional(),
-    testAccount: z.boolean().optional()
+    testAccount: z.boolean().optional(),
+    /** what the service keeps from this key and the copy can do without, in its own names: the window says what that costs */
+    hidden: z.array(z.string().min(1).max(80)).max(5).optional()
   })
   .strict();
 export const connectTestFailed = z

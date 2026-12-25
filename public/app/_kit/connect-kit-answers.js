@@ -5,10 +5,12 @@
                     one of four failures, told apart by its icon and by what it marks: a wrong key marks its box, a missing
                     permission its line in the steps; no answer and too many requests are nobody's fault and mark nothing.
                     -> { el, set(answer), clear() }
-     connected({ account, testAccount, group }, { again, choice })
+     connected({ account, testAccount, hidden, group }, { again, choice, hidden })
                     the account that was reached, in place of the steps and the boxes, and "Copy now". A real account has no
                     mark of its own: the service may not say. Above "Copy now", who leaves once it is copied
                     (ctx.state.leaves: former, another CRM's label; sample, whose answer then says told). -> { el, focus() }
+                    hidden: the names of what the service keeps from this key, and by name the window's words for it: what it
+                    costs and what to do. Said above "Copy now", which stays: the copy works without it.
                     choice: everybody, or one group of the CRM (group: the one in use). The groups are asked for only once one is
                     wanted, and "Copy now" keeps the choice before it asks for the copy. Its words are the window's own.
    The sentences are here and come from the code of the answer, never from the service's own words. */
@@ -268,10 +270,16 @@
     }
 
     /** @type {WindowKit["connected"]} */
-    function connected({ account, testAccount, group }, { again, choice }) {
+    function connected({ account, testAccount, group, hidden = [] }, { again, choice, hidden: words = {} }) {
       const mine = ctx.services?.find(s => s.name === ctx.name);
       const chosen =
         choice && ctx.mayType !== false ? choose(choice, group ?? null, mine?.label ?? ctx.name) : undefined;
+      const kept =
+        ctx.mayType === false
+          ? []
+          : hidden.map(name =>
+              Object.hasOwn(words, name) ? words[name] : `${mine?.label ?? ctx.name} hides ${name} from this key.`
+            );
       /* a member copies nothing, and is told nothing */
       const gone = ctx.mayType === false ? undefined : ctx.state?.leaves;
       const leaving = [
@@ -303,11 +311,19 @@
         account ? el("b", { class: "ck-whose", id: "ck-whose", title: account, text: account }) : null,
         testAccount ? el("span", { class: "ck-pill" }, icon("flask"), "Test account") : null,
         chosen?.el ?? null,
+        kept.length
+          ? el("p", { class: "ck-hidden", id: "ck-hidden" }, icon("alert"), el("span", { text: kept.join(" ") }))
+          : null,
         leaving.length ? el("p", { class: "ck-leaves", id: "ck-leaves", text: leaving.join(" ") }) : null,
         chosen?.leaves ?? null,
         actions.length ? el("div", { class: "ck-actions" }, ...actions) : null
       );
-      const described = [account && "ck-whose", leaving.length && "ck-leaves", chosen && "ck-narrower"]
+      const described = [
+        account && "ck-whose",
+        kept.length && "ck-hidden",
+        leaving.length && "ck-leaves",
+        chosen && "ck-narrower"
+      ]
         .filter(Boolean)
         .join(" ");
       if (described) copy.setAttribute("aria-describedby", described);

@@ -12,7 +12,7 @@ The core reaches the CRM only through this contract. A CRM that offers saved vie
 
 What `connect.test()` may answer (`connectTestOutput` in `server/connectors/contracts/_shapes.ts`). A field that is not named here makes the whole answer a wrong shape, and the test counts as failed:
 
-- `{ state: "connected", account?, testAccount? }`: `account` is the name of the CRM account that answered (at most 120 characters), `testAccount: true` says that the CRM calls it a test account. Leave out what the CRM does not say.
+- `{ state: "connected", account?, testAccount?, hidden? }`: `account` is the name of the CRM account that answered (at most 120 characters), `testAccount: true` says that the CRM calls it a test account. `hidden` names what the CRM keeps from this key and the copy can do without, in the CRM's own names (at most 5, of 80 characters): the e-mail opt-out, without which nobody is known to have opted out. The key still passes, and your window says what to do (`connected` in docs/connectors/connect-window.md). Name only what the CRM was seen to hide, never what could not be read. Leave out what the CRM does not say.
 - `{ state: "failed", reason, code?, missing?, read?, retryAfter?, mark? }`: `reason` is one sentence for a person. `code` is `refused`, `rate-limited`, `unavailable`, `invalid` or `not-connected` ("Errors" below). `missing` lists the permissions the CRM did not give and `read` those that worked, in the CRM's own names. `retryAfter` is the wait in seconds. `mark` names the box or the step your window marks (`a-z 0-9 -`).
 
 Answer `connected` only when people, clients and needs can all be read: the CRM's row on Connections says "Connected" only after a test that passed. No field ever holds a key.

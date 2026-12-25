@@ -174,6 +174,7 @@ async function draw(card: Card, d: WindowDeps): Promise<void> {
             mark: card.mark,
             retryAfter: card.retryAfter,
             testAccount: card.testAccount,
+            hidden: card.hidden,
             ...(card.group ? { group: card.group } : {})
           }
         : { state: "not-connected", last4: null, ...leaves },

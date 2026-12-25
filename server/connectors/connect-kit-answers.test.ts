@@ -52,6 +52,8 @@ type Given = {
   logo?: WindowLogo;
   /** the window asks which people to copy */
   choice?: boolean;
+  /** the window's words for what the service keeps from the key */
+  hidden?: { [name: string]: string };
 };
 const WORDS = {
   title: "People to copy",
@@ -110,6 +112,7 @@ function page(answers: (Partial<WindowAnswer> | Error)[], given: Given = {}) {
       const reached = (answer: Partial<WindowAnswer>) => {
         const panel = kit.connected(answer, {
           again: () => frame.body.replaceChildren(...whole),
+          hidden: given.hidden,
           choice: given.choice
             ? { ...WORDS, read: () => ctx.call("groups", {}), save: id => ctx.call("group", { id }) }
             : undefined
@@ -640,6 +643,40 @@ test("the sample leaves: said above Copy now, before the former CRM's people, an
   }
   const member = page([], { state: { state: "connected", leaves: { sample: true } }, mayType: false });
   assert.equal(member.doc.querySelector(".ck-leaves"), null);
+});
+
+test("what the service keeps from the key is said above Copy now, in the window's words, and read with it", async () => {
+  const words = "Invented hides <b>Opt-out</b>, so nobody shows it.";
+  const connected: Partial<WindowAnswer> = { state: "connected", account: "Invented Agency", hidden: ["Opt-out"] };
+  const state = { state: "not-connected", leaves: { former: "Former" } };
+  const p = page([connected], { hidden: { "Opt-out": words, Phone: "Another line." }, state });
+  p.fill();
+  await p.connect();
+  const line = el(p.doc, ".ck-hidden");
+  assert.equal(line.textContent, words);
+  assert.ok(line.querySelector("svg"), "an icon beside the words");
+  assert.ok(line.nextElementSibling?.classList.contains("ck-leaves"), "who leaves stays just above the button");
+  const copy = el(p.doc, ".ck-actions .ck-leads");
+  assert.equal(copy.getAttribute("aria-describedby"), "ck-whose ck-hidden ck-leaves");
+  assert.equal(p.doc.activeElement, copy);
+  assert.equal(p.doc.querySelectorAll(".ck-leads").length, 1);
+  copy.click();
+  await wait();
+  assert.deepEqual(p.done, [{ result: "connected", next: "copy" }], "it can be copied all the same");
+
+  const later = page([], { hidden: { "Opt-out": words }, state: { state: "connected", hidden: ["Opt-out"] } });
+  assert.equal(el(later.doc, ".ck-hidden").textContent, words, "said again when the window opens on it");
+});
+
+test("a thing kept from the key that the window has no words for is named; nothing kept, or a member: no line", () => {
+  const state = { state: "connected", hidden: ["Phone"] };
+  assert.equal(el(page([], { state }).doc, ".ck-hidden").textContent, "Invented hides Phone from this key.");
+  for (const given of [
+    { state: { state: "connected" } },
+    { state: { state: "connected", hidden: [] } },
+    { state, mayType: false }
+  ])
+    assert.equal(page([], { ...given, hidden: { Phone: "Words." } }).doc.querySelector(".ck-hidden"), null);
 });
 
 /* which people of the CRM to copy, above "Copy now" */
