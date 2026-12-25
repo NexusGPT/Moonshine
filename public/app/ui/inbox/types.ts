@@ -1,8 +1,11 @@
 /* The shapes of the Inbox: a conversation (Thread), what a person did to it (Entry, saved in "x.inbox") and the state of the screen. */
+import type { WindowLogo } from "../../../../server/connectors/contracts/_shapes.ts";
 import type { Need } from "../../../../src/screen-types.ts";
 import type { Who } from "../inbox-team.ts";
 import type { Message } from "../last-contact.ts";
 
+/** a channel as it is drawn: the service's own logo when it brings one, else the icon */
+export type Channel = { name: string; icon: string; logo?: WindowLogo; kind: string };
 export type Msg = {
   /** a line that only names the day of the messages under it */
   day?: string;
@@ -31,8 +34,10 @@ export type Thread = {
   wait: boolean;
   unread: boolean;
   time: string;
-  age?: string;
+  /** the time of the person's last message, in milliseconds */
   since?: number;
+  /** in the sample, which stores no time: how many minutes the person has waited */
+  ago?: number;
   msgs: Msg[];
   draft?: Draft;
   why?: string[][];

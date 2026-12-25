@@ -367,6 +367,11 @@ test("J16: Answer in the Inbox", async ({ page, app, ids, plant }) => {
       names.indexOf(P04.name),
       "J16: expected: the conversation opens beside the list (P04, the longest wait, first)"
     ).toBeLessThan(names.indexOf(P06.name));
+    const wait = (id: string) => page.locator(`[data-s-th="${id}"] [data-ib-late]`);
+    await expect(wait("dragos"), "J16: expected: how long P04 has waited").toHaveText("5 h");
+    await expect(wait("esra"), "J16: expected: how long P06 has waited").toHaveText("3 h");
+    const bar = async (id: string) => (await wait(id).locator("i").boundingBox())?.width ?? 0;
+    expect(await bar("dragos"), "J16: expected: the longer wait has the longer bar").toBeGreaterThan(await bar("esra"));
     await expect(
       at(page, "conversation"),
       "J16: expected: the conversation opens beside the list (absent before the click)"

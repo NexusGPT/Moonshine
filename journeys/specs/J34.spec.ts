@@ -348,6 +348,15 @@ test("J34: Close a need, and it is closed everywhere", async ({ page, app }: Fix
     await expect(page.locator('#view .o01nl [data-s-tab="open"]'), msg).toHaveText("Open 5");
     await page.locator('#view [data-s-scope="2"]').click();
     await expect(line(page, ALPHA), msg).toBeVisible();
+    // its member has no photo: the initials stand on a colour of their own, which the design system's grey must not cover
+    const own = await line(page, ALPHA)
+      .locator(".astryx-avatar[data-hue] .astryx-avatar-fallback")
+      .evaluate(el => {
+        const seen = getComputedStyle(el).backgroundColor;
+        el.style.background = "color-mix(in srgb, var(--hue) 20%, #fff)";
+        return { seen, meant: getComputedStyle(el).backgroundColor };
+      });
+    expect(own.seen, `${msg} (the member's colour)`).toBe(own.meant);
   });
   await plant.close();
 });

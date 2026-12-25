@@ -6,8 +6,11 @@ import { Button } from "@astryxdesign/core/Button";
 import type { App, Need } from "../../../../src/screen-types.ts";
 import { Html, Icon } from "../../_kit/react/kit.tsx";
 import type { Who } from "../inbox-team.ts";
+import { Logo } from "../need-parts.tsx";
 import { INBOX } from "../screen-inbox.ts";
-import type { Thread } from "./types.ts";
+import { ServiceMark } from "../service-mark.tsx";
+import { ageOf } from "./times.ts";
+import type { Channel as Look, Thread } from "./types.ts";
 
 export type Of = { K: App; t: Thread };
 
@@ -20,7 +23,7 @@ const Mate = ({ K, who, size }: { K: App; who: Who | undefined; size: 20 | 28 })
     data-hue={INBOX.isMe(who) ? undefined : hueOf(INBOX.nameOf(K, who))}
   />
 );
-/** who of the team holds it */
+/** who of the team holds it; only another than the reader is drawn */
 export function Holder({ K, t }: Of) {
   const who = INBOX.holder(t),
     held = INBOX.held(K, t);
@@ -32,15 +35,22 @@ export function Holder({ K, t }: Of) {
       aria-label={held}
       data-tip={held}
     >
-      {who == null ? <Icon name="user-round-plus" size={12} /> : <Mate K={K} who={who} size={20} />}
+      {who == null ? (
+        <Icon name="user-round-plus" size={12} />
+      ) : INBOX.isMe(who) ? null : (
+        <Mate K={K} who={who} size={20} />
+      )}
     </span>
   );
 }
+/** the service's own logo when it brings one */
+export const Sign = ({ icon, logo, size = 16 }: Pick<Look, "icon" | "logo"> & { size?: number }) =>
+  logo ? <ServiceMark {...logo} size={size} /> : <Icon name={icon} size={size} />;
 export const Channel = ({ t }: { t: Thread }) => {
-  const { name, icon } = INBOX.CH[t.ch];
+  const c = INBOX.CH[t.ch];
   return (
-    <span className="o01ib-ch" data-ib-channel="" data-tip={name} role="img" aria-label={name}>
-      <Icon name={icon} />
+    <span className="o01ib-ch" data-ib-channel="" data-tip={c.name} role="img" aria-label={c.name}>
+      <Sign {...c} />
     </span>
   );
 };
@@ -54,6 +64,7 @@ export function Facts({ K, t }: Of) {
   return (
     <span className="o01ib-facts" data-ib-facts="">
       <Channel t={t} />
+      {n ? <Logo K={K} n={n} size="xs" /> : null}
       <span className={n ? "" : "z"} data-ib-need="" data-tip={n ? `${n.need}, ${n.client}` : "Not in a need yet"}>
         {n ? n.need : "No need yet"}
       </span>
@@ -62,11 +73,14 @@ export function Facts({ K, t }: Of) {
     </span>
   );
 }
+/** whose turn it is, and how long the person has waited */
 export const Turn = ({ K, t }: Of) => {
-  const whose = INBOX.turnOf(t);
+  const whose = INBOX.turnOf(t),
+    min = INBOX.waited(t);
   return (
     <span className={`o01ib-turn ${whose === "me" ? "w" : ""}`} data-ib-turn={whose}>
       {INBOX.turn(K, t)}
+      {min == null ? "" : ` · ${ageOf(min)}`}
     </span>
   );
 };
@@ -86,7 +100,7 @@ function Letter({ K, t, i }: Of & { i: number }) {
           <small>to {INBOX.toOf(K, t, i)}</small>
           {via ? (
             <small>
-              <Icon name={via.icon} size={12} /> {via.name}
+              <Sign {...via} size={12} /> {via.name}
             </small>
           ) : null}
           <small className="num">{m.at}</small>

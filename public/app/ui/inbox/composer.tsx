@@ -13,7 +13,7 @@ import { SaidLine } from "../missing.tsx";
 import { held, notReady, nothingConnected } from "../not-connected.ts";
 import { INBOX } from "../screen-inbox.ts";
 import { APPBRAND, APPSERVICE } from "../words.ts";
-import type { Of } from "./parts.tsx";
+import { type Of, Sign } from "./parts.tsx";
 import { byMail } from "./said.ts";
 
 /** a colleague holds it: it can be read, asked for, or answered from a conversation of one's own */
@@ -132,7 +132,7 @@ export function Composer({ K, t }: Of) {
       ) : null}
       <div className="o01ib-foot">
         <small data-ib-by-channel="" data-tip={by(t.ch)}>
-          <Icon name={INBOX.CH[t.ch].icon} /> <span>{by(t.ch)}</span>
+          <Sign {...INBOX.CH[t.ch]} /> <span>{by(t.ch)}</span>
         </small>
         <SegmentedControl
           size="sm"

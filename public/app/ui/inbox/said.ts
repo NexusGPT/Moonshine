@@ -1,12 +1,12 @@
 /* What the page says of a conversation: who must answer and since when, who a message was written to, and on which channel. */
 import type { App } from "../../../../src/screen-types.ts";
 import type { Who } from "../inbox-team.ts";
-import type { Entry, Thread } from "./types.ts";
+import type { Channel, Entry, Thread } from "./types.ts";
 import { APPSERVICE } from "../words.ts";
 import { whenIn } from "./times.ts";
 
 type Rules = {
-  CH: { [channel: string]: { name: string; icon: string; kind: string } };
+  CH: { [channel: string]: Channel };
   entry(t: Thread): Entry;
   holder(t: Thread): Who | null;
   isMe(who: Who | null | undefined): boolean;

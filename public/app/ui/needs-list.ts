@@ -5,6 +5,7 @@ import { copyAsk, copyLine, heldIds } from "./crm-copy.ts";
 import { requestsWait } from "./crm-requests.ts";
 import { dayFull } from "./need-dates.ts";
 import { isMine, newOwner } from "./need-owner.ts";
+import { addedByWeek } from "./needs/angles.ts";
 import { O01NEEDLIST, O01NEEDMADE, O01NEEDTPL, type CopyBody, type CopyLine } from "./screen-need.ts";
 import { O01TEAM } from "./screen-team.ts";
 import { shared } from "./shared.ts";
@@ -52,6 +53,21 @@ export function listed(K: App, X: Needs, tab = ui().tab): Need[] {
 export const found = (ns: Need[]) => ns.filter(n => holds(asked(), [n.need, n.client, n.clientTeam, n.team]));
 export const ticked = (X: Needs) =>
   X.needs.filter(n => O01NEEDLIST.ticked.has(n) && !O01NEEDLIST.shut(n)); /* one closed on another page is not */
+
+/* SAMPLE: a sample need holds figures and no people, so its people are spread over the weeks by an invented rhythm */
+const RHYTHM = [
+  [0, 0, 1, 2, 1, 1, 2, 3],
+  [0, 1, 3, 4, 3, 2, 2, 1],
+  [0, 0, 0, 2, 3, 1, 3, 3],
+  [3, 4, 2, 1, 1, 0, 0, 0]
+];
+/** the people added to a need in each of the last eight weeks */
+export function weeksOf(n: Need): number[] {
+  if (O01NEEDLIST.real()) return addedByWeek(n);
+  const by = RHYTHM[(n.i || 0) % RHYTHM.length],
+    all = by.reduce((a, v) => a + v, 0);
+  return by.map(v => Math.round((v * (n.found || 0)) / all));
+}
 
 /* ---- the open requests of the CRM that are no need yet ---- */
 type Copy = {

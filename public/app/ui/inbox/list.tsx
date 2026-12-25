@@ -9,21 +9,50 @@ import { VisuallyHidden } from "@astryxdesign/core/VisuallyHidden";
 import type { App } from "../../../../src/screen-types.ts";
 import { Html, Icon } from "../../_kit/react/kit.tsx";
 import { INBOX } from "../screen-inbox.ts";
-import { Facts, NewThreadRow, type Of, Turn } from "./parts.tsx";
+import { size } from "../needs/angles.ts";
+import { Facts, NewThreadRow, type Of } from "./parts.tsx";
+import { ageOf } from "./times.ts";
 import type { Thread } from "./types.ts";
 
-const Name = ({ K, t, unread, time }: Of & { unread: boolean; time: string }) => (
+/** how long the person has waited, against the longest wait of the Inbox; the time of the last message when nobody waits */
+function When({ t }: { t: Thread }) {
+  const min = INBOX.waited(t),
+    hours = (m: number) => m / 60;
+  if (min == null) return <small className="num">{INBOX.entry(t).snooze ? "Snoozed" : t.time}</small>;
+  return (
+    <small className={`o01ib-late num ${INBOX.turnOf(t) === "me" ? "w" : ""}`} data-ib-late="">
+      <i aria-hidden="true" style={{ "--v": size(hours(min), hours(INBOX.longest())) }} />
+      {ageOf(min)}
+    </small>
+  );
+}
+/** whose turn it is; on the reader's own conversations the wait already says it */
+function Whose({ K, t }: Of) {
+  const whose = INBOX.turnOf(t),
+    said = INBOX.turn(K, t);
+  if (whose === "me" && INBOX.holder(t) != null)
+    return (
+      <VisuallyHidden>
+        <span data-ib-turn={whose}>{said}</span>
+      </VisuallyHidden>
+    );
+  return (
+    <span className="o01ib-turn" data-ib-turn={whose}>
+      {said}
+    </span>
+  );
+}
+const Name = ({ K, t, unread, quiet }: Of & { unread: boolean; quiet?: boolean }) => (
   <span className="o01ib-name">
     <b className={unread ? "un" : ""}>{K.P[t.p].short}</b>
-    <small className="num">{time}</small>
+    {quiet ? null : <When t={t} />}
     {unread ? <i className="o01ib-dot" role="img" aria-label="Unread" /> : null}
   </span>
 );
 /** one conversation; under its person when they have several */
 function Line({ K, t, under }: Of & { under?: boolean }) {
   const c = INBOX.entry(t),
-    said = INBOX.last(K, t),
-    time = c.snooze ? "Snoozed" : t.time;
+    said = INBOX.last(K, t);
   return (
     <ListItem
       className={`o01ib-line ${under ? "under" : ""} ${INBOX.Q.beside === t.id ? "beside" : ""}`}
@@ -32,18 +61,18 @@ function Line({ K, t, under }: Of & { under?: boolean }) {
         under ? (
           <span className="o01ib-name">
             <Facts K={K} t={t} />
-            <small className="num">{time}</small>
+            <When t={t} />
             {c.unread ? <i className="o01ib-dot" role="img" aria-label="Unread" /> : null}
           </span>
         ) : (
-          <Name K={K} t={t} unread={!!c.unread} time={time} />
+          <Name K={K} t={t} unread={!!c.unread} />
         )
       }
       description={
         <span className="o01ib-sub">
           {under ? null : <Facts K={K} t={t} />}
           <span className="o01ib-last">
-            <Turn K={K} t={t} />
+            <Whose K={K} t={t} />
             <span>
               {said?.by ? `${said.by}: ` : ""}
               {said?.text}
@@ -68,13 +97,11 @@ function Person({ K, p, ts }: { K: App; p: number; ts: Thread[] }) {
       <ListItem
         className="o01ib-line"
         startContent={<Html html={K.av(K.P[p], 32)} />}
-        label={
-          <Name K={K} t={first} unread={!open && ts.some(t => INBOX.entry(t).unread)} time={open ? "" : first.time} />
-        }
+        label={<Name K={K} t={first} unread={!open && ts.some(t => INBOX.entry(t).unread)} quiet={open} />}
         description={
           <span className="o01ib-last">
             <span>{ts.length} threads</span>
-            {open ? null : <Turn K={K} t={first} />}
+            {open ? null : <Whose K={K} t={first} />}
           </span>
         }
         endContent={

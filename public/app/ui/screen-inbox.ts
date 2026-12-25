@@ -10,6 +10,7 @@ import { colleagues, firstName, nameIn } from "./inbox-team.ts";
 import { canEmail, stopOf } from "./contact-marks.ts";
 import { askNeed, askReply } from "./inbox/ask.ts";
 import { sampleThreads } from "./inbox/sample.ts";
+import { channels } from "./inbox/channels.ts";
 import { byMail, dayOf, sayings } from "./inbox/said.ts";
 import { postReply, readThreads } from "./inbox/server.ts";
 import { isOpenNeed, joinPeople, madeAt, placesOf, storedThreads, whoOf, entryOf, newest } from "./inbox/stored.ts";
@@ -51,18 +52,9 @@ const LANGS = [
 const say = (e: unknown) => (e instanceof Error && e.message) || String(e);
 
 function model() {
-  const CH: { [channel: string]: { name: string; icon: string; kind: string } } = {
-      li: { name: APPSERVICE.networkHead, icon: "share-2", kind: "li" },
-      rec: { name: "Paid messages", icon: "mail-plus", kind: "li" },
-      ol: { name: APPSERVICE.emailHead, icon: "mail", kind: "ol" },
-      web: { name: "Website form", icon: "globe", kind: "web" },
-      job: { name: `${APPSERVICE.searchHead} job post`, icon: "briefcase", kind: "li" }
-    },
-    KINDS = [
-      ["li", APPSERVICE.networkHead, "share-2"],
-      ["ol", APPSERVICE.emailHead, "mail"],
-      ["web", "Website", "globe"]
-    ];
+  const { CH, KINDS } = channels(APPSERVICE);
+  /** the kinds a new conversation can start on */
+  const STARTS = ["li", "rec", "ol"];
 
   /* ---------- who reads, and the team ---------- */
   let XX: Needs;
@@ -111,7 +103,7 @@ function model() {
     const time = O01CLOCK.todayAt(ago, place),
       d = new Date(),
       m = Math.max(0, d.getHours() * 60 + d.getMinutes() - (+time.slice(0, 2) * 60 + +time.slice(3, 5)));
-    return { time, age: m < 60 ? `${m} min` : `${Math.floor(m / 60)} h` };
+    return { time, ago: m };
   };
   const threads = (K: App): Thread[] => {
     if (TH) return TH;
@@ -276,8 +268,8 @@ function model() {
       });
       if (!restored) restore();
       reopenWanted();
-      /* the sample opens on the first conversation that waits on the reader; signed in, the list opens alone until one is picked */
-      if (!X.real && !Q.sel) Q.sel = T.find(t => shown(t) && turnOf(t) === "me" && !(t.kind && !needOf(t)))?.id || "";
+      /* the sample opens on the conversation that waits on the reader the longest; signed in, the list opens alone until one is picked */
+      if (!X.real && !Q.sel) Q.sel = listed(K).find(t => turnOf(t) === "me" && !(t.kind && !needOf(t)))?.id || "";
     }
     /* the side bar's "Replies waiting" of a need opens the Inbox on that need: its place, read once */
     if (shared.O01INBOXNEED != null) {
@@ -340,10 +332,13 @@ function model() {
     if (!waits(t)) return "cand";
     return holder(t) == null || isMe(holder(t)) ? "me" : "col";
   };
+  /** how many minutes the person has waited; undefined when nobody waits, or since an unknown time */
+  const waited = (t: Thread) => (!waits(t) ? undefined : t.since ? (Date.now() - t.since) / 6e4 : t.ago);
+  const longest = () => Math.max(0, ...inbox().map(t => waited(t) ?? 0));
   const turn = (K: App, t: Thread) => {
     const c = C(t),
       whose = turnOf(t);
-    if (whose === "me") return `${holder(t) == null ? "Nobody yet" : "Your turn"}${t.age ? ` · ${t.age}` : ""}`;
+    if (whose === "me") return holder(t) == null ? "Nobody yet" : "Your turn";
     if (whose === "col") return `${firstOf(K, holder(t))}'s turn`;
     return t.fresh && !c.replies?.length ? "New" : c.status === "done" ? "Done" : "Their turn";
   };
@@ -408,7 +403,7 @@ function model() {
         ...(gone || Q.turn === "arch" ? [{ id: "arch", label: "Archived", n: gone }] : [])
       ],
       need: [...X.openNeeds().map(o => o.n), ...closed].map(n => ({ need: n, n: count(t => needOf(t)?.i === n.i) })),
-      ch: KINDS.map(([id, label, icon]) => ({ id, label, icon, n: count(t => CH[t.ch].kind === id) })),
+      ch: KINDS.map(k => ({ ...k, n: count(t => CH[t.ch].kind === k.id) })),
       who: [
         ...folk(K)
           .filter(([who]) => isMe(who) || T.some(t => holder(t) === who))
@@ -431,12 +426,15 @@ function model() {
         n = needOf(t);
       return [p.name, p.current, n?.need, n?.client, last(K, t)?.text, CH[t.ch].name].join(" ").toLowerCase();
     };
-    /* those that wait keep their order, the longest wait first; the others go by their last message, the newest first */
+    const wait = (g: { ts: Thread[]; rank: number }) =>
+      Math.max(0, ...g.ts.map(t => (RANK[turnOf(t)] === g.rank ? (waited(t) ?? 0) : 0)));
+    /* of those that wait the longest first; the others go by their last message, the newest first */
     return [...by]
       .map(([p, ts]) => ({ p, ts, rank: Math.min(...ts.map(t => RANK[turnOf(t)])) }))
-      .sort((a, b) => a.rank - b.rank || (a.rank === RANK.cand ? newest(b.ts) - newest(a.ts) : 0))
+      .sort((a, b) => a.rank - b.rank || (a.rank === RANK.cand ? newest(b.ts) - newest(a.ts) : wait(b) - wait(a)))
       .filter(g => !q || g.ts.some(t => says(t).includes(q)));
   };
+  const listed = (K: App) => groups(K).flatMap(g => g.ts);
   const threadsOf = (p: number) => inbox().filter(t => t.p === p);
 
   const fold = (K: App, p: number) => {
@@ -802,6 +800,8 @@ function model() {
     held,
     needOf,
     waits,
+    waited,
+    longest,
     turnOf,
     turn,
     last,

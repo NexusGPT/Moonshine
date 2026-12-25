@@ -21,12 +21,18 @@ export const hhmm = (ms: number, at?: string) =>
 /** its hour when it is of today, else its day */
 export const timeOf = (ms: number, m: { at?: string; day?: string } = {}) =>
   dayLabel(ms, m.day) === "Today" ? hhmm(ms, m.at) : dayLabel(ms, m.day);
-/** how long ago: "12 min", "3 h", "2 days" */
-export const ageOf = (ms: number) => {
-  if (!Number.isFinite(ms)) return "";
-  const m = Math.max(0, Math.round((Date.now() - ms) / 6e4));
+/** so many minutes in words: "12 min", "3 h", "2 days" */
+export const ageOf = (min: number) => {
+  const m = Math.max(0, Math.round(min));
   if (m < 60) return `${m} min`;
   return m < 1440 ? `${Math.floor(m / 60)} h` : `${Math.floor(m / 1440)}${m < 2880 ? " day" : " days"}`;
+};
+/** what the waits (in minutes) say together: how many are new and how long the longest is */
+export const waitsSaid = (mins: number[]) => {
+  if (!mins.length) return "";
+  const fresh = mins.filter(m => m < 1440).length,
+    longest = ageOf(Math.max(...mins));
+  return fresh ? `${fresh} wrote in the last 24 hours, the longest waits ${longest}` : `The longest waits ${longest}`;
 };
 /** a day inside a sentence: "today", "in March 2025", "on Monday 30 November" */
 export const whenIn = (day: string | undefined) =>
