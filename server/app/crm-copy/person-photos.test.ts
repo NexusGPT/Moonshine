@@ -15,9 +15,6 @@ import { createAppRouter } from "../router.ts";
 import * as PP from "./person-photos.ts";
 import { scorePersonInput, writeMessageInput } from "../routes/v3/_ai-map.ts";
 import { reasonsInput } from "../routes/v3/ai-reasons.ts";
-import { judgeProfile } from "../jobs/search-score/judge.ts";
-import { FACTORS } from "../../../src/contracts/base.ts";
-import { crmToProfile } from "../jobs/search-score/sources.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const APP = path.resolve(here, "..");
@@ -470,29 +467,6 @@ test("A7 fairness: no body the server sends to an AI task or to the score for a 
       },
       DAY
     )
-  );
-  let sent: import("../jobs/search-score/judge.ts").JudgeInput | null = null;
-  await judgeProfile({
-    runTask: async (task, input) => {
-      sent = input;
-      return {
-        marks: [{ criterionId: "c1", status: "met", profileLine: "x" }],
-        traits: [],
-        factorMarks: FACTORS.map(f => ({ factor: f, mark: null, basisLine: null })),
-        reasonLine: "x"
-      };
-    },
-    ctx: {
-      needTitle: "Invented need",
-      criteria: [{ id: "c1", text: "Planning", priority: "must-have", factor: null }]
-    },
-    person: JSON.parse(JSON.stringify(person)) /* a wire person, foreign fields and all */,
-    asOf: DAY
-  });
-  clean("search score (judge-profile task, jobs/search-score/judge.ts judgeProfile)", sent);
-  clean(
-    "search score source (jobs/search-score/sources.ts crmToProfile)",
-    crmToProfile(withPhoto({ id: "candidate:8101", name: "Quillan Ostergaard", picture: b64 }), "candidate", DAY)
   );
   /* and the store itself is imported only by the copy's routes and the copy's people read */
   const importers: string[] = [];

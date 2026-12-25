@@ -1,4 +1,4 @@
-/* J6: Create a need (docs/JOURNEYS.md; rows in docs/test-plan/tests-needs.md).
+/* J6: Create a need.
    Written before the parts it needs exist: today it is red at J6#1 ("J6: expected: New need opens").
    Invented data only: the client and its team are from sample/invented-names.json, the people from sample/roster.json.
    Sign-in (runner part L3) does not exist yet: as rule T4 says, the test opens the app as it is today.

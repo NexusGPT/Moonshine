@@ -24,7 +24,7 @@ export async function emptyAppTables(tx: Queryable) {
   return tables;
 }
 
-/** @param name 'base' or 'J1'..'J27' */
+/** @param name a state of seed/states: 'base', 'J6', 'J7', 'J12' or 'J13' */
 export async function loadState(
   name: string,
   {

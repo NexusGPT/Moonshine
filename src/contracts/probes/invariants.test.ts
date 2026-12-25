@@ -33,7 +33,6 @@ test("INV-1 a pipeline stage is one of seven names", () => {
     false,
     "stage dates keyed by stage"
   );
-  assert.equal(C.parseActionInput("move-pipeline-entry", { entryId: "pe1", stage: "Hired" }).success, false);
 });
 
 test("INV-2 a Skip carries a reason", () => {
@@ -45,31 +44,13 @@ test("INV-2 a Skip carries a reason", () => {
       false,
       `record skip reason ${JSON.stringify(reason)}`
     );
-    assert.equal(
-      C.parseActionInput("save-decision", { needId: "n1", personId: "p1", kind: "skip", reason }).success,
-      false,
-      `action skip reason ${JSON.stringify(reason)}`
-    );
   }
-});
-
-test("INV-3 a send carries the confirm of a person and a mode", () => {
-  const ok = { draftIds: ["d1"], confirm: { confirmed: true, by: "b1", at: T }, sendMode: "dry run" };
-  assert.ok(C.parseActionInput("send-message", ok).success);
-  assert.equal(C.parseActionInput("send-message", { ...ok, confirm: undefined }).success, false);
-  assert.equal(
-    C.parseActionInput("send-message", { ...ok, confirm: { ...ok.confirm, confirmed: false } }).success,
-    false
-  );
-  assert.equal(C.parseActionInput("send-message", { ...ok, confirm: { ...ok.confirm, by: "" } }).success, false);
-  assert.equal(C.parseActionInput("send-message", { ...ok, sendMode: undefined }).success, false);
-  assert.equal(C.parseActionInput("send-message", { ...ok, sendMode: "dry-run" }).success, false);
 });
 
 test("INV-4 a screen change carries the value before and after", () => {
   const sc = {
     id: "s1",
-    screen: "people",
+    screen: "inbox",
     what: "sort",
     before: null,
     after: { by: "score" },
@@ -182,28 +163,11 @@ test("every table the database steps create has one schema, and every schema its
   assert.deepEqual(r.problems, []);
 });
 
-test("grammars: route, API, test id, check id, journey id", () => {
-  // 59: the 70 screens of the cut less the 11 screens of the chat assistant, which left (commit ddb6a4c): chat, chat-doc,
-  // chat-result, chat-send, chat-shared, chats, chats-cards, chat-manage, copilot, copilot-activity, copilot-pipeline.
-  assert.equal(C.SCREEN_IDS.length, 59);
-  for (const gone of ["chat", "chats", "copilot"])
-    assert.equal(
-      C.SCREEN_IDS.some(id => id === gone),
-      false,
-      `${gone}: the chat assistant left`
-    );
-  assert.equal(C.routeFor("people"), "#/a/people");
-  assert.equal(C.screenApiFor("people"), "/api/screens/people");
-  assert.equal(C.actionApiFor("save-decision"), "/api/actions/save-decision");
-  assert.ok(C.TEST_ID_RE.test(C.testIdFor("people", "row")));
-  assert.throws(() => C.testIdFor("people", "Row 1"));
-  assert.ok(C.CHECK_ID_RE.test("C-people-3") && !C.CHECK_ID_RE.test("C-people-0"));
-  assert.ok(C.JOURNEY_ID_RE.test("J1#5") && !C.JOURNEY_ID_RE.test("J1.5"));
+test("every action names its record and real screens", () => {
   const recordNames = [...Object.keys(C.RECORD_SCHEMAS), ...Object.keys(C.TECHNICAL_SCHEMAS)];
   for (const [name, a] of Object.entries(C.ACTIONS)) {
-    assert.ok(recordNames.includes(a.record), `${name}: record ${a.record} is a data-map record`);
-    const named = name === "merge-person" ? "person-merge" : name; // merge-person writes person-merge
-    assert.ok(named.endsWith(`-${a.record}`) || named === a.record, `${name} ends with its record ${a.record}`);
+    assert.ok(recordNames.includes(a.record), `${name}: record ${a.record} is a record`);
+    assert.ok(name.endsWith(`-${a.record}`), `${name} ends with its record ${a.record}`);
     for (const s of a.screens)
       assert.ok(
         C.SCREEN_IDS.some(id => id === s),
@@ -223,10 +187,6 @@ test("one error shape; events are a closed list", () => {
     false,
     "field is required (null when none)"
   );
-  assert.deepEqual(
-    C.streamEventSchema.options.map(o => o.shape.event.value),
-    [...C.STREAM_EVENT_NAMES]
-  );
   assert.equal(
     C.streamEventSchema.safeParse({ seq: 1, event: "person.exploded", at: T, to: null, payload: {} }).success,
     false
@@ -243,16 +203,11 @@ test("one error shape; events are a closed list", () => {
 });
 
 test("parse, never coerce: wrong types are refused before use", () => {
-  assert.equal(
-    C.parseActionInput("save-pair-answer", { needId: "n1", personAId: "a", personBId: "b", pick: "A" }).success,
-    false
-  );
-  assert.equal(C.parseActionInput("set-onboarding-step", { step: "2", status: "done" }).success, false);
-  assert.equal(
-    C.parseActionInput("add-criterion", { needId: "n1", text: "x", priority: "must-have", extra: 1 }).success,
-    false,
-    "unknown keys refused"
-  );
+  const reply = { threadId: "t1", text: "Hello", key: "12345678" };
+  assert.ok(C.parseActionInput("reply-message", reply).success);
+  assert.equal(C.parseActionInput("reply-message", { ...reply, threadId: 1 }).success, false);
+  assert.equal(C.parseActionInput("reply-message", { ...reply, key: undefined }).success, false, "no key");
+  assert.equal(C.parseActionInput("reply-message", { ...reply, extra: 1 }).success, false, "unknown keys refused");
   assert.equal(
     C.pairAnswerSchema.safeParse({
       id: "q",
@@ -320,11 +275,7 @@ test("the twin routes and the CRM undo window", () => {
   assert.equal(C.crmUndoAllowed("2026-12-03T08:00:00Z", "2026-12-03T08:05:01Z"), false);
 });
 
-test("escaping: record text never becomes markup", () => {
-  assert.equal(C.escapeHtml(`<img src=x onerror="a">&'`), "&lt;img src=x onerror=&quot;a&quot;&gt;&amp;&#39;");
-});
-
-// ---- Delta 1: marks, factors, AI task shapes (docs/ai-tasks/task-shapes.md) ----
+// ---- Marks, factors, AI task shapes ----
 
 const fm = (marks: Record<string, number | null> = {}) =>
   C.FACTORS.map(f =>
@@ -386,10 +337,6 @@ test("D1-2 factors: exactly the 8; a factor outside them is refused", () => {
       computedAt: T,
       sample: true
     }).success,
-    false
-  );
-  assert.equal(
-    C.parseActionInput("set-factor-level", { needId: "n", factor: "charisma", importance: "Minor" }).success,
     false
   );
 });

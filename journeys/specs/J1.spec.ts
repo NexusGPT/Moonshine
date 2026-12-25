@@ -1,6 +1,6 @@
-/* J1 · Start it alone on my machine. Rows: docs/test-plan/tests-builders.md (J1#1 to J1#7).
+/* J1 · Start it alone on my machine.
    Invented data only: account Noor Example at example.com, the sample agency written by scripts/seed-sample.ts.
-   Runner parts this journey waits for (docs/TEST-PLAN.md, "What the runner lacks"): L2 (start an app from a copy).
+   Runner parts this journey waits for: L2 (start an app from a copy).
    Written before the parts exist: a missing part shows as its own message, never as an exception. */
 
 import { test, expect, step } from "../lib/journey.ts";
@@ -96,7 +96,7 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
   await step("J1#2", async () => {
     expect(typeof app.startCopy, `J1#2: needs the runner part L2: ${L2_WORDS}`).toBe("function");
     // The command is read from README > "Run it" (rule T13). The real start command exists today: package.json scripts.up = "node server/server.ts" (pnpm run up); the README of ce4503f
-    // does not name it (finding 1 of HANDOFF.md), so the step reads nothing and fails with the row's message until the README does.
+    // does not name it, so the step reads nothing and fails with the row's message until the README does.
     const command = firstCommand(section(readme(), /^run it$/i));
     // before the command: no address answers (T6)
     expect(command !== "", "J1: expected: terminal prints the app's address (the cut tree has no start command)").toBe(
@@ -123,7 +123,7 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
     if (!copyStarted) throw new Error("J1: J1#3 needs the copy that J1#2 started");
     await page.goto(copyStarted.url);
     // WELCOME. Real screen today: public/app/ui/screen-welcome.js:60-96 is the Nexus first sign-in (fields [data-w-name] and a unit, button [data-w-create]); it has no
-    // e-mail box, no password box and no "Create the first account" (local accounts: a part not built yet). The row's words are kept; finding 12 of HANDOFF.md.
+    // e-mail box, no password box and no "Create the first account" (local accounts: a part not built yet). The row's words are kept.
     // before the act: any app address leads back to Welcome (T6)
     await expect(
       page.getByRole("button", { name: "Create the first account" }),

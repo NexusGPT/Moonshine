@@ -1,4 +1,4 @@
-/* J10: search by hand with every field (docs/test-plan/tests-search.md, rows J10#1 to J10#9).
+/* J10: search by hand with every field (J10#1 to J10#9).
    Invented data only: the open need is the invented need "Data engineer" of Brivane Group (sample/invented-names.json);
    every typed value is a plain value of the page file of search values (lists.ts) or an invented word.
    Red first: J10#1 "J10: expected: the title in "Your search"" (the open need "Data engineer" is not drawn today).

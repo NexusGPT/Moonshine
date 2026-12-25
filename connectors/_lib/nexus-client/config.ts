@@ -10,14 +10,6 @@ import { NexusAdapterError } from "./errors.ts";
 export const KEY_VAR = "NEXUS_API_KEY";
 export const BASE_URL_VAR = "NEXUS_BASE_URL";
 
-/** AI task name → the variable holding its id. A name may carry the prefix `app-`. */
-export const TASK_ENV: Readonly<Record<string, string>> = Object.freeze({
-  "read-need": "APP_TASK_READ_NEED_ID",
-  "judge-profile": "APP_TASK_JUDGE_PROFILE_ID",
-  "write-message": "APP_TASK_WRITE_MESSAGE_ID",
-  "translate-message": "APP_TASK_TRANSLATE_MESSAGE_ID"
-});
-
 /** Tool name → the variables holding its tool id and its credential id. */
 export const TOOL_ENV: Readonly<Record<string, Readonly<{ tool: string; credential: string }>>> = Object.freeze({
   linkedin: Object.freeze({ tool: "APP_LINKEDIN_TOOL_ID", credential: "APP_LINKEDIN_CREDENTIAL_ID" })
@@ -27,7 +19,6 @@ export const TOOL_ENV: Readonly<Record<string, Readonly<{ tool: string; credenti
 export const ALL_VARS = Object.freeze([
   KEY_VAR,
   BASE_URL_VAR,
-  ...Object.values(TASK_ENV),
   ...Object.values(TOOL_ENV).flatMap(t => [t.tool, t.credential])
 ]);
 
@@ -43,17 +34,6 @@ export function requireEnv(name: string, env: Record<string, string | undefined>
 /** Which variables are set, as booleans only (never a value), for a health route. */
 export function configReport(env: Record<string, string | undefined> = process.env) {
   return Object.fromEntries(ALL_VARS.map(name => [name, typeof env[name] === "string" && env[name].trim() !== ""]));
-}
-
-export function taskEnvVar(name: string) {
-  const key = String(name ?? "").replace(/^app-/, "");
-  const variable = TASK_ENV[key];
-  if (!variable)
-    throw new NexusAdapterError(
-      "invalid",
-      `Unknown AI task "${name}"; known tasks: ${Object.keys(TASK_ENV).join(", ")}`
-    );
-  return variable;
 }
 
 export function toolEnvVars(name: string) {

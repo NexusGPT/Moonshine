@@ -25,7 +25,7 @@ test("S4 word forms: the word as written, then its plural or singular; a phrase 
   assert.deepEqual(wordForms("  "), []);
 });
 
-test("S3, S14 the calibrated search of RESULT.md section 4: exactly 4 queries, one per title (never a list), current_only, BE, summary startup then startups, no years", () => {
+test("S3, S14 the calibrated search: exactly 4 queries, one per title (never a list), current_only, BE, summary startup then startups, no years", () => {
   const p = plan({
     fields: {
       titles: { inc: ["Software Engineer", "Software Developer"] },
@@ -80,7 +80,7 @@ const HR = [
   "ressources humaines",
   "personeelszaken"
 ];
-test("S3, S16 the search of RESULT.md section 5 (two keyword groups, no title): the group does not fit, so one form, the summary only, then the first 12 words; the words left out answered; the second group checked after", () => {
+test("S3, S16 the search (two keyword groups, no title): the group does not fit, so one form, the summary only, then the first 12 words; the words left out answered; the second group checked after", () => {
   assert.equal(BA.length, 20);
   assert.equal(HR.length, 7);
   const p = plan({ fields: { loc: { inc: ["Belgium"] }, key: { groups: [BA, HR] } } });

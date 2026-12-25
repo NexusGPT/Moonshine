@@ -1,4 +1,4 @@
-/* J25: Know everything about one client (docs/JOURNEYS.md J25; rows: docs/test-plan/tests-outreach-team.md).
+/* J25: Know everything about one client.
    Written before sign-in exists: today no one is signed in, the state routes answer 401 and the CRM copy routes are not read,
    so the Clients list draws its own sample and the planted client is not in it (J25#1 is red). Every locator carries its source line. */
 import { test, expect, step } from "../lib/journey.ts";
@@ -139,13 +139,13 @@ const LOC = {
   },
   tabStoredHome: {
     sel: "app_state: the open tab of the Client page",
-    src: "not stored: the tab stays in the address (docs/DATA-MAP.md settled table; public/app/ui/screen-client.ts:10): listed",
+    src: "not stored: the tab stays in the address (public/app/ui/screen-client.ts:10): listed",
     screen: "none",
     pre: []
   },
   signInNotBuilt: {
     sel: "app.signIn",
-    src: "not built: sign-in (runner part L3, docs/TEST-PLAN.md)",
+    src: "not built: sign-in (runner part L3)",
     screen: "none",
     pre: []
   }

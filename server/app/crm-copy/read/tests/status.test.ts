@@ -1,4 +1,4 @@
-// node --test status.test.ts : todo 1 of PLAN.md section 4 lane 1: GET /api/v3/copy (the state of the copy).
+// node --test status.test.ts : GET /api/v3/copy (the state of the copy).
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { captureConsole } from "../../tests/scratch-db.ts";

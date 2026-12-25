@@ -1,6 +1,6 @@
 # The secret scanner of the public checks (.github/workflows/checks.yml, job "secret scanner"): gitleaks 8.21,
 # its own rules, with the few paths below left out, each for its reason. No real key is ever in this repository;
-# a key is typed in the app or set in the environment (docs/DIGEST.md).
+# a key is typed in the app or set in the environment.
 title = "Moonshine secret scan"
 
 [extend]

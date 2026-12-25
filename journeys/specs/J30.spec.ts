@@ -1,4 +1,4 @@
-/* J30: search from a similar profile or CV (docs/test-plan/tests-search.md, rows J30#1 to J30#5).
+/* J30: search from a similar profile or CV (J30#1 to J30#5).
    Invented data only: the people kept on the need are the invented roster of sample/roster.json (P01 to P10);
    P11 and P12 (ruled out by the rules of contact) are the two further invented people of sample/invented-names.json;
    the CRM person and the file are made up by the test. The companies are from sample/invented-names.json.

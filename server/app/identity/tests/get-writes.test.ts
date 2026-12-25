@@ -16,9 +16,6 @@ const HOUSEKEEPING_DDL = "housekeeping: create-if-not-exists of the start's own 
 export const REVIEWED = new Map([
   ["GET /api/welcome", READ],
   ["GET /api/screens/team", READ],
-  ["GET /api/screens/teams", READ],
-  ["GET /api/screens/member", READ],
-  ["GET /api/screens/rules", READ],
   ["GET /api/v3/boot", READ],
   ["GET /api/v3/boot/app", READ],
   ["GET /api/v3/connections", READ],

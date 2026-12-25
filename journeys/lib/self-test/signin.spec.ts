@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test, expect, step } from "../journey.ts";
 
-const settingsStatus = async (page, base) => (await page.request.get(`${base}/api/screens/settings`)).status();
+const teamStatus = async (page, base) => (await page.request.get(`${base}/api/screens/team`)).status();
 
 test("self-test L3: signed in as the first account, administrator and team lead, through the real sign-in", async ({
   app,
@@ -20,10 +20,10 @@ test("self-test L3: signed in as the first account, administrator and team lead,
     "SELF#2",
     "signs in A0 through the library's sign-up, the Welcome team and the browser's cookie",
     async () => {
-      expect(await settingsStatus(page, app.url), "self-test L3: signed out before").toBe(401);
+      expect(await teamStatus(page, app.url), "self-test L3: signed out before").toBe(401);
       const who = await app.signIn(page, "A0");
       expect(who.way, "self-test L3: the real sign-in").toBe("real");
-      expect(await settingsStatus(page, app.url), "self-test L3: the page's context is signed in").toBe(200);
+      expect(await teamStatus(page, app.url), "self-test L3: the page's context is signed in").toBe(200);
       const s = await (await page.request.get(`${app.url}/api/auth/get-session`)).json();
       expect(
         [s?.user?.email, s?.user?.role, s?.user?.administrator],
@@ -41,10 +41,10 @@ test("self-test L3: signed in as the first account, administrator and team lead,
   );
   await step("SELF#3", "signs A0 in again on a fresh context: the account is kept, no second team", async () => {
     await page.context().clearCookies();
-    expect(await settingsStatus(page, app.url), "self-test L3: no cookie, signed out").toBe(401);
+    expect(await teamStatus(page, app.url), "self-test L3: no cookie, signed out").toBe(401);
     const again = await app.signIn(page, "A0");
     expect(again.way, "self-test L3: the real sign-in again").toBe("real");
-    expect(await settingsStatus(page, app.url), "self-test L3: signed in again").toBe(200);
+    expect(await teamStatus(page, app.url), "self-test L3: signed in again").toBe(200);
     const teams = await plant.sql("select count(*)::int as n from team where not sample");
     expect(teams[0].n, "self-test L3: one team").toBe(1);
   });
@@ -54,9 +54,9 @@ test("self-test L3: signed out", async ({ app, page }) => {
   await step("SELF#4", "signs A0 in, then out: the app answers 401 again", async () => {
     expect(typeof app.signOut, "self-test L3: app.signOut is a function").toBe("function");
     await app.signIn(page, "A0");
-    expect(await settingsStatus(page, app.url), "self-test L3: signed in").toBe(200);
+    expect(await teamStatus(page, app.url), "self-test L3: signed in").toBe(200);
     await app.signOut(page);
-    expect(await settingsStatus(page, app.url), "self-test L3: signed out after app.signOut").toBe(401);
+    expect(await teamStatus(page, app.url), "self-test L3: signed out after app.signOut").toBe(401);
   });
 });
 
@@ -69,7 +69,7 @@ test("self-test L3: a wrong password is refused", async ({ app, page }) => {
       said = String(e.message);
     }
     expect(said, "self-test L3: the refusal says the sign-in was refused").toMatch(/refused/);
-    expect(await settingsStatus(page, app.url), "self-test L3: still signed out").toBe(401);
+    expect(await teamStatus(page, app.url), "self-test L3: still signed out").toBe(401);
   });
 });
 
@@ -84,7 +84,7 @@ test("self-test L3: the fixture way for a cast person the real sign-in cannot ma
         who.way,
         "self-test L3: L1 needs the fixture way (an invitation makes a member, never a second team lead)"
       ).toBe("fixture");
-      expect(await settingsStatus(page, app.url), "self-test L3: L1 signed in").toBe(200);
+      expect(await teamStatus(page, app.url), "self-test L3: L1 signed in").toBe(200);
       const rows = await plant.sql(
         "select m.name, ms.role from member m join membership ms on ms.member_id = m.id where m.name = $1",
         ["Bram Tollen"]
@@ -99,8 +99,8 @@ test("self-test L3: the fixture way for a cast person the real sign-in cannot ma
     assert.ok(app.secondPerson);
     const other = await app.secondPerson("R2");
     expect(other.page.context() === page.context(), "self-test L3: another browser context").toBe(false);
-    expect(await settingsStatus(other.page, app.url), "self-test L3: R2 signed in in its own context").toBe(200);
-    expect(await settingsStatus(page, app.url), "self-test L3: L1 still signed in in the first context").toBe(200);
+    expect(await teamStatus(other.page, app.url), "self-test L3: R2 signed in in its own context").toBe(200);
+    expect(await teamStatus(page, app.url), "self-test L3: L1 still signed in in the first context").toBe(200);
   });
 });
 

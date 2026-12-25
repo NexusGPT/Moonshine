@@ -1,4 +1,4 @@
-/* Runner part L3: a page signed in as a cast account (docs/TEST-PLAN.md, "The shared cast").
+/* Runner part L3: a page signed in as a cast account.
 
      signIn(page, account, { way?, password?, url?, stay? })  -> { account, name, email, way: "real" | "fixture" }; the page then shows Home (stay: true leaves it)
      signOut(page, { url? })

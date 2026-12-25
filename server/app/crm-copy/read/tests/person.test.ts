@@ -1,4 +1,4 @@
-// node --test person.test.ts : todo 5 of PLAN.md section 4 lane 1: GET /api/v3/copy/person?id= on the world of 25,000 invented people.
+// node --test person.test.ts : GET /api/v3/copy/person?id= on the world of 25,000 invented people.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { captureConsole } from "../../tests/scratch-db.ts";

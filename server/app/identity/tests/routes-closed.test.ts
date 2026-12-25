@@ -127,7 +127,7 @@ test("every route the server registers answers 401 with no session, except the a
   timeout: 300_000
 }, async () => {
   const routes = await allRoutes();
-  assert.ok(routes.length > 100, `${routes.length} routes found`);
+  assert.ok(routes.length > 80, `${routes.length} routes found`);
   const open: string[] = [];
   const allowedSeen = new Set();
   for (const r of routes) {
@@ -194,7 +194,7 @@ test("the start's request handler holding no sign-in connector answers 401 on a 
         { "x-app-test-person": "member-bare-1" }
       ];
       for (const headers of bareHeaders) {
-        const r = await fetch(`${at}/api/screens/settings`, { headers });
+        const r = await fetch(`${at}/api/screens/team`, { headers });
         assert.equal(r.status, 401, `${JSON.stringify(headers)}: ${r.status}`);
         await r.body?.cancel();
       }

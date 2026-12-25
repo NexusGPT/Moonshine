@@ -1,4 +1,4 @@
-/* J21: Work one need on its page, design 6A (docs/JOURNEYS.md; rows in docs/test-plan/tests-needs.md).
+/* J21: Work one need on its page, design 6A.
    Written before the parts it needs exist: today it is red at J21#1 ("J21: expected: the need's document starts").
    Invented data only: the client and need are from the plan's cast and sample/invented-names.json; the files are made by the test.
    Sign-in (runner part L3) does not exist yet: as rule T4 says, the test opens the app as it is today.
@@ -214,7 +214,7 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     return JSON.stringify((n && (await doc(`needdoc.${docId(n)}`))) ?? null);
   };
   const card = () => page.locator(sel("needCard")).filter({ hasText: "Field sales lead" }).first();
-  // status home (docs/DATA-MAP.md, rule T7): the people document `data`, the person's marks per need ("o01st"); never the table pipeline_entry.
+  // status home: the people document `data`, the person's marks per need ("o01st"); never the table pipeline_entry.
   // A person the search found is kept there under the page's id of a found person: "pdl-" + the people search's id (searches/person.ts pdlPerson)
   const stepHome = async p => {
     const d = (await plant.sql("select value from app_state where key = 'data'"))[0]?.value;

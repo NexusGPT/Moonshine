@@ -9,7 +9,7 @@
    k "error", or a result string "Pipedream action failed: …" / "Pipedream action
    returned an error: …" / "The action completed but returned no data", is a refusal
    carrying that real reason.
-   Every send is a dry run (docs/CONSTRAINTS.md): an action whose key names a send,
+   Every send is a dry run: an action whose key names a send,
    an invitation or an InMail is refused here before any call. */
 
 import { isRecord, records } from "../outside.ts";

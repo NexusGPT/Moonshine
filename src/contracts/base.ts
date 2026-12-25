@@ -37,7 +37,7 @@ export const stageSchema = z.enum(STAGES);
 export const NEED_STATUSES = ["open", "paused", "won", "lost"] as const;
 export const CRITERION_PRIORITIES = ["must-have", "nice-to-have"] as const;
 /**
- * The status of one criterion for one person (the mark), in this order (docs/ai-tasks/task-shapes.md).
+ * The status of one criterion for one person (the mark), in this order.
  * met: the profile states it (line required) · likely: not stated outright, one line makes it probable
  * (line required) · not met: the profile states the contrary (line required) · not stated: nothing on it (line null).
  */
@@ -60,7 +60,6 @@ export const CRITERION_ORIGINS = ["stated", "assumed", "added"] as const;
 export const LEVELS = ["Critical", "Important", "Minor", "Ignored"] as const;
 export const LEVEL_SETTERS = ["model", "member"] as const;
 export const PAIR_PICKS = ["a", "b", "unsure"] as const;
-export const DECISION_KINDS = ["keep", "skip"] as const;
 export const TEAM_DECISION_OUTCOMES = ["keep", "skip", "ask a third place"] as const;
 export const CAMPAIGN_STATES = ["running", "paused"] as const;
 /** Where a person or a thread came from. One person can carry several. */
@@ -90,7 +89,6 @@ export const PROVIDERS = ["linkedin", "microsoft"] as const;
 export const PRODUCTS = ["LinkedIn", "LinkedIn Recruiter", "Outlook"] as const;
 /** "out of date": the app flags an account that is no longer up to date. */
 export const CONNECTION_STATES = ["connected", "not connected", "stopped", "out of date"] as const;
-export const CONNECTION_EVENT_KINDS = ["connected", "stopped", "test passed", "test failed"] as const;
 export const TEST_EVENT_KINDS = ["test passed", "test failed"] as const;
 export const CRM_KINDS = ["consultant", "past candidate"] as const;
 export const CHAT_AUTHORS = ["member", "app"] as const;
@@ -115,7 +113,6 @@ export const PARTNER_PERMISSIONS = [
   "manage-rules-of-contact",
   "see-team-accounts"
 ] as const;
-export const permissionSchema = z.enum(PARTNER_PERMISSIONS);
 
 /** The fixed words of the app (one form each). */
 export const WORDS = {

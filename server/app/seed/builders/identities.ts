@@ -12,8 +12,6 @@ const TEAM_UNIT = { "Team Harbour": "Projects unit", "Team Delta": "Life Science
 export const LENA = "member-lena";
 export const RUBEN = "member-ruben";
 export const JORIS = "member-joris";
-export const SASKIA = "member-saskia";
-export const HELENE = "partner-helene";
 
 /** The in-group people of the fixture, as { id, name, role, teamId, unit }. */
 export function testPeople() {
@@ -31,12 +29,6 @@ export function testPeople() {
       unit: TEAM_UNIT[p.team]
     }));
 }
-
-export const nameOf = (id: string) => {
-  const person = testPeople().find(p => p.id === id);
-  if (!person) throw new Error(`no test person ${id}`);
-  return person.name;
-};
 
 /**
  * Teams, member rows, memberships, preferences, onboarding and accounts of the test identities.

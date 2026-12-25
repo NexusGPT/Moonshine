@@ -1,10 +1,8 @@
-/* Tests of the seven creation scripts (neutral names, docs/RENAME-MAP.md part B) and their runner, on a scratch
+/* Tests of the seven creation scripts and their runner, on a scratch
    database `ms_scratch_mig_*` that this file creates and drops. Run:
      DATABASE_URL="postgres://<role>@127.0.0.1:<port>/<a database of yours>" node --test server/app/migrations/migrations.test.ts
    DATABASE_URL only names the server: nothing is written to that database itself.
-   records.ts may still hold the seed's record names until the rename lane has run; then CRM_WORD and ROLE_WORD
-   (docs/RENAME-MAP.md) name the two old words, and this file maps them to part B. Once records.ts is neutral they are not needed.
-   With no DATABASE_URL the tests fail on purpose (docs/DIGEST.md "Server base"). */
+   With no DATABASE_URL the tests fail on purpose. */
 
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -20,8 +18,7 @@ const pg = createRequire(import.meta.url)("pg");
 const HERE = dirname(fileURLToPath(import.meta.url));
 const RUN = join(HERE, "run.ts");
 
-// Typed here on purpose, from docs/DATA-MAP.md's "table / migration" column (and search_job in 0006),
-// so a script that drifts from the map fails this file.
+// Typed here on purpose, so a script that drifts from this list fails this file.
 const EXPECTED = {
   "0001_core": ["member", "need", "criterion", "person", "evaluation", "decision"],
   "0002_calibration": ["pair_answer", "factor_level"],
@@ -79,22 +76,16 @@ const ALL_TABLES = Object.values(EXPECTED).flat();
 
 // A record name of the map -> its table. Two records are names of another table (CONTRACT.md).
 const TABLE_OF = { "conversation-message": "message", "connection-test": "connection_event" };
-// Part B applied to a name of records.ts: the old words (environment, never written here) and the provider ids.
-const OLD_WORDS: [string | undefined, string][] = [
-  [process.env.CRM_WORD, "crm"],
-  [process.env.ROLE_WORD, "member"]
-];
-const OLD = OLD_WORDS.filter((pair: [string | undefined, string]): pair is [string, string] => Boolean(pair[0]));
-const neutral = name => OLD.reduce((n, [w, to]) => n.replaceAll(w.toLowerCase(), to), name);
+// A field of records.ts whose column has another name: the provider ids and the CRM identity.
 const FIELD_OF = {
   unipile_id: ["provider_message_id"],
   unipile_account_id: ["provider_account_id"],
   messaging_account_id: ["provider_account_id"],
   nexus_identity: ["identity", "identity_kind"]
 };
-const tableOf = record => TABLE_OF[record] ?? neutral(record.replaceAll("-", "_"));
+const tableOf = record => TABLE_OF[record] ?? record.replaceAll("-", "_");
 const snake = k => k.replace(/[A-Z]/g, c => `_${c.toLowerCase()}`);
-const columnOf = field => FIELD_OF[snake(field)] ?? [neutral(snake(field))];
+const columnOf = field => FIELD_OF[snake(field)] ?? [snake(field)];
 
 function fieldsOf(schema) {
   const t = schema._zod.def.type;

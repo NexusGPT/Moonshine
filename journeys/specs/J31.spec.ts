@@ -1,4 +1,4 @@
-/* J31: Welcome, sign in and sign out. The Welcome page (public/app/welcome/welcome.ts, its states are docs/surfaces/welcome.md)
+/* J31: Welcome, sign in and sign out. The Welcome page (public/app/welcome/welcome.ts)
    and the account menu of the person chip (public/app/ui/shell.ts accountMenu), on an app of its own with an EMPTY database
    (app.startCopy), clicked and typed like a person. It took over drive-welcome.mjs and drive-signout.mjs of journeys/seed-drives.
    Invented people of sample/invented-names.json at reserved .example addresses. Every refusal and fault is a planted answer

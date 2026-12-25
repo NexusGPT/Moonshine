@@ -6,7 +6,7 @@
 
 import { plusDays, todayIso } from "./common.ts";
 
-/* docs/CONSTANTS.md lines 1 to 4 name the rule's numbers (window 365 days, filled state 1, levels from z 1 / 0.5 / -0.5); they are written once here. */
+/* The rule's numbers: window 365 days, filled state 1, levels from z 1 / 0.5 / -0.5; written once here. */
 export type ActiveLevel = "top" | "strong" | "average" | "low";
 export type Level = ActiveLevel | "none";
 const LEVEL_FROM_Z: [ActiveLevel, number | null][] = [

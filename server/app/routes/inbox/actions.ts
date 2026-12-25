@@ -1,6 +1,5 @@
-/* Actions of the Inbox part: take-application, take-thread, close-thread, reply-message. Thin: parse with the
-   contract, who calls, one use case, then the ActionResult. Each use case publishes after its write.
-   reply-message reads the messaging connector the settings name, as the server's start loaded it. */
+/* The action of the Inbox part: reply-message. Thin: parse with the contract, who calls, one use case, then the
+   ActionResult. The use case publishes after its write. It reads the messaging connector the settings name, as the server's start loaded it. */
 import type { Ctx } from "../../router.ts";
 import type { Database } from "../../db/database.ts";
 import type { ActionNameKey } from "../../../../src/contracts/index.ts";
@@ -8,7 +7,6 @@ import type { ActionNameKey } from "../../../../src/contracts/index.ts";
 export type Ports = { db: Database; publish: typeof publish };
 import { parseActionInput, ACTIONS } from "../../../../src/contracts/index.ts";
 import { publish } from "../../stream/index.ts";
-import { takeApplication, takeThread, closeThread } from "../../usecases/inbox/index.ts";
 import { replyMessage } from "../../usecases/inbox/reply-message.ts";
 import { loadSettings } from "../../../settings/load.ts";
 import { currentConnectors } from "../../../connectors/registry.ts";
@@ -45,25 +43,6 @@ const run =
   };
 
 export const routes = [
-  {
-    method: "POST",
-    path: "/api/actions/take-application",
-    handler: run("take-application", (ports, memberId, input, now) =>
-      takeApplication(ports, { memberId, applicationId: input.applicationId, now })
-    )
-  },
-  {
-    method: "POST",
-    path: "/api/actions/take-thread",
-    handler: run("take-thread", (ports, memberId, input) => takeThread(ports, { memberId, threadId: input.threadId }))
-  },
-  {
-    method: "POST",
-    path: "/api/actions/close-thread",
-    handler: run("close-thread", (ports, memberId, input) =>
-      closeThread(ports, { memberId, threadId: input.threadId, refused: input.refused })
-    )
-  },
   {
     method: "POST",
     path: "/api/actions/reply-message",

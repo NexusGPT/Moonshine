@@ -28,9 +28,9 @@ import { createDatabase } from "../../db/index.ts";
 export const STORE_KEY = "@server/provider-keys";
 export const SECRET_VAR = "APP_KEYS_SECRET";
 export const VENDOR_VAR = "APP_PEOPLE_VENDOR";
-/** docs/CONSTANTS.md: the longest time a stored row is kept in memory before it is read again. */
+/** The longest time a stored row is kept in memory before it is read again. */
 export const KEEP_MS = 30_000;
-/** docs/CONSTANTS.md: the size of a fresh AES-256-GCM nonce, and of the master secret. */
+/** The size of a fresh AES-256-GCM nonce, and of the master secret. */
 export const NONCE_BYTES = 12;
 export const SECRET_BYTES = 32;
 export const TAG_BYTES = 16;

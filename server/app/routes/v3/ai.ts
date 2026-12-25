@@ -1,4 +1,4 @@
-/* The three AI routes of the screens under public/app (COMMON.md "AI"; caller: app/ui/store.ts AppStore.ai).
+/* The three AI routes of the screens under public/app (caller: app/ui/store.ts AppStore.ai).
 
    POST /api/v3/ai/read-need     { text }                              -> { title, criteria, fields }
    POST /api/v3/ai/score-person  { person, criteria }                  -> { scores, total }
@@ -46,8 +46,12 @@ import {
   readCheck,
   applyCheck
 } from "./_ai-core-check.ts";
-import { readNeedOutputSchema, judgeProfileOutputSchema, marksCoverCriteria } from "../../../../src/contracts/index.ts";
-import { writeMessageOutputSchema } from "../../../../src/contracts/screens/api-outreach.ts";
+import {
+  readNeedOutputSchema,
+  judgeProfileOutputSchema,
+  marksCoverCriteria,
+  writeMessageOutputSchema
+} from "../../../../src/contracts/index.ts";
 import {
   askStep,
   failureOf,
@@ -66,7 +70,7 @@ import {
 import { productName } from "../../../settings/load.ts";
 
 /** The time one step may take. Tests shorten it. */
-export const STEP_TIMING = { timeoutMs: 45000 }; /* writer-wait W6: docs/CONSTANTS.md row 28 */
+export const STEP_TIMING = { timeoutMs: 45000 };
 const WRITE_LANGUAGES = ["en", "fr", "nl"];
 const today = () => new Date().toISOString().slice(0, 10);
 

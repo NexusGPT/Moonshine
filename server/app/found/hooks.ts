@@ -1,4 +1,4 @@
-/* found-store D3: the two calls the run code makes after its own write (WIRING.md beside the lane says where). They NEVER throw: a failure
+/* found-store D3: the two calls the run code makes after its own write. They NEVER throw: a failure
    of the new store never fails a run or a paid read. A failure is written as ONE log line with no person data (the run id when it has the
    shape of one, the vendor, the error's code or kind) and returned as a count, `storeMisses`, that the caller adds to its answer.
      afterPage(db, { runId, vendor, userId, searchKey, needId, people })  -> { saved, storeMisses }

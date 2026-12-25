@@ -1,4 +1,4 @@
-/* J13 · Calibrate the weights with ten choices (docs/JOURNEYS.md J13.1 to J13.4; rows: docs/test-plan/tests-criteria-people.md).
+/* J13 · Calibrate the weights with ten choices.
    Signed in: R1 (L3); current need N1 "Data engineer" at Brivane Group: weights "Data pipelines" 50, "Cloud platforms" 30, "Mentoring" 20.
    Planted at the head: P02 with Mentoring 10 and P01 with 1, so weights that favour Mentoring put P02 above P01;
    each criterion computed from the skills the person lists (WORDS below);

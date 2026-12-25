@@ -1,7 +1,7 @@
 /* GET /api/v3/rules/contact: the rules of contact as the reader answers them (contact-rules.ts): the Team screen's saved
    values, else the settings' first values. The Team screen reads it once to draw a rule the team never saved.
    It reads only; it holds no person, no document of a person and no key. The router loads route files from
-   server/app/routes/** only: a one-line file there re-exports these routes (docs/lanes/team-rules.md, Needs outside my files). */
+   server/app/routes/** only: a one-line file there re-exports these routes. */
 
 import { contactRules } from "./contact-rules.ts";
 

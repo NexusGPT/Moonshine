@@ -1,4 +1,4 @@
-/* The starter templates: the four cases of docs/FIELD-FACTS.md F, each in Dutch, English and
+/* The starter templates: four cases, each in Dutch, English and
    French (12 rows). Shape from FIELD-FACTS F: greeting by first name, who writes, why, the client's
    sector (never the client), a request for the CV and the availability. Placeholders in braces are
    filled by the outreach lane: {firstName}, {role}, {sector}, {lastExperience}, {signature}. */

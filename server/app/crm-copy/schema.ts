@@ -175,7 +175,7 @@ export type Database = import("../db/database.ts").Database;
 export type Queryable = import("../db/database.ts").Queryable;
 
 export const CRM_COPY_SQL = `-- The CRM copy: eight new tables. Nothing existing is changed or dropped.
--- NOT run on any database before the installation approves it. See TABLES.md.
+-- NOT run on any database before the installation approves it.
 -- Never stored: date of birth, civility, picture (the import removes them before \`raw\` is written).
 
 create extension if not exists pg_trgm;

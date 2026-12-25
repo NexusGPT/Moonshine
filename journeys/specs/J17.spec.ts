@@ -1,4 +1,4 @@
-/* J17: Connect my accounts and repair one that stopped (docs/JOURNEYS.md J17; rows: docs/test-plan/tests-outreach-team.md).
+/* J17: Connect my accounts and repair one that stopped.
    The Connections screen draws one row per connector of the settings file (GET /api/v3/connections, connector-row.ts); its one
    button opens the connector's own window (connector-window.ts, connect-kit.js), where a key is typed and tested.
    Every locator carries its source line; a part not built yet says so in its src. */

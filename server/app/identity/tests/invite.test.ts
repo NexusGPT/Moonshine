@@ -117,7 +117,7 @@ test("the team lead invites an e-mail: it joins as a recruiter and lands in the 
   assert.equal(up.status, 200, JSON.stringify(up.body));
   const noor = sessionPair(up.setCookie);
   assert.equal(
-    (await call("GET", "/api/screens/settings", { cookie: noor })).status,
+    (await call("GET", "/api/screens/team", { cookie: noor })).status,
     200,
     "the invited person reads a closed screen"
   );
@@ -162,7 +162,7 @@ test("the same e-mail invited twice (any letter case) keeps one pending row and 
 
 test("a pending row never signs anybody in by itself", async () => {
   assert.equal((await invite("ivo.pending@example.com")).status, 200);
-  assert.equal((await call("GET", "/api/screens/settings")).status, 401, "no session");
+  assert.equal((await call("GET", "/api/screens/team")).status, 401, "no session");
   const read = await readPersonByIdentity(db, "ivo.pending@example.com");
   assert.equal(read.member, null, "the identity read matched a pending row");
 });

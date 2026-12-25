@@ -1,5 +1,4 @@
-// Moonshine contracts: the wire shapes. Error, screen read, action, live event, test twin, CRM adapter,
-// the shared numbers and the escaping rule.
+// Moonshine contracts: the wire shapes. Error, screen read, action, live event, test twin, CRM adapter.
 import { z } from "zod";
 import {
   idSchema,
@@ -10,27 +9,12 @@ import {
   stageSchema,
   sendModeSchema,
   roleSchema,
-  CRITERION_PRIORITIES,
-  NEED_STATUSES,
-  LEVELS,
-  PAIR_PICKS,
-  SOURCE_KINDS,
-  TEAM_DECISION_OUTCOMES,
-  REVIEW_KINDS,
-  REVIEW_SCOPES,
-  NOTE_SUBJECTS,
-  CONTACT_SCOPES,
   PRODUCTS,
-  CHANNELS,
-  CHART_TYPES,
-  ONBOARDING_STATUSES,
   CONNECTION_STATES,
   ALERT_KINDS,
-  type PARTNER_PERMISSIONS,
-  factorSchema
+  type PARTNER_PERMISSIONS
 } from "./base.ts";
 import { screenIdSchema } from "./screens.ts";
-import { listStateSchema, preferenceSchema } from "./records.ts";
 
 // ---- Error ----
 
@@ -76,15 +60,6 @@ export const screenReadSchema = <D extends z.ZodTypeAny>(data: D) =>
 
 // ---- Actions ----
 
-const ids = z.array(idSchema).min(1);
-/** A send carries the confirm of a person and a mode (invariant). */
-export const sendConfirmSchema = z.object({ confirmed: z.literal(true), by: idSchema, at: isoTimeSchema }).strict();
-const decisionInput = z.discriminatedUnion("kind", [
-  z
-    .object({ needId: idSchema, personId: idSchema, kind: z.literal("keep"), reason: filledTextSchema.nullable() })
-    .strict(),
-  z.object({ needId: idSchema, personId: idSchema, kind: z.literal("skip"), reason: filledTextSchema }).strict()
-]);
 const o = <T extends z.ZodRawShape>(shape: T) => z.object(shape).strict();
 
 /**
@@ -100,130 +75,8 @@ const act = <T extends z.ZodTypeAny>(
   input: T
 ) => ({ record, screens, undoable, permission, input });
 
-/** The closed list of actions a click or the assistant may run. Name = `<verb>-<record>`. */
+/** The closed list of actions a click may run (the Team screen's own: screens/api-team.ts). Name = `<verb>-<record>`. */
 export const ACTIONS = {
-  "create-need": act(
-    "need",
-    ["need", "needs", "home"],
-    true,
-    null,
-    o({ clientText: filledTextSchema, clientId: idSchema.nullable() })
-  ),
-  "read-need": act("need", ["need", "need-criteria"], false, null, o({ needId: idSchema })),
-  "update-need": act(
-    "need",
-    ["need-page", "needs", "client"],
-    true,
-    null,
-    o({
-      needId: idSchema,
-      status: z.enum(NEED_STATUSES).optional(),
-      deadline: isoDateSchema.nullable().optional(),
-      ownerMemberId: idSchema.optional()
-    })
-  ),
-  "add-criterion": act(
-    "criterion",
-    ["need-criteria"],
-    true,
-    null,
-    o({ needId: idSchema, text: filledTextSchema, priority: z.enum(CRITERION_PRIORITIES) })
-  ),
-  "update-criterion": act(
-    "criterion",
-    ["need-criteria", "need-page"],
-    true,
-    null,
-    o({
-      criterionId: idSchema,
-      text: filledTextSchema.optional(),
-      priority: z.enum(CRITERION_PRIORITIES).optional(),
-      confirmedByClient: z.boolean().optional()
-    })
-  ),
-  "remove-criterion": act("criterion", ["need-criteria"], true, null, o({ criterionId: idSchema })),
-  "start-search-job": act("search-job", ["people", "need-criteria"], false, null, o({ needId: idSchema })),
-  "save-decision": act(
-    "decision",
-    ["people", "candidate", "peek", "pipeline", "review-queue"],
-    true,
-    null,
-    decisionInput
-  ),
-  "bring-back-ruled-out": act(
-    "ruled-out",
-    ["people", "candidate"],
-    true,
-    null,
-    o({ ruledOutId: idSchema, why: filledTextSchema })
-  ),
-  "save-pair-answer": act(
-    "pair-answer",
-    ["calibration"],
-    true,
-    null,
-    o({ needId: idSchema, personAId: idSchema, personBId: idSchema, pick: z.enum(PAIR_PICKS) })
-  ),
-  "set-factor-level": act(
-    "factor-level",
-    ["calibration-results", "people"],
-    true,
-    null,
-    o({ needId: idSchema, factor: factorSchema, importance: z.enum(LEVELS) })
-  ),
-  "start-campaign": act(
-    "campaign",
-    ["campaigns", "campaign", "home"],
-    true,
-    null,
-    o({
-      needId: idSchema.nullable(),
-      teamId: idSchema,
-      schedule: filledTextSchema,
-      poolFirst: z.boolean(),
-      memberIds: ids
-    })
-  ),
-  "pause-campaign": act("campaign", ["campaigns", "campaign"], true, null, o({ campaignId: idSchema })),
-  "resume-campaign": act("campaign", ["campaigns", "campaign"], true, null, o({ campaignId: idSchema })),
-  "start-campaign-run": act(
-    "campaign-run",
-    ["campaigns", "campaign", "campaign-run", "review-queue", "home"],
-    false,
-    null,
-    o({ campaignId: idSchema })
-  ),
-  "add-campaign-person": act(
-    "campaign-person",
-    ["pool", "campaign", "review-queue"],
-    true,
-    null,
-    o({ campaignId: idSchema, personIds: ids, sourceKind: z.enum(SOURCE_KINDS) })
-  ),
-  "move-pipeline-entry": act(
-    "pipeline-entry",
-    ["pipeline", "pipeline-list", "home", "dash-a", "candidate"],
-    true,
-    null,
-    o({ entryId: idSchema, stage: stageSchema, interviewAt: isoTimeSchema.nullable().optional() })
-  ),
-  "write-crm-record": act(
-    "crm-record",
-    ["candidate-crm", "pipeline"],
-    true,
-    null,
-    o({ personId: idSchema, needId: idSchema, notes: filledTextSchema })
-  ),
-  "undo-crm-record": act("crm-record", ["candidate-crm", "pipeline"], false, null, o({ recordId: idSchema })),
-  "take-application": act("application", ["inbox", "inbox-mail"], true, null, o({ applicationId: idSchema })),
-  "take-thread": act("thread", ["inbox", "candidate-conversation"], true, null, o({ threadId: idSchema })),
-  "close-thread": act(
-    "thread",
-    ["inbox", "candidate-conversation"],
-    true,
-    null,
-    o({ threadId: idSchema, refused: z.boolean() })
-  ),
   "reply-message": act(
     "message",
     ["inbox", "candidate-conversation"],
@@ -239,194 +92,12 @@ export const ACTIONS = {
         .regex(/^[\x21-\x7e]+$/)
     })
   ),
-  "write-message-draft": act(
-    "message-draft",
-    ["outreach"],
-    true,
-    null,
-    o({ personIds: ids, needId: idSchema.nullable(), templateId: idSchema.nullable(), channel: z.enum(CHANNELS) })
-  ),
-  "approve-message-draft": act("message-draft", ["outreach", "outreach-send"], true, null, o({ draftIds: ids })),
-  "send-message": act(
-    "message",
-    ["outreach-send", "outreach", "pipeline", "inbox", "candidate-conversation"],
-    false,
-    null,
-    o({ draftIds: ids, confirm: sendConfirmSchema, sendMode: sendModeSchema })
-  ),
-  "save-sequence-step": act(
-    "sequence-step",
-    ["sequence"],
-    true,
-    null,
-    o({
-      sequenceId: idSchema,
-      number: z.number().int().positive(),
-      channel: z.enum(CHANNELS),
-      daysAfterPrevious: z.number().int().nonnegative(),
-      text: z.string(),
-      stopRule: z.string().nullable()
-    })
-  ),
-  "publish-sequence": act("sequence", ["sequences", "sequence"], true, null, o({ sequenceId: idSchema })),
-  "pause-sequence": act("sequence", ["sequences", "sequence"], true, null, o({ sequenceId: idSchema })),
-  "tick-sequence-enrolment": act(
-    "sequence-enrolment",
-    ["followups", "sequence-people", "alerts"],
-    false,
-    null,
-    o({ at: isoTimeSchema })
-  ),
   "connect-connection": act(
     "connection",
     ["connections", "connect-signin"],
     false,
     null,
     o({ product: z.enum(PRODUCTS) })
-  ),
-  "test-connection": act(
-    "connection",
-    ["connections", "connection-history"],
-    false,
-    null,
-    o({ connectionId: idSchema })
-  ),
-  "disconnect-connection": act("connection", ["connections"], false, null, o({ connectionId: idSchema })),
-  "save-dashboard-tile": act(
-    "dashboard-tile",
-    ["dash-a", "dash-a-build"],
-    true,
-    null,
-    o({
-      tileId: idSchema.nullable(),
-      measure: filledTextSchema,
-      split: z.string().nullable(),
-      chart: z.enum(CHART_TYPES),
-      position: z.number().int().nonnegative()
-    })
-  ),
-  "remove-dashboard-tile": act("dashboard-tile", ["dash-a", "dash-a-build"], true, null, o({ tileId: idSchema })),
-  "start-review-session": act(
-    "review-session",
-    ["dash-a-review", "weekly-review"],
-    false,
-    null,
-    o({ kind: z.enum(REVIEW_KINDS), scope: z.enum(REVIEW_SCOPES) })
-  ),
-  "end-review-session": act(
-    "review-session",
-    ["dash-a-review", "weekly-review"],
-    false,
-    null,
-    o({ reviewSessionId: idSchema })
-  ),
-  "save-team-decision": act(
-    "team-decision",
-    ["dash-a-review", "dash-a"],
-    true,
-    null,
-    o({ needId: idSchema, personId: idSchema, outcome: z.enum(TEAM_DECISION_OUTCOMES), reviewSessionId: idSchema })
-  ),
-  "add-note": act(
-    "note",
-    ["candidate-notes", "client", "candidate-conversation"],
-    true,
-    null,
-    o({
-      subject: o({ kind: z.enum(NOTE_SUBJECTS), id: idSchema }),
-      text: filledTextSchema,
-      mentions: z.array(idSchema)
-    })
-  ),
-  "add-rule-of-contact": act(
-    "rule-of-contact",
-    ["rules"],
-    true,
-    "manage-rules-of-contact",
-    o({
-      target: z.discriminatedUnion("kind", [
-        o({ kind: z.literal("person"), personId: idSchema }),
-        o({ kind: z.literal("client"), clientId: idSchema })
-      ]),
-      reason: filledTextSchema,
-      scope: z.enum(CONTACT_SCOPES),
-      teamId: idSchema.nullable()
-    })
-  ),
-  "remove-rule-of-contact": act("rule-of-contact", ["rules"], true, "manage-rules-of-contact", o({ ruleId: idSchema })),
-  "save-preference": act(
-    "preference",
-    ["settings", "settings-alerts"],
-    true,
-    null,
-    preferenceSchema.omit({ id: true, memberId: true, sample: true }).partial().strict()
-  ),
-  "read-alert": act("alert", ["alerts"], false, null, o({ alertId: idSchema })),
-  "remind-alert": act(
-    "alert",
-    ["team", "member"],
-    false,
-    "edit-team",
-    o({ memberId: idSchema, kind: z.enum(ALERT_KINDS) })
-  ),
-  "save-saved-view": act(
-    "saved-view",
-    ["people-views", "people"],
-    true,
-    null,
-    o({ viewId: idSchema.nullable(), name: filledTextSchema, list: listStateSchema })
-  ),
-  "delete-saved-view": act("saved-view", ["people-views"], true, null, o({ viewId: idSchema })),
-  "merge-person": act(
-    "person-merge",
-    ["pool-merge", "pool"],
-    true,
-    null,
-    o({ winnerPersonId: idSchema, mergedPersonId: idSchema, factsKept: z.array(z.string()) })
-  ),
-  "undo-person-merge": act("person-merge", ["pool-merge", "pool"], false, null, o({ personMergeId: idSchema })),
-  "move-membership": act(
-    "membership",
-    ["team", "teams", "member"],
-    true,
-    "edit-team",
-    o({ memberId: idSchema, teamId: idSchema, role: roleSchema, effectiveFrom: isoDateSchema })
-  ),
-  "save-member-industry": act(
-    "member-industry",
-    ["member", "team"],
-    true,
-    "edit-team",
-    o({ memberId: idSchema, industry: filledTextSchema, focus: z.string().nullable() })
-  ),
-  "create-team": act(
-    "team",
-    ["teams"],
-    true,
-    "edit-team",
-    o({ name: filledTextSchema, entityId: idSchema, partnerId: idSchema.nullable() })
-  ),
-  "add-client": act(
-    "client",
-    ["client", "team"],
-    true,
-    "edit-team",
-    o({ name: filledTextSchema, unit: z.string().nullable(), decider: z.string().nullable(), ownClient: z.boolean() })
-  ),
-  "remove-client": act("client", ["client", "team"], true, "edit-team", o({ clientId: idSchema })),
-  "set-onboarding-step": act(
-    "onboarding-step",
-    ["onboarding", "home"],
-    true,
-    null,
-    o({ step: z.number().int().min(1).max(3), status: z.enum(ONBOARDING_STATUSES) })
-  ),
-  "upload-document": act(
-    "document",
-    ["need-page"],
-    false,
-    null,
-    o({ name: filledTextSchema, needId: idSchema.nullable(), workspacePath: filledTextSchema })
   )
 };
 export type ActionNameKey = keyof typeof ACTIONS;
@@ -511,21 +182,6 @@ export const streamEventSchema = z.discriminatedUnion("event", [
   }),
   ev("alert.raised", { alertId: idSchema, kind: z.enum(ALERT_KINDS) })
 ]);
-export const STREAM_EVENT_NAMES = [
-  "heartbeat",
-  "record.changed",
-  "pipeline-entry.moved",
-  "decision.saved",
-  "message.received",
-  "message.sent",
-  "thread.taken",
-  "application.arrived",
-  "application.taken",
-  "connection.changed",
-  "campaign-run.finished",
-  "search-job.progress",
-  "alert.raised"
-] as const;
 export const HEARTBEAT_SECONDS = 15;
 
 // ---- Test twin (only with APP_TWIN=1; 404 otherwise) ----
@@ -553,8 +209,7 @@ export const twinSignInResponseSchema = z
     message: "a member has a member id; no access has none",
     path: ["memberId"]
   });
-/** One state per journey: J1 to J27. */
-export const TWIN_STATES = Array.from({ length: 27 }, (_, i) => `J${i + 1}`);
+/** A state is named after a journey: J1 to J27. */
 export const twinStateSchema = z.string().regex(/^J([1-9]|1\d|2[0-7])$/);
 /** POST /api/test/reset (needs no session). */
 export const twinResetRequestSchema = z.object({ state: twinStateSchema }).strict();
@@ -583,65 +238,3 @@ export const CRM_UNDO_MINUTES = 5;
 /** True when an undo of a record made at `recordedAt` is still allowed at `now`. */
 export const crmUndoAllowed = (recordedAt: string, now: string) =>
   Date.parse(now) - Date.parse(recordedAt) <= CRM_UNDO_MINUTES * 60_000 && Date.parse(now) >= Date.parse(recordedAt);
-
-// ---- Shared numbers: one definition each, one query each ----
-
-/** Each figure shown in more than one place. Computed at read from its table; never stored as a count. */
-export const SHARED_NUMBERS = {
-  "stage-count": {
-    from: "pipeline_entry",
-    lane: "api-pipeline",
-    definition:
-      "Rows of pipeline_entry with stage S inside the scope (one need, one member, one team or all). The board, the funnel, Home and the Needs cards all count these rows."
-  },
-  "new-people": {
-    from: "campaign_person, decision",
-    lane: "api-campaigns",
-    definition:
-      "For a campaign with a need: rows of campaign_person of that campaign whose person has no decision row for that need. For a campaign with no need: the people taken into it by its last run."
-  },
-  "run-new-people": {
-    from: "campaign_run",
-    lane: "api-campaigns",
-    definition:
-      "campaign_run.newPeople of one run: the people that run found that were in no campaign_person row of the campaign before it. Written once by the run."
-  },
-  "last-contact": {
-    from: "message, thread",
-    lane: "api-people",
-    definition:
-      "The latest message.at over every thread of the person, either direction, any send mode. Never stored on person. No message: none."
-  },
-  "credits-left": {
-    from: "connection",
-    lane: "api-connections",
-    definition:
-      "connection.inmailCreditsLeft of the sending LinkedIn Recruiter connection, the count LinkedIn gave at its last sync. Moonshine never counts it down itself. Unknown: null."
-  },
-  "interviews-this-week": {
-    from: "pipeline_entry, preference",
-    lane: "api-pipeline",
-    definition:
-      "Rows of pipeline_entry of the member with interviewAt in the current week (Monday 00:00 to Sunday 24:00 in the person's time zone), shown against preference.weeklyTargets.interviews (default 5)."
-  },
-  "replies-waiting": {
-    from: "thread, message",
-    lane: "api-inbox",
-    definition: "Threads owned by the member, status open, whose latest message has direction in."
-  }
-} as const;
-
-// ---- Escaping ----
-
-/**
- * The escaping rule: every text from a record, a person, a vendor or the assistant is text, never markup.
- * React renders it as a text child. Code that builds HTML as a string (a PDF, a mail body, an SSE log line)
- * passes every such value through escapeHtml. dangerouslySetInnerHTML is never used on record text.
- */
-export const escapeHtml = (text: string) =>
-  text
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");

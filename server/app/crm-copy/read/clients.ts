@@ -1,4 +1,4 @@
-/* POST /api/v3/copy/clients (PLAN.md 1.4): the list of all clients, with the counts of each. The counts leave out lines CRM no longer lists. */
+/* POST /api/v3/copy/clients: the list of all clients, with the counts of each. The counts leave out lines CRM no longer lists. */
 
 import {
   COMPANY_STATE,

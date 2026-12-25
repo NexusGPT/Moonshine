@@ -1,4 +1,4 @@
-// node --test clients.test.ts : todos 6 and 7 of PLAN.md section 4 lane 1: POST /api/v3/copy/clients and GET .../client (+ its two paging routes)
+// node --test clients.test.ts : POST /api/v3/copy/clients and GET .../client (+ its two paging routes)
 // on the world of 25,000 invented people. The oracles are plain SQL over the stored lines, not the code under test.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -432,7 +432,7 @@ test("7 ?name=: one client answers it; two of one name answer a pick; none answe
     assert.match(await refused(() => client(bad)), /^invalid:(id|name)$/, bad.slice(0, 30));
 });
 
-/* ---- the relationship level and the counts of proposals on a client (RELATIONSHIP.md "The rule as the lanes build it"; the numbers are in the shapes file) ---- */
+/* ---- the relationship level and the counts of proposals on a client (the numbers are in the shapes file) ---- */
 const ruleOf = () => RULE_SHAPE;
 const levelOf = z => {
   const found = ruleOf().levelFromZ.find(([, min]) => min === null || z >= min);

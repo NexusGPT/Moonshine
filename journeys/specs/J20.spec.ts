@@ -1,10 +1,10 @@
-/* J20 · Find anyone in the People database (docs/JOURNEYS.md J20.1 to J20.11; rows: docs/test-plan/tests-criteria-people.md).
+/* J20 · Find anyone in the People database.
    Signed in: R1 (L3). Planted at the head: P01 to P10 (the ten invented people of sample/roster.json, in order) in the people document;
    N1 "Data engineer" (all ten) and N2 "Backend developer" at Brivane Group (P02, P05, P07); P02 Selected in N1 at 87; two duplicate pairs
    (P05 and P08, each with a CRM person who has the same e-mail); every experience under 30 years; no removed person. Everything is invented.
    Red first today: J20#1, "J20: expected: the filter opens" (no person is signed in; the People page draws no row of the planted people).
 
-   Differences from the plan (findings, listed in HANDOFF.md):
+   Differences from the plan:
      J20#1  the six tiles are "people", "Sources", "Furthest step", "CRM", "duplicates", "Removed" (screen-people.ts:603 and the page); the quick filter reads "Need", not "Needs".
      J20#2  People has the quick filters CRM state, Skills, Location, Owner, Need (data-t-menu="qf:...") and no "Client" one: the row's second chip has no entry today.
      J20#4  the view tabs are All people, Consultants, On the bench, Free within 60 days, In a need, Not contacted: there is no "By need" tab.
@@ -39,22 +39,10 @@ const LOC: { [name: string]: [string, string, string, string, boolean] } = {
   count: ["css", "[data-t-count]", "screen-table.ts:349|data-t-count", "people", true],
   clearAll: ["css", "[data-t-fclr]", "screen-table.ts:155|data-t-fclr", "people-filter", true],
   find: ["css", "[data-t-q]", "screen-table.ts:118|data-t-q", "people", true],
-  findEvery: [
-    "text",
-    "Find in every column",
-    "docs/test-plan/tests-criteria-people.md:79|Find in every column",
-    "people-find",
-    true
-  ],
-  fieldContains: [
-    "text",
-    "Field contains",
-    "docs/test-plan/tests-criteria-people.md:79|Field contains",
-    "people-find",
-    true
-  ],
+  findEvery: ["text", "Find in every column", "the plan: Find in every column", "people-find", true],
+  fieldContains: ["text", "Field contains", "the plan: Field contains", "people-find", true],
   viewAll: ["css", '[data-t-view="all"]', "screen-people.ts:284|data-t-view", "people", true],
-  viewByNeed: ["css", '[data-t-view="byneed"]', "docs/test-plan/tests-criteria-people.md:80|By need", "people", true],
+  viewByNeed: ["css", '[data-t-view="byneed"]', "the plan: By need", "people", true],
   panel: ["css", "aside.pp-side", "people/panel.tsx|pp-side", "people-panel", true],
   panelNeed: ["css", "[data-pp-need]", "people/panel.tsx|data-pp-need", "people-panel", true],
   panelFull: ["css", "aside.pp-side [data-pp-full]", "people/panel.tsx|data-pp-full", "people-panel", true],

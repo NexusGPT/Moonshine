@@ -1,6 +1,6 @@
 # Journey tests (journeys/specs)
 
-One file per signed journey of docs/JOURNEYS.md: `J<number>.spec.ts` (for example `J7.spec.ts` is journey J7). The runner `journeys/run.ts` reads every `*.spec.ts` of this folder and of journeys/seams, starts the app on a scratch database, runs the files on the public Playwright test runner and names the step that fails.
+One file per journey of journeys/steps.json: `J<number>.spec.ts` (for example `J7.spec.ts` is journey J7). The runner `journeys/run.ts` reads every `*.spec.ts` of this folder and of journeys/seams, starts the app on a scratch database, runs the files on the public Playwright test runner and names the step that fails.
 
 ## Write one
 
@@ -10,12 +10,12 @@ Copy `journeys/lib/example/example.spec.ts` to `journeys/specs/J<number>.spec.ts
 import { test, expect, step } from "../lib/journey.ts";
 
 test("J7: <the journey's name>", async ({ page, app, ids, plant, repoCopy }) => {
-  await step("J7#1", async () => { ... });        // the words are the step's "does" column in docs/JOURNEYS.md
+  await step("J7#1", async () => { ... });        // the words are the step's words in journeys/steps.json
   await step("J7#2", "own words", async () => { ... });   // or give them
 });
 ```
 
-- A step is named `<journey>#<number>`, the id of the last column of docs/JOURNEYS.md. A failing step prints `FAIL J7#2 <words>`, then the journey number, the step number, the file and line, and the assertion.
+- A step is named `<journey>#<number>`, its id in journeys/steps.json. A failing step prints `FAIL J7#2 <words>`, then the journey number, the step number, the file and line, and the assertion.
 - Give every `expect` a message that says what must hold: it is printed as the assertion.
 - `page` opens the app on its address: `await page.goto("/app/ui/index.html")`. The app runs in the pages' sample mode: there is no signed-in test person yet.
 - `ids.next()` gives the next record number of this file's range (journeys/ids.json); `ids.text("need")` gives `need-<number>`. Two files never get the same number.
