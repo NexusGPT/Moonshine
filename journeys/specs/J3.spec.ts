@@ -1,6 +1,6 @@
-/* J3 · Send my change back. Rows: docs/test-plan/tests-builders.md (J3#1 to J3#7).
+/* J3 · Send my change back.
    Invented data only: one invented line appended to a prompt, an invented committer at example.com.
-   Runner parts this journey waits for (docs/TEST-PLAN.md, "What the runner lacks"):
+   Runner parts this journey waits for:
      L6 GitHub: a copy of the repository, a push that answers the pull-request address, the pull request's page and checks.
    J3#1 to J3#3 run in repoCopy(); J3#4 to J3#7 need L6. A missing part shows as its own message, never as an exception. */
 
@@ -116,7 +116,7 @@ test("J3: send my change back", async ({ page, app, repoCopy }) => {
   await step("J3#3", async () => {
     const msg = "J3: expected: every check passes on her machine";
     // The command is read from README > "Prove it" (rule T13). The real command exists today: package.json scripts.test = node --test 'server/**/*.test.ts' 'connectors/**/*.test.ts' (pnpm test);
-    // the README of ce4503f does not name it (finding 2 of HANDOFF.md).
+    // the README of ce4503f does not name it.
     const command = firstCommand(section(readFileSync(path.join(copy, "README.md"), "utf8"), /^prove it$/i));
     expect(isCommand(command), msg).toBe(true);
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/(KEY|TOKEN|SECRET)$/i.test(k)));

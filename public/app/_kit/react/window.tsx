@@ -31,7 +31,7 @@ export function Window(props: {
       width={width}
       position={position}
       maxHeight={position ? `calc(100dvh - ${position.top + 8}px)` : "88dvh"}
-      className={`ms-win ${className ?? ""}`}
+      className={`ms-win ${position ? "ms-win-side" : ""} ${className ?? ""}`}
     >
       <Layout
         header={<DialogHeader title={title} subtitle={sub} onOpenChange={onClose} />}

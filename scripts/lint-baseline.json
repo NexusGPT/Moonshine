@@ -17,7 +17,6 @@
     "public/app/ui/screen-connections.ts": 1,
     "public/app/ui/store-outbox.test.ts": 1,
     "public/app/ui/store.ts": 1,
-    "server/app/jobs/search-score/sources.ts": 1,
     "server/app/schedule/sequences.test.ts": 1
   },
   "lint/complexity/noImportantStyles": {
@@ -114,7 +113,6 @@
     "server/app/found/wiring.test.ts": 1,
     "server/app/logos/logos.ts": 1,
     "server/app/match/store.ts": 3,
-    "server/app/routes/calibration/_scope.ts": 1,
     "server/app/routes/settings/welcome.ts": 1,
     "server/app/routes/v3/boot.test.ts": 5,
     "server/app/routes/v3/connections.test.ts": 1,
@@ -136,9 +134,7 @@
     "server/app/test-hooks/hooks.test.ts": 1,
     "server/app/usecases/connections/connector-keys.ts": 3,
     "server/app/usecases/connections/team-accounts.ts": 1,
-    "server/app/usecases/people/read-candidate.ts": 1,
     "server/app/usecases/settings/me.ts": 1,
-    "server/app/usecases/team/add-client.ts": 1,
     "server/connectors/registry.ts": 2
   },
   "lint/correctness/noConstantCondition": {
@@ -170,7 +166,6 @@
     "public/app/ui/screen-team.test.ts": 1,
     "public/app/ui/store-outbox.test.ts": 1,
     "scripts/load-person-files.ts": 1,
-    "server/app/crm-copy/person-photos.test.ts": 1,
     "server/app/crm-copy/tests/doubles.test.ts": 1,
     "server/app/found/store.ts": 1,
     "server/app/identity/tests/wire-schedule.test.ts": 1,
@@ -189,8 +184,7 @@
   "lint/correctness/noUnusedImports": {
     "journeys/seed-drives/drive-empty-view-2.mjs": 2,
     "server/server.ts": 1,
-    "src/contracts/records.ts": 1,
-    "src/contracts/screens/api-people.ts": 1
+    "src/contracts/records.ts": 1
   },
   "lint/correctness/noUnusedVariables": {
     "brand/tests/brand.test.ts": 2,
@@ -212,7 +206,7 @@
     "public/app/ui/copy.ts": 3,
     "public/app/ui/crm-write.ts": 2,
     "public/app/ui/data.ts": 8,
-    "public/app/ui/need-doc.ts": 38,
+    "public/app/ui/need-doc.ts": 37,
     "public/app/ui/screen-connections.ts": 3,
     "public/app/ui/screen-need.ts": 9,
     "public/app/ui/screen-team.ts": 1,
@@ -262,10 +256,8 @@
   },
   "lint/suspicious/noAssignInExpressions": {
     "connectors/ai-steps/nexus/setup.ts": 1,
-    "connectors/email/smtp/lib/smtp.ts": 1,
     "connectors/email/smtp/stand-in.ts": 1,
     "connectors/people-search/nexus-similar/index.ts": 1,
-    "journeys/fixtures/mock-nexus.ts": 7,
     "journeys/lib/github.ts": 12,
     "journeys/lib/sql-errors.ts": 1,
     "journeys/seed-drives/drive-job-width.mjs": 1,
@@ -328,8 +320,7 @@
   },
   "lint/suspicious/noShadowRestrictedNames": {
     "journeys/lib/plant.ts": 1,
-    "server/app/routes/v3/state-gen.test.ts": 1,
-    "server/app/seed/name-scan.ts": 1
+    "server/app/routes/v3/state-gen.test.ts": 1
   },
   "lint/suspicious/useBiomeIgnoreFolder": {
     "biome.json": 4

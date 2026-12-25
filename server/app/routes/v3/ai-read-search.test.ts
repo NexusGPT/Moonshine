@@ -905,7 +905,7 @@ test("R-level (x) every new Spanish, Italian and Portuguese form agrees with its
   assert.equal(sure["Department Director"], false, "capo agrees with a director");
 });
 
-/* ---------------- New answer shape (design.md sections 4 and 5) and the coverage guard ---------------- */
+/* ---------------- New answer shape and the coverage guard ---------------- */
 
 const S2 =
   "Senior consultant who studied engineering with a master, speaks Dutch but not German, at least 5 years, under 35, team player";

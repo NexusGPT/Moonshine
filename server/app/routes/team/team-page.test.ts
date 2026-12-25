@@ -125,7 +125,7 @@ async function signUpWith(a, email, who, code) {
   const c = await browser.newContext({ baseURL: a.srv.base });
   const up = await a.post(c, "/api/auth/sign-up/email", { email, password: PASSWORD, name: who, code });
   assert.equal(up.status, 200, JSON.stringify(up.body));
-  await c.request.get("/api/screens/settings", { failOnStatusCode: false });
+  await c.request.get("/api/screens/team", { failOnStatusCode: false });
   return c;
 }
 async function teamPage(ctx, w = 1440, h = 900) {
@@ -250,7 +250,7 @@ test("the full Team screen of a signed-in team lead: head, 5 figures, the member
     );
     assert.ok(rexCtx);
     assert.equal(
-      (await rexCtx.request.get("/api/screens/settings", { failOnStatusCode: false })).status(),
+      (await rexCtx.request.get("/api/screens/team", { failOnStatusCode: false })).status(),
       401,
       "Rex's session ended"
     );

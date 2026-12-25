@@ -1,10 +1,10 @@
-/* J26 · Read a person's resume and files on the profile (docs/JOURNEYS.md J26.1 and J26.2; rows: docs/test-plan/tests-criteria-people.md).
+/* J26 · Read a person's resume and files on the profile.
    Signed in: R1 (L3); current need N1. Planted at the head: P04 (the fourth invented person of sample/roster.json) as a person of the CRM copy,
    with two files kept by the app, @server/person-file.<id> and its pieces: "<first>-<last>-resume.pdf" (2 invented pages) and
    "<first>-<last>-skills.docx" (invented text; its bytes are a plain invented text, only the resume is opened); none for P06. Everything is invented.
    Red first today: J26#1, "J26: expected: the viewer opens" (no person is signed in; the People page draws no planted person).
 
-   Differences from the plan (findings, listed in HANDOFF.md):
+   Differences from the plan:
      J26#1  "a click on a person, then expand": the Files block is on the full page of the person ([data-pn-main], person/person.tsx), reached from the People page:
             side menu People, a click on the row, then "Full profile" in the panel (screen-people.ts:630). The need page's panel has no Files block.
      J26#1  the file names of the plan carry a name from outside the roster's ten; the planted names use the roster person's name (P04 = the roster's fourth person).

@@ -16,34 +16,17 @@ export const READ_VARS = Object.freeze([DSN_VAR, KEY_VAR]);
 export const NOTIFY_PATH = "/api/connections/unipile-notify";
 export const STATUS_PATH = "/api/connections/unipile-status";
 
-/** Product → the drawn line key and label (docs/JOURNEYS.md J6.1). */
+/** Product → the drawn line key and label. */
 export const LINE_OF: Readonly<Record<string, { key: string; label: string; provider: string; page: string }>> =
   Object.freeze({
     "LinkedIn": { key: "linkedin", label: "LinkedIn", provider: "linkedin", page: "LinkedIn" },
     "LinkedIn Recruiter": { key: "recruiter", label: "LinkedIn Recruiter", provider: "linkedin", page: "LinkedIn" },
     "Outlook": { key: "outlook", label: "Outlook mail and calendar", provider: "microsoft", page: "Microsoft" }
   });
-/** Sales Navigator is a product of the LinkedIn account, not a fourth account (signed choice 16). */
-export const SALES_NAVIGATOR = Object.freeze({
-  key: "sales-navigator",
-  label: "Sales Navigator",
-  partOf: "linkedin",
-  product: "LinkedIn"
-});
-/** The order of the lines on "My accounts". */
-export const LINE_ORDER = Object.freeze(["LinkedIn", "SN", "LinkedIn Recruiter", "Outlook"]);
-
 /** A state that needs the owner of the account to sign in again. */
 export const NEEDS_SIGN_IN: readonly string[] = Object.freeze(["stopped", "out of date"]);
 
-/** History kept on the screen, in days (the drawing: "Moonshine keeps 90 days of history per account"). */
-export const HISTORY_DAYS = 90;
-
-/** The hourly test. A connection tested less than CLAIM_GAP_MINUTES ago is not claimed again. */
-export const HOURLY_MS = 3_600_000;
-export const CLAIM_GAP_MINUTES = 55;
-
-/** The one read of each test, per product (docs/DATA-MAP.md connection-test). */
+/** The one read of each test, per product. */
 export const TEST_READS = Object.freeze({
   "LinkedIn": "own profile",
   "LinkedIn Recruiter": "1 Recruiter search",

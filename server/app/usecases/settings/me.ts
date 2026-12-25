@@ -12,44 +12,6 @@ import { ACCESS_MEMBER, ACCESS_FIRST_SIGN_IN } from "../../identity/index.ts";
     no member row. */
 export const ME_CTE = `with me as (${PERSON_SQL})`;
 
-/** The `me` columns every read selects (PERSON_COLUMNS). */
-export type MeRow = {
-  memberId: string | null;
-  name: string;
-  unit: string | null;
-  memberSample: boolean;
-  role: "member" | "partner" | null;
-  teamId: string | null;
-  teamName: string | null;
-  partnerId: string | null;
-  partnerName: string | null;
-  industries: { id: string; industry: string; focus: string | null; sample: boolean }[];
-};
-
 /** Access of the caller from the `me` columns of a read row (null row or null member id: no member row). */
 export const accessOf = (row: { memberId: string | null; teamId: string | null } | null | undefined) =>
   row && row.memberId && row.teamId !== null ? ACCESS_MEMBER : ACCESS_FIRST_SIGN_IN;
-
-/** The person block (contract personBlockSchema) from the columns every read selects. */
-export function personBlock(row: MeRow) {
-  return {
-    memberId: row.memberId,
-    name: row.name,
-    unit: row.unit,
-    role: row.teamId === null ? null : row.role,
-    team: row.teamId === null ? null : { id: row.teamId, name: row.teamName },
-    partner: row.partnerId ? { id: row.partnerId, name: row.partnerName } : null,
-    industries: row.industries,
-    sample: row.memberSample
-  };
-}
-
-/** The columns of the person block, for the select list (aliases match personBlock). */
-export const PERSON_COLUMNS = `
-  me.id as member_id, me.name, me.unit, me.sample as member_sample, me.membership_role as role, me.team_id, me.team_name,
-  pb.id as partner_id, pb.name as partner_name,
-  coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'industry', i.industry, 'focus', i.focus, 'sample', i.sample) order by i.industry, i.id)
-              from member_industry i where i.member_id = me.id), '[]'::jsonb) as industries`;
-
-/** The partner join for PERSON_COLUMNS. */
-export const PARTNER_JOIN = "left join member pb on pb.id = me.team_partner_id";

@@ -1,6 +1,6 @@
 /* The client of Intent-1 (ai-autocomplete.com, by magicx): which search fields a typed sentence names, and the words it
    suggests. Used by the connector (../index.ts); the core route POST /api/v3/autocomplete (server/app/routes/v3/autocomplete.ts)
-   reaches it only through the connector. Cut from the older app's sentence route (docs/RENAME-MAP.md:44).
+   reaches it only through the connector. Cut from the older app's sentence route.
 
    The service:
      POST <base>/api/auth/token   header Authorization: Bearer <sk_v1_...>, body { product_id }

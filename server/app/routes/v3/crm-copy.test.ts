@@ -1,4 +1,4 @@
-// node --test crm-copy.test.ts : todos 8 and 9 of PLAN.md section 4 lane 1, and the speed of every route (7 routes of PLAN.md section 1, and the open requests of lane copy-requests).
+// node --test crm-copy.test.ts : the read routes over the CRM copy, and the speed of every route.
 // Modes and sign-in on a scratch database with no table, then on one with no line; the wrong inputs, the logs and the speeds on the world of 25,000 invented people.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -866,7 +866,7 @@ test("D5 the doubles routes log the route, a code and counts: no name, mail, add
     assert.ok(!text.includes(s), `a log line holds "${s}"`);
 });
 
-test("speed: each route, 20 calls, the slowest but one (the limits of PLAN.md section 1; a miss is reported with the load, never raised)", async () => {
+test("speed: each route, 20 calls, the slowest but one (a miss is reported with the load, never raised)", async () => {
   mode("real");
   process.stderr.write(
     `SPEED machine: ${os.cpus().length} cpus, load average ${os

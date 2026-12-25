@@ -1,5 +1,4 @@
-// Moonshine contracts: the screen payloads of the api-inbox lane (inbox, inbox-mail, candidate-conversation).
-// Owned by api-inbox. Built from the shared schemas; a consumer imports this file directly.
+// Moonshine contracts: the payload of the inbox read.
 import { z } from "zod";
 import {
   idSchema,
@@ -215,21 +214,3 @@ export const inboxPayloadSchema = z
   })
   .strict();
 export const inboxReadSchema = screenReadSchema(inboxPayloadSchema);
-
-/** GET /api/screens/inbox-mail?thread=<id> */
-export const inboxMailPayloadSchema = z
-  .object({ me: meSchema, limits: inboxLimitsSchema, thread: openThreadSchema })
-  .strict();
-export const inboxMailReadSchema = screenReadSchema(inboxMailPayloadSchema);
-
-/** GET /api/screens/candidate-conversation?person=<id> */
-export const candidateConversationPayloadSchema = z
-  .object({
-    me: meSchema,
-    person: inboxPersonSchema,
-    limits: inboxLimitsSchema,
-    messages: z.array(messageRowSchema),
-    contact: contactStateSchema
-  })
-  .strict();
-export const candidateConversationReadSchema = screenReadSchema(candidateConversationPayloadSchema);

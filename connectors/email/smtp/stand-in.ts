@@ -3,8 +3,9 @@
    (AUTH PLAIN and LOGIN), and keeps each e-mail it receives in memory: { from, to, data }. Its certificate is made by
    openssl for 127.0.0.1 in a new temporary folder, valid one day; the test trusts it through the connector's ca.
 
-   startStandIn({ security, user, password, refuse }) -> { port, ca, caFile, received, logins, stop() }
-     refuse: "auth" (every sign-in fails, 535), "rcpt" (every recipient refused, 550) or null. */
+   startStandIn({ security, user, password, refuse }) -> { port, ca, caFile, received, logins, greetings, stop() }
+     refuse: "auth" (every sign-in fails, 535), "rcpt" (every recipient refused, 550),
+     "starttls" (STARTTLS is not offered and is refused, 502), "silent" (no word after STARTTLS is accepted) or null. */
 
 import net from "node:net";
 import tls from "node:tls";
@@ -53,12 +54,13 @@ export async function startStandIn({
   security?: string;
   user?: string;
   password?: string;
-  refuse?: "auth" | "rcpt" | null;
+  refuse?: "auth" | "rcpt" | "starttls" | "silent" | null;
 } = {}) {
   const { dir, key, cert, certFile } = certificate();
   const ctx = tls.createSecureContext({ key, cert });
   const received: Received[] = [],
     logins: boolean[] = [],
+    greetings: string[] = [],
     sockets = new Set<import("node:net").Socket>();
 
   const talk = (sock: net.Socket, secure: boolean) => {
@@ -70,7 +72,7 @@ export async function startStandIn({
     const say = (line: string) => sock.write(line + "\r\n");
     const caps = () => [
       "250-stand-in.invalid",
-      ...(secure ? ["250-AUTH PLAIN LOGIN"] : ["250-STARTTLS"]),
+      ...(secure ? ["250-AUTH PLAIN LOGIN"] : refuse === "starttls" ? [] : ["250-STARTTLS"]),
       "250 8BITMIME"
     ];
     const signIn = (u: string, p: string) => {
@@ -103,12 +105,14 @@ export async function startStandIn({
       const arg = rest.join(" ");
       switch (verb.toUpperCase()) {
         case "EHLO":
+          greetings.push(arg);
           return caps().forEach(say);
         case "STARTTLS":
           if (secure) return say("503 already secure");
+          if (refuse === "starttls") return say("502 5.5.1 not here");
           say("220 2.0.0 go ahead");
           sock.removeAllListeners("data");
-          return upgrade(sock);
+          return refuse === "silent" ? undefined : upgrade(sock);
         case "AUTH": {
           if (!secure) return say("530 5.7.0 TLS first");
           const [how, first] = arg.split(" ");
@@ -180,6 +184,7 @@ export async function startStandIn({
     caFile: certFile,
     received,
     logins,
+    greetings,
     stop: async () => {
       for (const s of sockets) s.destroy();
       await new Promise(ok => server.close(ok));

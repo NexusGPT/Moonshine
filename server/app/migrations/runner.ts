@@ -35,8 +35,8 @@ export const SQL_DIR = join(dirname(fileURLToPath(import.meta.url)), "sql");
 const LOCK_KEY = 4_810_202_612; // any fixed bigint; shared by every runner of this repo
 const LOCAL_HOSTS = new Set(["127.0.0.1", "localhost"]);
 
-/** The ledger table, also made by scripts/migrate-seed-db.ts --schema-diff for its comparison. */
-export const LEDGER_SQL = `create table if not exists app_migration (
+/** The ledger table. */
+const LEDGER_SQL = `create table if not exists app_migration (
   id text primary key,
   name text not null,
   checksum text not null,

@@ -1,4 +1,4 @@
-/* J9: from a sentence to a ranked table of people (docs/test-plan/tests-search.md, rows J9#1 to J9#9).
+/* J9: from a sentence to a ranked table of people (J9#1 to J9#9).
    Invented data only: the people are the invented roster of sample/roster.json, the companies are
    from sample/invented-names.json, the file is made by the test, the account is the cast account R1.
    Red first: J9#1 "J9: expected: the fields light up in the text" (the open need "Data engineer" is not drawn today).

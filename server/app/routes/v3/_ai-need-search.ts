@@ -42,7 +42,7 @@ export type NeedSearch = {
 
 import { applySectorWords } from "../../keywords/sector-words.ts";
 
-/** The longest keyword term, in words counted by spaces (docs/CONSTANTS.md line 11; the app's search drops a longer one). */
+/** The longest keyword term, in words counted by spaces (the app's search drops a longer one). */
 export const KEYWORD_MAX_WORDS = 3;
 export const VALUE_LISTS = Object.freeze(["location", "pastCompanies", "currentCompanies", "schools", "fieldsOfStudy"]);
 const LIST_KEYS = Object.freeze([...VALUE_LISTS, "languages", "keywords", "notes"]);

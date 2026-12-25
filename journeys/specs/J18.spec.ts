@@ -1,4 +1,4 @@
-/* J18: Run the team and its rules of contact (docs/JOURNEYS.md J18; rows: docs/test-plan/tests-outreach-team.md).
+/* J18: Run the team and its rules of contact.
    Written before sign-in exists: today no one is signed in, the state routes answer 401 and the Team screen draws its own sample
    members, so the first assertion on the planted member is red (J18#1, the plan's changed red-first step). Every locator carries its source line. */
 import { test, expect, step } from "../lib/journey.ts";
@@ -194,7 +194,7 @@ const LOC = {
   },
   signInNotBuilt: {
     sel: "app.signIn",
-    src: "not built: sign-in (runner part L3, docs/TEST-PLAN.md)",
+    src: "not built: sign-in (runner part L3)",
     screen: "none",
     pre: []
   }

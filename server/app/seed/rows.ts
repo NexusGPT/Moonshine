@@ -85,21 +85,6 @@ async function jsonbColumns(tx: Queryable) {
 
 const CHUNK = 200;
 
-/**
- * Keeps only the rows whose id is absent from their table (read inside the caller's transaction).
- * Never changes an existing row: a present id is skipped, whatever its content.
- */
-export async function onlyMissing(tx: Queryable, prepared: Prepared) {
-  const tables = [];
-  for (const { table, rows } of prepared.tables) {
-    const r = await tx.query(`select id from "${table}" where id = any($1::text[])`, [rows.map(x => x.id)]);
-    const present = new Set(r.rows.map(x => x.id));
-    const missing = rows.filter(x => !present.has(x.id));
-    if (missing.length) tables.push({ table, rows: missing });
-  }
-  return { tables, counts: Object.fromEntries(tables.map(t => [t.table, t.rows.length])) };
-}
-
 /** Inserts the prepared tables in order, a few multi-row statements per table. */
 export async function insertPrepared(tx: Queryable, prepared: Prepared) {
   const known = new Set(await appTables(tx));

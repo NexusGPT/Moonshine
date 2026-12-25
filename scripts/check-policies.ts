@@ -460,32 +460,12 @@ const CHECKS: { [rule: string]: () => string | Promise<string> } = {
           m[2].split(",").map(s => s.trim())
         );
     }
-    /* The build plan (docs/lane-dag.json) is not part of a public copy: there the ranges of docs/CONTRACT.md stand alone. */
-    let dag: { lanes: { id: string; owns?: string[] }[] } | null = null;
-    try {
-      dag = JSON.parse(read("docs/lane-dag.json"));
-    } catch (e) {
-      if (!(e instanceof Error && "code" in e && e.code === "ENOENT")) throw e;
-    }
     const seen = new Map();
-    const ranges: { id: string; lane: { id: string; owns?: string[] } | null }[] = dag
-      ? dag.lanes.filter(l => l.id.startsWith("tests-")).map(lane => ({ id: lane.id, lane }))
-      : [...table.keys()].map(id => ({ id, lane: null }));
-    for (const { id, lane } of ranges) {
-      const mine = table.get(id) || [];
-      if (lane) {
-        const own = (lane.owns || [])
-          .map(o => /^journeys\/specs\/(J\d+)\.spec\.ts$/.exec(o))
-          .filter(m => m !== null)
-          .map(m => m[1]);
-        if (own.join(",") !== mine.join(","))
-          bad.push(`${id}: docs/CONTRACT.md says ${mine.join(",") || "nothing"}, docs/lane-dag.json ${own.join(",")}`);
-      }
+    for (const [id, mine] of table)
       for (const j of mine) {
         if (seen.has(j)) bad.push(`${j} is in ${seen.get(j)} and ${id}`);
         seen.set(j, id);
       }
-    }
     for (const f of walk("journeys/specs", f => /\/J\d+\.spec\.ts$/.test(f))) {
       const j = /(J\d+)\.spec/.exec(f)?.[1] ?? "";
       if (!seen.has(j)) bad.push(`${f} is in no journey range`);

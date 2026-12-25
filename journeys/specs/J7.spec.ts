@@ -1,4 +1,4 @@
-/* J7: From the needs list to one need and its people table (docs/JOURNEYS.md, rows docs/test-plan/tests-needs.md).
+/* J7: From the needs list to one need and its people table.
    Written before the parts it needs exist: today it is red at J7#1 ("J7: expected: the Needs list opens").
    Invented data only: people come from sample/roster.json (P01 to P10 in its order), clients from sample/invented-names.json.
    Sign-in (runner part L3) does not exist yet: as the plan's rule T4 says, the test opens the app as it is today.
@@ -155,7 +155,7 @@ test("J7: From the needs list to one need and its people table", async ({ page, 
       state: "Running"
     }
   ]);
-  // status home (docs/DATA-MAP.md, rule T7): the people document `data`, the person's marks per need ("o01st"); never the table pipeline_entry
+  // status home: the people document `data`, the person's marks per need ("o01st"); never the table pipeline_entry
   const stepHome = async p => {
     const d = (await plant.sql("select value from app_state where key = 'data'"))[0]?.value;
     const find = o => {

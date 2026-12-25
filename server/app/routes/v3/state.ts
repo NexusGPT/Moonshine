@@ -6,7 +6,7 @@
    The table is created when absent (create table if not exists) at the server's start, once per database
    object (crm-copy/schema.ts ensureState); nothing else in the database changes. Who may call: a signed-in person or the app's own token
    (server/app/identity/caller.ts). A key is 1 to 80 characters: a to z, 0 to 9, dot,
-   dash, underscore. A document is JSON under the router's 1 MB body limit.
+   dash, underscore. A document is JSON under DOC_LIMIT.
 
    Test scope: ?scope=<name> (a to z, 0 to 9, dash, 1 to 20 characters) on GET and PUT keeps a separate set of
    documents for tests. PUT writes the row "@<name>/<key>"; GET returns only that scope's rows, under their bare
@@ -45,6 +45,9 @@ import { productName } from "../../../settings/load.ts";
 import { z } from "zod";
 import { bodyOf, objectOf } from "../_body.ts";
 
+/* shortcut: a shared document is saved whole each time, so one that nears this limit is slow to save; keep it in pieces (as x.found.<k>)
+   when a team gets there (a sequence of three steps holds about 25 000 people). */
+export const DOC_LIMIT = 16 * 1_048_576;
 const KEY = /^[a-z0-9][a-z0-9._-]{0,79}$/;
 const BASE = "base is the version the page read: a text, or null";
 /** The body of a write: the value (any JSON but none) and the base, the version the page read (none on an older page). */
@@ -93,7 +96,15 @@ const serverOnly = (ctx: StateCtx, key: string) => {
    older shared row under the bare key. Beside each own document the route keeps "own/<user id>/who" { email }, written on each
    save of the person's own document, so the server can tell which member of the team read of the CRM the person is
    (usecases/connections/team-accounts.ts); it is never answered to a page. */
-export const PERSONAL = Object.freeze(["x.connections", "ui.newneed"]);
+export const PERSONAL = Object.freeze([
+  "x.connections",
+  "ui.newneed",
+  /* what a person looks at: their filters, ticked people, columns and views, and the search they are writing */
+  "ui.needs",
+  "ui.home",
+  "ui.table",
+  "ui.search"
+]);
 export const OWN = "own/";
 export const ownPrefix = (owner: unknown) => `${OWN}${encodeURIComponent(String(owner))}/`;
 /* the owner of the caller's own rows: the person's id; the app's own token without a person: "app" */
@@ -317,6 +328,7 @@ export const routes = [
   {
     method: "PUT",
     path: "/api/v3/state/:key",
+    bodyLimit: DOC_LIMIT,
     handler: async (ctx: StateCtx) => {
       const me = await caller(ctx);
       const key = String(ctx.params.key || "");

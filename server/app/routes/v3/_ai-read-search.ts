@@ -119,7 +119,7 @@ export const EVALUATE_WHY_MAX = 120;
 export const REASONS_MAX = 8;
 export const REASON_USES = Object.freeze(["searched", "widened", "suggested", "evaluate"]);
 export const RESEARCH_MAX = 3;
-/** Coverage guard: share of profiles, of 100, that carry the field (people database, Belgium; design.md section 2).
+/** Coverage guard: share of profiles, of 100, that carry the field (people database, Belgium).
     A sure included value of a field under COVERAGE_FLOOR is demoted when the answer has a strong handle. */
 export const COVERAGE: { [field: string]: number } = Object.freeze({
   field: 24,
@@ -143,7 +143,7 @@ const filled = (s: unknown): s is string => typeof s === "string" && s.length > 
 const isNum = (n: unknown): n is number | null => n === null || (typeof n === "number" && Number.isFinite(n));
 
 /** Fault of the top level, or null. The answer is { criteria: [], set_aside: [{ words, kind, label }] }, with the optional
-    keys of the new shape (design.md section 5): evaluate, reasons, research. Any other key is a fault. */
+    keys of the new shape: evaluate, reasons, research. Any other key is a fault. */
 const TOP_KEYS = new Set(["criteria", "set_aside", ...OPTIONAL_KEYS]);
 function formFault(a: Answer) {
   if (!isObj(a)) return "the answer is not an object";

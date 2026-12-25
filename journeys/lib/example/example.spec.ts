@@ -6,14 +6,14 @@
 
 import { test, expect, step } from "../journey.ts";
 
-// One Playwright test per journey; its steps are named blocks, in the order of docs/JOURNEYS.md.
+// One Playwright test per journey; its steps are named blocks, in order.
 test("example: a journey of three steps", async ({ page, app, ids, plant }) => {
   // The starting state of a step is planted BEFORE the step, never by the step itself:
   // record numbers come from this file's own range, so no other test can collide with them.
   const needNumber = ids.next();
   await plant.state(`example.note.${needNumber}`, { text: "invented sample note", number: needNumber });
 
-  // A step id is <journey>#<number> (the last column of docs/JOURNEYS.md). With no words given,
+  // A step id is <journey>#<number>. With no words given,
   // the words are the step's "does" column; give your own words when the step is not in that file.
   await step("SELF#1", "opens the app's first page", async () => {
     await page.goto("/app/ui/index.html"); // the base address is the running app

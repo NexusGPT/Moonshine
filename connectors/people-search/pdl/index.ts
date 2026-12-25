@@ -11,8 +11,10 @@
      APP_PDL_BASE       the vendor's address (default https://api.peopledatalabs.com/v5; else only 127.0.0.1, for the stand-in)
      APP_PDL_PAGE_SIZE  people a page, 1 to 100 (default 100, the seed's PAGE_SIZE); the vendor bills one credit a person returned
    Functions:
-     search({ sections, keywords, page })  the contract's; page 1 is one POST of the vendor's search, page n sends the vendor's
-                                           scroll token of page n - 1 (asked in this process: pages go in order, else invalid)
+     search({ sections, keywords, page, size })  the contract's; page 1 is one POST of the vendor's search; the next page is a text,
+                                           "<people read>:<the vendor's scroll token>", so it goes on after a restart too.
+                                           size: the room a run has left, never more is paid for. exclude is not used: whether
+                                           the vendor can leave people out by id while it scrolls is not known
      getProfile({ id })                    a person read by a search costs nothing more; any other is one GET of the vendor's
                                            enrich (one credit); unknown: not-found
      cost({ action })                      credits: a search at most one page, a profile 1
@@ -70,10 +72,6 @@ export default function create({
     const n = Number(env.APP_PDL_PAGE_SIZE);
     return Number.isInteger(n) && n >= 1 && n <= 100 ? n : PAGE_SIZE;
   };
-  const tokens: Map<
-    string,
-    Map<number, string>
-  > = new Map(); /* query and size -> Map(page -> the vendor's scroll token of that page) */
   const seen: Map<
     string,
     Record<string, unknown>
@@ -96,15 +94,12 @@ export default function create({
     return transportOf({ base: baseOf(env.APP_PDL_BASE), key: k })(req);
   }
 
-  async function search({ sections = {}, keywords, page = 1 }: Partial<SearchInput> = {}) {
-    if (typeof page !== "number" || !Number.isInteger(page) || page < 1)
-      throw new ConnectorError("invalid", "page is a whole number from 1: this people search names no other page");
+  async function search({ sections = {}, keywords, page = 1, size: room }: Partial<SearchInput> = {}) {
+    const [, before, token] = page === 1 ? [] : (/^(\d{1,9}):(.+)$/s.exec(String(page)) ?? []);
+    if (page !== 1 && !token)
+      throw new ConnectorError("invalid", "page is 1, or the next page the search before it named");
     const { query } = planOf({ sections, keywords });
-    const size = pageSize(),
-      at = JSON.stringify(query) + "|" + size;
-    const token = page > 1 ? tokens.get(at)?.get(page) : null;
-    if (page > 1 && !token)
-      throw new ConnectorError("invalid", `page ${page} follows page ${page - 1}: ask the pages in order`);
+    const size = Math.min(pageSize(), room ?? PAGE_SIZE);
     const r = await call({
       method: "POST",
       path: "/person/search",
@@ -119,9 +114,9 @@ export default function create({
     data.forEach(remember);
     const total = typeof json.total === "number" && Number.isInteger(json.total) ? json.total : null;
     const scroll = typeof json.scroll_token === "string" ? json.scroll_token : "",
-      more = scroll && data.length > 0 && (total == null || page * size < total);
-    if (more) tokens.set(at, (tokens.get(at) ?? new Map()).set(page + 1, scroll));
-    return { people: data.map(personOf), total, next: more ? page + 1 : null };
+      read = Number(before ?? 0) + json.data.length,
+      more = scroll && data.length > 0 && (total == null || read < total);
+    return { people: data.map(personOf), total, next: more ? `${read}:${scroll}` : null };
   }
 
   async function getProfile({ id }: { id: string }) {
@@ -138,7 +133,7 @@ export default function create({
 
   async function run(input: Partial<SearchInput> = {}, { max = RUN_MAX } = {}) {
     const people: import("../../../server/connectors/contracts/people-search.ts").RawPerson[] = [];
-    const at: { page: number | null; total: number | null } = { page: 1, total: null };
+    const at: { page: SearchInput["page"] | null; total: number | null } = { page: 1, total: null };
     let pages = 0;
     while (at.page && people.length < max) {
       const r = await search({ ...input, page: at.page });

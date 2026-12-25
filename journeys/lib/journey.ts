@@ -10,7 +10,7 @@
              plant      sets a step's starting state on the scratch database (journeys/lib/plant.ts)
              repoCopy   () => path of a fresh temporary copy of the repository, for a terminal step
    expect  Playwright's expect.
-   step    step("J3#4", async () => { ... })              the words come from the "does" column of docs/JOURNEYS.md (or journeys/steps.json)
+   step    step("J3#4", async () => { ... })              the words come from journeys/steps.json
            step("J3#4", "runs git push", async () => {})  the words given here win
            A step is a named block of the test. When it throws, the runner prints the journey number,
            the step number and the step's words (journeys/lib/reporter.ts). In a survey run
@@ -54,7 +54,7 @@ export function stepTitle(id, words?) {
   const w = words ?? signedWords().get(id);
   if (!w)
     throw new Error(
-      `step ${id}: no words. Give them: step("${id}", "what the step does", async () => {...}), or write the step in docs/JOURNEYS.md and run node scripts/journey-steps.ts`
+      `step ${id}: no words. Give them: step("${id}", "what the step does", async () => {...}), or write the step in journeys/steps.json`
     );
   return `${id} ${w}`;
 }

@@ -122,6 +122,7 @@ export async function parseFile(
     const res = await send(`${settings.url}/v1/parse?${query}`, {
       method: "POST",
       signal: ctrl.signal,
+      redirect: "error", // a redirect would carry the token and the file to another address
       headers: { "X-Vibe-App-Token": settings.token, "content-type": "application/octet-stream" },
       body: bytes
     });

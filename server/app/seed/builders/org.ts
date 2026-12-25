@@ -8,7 +8,7 @@ import { connectionsOf } from "./connections.ts";
 import { ALERT_KINDS } from "../../../../src/contracts/base.ts";
 
 export const ENTITY_ID = "ent-main";
-/** The three units of the firm (docs/FIELD-FACTS.md A). */
+/** The three units of the firm. */
 export const UNIT_TEAMS = [
   { id: "team-life-sciences", name: "Life Sciences" },
   { id: "team-projects", name: "Projects unit" },

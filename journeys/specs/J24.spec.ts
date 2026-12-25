@@ -1,10 +1,10 @@
-/* J24 · Find anyone of the CRM on the People page (docs/JOURNEYS.md J24.1 to J24.6; rows: docs/test-plan/tests-criteria-people.md).
+/* J24 · Find anyone of the CRM on the People page.
    Signed in: R1 (L3). Planted at the head: crm_person rows "Yara Pellinor" (consultant, on the bench), "Tomas Grenwald" (consultant, free in 30 days)
    and P01 (the first invented person of sample/roster.json) with the same e-mail as in the people document; crm_positioning and crm_action for Yara
    ("Interview with Brivane Group"); one crm_sync_run row that ended yesterday at 08:00 (05:00 when the test runs between 07:00 and 09:00); N1 "Data engineer". Everything is invented.
    Red first today: J24#1, "J24: expected: the find box narrows the table" (no person is signed in; the People page draws no planted CRM person).
 
-   Differences from the plan (findings, listed in HANDOFF.md):
+   Differences from the plan:
      J24#1  the entry "side bar > People" is the side menu entry People (shell.ts, data-go="o01-people"). The tiles are "people", "Sources", "Furthest step", a CRM tile with its "Copy now" button.
      J24#3  the views are All people, Consultants, On the bench, Free within 60 days, In a need, Not contacted (screen-people.ts:224); the plan also names "Free within 60 days (from the connector)".
      J24#4  "Open in the CRM" is the plan's word; the panel's own wording is read from the screen at the probe.
@@ -222,7 +222,13 @@ test("J24: Find anyone of the CRM on the People page", async ({ page, app, ids, 
     await expect(L("chip"), m).toHaveCount(0);
     // the page writes its documents 0.4 s after the last change (store.ts save): the reload waits for the stored view
     await expect
-      .poll(async () => JSON.stringify((await stored("ui.table")) ?? null), { message: m })
+      .poll(
+        async () =>
+          JSON.stringify(
+            (await plant.sql("select value from app_state where key like 'own/%/ui.table'"))[0]?.value ?? null
+          ),
+        { message: m }
+      )
       .toMatch(/"view":"bench"/);
     await page.reload();
     await L("sideMenuPeople").click();

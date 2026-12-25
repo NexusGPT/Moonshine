@@ -7,7 +7,7 @@
        notSearched: [ { id, label, values?, reason } ],
        keywordsCut: { groups, words, long } | null, wordsCut: [word], titlesCut: <titles left out by the cap> }
    S14: one query per title (`title` = that one title, current_only true for current titles), for each place, title, word, field and form.
-   The calibrated rules (RESULT.md section 6, corrected by its section 10: a comma list of titles is NOT an OR); `current_only=true` keeps the current job; `summary` and
+   The calibrated rules (a comma list of titles is NOT an OR); `current_only=true` keeps the current job; `summary` and
    `headline` need 3 characters and match the exact word; `geo_country_code` two letters; `speaks_language` an English language name;
    `experience_min_years` lost reference people (never sent); `skills` returned nobody (never sent). */
 
@@ -32,11 +32,11 @@ export type Checked = {
   experience?: { title?: string | null; summary?: string | null }[];
 };
 
-/** The most queries of one run (docs/CONSTANTS.md row 21). */
+/** The most queries of one run. */
 export const RENIDLY_QUERIES_MAX = 12;
 /** The vendor fields a keyword of the first group is searched in: without titles the words name the role (headline, then summary). */
 export const RENIDLY_KEY_FIELDS = ["headline", "summary"];
-/** With titles in the query the word is a context word: the summary only (RESULT.md section 4: 16 to 21 of 38 found there, 0 in descriptions). */
+/** With titles in the query the word is a context word: the summary only (measured: 16 to 21 of 38 found there, 0 in descriptions). */
 export const RENIDLY_KEY_FIELDS_WITH_TITLE = ["summary"];
 /** The vendor refuses a summary or headline under 3 characters (shapes.json "summary under 3 characters"). */
 export const RENIDLY_WORD_MIN = 3;

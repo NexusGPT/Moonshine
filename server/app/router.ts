@@ -23,7 +23,8 @@
    THE HANDLER gets one `ctx`:
      req, res, url, params, query (URLSearchParams), requestId, twin (boolean),
      db            the database (server/app/db): db.query(sql, params), db.transaction(fn)
-     readJson()    the request body parsed as JSON; {} when empty; `invalid` on bad JSON or > 1 MB
+     readJson()    the request body parsed as JSON; {} when empty; `invalid` on bad JSON or a body
+                   over 1 MB (or over the route's own bodyLimit, in bytes)
      json(status, body)   send a JSON answer
      fail(code, message, field = null)   throw a contract error (docs/CONTRACT.md "Error shape")
    Return a value -> it is sent as 200 JSON. Write to `res` yourself (a stream) -> return
@@ -87,12 +88,19 @@ export type Ctx = {
   fail: (code: ErrorCode, message: string, field?: string | null) => never;
 };
 /** One route of a route file, as it declares it. */
-export type Route = { method: string; path: string; handler: (ctx: Ctx) => unknown; twin?: boolean };
+export type Route = {
+  method: string;
+  path: string;
+  handler: (ctx: Ctx) => unknown;
+  twin?: boolean;
+  bodyLimit?: number;
+};
 export type TableRoute = {
   method: string;
   path: string;
   segments: string[];
   handler: Route["handler"];
+  bodyLimit?: number;
   file: string;
   statics: number;
 };
@@ -158,12 +166,13 @@ function match(route: TableRoute, segs: string[]) {
   return params;
 }
 
-async function readJson(req: import("node:http").IncomingMessage): Promise<unknown> {
+async function readJson(req: import("node:http").IncomingMessage, limit = BODY_LIMIT): Promise<unknown> {
   const chunks = [];
   let size = 0;
   for await (const c of req) {
     size += c.length;
-    if (size > BODY_LIMIT) throw new ApiError("invalid", "the request body is larger than 1 MB");
+    if (size > limit)
+      throw new ApiError("invalid", `the request body is larger than ${Math.round(limit / BODY_LIMIT)} MB`);
     chunks.push(c);
   }
   const raw = Buffer.concat(chunks).toString("utf8");
@@ -232,6 +241,7 @@ export async function createAppRouter({
         path: r.path,
         segments,
         handler: r.handler,
+        bodyLimit: r.bodyLimit,
         file: rel(file),
         statics: segments.filter(s => !s.startsWith(":")).length
       });
@@ -319,6 +329,7 @@ export async function createAppRouter({
           if (params) {
             route = r;
             ctx.params = params;
+            ctx.readJson = () => readJson(req, r.bodyLimit);
             break;
           }
         }

@@ -7,7 +7,7 @@
      build answers 503.
    - Binds PORT + 3000 + 8080 at once (hosts may probe an unspecified port).
    The starter's record store, warehouse, teams, webhooks, API keys, schema editor, PDF export and the
-   chat proxy are not part of Moonshine (docs/CUT.md, exclude class 3; the chat assistant left). */
+   chat proxy are not part of Moonshine. */
 
 // First: the line that says the start listens on every interface, before any other module prints (identity/first-line.ts).
 import "./app/identity/first-line.ts";
@@ -20,8 +20,6 @@ import { env, APP_TWIN } from "./env.ts";
 import { createDatabase } from "./app/db/index.ts";
 import { faultOf } from "./app/db/database.ts";
 import { createAppRouter } from "./app/router.ts";
-import { publish as publishAppEvent } from "./app/stream/index.ts";
-import { resumeOpenJobs, defaultSteps as searchJobSteps } from "./app/jobs/search-score/index.ts";
 import { wireCrmAtBoot, crmMode } from "../src/contracts/crm-connector.ts";
 import { prepareTables } from "./app/crm-copy/schema.ts";
 import { loadSettings, settingsFile, SettingsError } from "./settings/load.ts";
@@ -203,17 +201,6 @@ if (appDb.configured) {
 /* The real CRM adapter reads the firm's CRM tool through the firm's Nexus key when CRM_MODE is "real";
    "sample" (the default) wires nothing. A missing tool or credential id is logged by name; the server still boots. */
 wireCrmAtBoot();
-/* A search job left open by a restart or a deploy continues at boot. The job skips every
-   person it already wrote, so nobody is written twice. A failure here is logged and never
-   stops the server (for example: the tables are not created yet). */
-if (appDb.configured) {
-  resumeOpenJobs({ db: appDb, publish: publishAppEvent, steps: searchJobSteps })
-    .then(ids => {
-      if (Array.isArray(ids) && ids.length) console.log(`[server] resumed ${ids.length} open search job(s)`);
-    })
-    .catch(e => console.error(`[server] search job resume failed: ${e?.message ?? e}`));
-}
-
 // The type of a static file lives in static-mime.ts (with ".mjs": the PDF reader's script modules), checked by server/app/static/static-mime.test.ts.
 import { typeOf as staticTypeOf } from "./static-mime.ts";
 import { answerStatic } from "./static-answer.ts";

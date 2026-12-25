@@ -1,19 +1,6 @@
-// Moonshine contracts, lane api-team: the screen payloads of team, teams, member and rules, plus the
-// inputs of the two actions the shared ACTIONS list does not hold yet (add-member, update-client).
-// Built from the shared schemas only; owned by lane api-team (docs/CONTRACT.md "Screen read envelope").
+// Moonshine contracts: the payload of the team screen and the inputs of its four actions.
 import { z } from "zod";
-import {
-  idSchema,
-  isoTimeSchema,
-  isoDateSchema,
-  filledTextSchema,
-  roleSchema,
-  CONTACT_SCOPES,
-  PRODUCTS,
-  CONNECTION_STATES,
-  NEED_STATUSES,
-  CAMPAIGN_STATES
-} from "../base.ts";
+import { idSchema, isoTimeSchema, isoDateSchema, filledTextSchema, roleSchema } from "../base.ts";
 import { screenReadSchema } from "../envelopes.ts";
 
 const nullableText = z.string().nullable();
@@ -111,130 +98,7 @@ export const teamPayloadSchema = z
   .strict();
 export const teamReadSchema = screenReadSchema(teamPayloadSchema);
 
-/** One team on All teams, with its totals over its members in force. */
-export const teamsRowSchema = z
-  .object({
-    id: idSchema,
-    name: filledTextSchema,
-    entity: nameRef,
-    partner: nameRef.nullable(),
-    mine: z.boolean(),
-    members: count,
-    pending: count,
-    openNeeds: count,
-    interviews: count,
-    interviewTarget: count,
-    campaignsRunning: count,
-    sample: z.boolean()
-  })
-  .strict();
-
-/** GET /api/screens/teams. `entities` and `partners` feed the new-team form (entities are read only). */
-export const teamsPayloadSchema = z
-  .object({
-    viewer: z.object({ memberId: idSchema, role: roleSchema, teamId: idSchema, canCreate: z.boolean() }).strict(),
-    teams: z.array(teamsRowSchema),
-    totals: z
-      .object({ teams: count, openNeeds: count, interviews: count, interviewTarget: count, campaignsRunning: count })
-      .strict(),
-    entities: z.array(nameRef),
-    partners: z.array(z.object({ memberId: idSchema, name: filledTextSchema, teamName: nullableText }).strict())
-  })
-  .strict();
-export const teamsReadSchema = screenReadSchema(teamsPayloadSchema);
-
-/** GET /api/screens/member?member=<member id>: one member's industries, needs, campaigns, accounts and week. */
-export const memberPayloadSchema = z
-  .object({
-    viewer: teamViewerSchema,
-    member: teamMemberRowSchema.extend({ nexusIdentity: filledTextSchema, team: nameRef }).strict(),
-    needs: z.array(
-      z
-        .object({
-          id: idSchema,
-          clientName: nullableText,
-          status: z.enum(NEED_STATUSES),
-          deadline: isoDateSchema.nullable(),
-          sample: z.boolean()
-        })
-        .strict()
-    ),
-    campaigns: z.array(
-      z
-        .object({
-          id: idSchema,
-          needId: idSchema.nullable(),
-          clientName: nullableText,
-          state: z.enum(CAMPAIGN_STATES),
-          isOwner: z.boolean(),
-          sample: z.boolean()
-        })
-        .strict()
-    ),
-    accounts: z.array(
-      z
-        .object({
-          id: idSchema,
-          product: z.enum(PRODUCTS),
-          state: z.enum(CONNECTION_STATES),
-          lastSyncAt: isoTimeSchema.nullable(),
-          sample: z.boolean()
-        })
-        .strict()
-    ),
-    moveTargets: z.array(z.object({ id: idSchema, name: filledTextSchema, partner: nameRef.nullable() }).strict())
-  })
-  .strict();
-export const memberReadSchema = screenReadSchema(memberPayloadSchema);
-
-/** One client of the firm (record client). `ownClient` false = removed from the list (the row stays). */
-export const rulesClientSchema = z
-  .object({
-    id: idSchema,
-    name: filledTextSchema,
-    unit: nullableText,
-    decider: nullableText,
-    earlierPlacements: count,
-    ownClient: z.boolean(),
-    sample: z.boolean()
-  })
-  .strict();
-
-/** One rule of contact with the names it points at. */
-export const rulesRowSchema = z
-  .object({
-    id: idSchema,
-    target: z.discriminatedUnion("kind", [
-      z.object({ kind: z.literal("person"), personId: idSchema, name: z.string() }).strict(),
-      z.object({ kind: z.literal("client"), clientId: idSchema, name: z.string() }).strict()
-    ]),
-    reason: filledTextSchema,
-    scope: z.enum(CONTACT_SCOPES),
-    team: nameRef.nullable(),
-    setBy: nameRef,
-    at: isoTimeSchema,
-    sample: z.boolean()
-  })
-  .strict();
-
-/**
- * GET /api/screens/rules. `clientRule.text` is the fixed rule (the words of the hard rule).
- * `addable`: people not yet on a person rule, for the add box (at most 200, by last name; `addableTotal` counts all).
- */
-export const rulesPayloadSchema = z
-  .object({
-    viewer: z
-      .object({ memberId: idSchema, role: roleSchema, teamId: idSchema, unit: nullableText, canEdit: z.boolean() })
-      .strict(),
-    clientRule: z.object({ text: filledTextSchema, clients: z.array(rulesClientSchema) }).strict(),
-    rules: z.array(rulesRowSchema),
-    addable: z.array(z.object({ id: idSchema, name: z.string(), headline: nullableText }).strict()),
-    addableTotal: count
-  })
-  .strict();
-export const rulesReadSchema = screenReadSchema(rulesPayloadSchema);
-
-// ---- Actions the shared ACTIONS list does not hold yet (question for the contracts part) ----
+// ---- The actions of the team ----
 
 /** POST /api/actions/add-member (partner, edit-team): a member added to the partner's team, pending until first sign-in.
     Exactly one of: nexusIdentity (a copy hosted on Nexus) or email (a local installation: the pending invitation). */
@@ -253,20 +117,6 @@ export const addMemberInputSchema = z
     path: ["email"]
   });
 
-/** POST /api/actions/update-client (partner, edit-team): an absent key leaves the field unchanged. */
-export const updateClientInputSchema = z
-  .object({
-    clientId: idSchema,
-    name: filledTextSchema.optional(),
-    decider: z.string().nullable().optional(),
-    ownClient: z.boolean().optional()
-  })
-  .strict()
-  .refine(v => v.name !== undefined || v.decider !== undefined || v.ownClient !== undefined, {
-    message: "change at least one field",
-    path: ["clientId"]
-  });
-
 /** POST /api/actions/withdraw-invitation (partner, edit-team; hardening, 9 December 2026): a pending invitation of the
     partner's own team withdrawn; its code no longer works. */
 export const withdrawInvitationInputSchema = z.object({ memberId: idSchema }).strict();
@@ -279,7 +129,7 @@ export const removeMemberInputSchema = z.object({ memberId: idSchema }).strict()
     or a recruiter ("member"). The last team lead of a team keeps the role. */
 export const changeRoleInputSchema = z.object({ memberId: idSchema, role: roleSchema }).strict();
 
-/** The names of the lane's own actions, outside ACTIONS until the contracts part adds them. */
+/** The team's own actions, by name. */
 export const TEAM_LANE_ACTIONS = {
   "add-member": {
     record: "member",
@@ -308,12 +158,5 @@ export const TEAM_LANE_ACTIONS = {
     undoable: false,
     permission: "edit-team",
     input: changeRoleInputSchema
-  },
-  "update-client": {
-    record: "client",
-    screens: ["client", "team", "rules"],
-    undoable: true,
-    permission: "edit-team",
-    input: updateClientInputSchema
   }
 } as const;

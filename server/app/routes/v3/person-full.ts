@@ -16,7 +16,7 @@
    The second request waits for the stored record (credits 0), at most ASK_WAIT_MS, else 409 conflict.
    G5, each a plain sentence, no credit counted when the provider returned nothing (the client's own count: a failure costs 0):
      switched off 503, no key 503, out of credits 422, nobody at this address 404, the provider does not answer 503.
-   LOCAL COPIES (to remove when exported from people-run.ts; WIRING.md names the export line): caller, vendorGate's check, CLAIM_SQL, TAKE_SQL,
+   LOCAL COPIES (to remove when exported from people-run.ts): caller, vendorGate's check, CLAIM_SQL, TAKE_SQL,
    REFRESH_SQL, UNCLAIM_SQL, claim, refresh, unclaim, putPart. */
 
 import type { Ctx, ErrorCode } from "../../router.ts";

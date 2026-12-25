@@ -1,4 +1,4 @@
-// node --test people.test.ts : todos 2, 3 and 4 of PLAN.md section 4 lane 1: POST /api/v3/copy/people (paging, sort, views, find, filters, facets)
+// node --test people.test.ts : POST /api/v3/copy/people (paging, sort, views, find, filters, facets)
 // on the world of 25,000 invented people. The oracles are plain SQL or plain JavaScript over the stored lines, not the code under test.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";

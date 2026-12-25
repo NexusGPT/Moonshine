@@ -6,8 +6,10 @@ import assert from "node:assert/strict";
 import net from "node:net";
 import tls from "node:tls";
 import path from "node:path";
+import { hostname } from "node:os";
 import { fileURLToPath } from "node:url";
 import create from "./index.ts";
+import { signIn } from "./lib/smtp.ts";
 import { startStandIn } from "./stand-in.ts";
 import { runContract } from "../../../server/connectors/contract-tests/run.ts";
 import contract from "../../../server/connectors/contracts/email.ts";
@@ -96,9 +98,36 @@ test("smtp: one e-mail over STARTTLS reaches the stand-in with its words; the an
   assert.equal(m.from, USER);
   assert.equal(m.to, TO);
   assert.match(m.data, /^Subject: Your invitation$/m);
-  const body = Buffer.from(m.data.split("\r\n\r\n")[1].replace(/\r\n/g, ""), "base64").toString("utf8");
-  assert.match(body, /Your code: ABCD-EFGH-JKMN/);
+  assert.match(m.data, /^Your code: ABCD-EFGH-JKMN$/m);
   assert.deepEqual(logged, []);
+  /* nothing of this computer or of the library goes out with it */
+  assert.ok(!m.data.includes(hostname()) && !/^X-Mailer:/im.test(m.data), m.data);
+  assert.deepEqual(
+    starttls.greetings.filter(g => g !== "moonshine.invalid"),
+    []
+  );
+});
+
+test("smtp: a server without STARTTLS, one silent after it, and one that is not there fail in words; no password leaves", async () => {
+  const conn = { host: "127.0.0.1", security: "starttls", user: USER, password: PASSWORD };
+  for (const [refuse, code, words] of [
+    ["starttls", "refused", "the mail server does not offer STARTTLS: the app sends no e-mail without TLS"],
+    ["silent", "unavailable", "the mail server did not answer in time"]
+  ] as const) {
+    const s = await startStandIn({ user: USER, password: PASSWORD, refuse });
+    try {
+      await assert.rejects(signIn({ ...conn, port: s.port, ca: s.ca, timeoutMs: 300 }), { code, message: words });
+      assert.deepEqual(s.logins, []);
+    } finally {
+      await s.stop();
+    }
+  }
+  const gone = await startStandIn();
+  await gone.stop();
+  await assert.rejects(signIn({ ...conn, port: gone.port }), {
+    code: "unavailable",
+    message: "the mail server did not answer (ECONNREFUSED)"
+  });
 });
 
 test("smtp: TLS at once signs in; a wrong password and a refused recipient fail in words without the address", async () => {
@@ -149,13 +178,13 @@ test("smtp: TLS at once signs in; a wrong password and a refused recipient fail 
 test("smtp: pointed at another host, the test guard refuses the connection and the send fails", async () => {
   const before = refusedHosts.length;
   await assert.rejects(
-    create({ own: { host: "mail.invented.test", port: 587, from: USER }, key: PASSWORD }).send({
+    create({ own: { host: "192.0.2.1", port: 587, from: USER }, key: PASSWORD }).send({
       to: TO,
       subject: "S",
       text: "T"
     })
   );
-  assert.deepEqual(refusedHosts.slice(before), ["mail.invented.test"]);
+  assert.deepEqual(refusedHosts.slice(before), ["192.0.2.1"]);
 });
 
 /* what the window posts for the values typed in it */

@@ -1,5 +1,5 @@
 // A key typed on the Connections page (laid here in the fake table, sealed by the test's own AES-256-GCM) is the key the server's own callers
-// use: the renidly search, the People Data Labs access, the Unipile adapter and the Unipile route; the stored default picks the people
+// use: the renidly search, the People Data Labs access and the Unipile adapter; the stored default picks the people
 // search's provider; with no APP_KEYS_SECRET nothing changes; a wrong secret is a clear fault and no call leaves. Every test talks to a fake
 // on 127.0.0.1 only; every key file named does not exist; every key is invented.
 import { test, before, after, beforeEach } from "node:test";
@@ -25,9 +25,6 @@ delete process.env.APP_PEOPLE_VENDOR;
 
 const { ApiError } = await import(pathToFileURL(path.join(here, "../../router.ts")).href);
 const PS = await import(pathToFileURL(path.join(here, "../../routes/v3/people-search.ts")).href);
-const UR = await import(
-  pathToFileURL(path.join(here, "../../../../connectors/messaging/unipile/lib/routes/unipile.ts")).href
-);
 const UC = await import(pathToFileURL(path.join(here, "../../../../connectors/messaging/unipile/lib/client.ts")).href);
 const STORE_KEY = "@server/provider-keys";
 
@@ -124,12 +121,10 @@ test("V2 the stored default picks the people search's provider: pdl stored beats
   assert.equal(st3.source, "pdl", "nothing stored: the setting");
 });
 
-test("V2 Unipile: the adapter and the route use the typed key, at the server's own address", async () => {
+test("V2 Unipile: the adapter uses the typed key, at the server's own address", async () => {
   process.env.APP_KEYS_SECRET = SECRET_A;
   process.env.APP_UNIPILE_DSN = P.unipileDsn;
   const db = fakeDb(new Map([[STORE_KEY, typedRow(SECRET_A)]]));
-  const s = await UR.settings(ctxOf(db));
-  assert.equal(s.key, INVENTED.unipile, "the route's key is the typed one");
   await call(PS.routes, "GET", "/api/v3/people-search/status", db); /* the server's database, as a request gives it */
   await UC.callUnipile("/api/v1/accounts", { label: "a test" });
   const u = P.calls.filter(c => c.provider === "unipile");
@@ -141,7 +136,6 @@ test("V1/V6 with no APP_KEYS_SECRET nothing is read: the settings' keys are used
   const typedRow0 = typedRow(SECRET_A, { people: { provider: "pdl" } });
   const db = fakeDb(new Map([[STORE_KEY, structuredClone(typedRow0)]]));
   await call(PS.routes, "GET", "/api/v3/people-search/status", db);
-  await UR.settings(ctxOf(db)).catch(() => null);
   const s = await call(PS.routes, "POST", "/api/v3/people-search", db, CRIT);
   assert.equal(s.source, "renidly", "the stored default is not read without a secret");
   assert.equal(P.calls.filter(c => c.provider === "renidly")[0].key, INVENTED.renidlySetting);
@@ -165,7 +159,6 @@ test("V5 a wrong APP_KEYS_SECRET answers a clear fault and no call leaves", asyn
   );
   const acc = await PS.vendorAccess(db);
   assert.ok(acc.error && /APP_KEYS_SECRET/.test(acc.error), "PDL: a fault naming the setting");
-  await assert.rejects(UR.settings(ctxOf(db)), e => e instanceof Error && /APP_KEYS_SECRET/.test(e.message));
   assert.equal(P.calls.length, 0, "no provider was called");
 });
 
@@ -292,19 +285,7 @@ test("round 3 G2b: the test guard refuses a database connection to a host outsid
   assert.deepEqual(guard.outside.slice(before), ["connect db.invalid:5432"], "the connection was refused by the guard");
 });
 
-test("round 3 G2c: each call that carries a key refuses a redirect: the Unipile route, the People Data Labs search and run (with renidly, the Unipile adapter and the key test above: 6 call sites)", async () => {
-  /* the Unipile route (v2): APP_UNIPILE_BASE on the fake, a key that answers 302 to the fake's own /elsewhere-host */
-  process.env.APP_UNIPILE_BASE = P.unipileDsn + "/v2";
-  process.env.APP_UNIPILE_KEY = INVENTED.unipileRedirect;
-  try {
-    const r = UR.routes.find(x => x.method === "GET" && x.path === "/api/v3/unipile/accounts");
-    await assert.rejects(r.handler(ctxOf(fakeDb())), e => e instanceof Error && !/elsewhere/.test(e.message));
-  } finally {
-    delete process.env.APP_UNIPILE_BASE;
-    delete process.env.APP_UNIPILE_KEY;
-  }
-  assert.equal(P.calls.filter(c => c.path === "/elsewhere-host").length, 0, "Unipile route: not followed");
-  assert.equal(P.calls.filter(c => c.path === "/v2/accounts/").length, 1, "Unipile route: one call to the fake");
+test("round 3 G2c: each call that carries a key refuses a redirect: the People Data Labs search and run (with renidly, the Unipile adapter and the key test above)", async () => {
   /* People Data Labs has a fixed address (VENDOR_URL): its calls are answered here, at the fetch, as undici answers a redirect when told not
      to follow ("fetch failed", cause "unexpected redirect"); without redirect "error" this stub follows it (answers the other host's page) */
   process.env.APP_PEOPLE_VENDOR = "pdl";

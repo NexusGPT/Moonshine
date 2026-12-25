@@ -1,4 +1,4 @@
-/* The server half of the page and server agreement (screens-data/page-and-server-agreement.md, points 1 to 4), with NO CRM
+/* The server half of the page and server agreement, with NO CRM
    setting at all (CRM_MODE unset, no CRM call wired):
    1-2. the mode answer (GET /api/v3/crm and the crm part of GET /api/v3/boot) is "real" for a signed-in person, with
         `available` and a plain `reason` for the live CRM;

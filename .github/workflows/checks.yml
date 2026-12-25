@@ -55,7 +55,7 @@ jobs:
         run: node server/server.ts --check
       - name: the rules of docs/CONTRACT.md
         run: node scripts/check-policies.ts
-      - name: the tests of these checks and of the export
+      - name: the tests of these checks
         run: node --test .github/tests/*.test.ts
 
   code-rules:

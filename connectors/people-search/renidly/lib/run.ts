@@ -44,8 +44,8 @@ export type Run = {
   found?: null;
 };
 export type PageAnswer = import("./client.ts").Page | import("./client.ts").Refusal;
-/** S15: a run's budget of search calls: RENIDLY_RUN_CALLS_PER_50 x ceil(max / 50), at least RENIDLY_RUN_CALLS_MIN
-    (docs/CONSTANTS.md row 23). At the budget the run ends done with budgetStop and a plain reason; nothing more is asked. */
+/** S15: a run's budget of search calls: RENIDLY_RUN_CALLS_PER_50 x ceil(max / 50), at least RENIDLY_RUN_CALLS_MIN.
+   At the budget the run ends done with budgetStop and a plain reason; nothing more is asked. */
 export const RENIDLY_RUN_CALLS_PER_50 = 3;
 export const RENIDLY_RUN_CALLS_MIN = 6;
 export const renidlyBudget = (max: number) =>

@@ -211,10 +211,13 @@ test("live path on the stand-in (127.0.0.1): a POST with the key in the header o
   assert.ok(s.seen[0].body);
   assert.equal(s.seen[0].body.size, 2);
   assert.equal(p1.people.length, 2);
-  assert.equal(p1.next, 2);
-  const p2 = await c.search({ sections: {}, keywords: "planner", page: 2 });
+  assert.equal(typeof p1.next, "string");
+  /* a restarted server knows nothing of page 1: the page's own text is enough, and a run's room is all it pays for */
+  const restarted = create({ settings: {}, env: { APP_PDL_KEY: KEY, APP_PDL_BASE: s.base, APP_PDL_PAGE_SIZE: "2" } });
+  const p2 = await restarted.search({ sections: {}, keywords: "planner", page: p1.next ?? undefined, size: 1 });
   assert.ok(s.seen[1].body);
   assert.equal(typeof s.seen[1].body.scroll_token, "string", "page 2 sends the scroll token of page 1");
+  assert.equal(s.seen[1].body.size, 1, "one person of room left: one person asked and paid");
   assert.ok(p2.people.length >= 1);
   assert.ok(!p2.people.some(x => p1.people.some(y => y.id === x.id)), "page 2 holds other people");
   await assert.rejects(c.search({ sections: {}, keywords: "planner", page: 9 }), { code: "invalid" });

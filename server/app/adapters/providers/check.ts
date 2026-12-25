@@ -3,11 +3,11 @@
               (adapters/renidly/client.mjs:3: "one credit a successful call (Validation errors, empty results, and cache hits are free)")
               this costs nothing when nobody matches, and at most 1 credit.
      pdl      POST <APP_PDL_BASE>/person/search { query: a title nobody has, size: 1 }, header X-Api-Key. By the code's own cost note
-              (docs/PRD.md, 7 Dec evening: "People Data Labs bills 1 credit for each person found"; people-search.ts answers a 404 as
+              ("People Data Labs bills 1 credit for each person found"; people-search.ts answers a 404 as
               "nobody found") this costs nothing when nobody matches, and at most 1 credit.
-     unipile  GET <APP_UNIPILE_DSN>/api/v1/accounts?limit=1 (the adapter's address), else <APP_UNIPILE_BASE, else the route file's
-              default https://api.unipile.com/v2>/accounts?limit=1 (routes/v3/unipile.mjs listAccounts), header X-API-KEY: a list read; Unipile
-              bills per connected account, not per call (docs/PRD.md, 7 Dec evening), so no cost by the code's notes.
+     unipile  GET <APP_UNIPILE_DSN>/api/v1/accounts?limit=1 (the adapter's address), else <APP_UNIPILE_BASE, else the
+              default https://api.unipile.com/v2>/accounts?limit=1, header X-API-KEY: a list read; Unipile
+              bills per connected account, not per call, so no cost by the code's notes.
    The answer is { ok: true, note? } or { ok: false, reason } in plain words. The key is in the header only: never in a reason or a log line. */
 
 import { faultOf } from "../../db/database.ts";
@@ -15,14 +15,14 @@ import { baseUrl } from "../../../../connectors/messaging/unipile/lib/config.ts"
 import {
   BASE_VAR as UNIPILE_BASE_VAR,
   DEFAULT_BASE as UNIPILE_DEFAULT_BASE
-} from "../../../../connectors/messaging/unipile/lib/routes/unipile.ts";
+} from "../../../../connectors/messaging/unipile/lib/constants.ts";
 
 export const RENIDLY_BASE = "https://renidly.com/api/data/v1";
 export const PDL_BASE = "https://api.peopledatalabs.com/v5";
 export const PDL_BASE_VAR = "APP_PDL_BASE";
 /** A title nobody has: the search finds no one, so it costs nothing. */
 export const NOBODY = "app key test zq7x nobody";
-/** docs/CONSTANTS.md: the longest wait for the provider's answer to a key test. */
+/** The longest wait for the provider's answer to a key test. */
 export const CHECK_TIMEOUT_MS = 15_000;
 const LOG = "[app:provider-keys]";
 const NAMES: { [provider: string]: string | undefined } = {

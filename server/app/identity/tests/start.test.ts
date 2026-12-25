@@ -136,7 +136,7 @@ test("MOONSHINE_LISTEN=all is still the first line with the test switch on", asy
 });
 
 test("sign-up, the first team, a closed route with the session and after sign-out, over HTTP on the started server", async () => {
-  assert.equal((await call("GET", "/api/screens/settings")).status, 401, "a closed route with no session");
+  assert.equal((await call("GET", "/api/screens/team")).status, 401, "a closed route with no session");
   assert.equal((await call("GET", "/api/welcome")).body.firstAccountOpen, true);
   const up = await call("POST", "/api/auth/sign-up/email", {
     body: { email: "lena.welcome@example.com", password: PASSWORD, name: "Lena Welcome" }
@@ -159,9 +159,9 @@ test("sign-up, the first team, a closed route with the session and after sign-ou
   assert.equal((await call("GET", "/api/welcome")).body.firstAccountOpen, false);
   const again = await call("POST", "/api/welcome/first-team", { cookie, body: { teamName: "Invented Team" } });
   assert.equal(again.status, 409, "a second first team");
-  assert.equal((await call("GET", "/api/screens/settings", { cookie })).status, 200, "a closed route with the session");
+  assert.equal((await call("GET", "/api/screens/team", { cookie })).status, 200, "a closed route with the session");
   assert.equal((await call("POST", "/api/auth/sign-out", { cookie, body: {} })).status, 200);
-  assert.equal((await call("GET", "/api/screens/settings", { cookie })).status, 401, "after sign-out");
+  assert.equal((await call("GET", "/api/screens/team", { cookie })).status, 401, "after sign-out");
   const second = await call("POST", "/api/auth/sign-up/email", {
     body: { email: "tom.second@example.com", password: PASSWORD, name: "Tom Second" }
   });
@@ -175,7 +175,7 @@ test("sign-up, the first team, a closed route with the session and after sign-ou
   });
   assert.equal(signIn.status, 200);
   assert.equal(
-    (await call("GET", "/api/screens/settings", { cookie: sessionPair(signIn.setCookie) })).status,
+    (await call("GET", "/api/screens/team", { cookie: sessionPair(signIn.setCookie) })).status,
     200,
     "signed in again"
   );
@@ -201,7 +201,7 @@ test("on the started server an e-mail the team lead invited signs up and joins t
       body: { email: "noor.started@example.com", password: PASSWORD, name: "Noor Started", code: inv.body.once?.code }
     });
     assert.equal(up.status, 200, `the invited e-mail: ${up.status} ${JSON.stringify(up.body)}`);
-    assert.equal((await call("GET", "/api/screens/settings", { cookie: sessionPair(up.setCookie) })).status, 200);
+    assert.equal((await call("GET", "/api/screens/team", { cookie: sessionPair(up.setCookie) })).status, 200);
     const rows = (
       await c.query(
         "select m.team_id, m.role from member b join membership m on m.member_id = b.id where b.name = 'Noor Started'"
@@ -219,5 +219,5 @@ test("on a started server the hosted edge's headers and the twin's header give n
     { "x-app-test-person": "member-door-1" }
   ];
   for (const headers of doors)
-    assert.equal((await call("GET", "/api/screens/settings", { headers })).status, 401, JSON.stringify(headers));
+    assert.equal((await call("GET", "/api/screens/team", { headers })).status, 401, JSON.stringify(headers));
 });

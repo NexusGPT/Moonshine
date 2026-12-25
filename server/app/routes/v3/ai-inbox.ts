@@ -39,7 +39,7 @@ export const INBOX_LIMITS = Object.freeze({
   levels: 11,
   levelTextChars: 200
 });
-const TIMEOUT_MS = 45000; /* writer-wait W6: docs/CONSTANTS.md row 28 */
+const TIMEOUT_MS = 45000;
 const LOG = "[app:v3-ai] inbox";
 const KINDS: readonly unknown[] = [
   "stop",
