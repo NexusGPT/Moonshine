@@ -3,7 +3,8 @@
 
      GET  /api/v3/copy                    the state of the copy: { mode, available, crm, syncedAt, run, lastFailed, counts }
      POST /api/v3/copy/people             find and page people: { total, offset, limit, tookMs, people, facets?, views? }
-     GET  /api/v3/copy/person?id=         candidate:<n> | resource:<n> -> { person, history, syncedAt, detailSyncedAt }
+     GET  /api/v3/copy/person?id=         candidate:<n> | resource:<n> -> { person, history, historyIn, syncedAt, detailSyncedAt }
+     GET  /api/v3/copy/person/history?id= the history of a person whose historyIn is "crm", asked of the CRM now -> { history }
      GET  /api/v3/copy/team               the firm's members and their teams (lane team-copy, crm-copy/team.ts): { people, teams, total, at }, the shapes of the live
                                                 GET /api/v3/crm/team; no email in the answer; an empty copy: { people: [], teams: [], total: 0, at: null }
      POST /api/v3/copy/clients            the list of clients; body { ..., rest: true }: every line from `offset` on, in one answer
@@ -51,6 +52,7 @@ import { readLog } from "../../crm-copy/read/log.ts";
 import { readStatus } from "../../crm-copy/read/status.ts";
 import { readPeople } from "../../crm-copy/read/people.ts";
 import { readPerson } from "../../crm-copy/read/person.ts";
+import { readLiveHistory } from "../../crm-copy/read/live-history.ts";
 import { readClients, clientsRest } from "../../crm-copy/read/clients.ts";
 import { findClient, readClient, emptyParts } from "../../crm-copy/read/client.ts";
 import { readProposals, readActivity } from "../../crm-copy/read/client-parts.ts";
@@ -287,6 +289,18 @@ export const routes = [
       }; /* lane person-photos: the stamp of a kept picture, or null */
       readLog("person", "ok", { ms, history: r.history.length });
       return { mode: MODE, available: true, ...r, person };
+    }
+  },
+  {
+    method: "GET",
+    path: `${BASE}/person/history`,
+    handler: async (ctx: Ctx) => {
+      const g = await gate(ctx, "person-history", () => parsePersonId(ctx.query.get("id")));
+      if (g.stop) return g.stop;
+      const [r, ms] = await timed(() => readLiveHistory(ctx.db, g.value));
+      if (!r) return notHeld("person-history");
+      readLog("person-history", r.history ? "ok" : "failed", { ms, history: r.history?.length ?? 0 });
+      return { mode: MODE, available: Boolean(r.history), ...r };
     }
   },
   {

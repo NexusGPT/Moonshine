@@ -20,6 +20,8 @@ export type CopyReader = {
   status(): Promise<CopyJson>;
   people(query: CopyAsk | null | undefined, slot?: string): Promise<CopyJson>;
   person(id: string): Promise<CopyJson>;
+  /** the history of a person whose record says historyIn "crm": the CRM itself is asked */
+  history(id: string): Promise<CopyJson>;
   clients(query: CopyAsk | null | undefined, slot?: string): Promise<CopyJson>;
   client(key: CopyKey): Promise<CopyJson>;
   proposals(id: string, offset?: number): Promise<CopyJson>;
@@ -151,6 +153,9 @@ export function start() {
             null,
             mode === "sample" ? () => S?.person(id) : () => http("GET", BASE + "/person?" + q({ id }))
           );
+        },
+        history(id: string) {
+          return call("history", id, null, () => http("GET", BASE + "/person/history?" + q({ id })));
         },
         clients(query: CopyQuery | null | undefined, slot?: string) {
           const qq = clean(query);

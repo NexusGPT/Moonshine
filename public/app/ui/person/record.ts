@@ -1,5 +1,5 @@
-/* The CRM record of the person on the page, read from the app's copy of the CRM (never live from the CRM): the profile, the email, the phone
-   and the history stay in the memory of the page. And "Sync now", which starts the same read of the CRM as a client's page. */
+/* The CRM record of the person on the page, read from the app's copy of the CRM: the profile, the email, the phone and the
+   history stay in the memory of the page. The history alone may come after it, from the CRM itself (historyIn "crm"). And "Sync now", which starts the same read of the CRM as a client's page. */
 import { APP } from "../../_kit/app.ts";
 import type { App, Person } from "../../../../src/screen-types.ts";
 import { O01COPY } from "../copy.ts";
@@ -10,7 +10,13 @@ import { plainText } from "./text.ts";
 import type { CrmCopy, CrmEvent } from "./types.ts";
 
 export type Id = string | number | null | undefined;
-export type CrmRecord = { st: "loading" | "done" | "off"; why: string; copy: CrmCopy; history: CrmEvent[] };
+export type CrmRecord = {
+  st: "loading" | "done" | "off";
+  why: string;
+  copy: CrmCopy;
+  history: CrmEvent[];
+  past: "loading" | "done" | "off";
+};
 const records = new Map<string, CrmRecord>();
 export const recordOf = (id: Id) => (id ? (records.get(String(id)) ?? null) : null);
 export const copyOf = (id: Id) => recordOf(id)?.copy.person ?? null;
@@ -38,18 +44,29 @@ export async function readRecord(K: App, p: Person) {
   if (!isReal(K) || !id || records.has(String(id))) return;
   /* a record made here a moment ago is not in the copy before the next read of the CRM */
   if (Date.now() - Date.parse(p.bo?.since ?? "") < 3600000) return;
-  const r: CrmRecord = { st: "loading", why: "", copy: {}, history: [] };
+  const r: CrmRecord = { st: "loading", why: "", copy: {}, history: [], past: "loading" };
   records.set(String(id), r);
   const a = await O01COPY.person(String(id)).catch(() => null);
   if (a?.available !== false && a?.person) {
     r.st = "done";
     r.copy = a;
     r.history = (Array.isArray(a.history) ? a.history : []).map(historyLine);
+    if (a.historyIn === "crm") void readHistory(r, String(id));
+    else r.past = "done";
     data(K).crm?.add?.(a.person);
   } else {
     r.st = "off";
+    r.past = "off";
     r.why = a?.reason || "no answer";
   }
+  changed();
+  redraw();
+}
+async function readHistory(r: CrmRecord, id: string) {
+  const a = await O01COPY.history(id);
+  r.past = a.available === false ? "off" : "done";
+  if (r.past === "off") r.why = a.reason || "The CRM did not answer";
+  r.history = (Array.isArray(a.history) ? a.history : []).map(historyLine);
   changed();
   redraw();
 }

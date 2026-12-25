@@ -71,7 +71,8 @@ const spec = contract({
       from: "listPeople",
       example: async (c: Lists) => ({ id: (await c.listPeople({})).items[0].id }),
       missing: { id: "no-such-person" },
-      words: "one person by id, with the history of the CRM; an unknown id throws ConnectorError not-found"
+      words:
+        "one person by id, with the history of the CRM (asked when a page opens the person: a list may leave it empty); an unknown id throws ConnectorError not-found"
     },
     listClients: {
       required: true,

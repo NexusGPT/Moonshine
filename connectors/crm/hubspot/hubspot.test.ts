@@ -509,6 +509,30 @@ test("an owner that could not be read never costs a need, and is asked again onl
   }
 });
 
+test("a deal of several companies names its primary one, wherever it stands in the list", async () => {
+  const linked = [
+    { id: "61009", type: "deal_to_company_unlabeled" },
+    { id: "61001", type: "deal_to_company_unlabeled" },
+    { id: "61001", type: "deal_to_company" }
+  ];
+  const f = routeFetch((_, p) => {
+    if (/\/stages$/.test(p)) return [200, STAGES_77001];
+    if (/\/pipelines\//.test(p)) return [200, PIPELINES];
+    const company = /\/companies\/(\d+)/.exec(p)?.[1];
+    if (company) return [200, { id: company, properties: { name: `Invented ${company}` } }];
+    return [
+      200,
+      {
+        id: "81001",
+        properties: { dealname: "Site engineer", dealstage: "77002" },
+        associations: { companies: { results: linked } }
+      }
+    ];
+  });
+  const need = await createHubspot({ key: INVENTED_KEY, fetch: f }).getNeed({ id: "81001" });
+  assert.deepEqual(need.client, { id: "61001", name: "Invented 61001" });
+});
+
 test("a deleted company never costs a need; one HubSpot is too busy for ends the reading, so no wrong name is copied", async () => {
   const { items } = await createHubspot({ key: INVENTED_KEY, fetch: anyVersion(undefined, 200, 404) }).listNeeds({
     state: "all"

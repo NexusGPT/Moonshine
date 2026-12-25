@@ -52,6 +52,8 @@ const TIMEOUT_MS = 10000;
 /** What HubSpot answers: an object, a page of objects, an owner, a pipeline or a stage; each field is there only for some. */
 export type Hs = {
   id?: string | number;
+  /** of an association: how the two are linked */
+  type?: string;
   properties?: { [name: string]: string | null | undefined };
   associations?: { [object: string]: { results?: Hs[] } };
   createdAt?: string;
@@ -148,6 +150,8 @@ const isoDay = (v: string | number | null | undefined) => isoTime(v)?.slice(0, 1
 
 /* The stage ids of HubSpot's default deal pipeline that mean won and lost: used only when the pipelines could not be
    read for another reason than a refusal. */
+/** The link of a deal to its primary company; the other companies come as "deal_to_company_unlabeled" or a label of the account. */
+const PRIMARY_COMPANY = "deal_to_company";
 export const FALLBACK_WON = "closedwon";
 export const FALLBACK_LOST = "closedlost";
 const BATCH_MAX = 100; /* an object batch read takes at most 100 inputs (using-object-apis.md, Limits) */
@@ -448,7 +452,9 @@ export function createHubspot({
   const inPipeline = (d: Hs) => !N.pipeline || d.properties?.[N.need_pipeline] === N.pipeline;
   const need = async (d: Hs, probabilities: Map<string, number> | null) => {
     const p = d.properties ?? {};
-    const companyId = d.associations?.[N.object_client]?.results?.[0]?.id ?? null;
+    /* a deal may hold several companies, in any order: the one HubSpot calls primary carries this type, the others another */
+    const companies = d.associations?.[N.object_client]?.results ?? [];
+    const companyId = (companies.find(c => c.type === PRIMARY_COMPANY) ?? companies[0])?.id ?? null;
     const owner = text(p[N.need_owner]);
     return {
       id: String(d.id),

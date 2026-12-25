@@ -166,11 +166,12 @@ function Past({ full, more }: { full: CopyPerson; more: () => void }) {
 }
 
 function History({ record }: { record: CopyRecord | null }) {
-  const list = record?.history ?? [];
+  const list = record?.history ?? [],
+    { loading, why } = record?.historyRead ?? {};
   return (
-    <Part title="CRM history" said={record?.person ? list.length || "Nothing yet" : null}>
-      {record?.fail ? <p className="z">{record.fail}</p> : null}
-      {record?.loading ? <Skeleton height={44} /> : null}
+    <Part title="CRM history" said={record?.person && !loading && !why ? list.length || "Nothing yet" : null}>
+      {record?.fail || why ? <p className="z">{record?.fail || why}</p> : null}
+      {record?.loading || loading ? <Skeleton height={44} /> : null}
       <ol className="pp-past">
         {list.slice(0, 12).map((h, i) => {
           const [said, end] = eventSaid(h),

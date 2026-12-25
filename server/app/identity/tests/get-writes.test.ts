@@ -32,6 +32,7 @@ export const REVIEWED = new Map([
   ["GET /api/v3/copy/person/files", READ],
   ["GET /api/v3/copy/person/file", READ],
   ["GET /api/v3/copy/person/cv", READ],
+  ["GET /api/v3/copy/person/history", READ],
   ["GET /api/v3/copy/person/photo", READ],
   ["GET /api/v3/copy/team", READ],
   ["GET /api/v3/copy/logos/kept", READ],

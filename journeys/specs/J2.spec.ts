@@ -15,6 +15,7 @@ const L2 =
 const L3 = "a signed-in person by cast account, through the app's own sign-in (app.signIn)";
 const L5 = "a stand-in of the agency's CRM on 127.0.0.1 that answers only with its key (app.standIn.service)";
 const KEY = "invented-key-J2-7f3a";
+const NOTE = "Invented call: free from January.";
 const PEOPLE = [
   {
     id: "p21",
@@ -137,8 +138,8 @@ function connectorSource(url, wrongShape, keyVar) {
     `  getNeed: async ({ id }) => { const n = (await call("/needs")).items.find((x) => x.id === id); if (!n) throw new ConnectorError("not-found"); return n; },`,
     wrongShape
       ? `  listPeople: async () => (await call("/people")).items,`
-      : `  listPeople: async () => ({ items: (await call("/people")).items, next: null }),`,
-    `  getPerson: async ({ id }) => { const p = (await call("/people")).items.find((x) => x.id === id); if (!p) throw new ConnectorError("not-found"); return p; },`,
+      : `  listPeople: async () => ({ items: (await call("/people")).items, next: null }), // as every CRM: no history in a list`,
+    `  getPerson: async ({ id }) => { const p = (await call("/people")).items.find((x) => x.id === id); if (!p) throw new ConnectorError("not-found"); return { ...p, history: [{ at: "2026-11-12T09:30:00Z", kind: "note", text: ${JSON.stringify(NOTE)} }] }; },`,
     `  listClients: async () => ({ items: [{ id: "c1", name: "Talmerei Systems", site: null, own: true }], next: null }),`,
     `};`,
     `}`,
@@ -480,6 +481,7 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     await expect(page.locator("aside.pp-side"), msg).toHaveCount(0);
     await page.locator("[data-t-row]").first().click();
     await expect(page.locator("aside.pp-side").first(), msg).toContainText(PEOPLE[0].name);
+    await expect(page.locator("aside.pp-side").first(), "J2: expected: the note the CRM holds").toContainText(NOTE);
     await dbOf().close();
     await standInOf().stop();
   });

@@ -110,5 +110,9 @@ export type CopyRecord = {
   id?: string;
   person?: CopyPerson;
   history?: CopyEvent[];
+  /** "crm": the history comes after the record, from the CRM itself */
+  historyIn?: string;
+  /** where that second read is: under way, or why it gave nothing */
+  historyRead?: { loading?: boolean; why?: string };
   syncedAt?: string;
 };

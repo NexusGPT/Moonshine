@@ -14,6 +14,7 @@ import { readPerson } from "./read/person.ts";
 import { parseOpenRequests } from "./read/requests.ts";
 import { runCrmCopy } from "../schedule/crm-copy.ts";
 import { engineFor, wireCrmSyncConnector } from "./engine.ts";
+import { readLiveHistory } from "./read/live-history.ts";
 import { createFixtureCrm } from "../../connectors/fixtures/crm/index.mjs";
 import { createSample } from "../../../connectors/crm/sample/index.ts";
 import { seedSample, SAMPLE_CRM } from "../../../scripts/seed-sample.ts";
@@ -447,6 +448,55 @@ test("the timer's job copies the CRM the settings name, and leaves the sample on
     assert.match((await runCrmCopy({ db })).note, /^nightly run .+ started$/);
     await engine.idle();
     assert.equal((await db.query("select count(*)::int as n from crm_sync_run")).rows[0].n, 2);
+  } finally {
+    wireCrmSyncConnector(null);
+  }
+});
+
+test("a person's history is asked of the CRM when a page opens them: no CRM gives it in its lists; a refusal is told, never an empty history", async () => {
+  await emptied();
+  const fx = createFixtureCrm({ people: PEOPLE });
+  const asked: string[] = [];
+  let answer: () => Promise<{ at: string; kind: string; text: string }[]> = async () => [
+    { at: "2026-11-02T09:00:00Z", kind: "note", text: "<p>Called &amp; free in January</p>" },
+    { at: "2026-12-01T09:00:00Z", kind: "site_visit", text: "" }
+  ];
+  const connector = {
+    ...fx.connector,
+    getPerson: async ({ id }: { id: string }) => {
+      asked.push(id);
+      return { ...PEOPLE[0], history: await answer() };
+    }
+  };
+  const crm = { name: "fixture", connector: async () => connector };
+  try {
+    wireCrmSyncConnector(async () => crm);
+    const engine = engineFor(db, { crm });
+    await engine.start({ kind: "first" });
+    await engine.idle();
+    const read = await readPerson(db, "candidate:f1");
+    assert.deepEqual([read?.historyIn, read?.history], ["crm", []]);
+    assert.deepEqual(asked, [], "the copy asks no person one by one");
+
+    const got = await readLiveHistory(db, "candidate:f1");
+    assert.deepEqual(asked, ["f1"]);
+    assert.deepEqual(
+      got?.history?.map(h => [h.type.label, h.at, h.text]),
+      [
+        ["Site visit", "2026-12-01T09:00:00Z", null],
+        ["Note", "2026-11-02T09:00:00Z", "Called & free in January"]
+      ]
+    );
+    assert.equal(await readLiveHistory(db, "candidate:nobody"), null);
+
+    answer = async () => {
+      throw new ConnectorError("rate-limited", "the CRM asks to wait");
+    };
+    assert.match((await readLiveHistory(db, "candidate:f1"))?.reason ?? "", /did not give .*asks to wait/);
+    answer = () => new Promise(() => {});
+    assert.match((await readLiveHistory(db, "candidate:f1", 20))?.reason ?? "", /no answer in time/);
+    wireCrmSyncConnector(async () => ({ ...crm, name: "another" }));
+    assert.match((await readLiveHistory(db, "candidate:f1"))?.reason ?? "", /no longer connected/);
   } finally {
     wireCrmSyncConnector(null);
   }
