@@ -11,7 +11,7 @@ import { APPBRAND } from "./words.ts";
 /** unread: its progress could not be read for 30 seconds; null: not known yet, or no CRM is connected */
 export type CopySeen = CopyState | "unread" | null;
 export type Hold = NonNullable<CopyState["hold"]>;
-/** The words of a copy; with hold, the button that asks before it removes them (held.tsx). */
+/** The words of a copy; with hold, the button that asks before it removes them (held.tsx), after the act when there is one. */
 export type CopySaid = Said & { hold?: Hold };
 export type CopyView = {
   icon: string;
@@ -111,7 +111,8 @@ export function copySaid(v: CopyView, admin: boolean, does: { start: () => void;
   const words = v.busy ? ["Copying", v.words].filter(Boolean).join(" ") : v.words || v.said;
   const said: Said = { icon: v.icon, tone: v.tone, words };
   if (!v.act || (v.admins && !admin)) return said;
-  if (v.act === "remove") return { ...said, hold: v.hold };
+  /* the other way out is to mend the list in the CRM, and then to copy again */
+  if (v.act === "remove") return { ...said, hold: v.hold, act: { says: COPY_ACTS.copy, press: does.start } };
   const says = COPY_ACTS[v.act];
   if (v.act === "reconnect") return { ...said, act: { says, name: "Reconnect CRM", connect: "crm" } };
   return { ...said, act: { says, busy: v.busy, press: v.act === "read" ? does.again : does.start } };
@@ -141,7 +142,10 @@ export function homeSaid(
     );
   }
   const kept = now && now.state !== "copying" ? keptView(now) : null;
-  if (kept) return copySaid(kept, admin, does);
+  if (kept) {
+    const said = copySaid(kept, admin, does);
+    return said.hold ? { ...said, act: undefined } : said;
+  }
   if (now?.late && now.whole)
     return copySaid(
       { ...QUIET, icon: "clock", tone: "warn", words: `The CRM was last copied ${when(now.whole)}.`, act: "copy" },

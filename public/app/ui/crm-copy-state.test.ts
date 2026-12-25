@@ -34,14 +34,15 @@ test("each state of a copy has its icon, its tone, its words and the one thing t
 test("who the copy kept is one line on the CRM's row, with an administrator's button; a list says only how its copy went", () => {
   const line = (more: Partial<CopyState>, admin = true, state: CopyState["state"] = "whole") => {
     const said = copySaid(lineView({ ...copyIs(state, 3), ...more }, "The app"), admin, does);
-    return [said.icon, said.tone, said.words, said.hold ? "remove" : said.act?.says];
+    return [said.icon, said.tone, said.words, ...(said.hold ? ["remove"] : []), said.act?.says];
   };
   const hold = { people: 245, clients: 0 };
   assert.deepEqual(line({ hold }), [
     "user-minus",
     "warn",
     "The CRM lists 245 fewer people. Nobody was removed.",
-    "remove"
+    "remove",
+    "Copy now"
   ]);
   assert.equal(
     line({ hold: { people: 1245, clients: 12 } })[2],
