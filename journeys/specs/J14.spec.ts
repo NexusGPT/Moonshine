@@ -1,12 +1,12 @@
-/* J14 · Read the full profile of a person (docs/JOURNEYS.md J14.1 to J14.7; rows: docs/test-plan/tests-criteria-people.md).
+/* J14 · Read the full profile of a person.
    Signed in: R1 (L3); current need N1 "Data engineer" at Brivane Group, ranked P01 to P10 (the ten invented people of sample/roster.json, in order).
    Planted at the head: P04 (score 80) in sequence S1 with 2 steps done, stopped on his reply in x.inbox; two team notes on P04 by R2;
    P04 not in the CRM; readings of P04 with two marked passages for "Data pipelines". Everything is invented.
    Red first today: J14#1, "J14: expected: Person in a need opens" (no person is signed in; the page draws its own sample need).
 
-   Differences from the plan (findings, listed in HANDOFF.md):
+   Differences from the plan:
      J14#4  signed 9 December 2026: the screen's sample line "AI not reached: sample shown" (profile/messages.tsx).
-     J14#5  data home: the settled table of docs/DATA-MAP.md puts a note on a person in the document ui.person, field notes (screen-person.ts:27); the row names the table note.
+     J14#5  data home: a note on a person is in the document ui.person, field notes (screen-person.ts:27); the row names the table note.
      J14#6  signed 9 December 2026: "Moonshine would create this candidate record" (profile/crm.tsx);
             the head shows the button "CRM record" (profile/person.tsx) and the table column "In CRM".
    This step needs a runner part the plan lists as lacking: J14#4 (L9).
@@ -84,7 +84,7 @@ const LOC: { [name: string]: [string, string, string, string, boolean] } = {
   nextToast: ["css", "[data-pf-nx]", "profile/person.tsx|data-pf-nx", "profile", true],
   select: ["css", "[data-pf-select]", "profile/person.tsx|data-pf-select", "profile", true],
   skip: ["css", "[data-pf-skip]", "profile/person.tsx|data-pf-skip", "profile", true],
-  journalCalls: ["css", "app.journal.calls", "docs/TEST-PLAN.md:27|L9", "runner", false]
+  journalCalls: ["css", "app.journal.calls", "runner part L9", "runner", false]
 };
 /*LOC-END*/
 

@@ -1,6 +1,6 @@
-/* J4 · Change a prompt and test it. Rows: docs/test-plan/tests-builders.md (J4#1 to J4#8).
+/* J4 · Change a prompt and test it.
    Invented data only: one invented line added to a prompt, an invented model name, the key invented-key-J4-5c1e.
-   Runner parts this journey waits for (docs/TEST-PLAN.md, "What the runner lacks"):
+   Runner parts this journey waits for:
      L2 start an app from a copy, L3 a signed-in person by cast account, L4 a stand-in AI provider on 127.0.0.1.
    J4#4 also needs L4: the stand-in's address and model name go into the copy's settings there.
    Written before the parts exist: a missing part shows as its own message, never as an exception. */
@@ -180,7 +180,7 @@ test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
       cases: { "write-keywords": cases },
       answers: { "write-keywords": other }
     });
-    // The head comment of prompt.md "Set a real runner in the settings file" does not exist today (ai-steps/write-keywords/prompt.md starts with the prompt itself; finding 17 of HANDOFF.md).
+    // The head comment of prompt.md "Set a real runner in the settings file" does not exist today (ai-steps/write-keywords/prompt.md starts with the prompt itself).
     const head = readFileSync(promptFile, "utf8").split("\n").slice(0, 12).join("\n");
     expect(/set a real runner in the settings file/i.test(head), msg).toBe(true);
     st.keyVar = (/\b[A-Z][A-Z0-9_]*_KEY\b/.exec(head) ?? [""])[0];
@@ -286,7 +286,7 @@ test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
     expect(jobText.trim().length > 0 && !jobText.trim().startsWith("{"), msg).toBe(true);
     await expect(page.getByText(KEYWORDS[0]), msg).toHaveCount(0);
     // NEW NEED (public/app/ui/screen-newneed.ts): "Next" is [data-s-next] (:344) and stays disabled until a client or "No client" is picked (:339): the row names no client, so the step picks
-    // "No client" [data-s-pool] (:360, finding 14 of HANDOFF.md); tab Paste [data-s-tab="paste"] :402; job text box [data-s-jd] :406; the steps are Client, Job description, Criteria (STEPS :9).
+    // "No client" [data-s-pool] (:360); tab Paste [data-s-tab="paste"] :402; job text box [data-s-jd] :406; the steps are Client, Job description, Criteria (STEPS :9).
     await page.locator("[data-s-pool]").click();
     await page.locator("[data-s-next]").click();
     await page.locator('[data-s-tab="paste"]').click();

@@ -1,4 +1,4 @@
-/* J23: Reach any need from the side bar, by client (docs/JOURNEYS.md; rows in docs/test-plan/tests-needs.md).
+/* J23: Reach any need from the side bar, by client.
    Written before the parts it needs exist: today it is red at J23#1 ("J23: expected: the client unfolds").
    Invented data only: people from sample/roster.json (P01 to P10 in its order), clients from sample/invented-names.json.
    Sign-in (runner part L3) does not exist yet: as rule T4 says, the test opens the app as it is today.

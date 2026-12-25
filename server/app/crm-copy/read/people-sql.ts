@@ -1,4 +1,4 @@
-/* The statements of the find-and-page route (PLAN.md 1.2). Every value travels as a parameter: no text of the request is ever written into a statement.
+/* The statements of the find-and-page route. Every value travels as a parameter: no text of the request is ever written into a statement.
    `p` is crm_person. The same WHERE serves the page, the count, the views and the facets, so they cannot disagree. */
 
 import { params, todayIso, plusDays } from "./common.ts";

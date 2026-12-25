@@ -46,7 +46,7 @@ after(async () => {
   if (scratch) await scratch.drop();
 });
 
-/** The logo counts of the state route (crm-copy/logos.ts readLogoCounts, a file this unit does not own): reported apart, see HANDOFF.md. */
+/** The logo counts of the state route (crm-copy/logos.ts readLogoCounts, a file this unit does not own): reported apart. */
 export const isLogoCount = line => /as with_domain/.test(line);
 /** A counting statement: a count over a table of the copy's data (a log line is cut at 200 characters: a cut line with a count counts). */
 export const isCounting = line =>

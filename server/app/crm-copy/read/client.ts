@@ -1,4 +1,4 @@
-/* GET /api/v3/copy/client?id=company:<n> | ?name=<text> (PLAN.md 1.5): one client, for the nine tabs of its page. */
+/* GET /api/v3/copy/client?id=company:<n> | ?name=<text>: one client, for the nine tabs of its page. */
 
 import {
   COMPANY_STATE,

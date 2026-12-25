@@ -1,4 +1,4 @@
-/* J29: Set the search of a new need (docs/JOURNEYS.md; rows in docs/test-plan/tests-needs.md).
+/* J29: Set the search of a new need.
    Written before the parts it needs exist: today it is red at J29#1 ("J29: expected: the other filters open").
    Invented data only: the client is from sample/invented-names.json; the brief file is made by the test.
    Sign-in (runner part L3) does not exist yet: as rule T4 says, the test opens the app as it is today.

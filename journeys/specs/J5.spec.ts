@@ -1,7 +1,7 @@
-/* J5 · Make my agency's own copy by settings. Rows: docs/test-plan/tests-builders.md (J5#1 to J5#8).
+/* J5 · Make my agency's own copy by settings.
    Invented data only: the agency Lumenhal Talent, account Rhea Example at example.com, an invented plain logo,
    invented keys "invented-key-J5-" plus 4 digits.
-   Runner parts this journey waits for (docs/TEST-PLAN.md, "What the runner lacks"):
+   Runner parts this journey waits for:
      L2 start an app from a copy (its own empty database), L5 stand-in services for the connectors the settings name.
    Written before the parts exist: a missing part shows as its own message, never as an exception. */
 
@@ -143,7 +143,7 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
       files.some(f => /\.(mjs|js|ts|json)$/.test(f)),
       msg
     ).toBe(false);
-    // brand/README.md "restart to apply" does not exist today (finding 17 of HANDOFF.md); the start command is package.json scripts.up (pnpm run up).
+    // brand/README.md "restart to apply" does not exist today; the start command is package.json scripts.up (pnpm run up).
     const brandReadme = path.join(copy, "brand", "README.md");
     expect(existsSync(brandReadme), msg).toBe(true);
     const start = /restart to apply[^(\n]*\(([^)]+)\)/i.exec(readFileSync(brandReadme, "utf8"));

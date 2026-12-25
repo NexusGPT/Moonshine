@@ -1,4 +1,4 @@
-/* GET /api/v3/copy/person?id= (PLAN.md 1.3): one person for the panel, with the history of notes and proposals. */
+/* GET /api/v3/copy/person?id=: one person for the panel, with the history of notes and proposals. */
 
 import { coded, ACTION_TYPE } from "../../../../src/contracts/crm-connector.ts";
 import { positionsOf, languageLevel } from "../../../../src/contracts/crm-connector.ts";
