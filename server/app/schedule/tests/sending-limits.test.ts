@@ -13,6 +13,7 @@ const NEXT_DAY = new Date("2026-12-10T11:04:00Z");
 const account = (product: string, messagingAccountId: string) => ({
   id: `conn-${messagingAccountId}`,
   memberId: "member-1",
+  provider: "unipile",
   product,
   messagingAccountId,
   state: "connected",
@@ -84,7 +85,7 @@ test("an account at its limit: nothing more goes from it that day, and everyone 
   assert.equal(w.sends.length, 1, "the service is not asked again for the others");
   for (const p of PEOPLE) {
     assert.equal(w.runs()[p.id].steps[0], undefined);
-    assert.match(w.runs()[p.id].held, /at its sending limit/);
+    assert.match(w.runs()[p.id].held ?? "", /at its sending limit/);
   }
   atLimit = false;
   await w.run(new Date("2026-12-09T14:03:00Z"));
@@ -101,7 +102,7 @@ test("an invitation the service refuses for good stays failed", async () => {
   await w.run(NOON);
   await w.run(NEXT_DAY);
   assert.equal(w.sends.length, 3, "one try each");
-  assert.match(w.runs()["roster-1"].steps[0].failed, /cannot_invite_attendee/);
+  assert.match(w.runs()["roster-1"].steps[0].failed ?? "", /cannot_invite_attendee/);
 });
 
 test("a send that got no answer stays failed: it may have gone, so it is never sent twice", async () => {
@@ -111,7 +112,7 @@ test("a send that got no answer stays failed: it may have gone, so it is never s
   await w.run(NOON);
   await w.run(NEXT_DAY);
   assert.equal(w.sends.length, 3);
-  assert.match(w.runs()["roster-1"].steps[0].failed, /no answer in time/);
+  assert.match(w.runs()["roster-1"].steps[0].failed ?? "", /no answer in time/);
 });
 
 test("an e-mail goes with its typed subject, the values filled; a message never carries one left from another channel", async () => {
@@ -128,5 +129,5 @@ test("an e-mail goes with its typed subject, the values filled; a message never 
   const noValue = world({ ch: "out", b: "Hello {first}.", subj: "{unknown} works" }, SENT);
   await noValue.run(NOON);
   assert.equal(noValue.sends.length, 0);
-  assert.match(noValue.runs()["roster-1"].held, /no value for \{unknown\}/);
+  assert.match(noValue.runs()["roster-1"].held ?? "", /no value for \{unknown\}/);
 });
