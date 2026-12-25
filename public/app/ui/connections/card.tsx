@@ -49,7 +49,8 @@ function Service({ r }: { r: ReturnType<typeof CONN.rowOf> }) {
   const [lacks, ...more] = r.lacks;
   return (
     <small className="o01cx-is">
-      {r.by ? <span className="o01cx-by">{r.by}</span> : null}
+      {/* the spaces are for who hears the line or copies it */}
+      {r.by ? <span className="o01cx-by">{r.by}</span> : null}{" "}
       {lacks ? (
         <span className="o01cx-who">
           Missing <code>{lacks}</code>
@@ -59,7 +60,7 @@ function Service({ r }: { r: ReturnType<typeof CONN.rowOf> }) {
         <span className="o01cx-who" title={r.who}>
           {r.who}
         </span>
-      ) : null}
+      ) : null}{" "}
       {r.group ? (
         <span className="o01cx-who" title={r.group}>
           {r.group}

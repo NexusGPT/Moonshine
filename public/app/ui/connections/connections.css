@@ -81,14 +81,15 @@
   gap: 10px;
 }
 .o01cx-by {
-  margin-right: 8px;
+  margin-right: 5px;
   color: var(--text);
 }
 .o01cx-who:not(:last-child) {
-  margin-right: 8px;
+  margin-right: 5px;
 }
 /* the name of an account can be long: it stays on its line, whole on hover; a missing permission is always whole */
 .o01cx-is:has(.o01cx-who):not(:has(code)) {
+  display: block; /* a line of text has no width to be cut at */
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
