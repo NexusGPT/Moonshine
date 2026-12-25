@@ -243,9 +243,9 @@ const nameOf = (s: string | null) => {
   const w = nameWords(s);
   return w.length >= 2 ? w : null;
 };
-const nameKey = (w: string[]) => [...w].sort().join(" ");
+export const nameKey = (w: string[]) => [...w].sort().join(" ");
 /** An employer with no case, no accent, no dot and no legal form at its end, or null. */
-function employerKey(s: string) {
+export function employerKey(s: string) {
   const w = plain(s)
     .replace(/\./g, "")
     .split(/[^\p{L}\p{N}]+/u)

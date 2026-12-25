@@ -1,0 +1,68 @@
+/* The import of people from a file: what the window sends and what the server answers (POST /api/v3/import/check and
+   POST /api/v3/import). The screen takes the types only, with `import type`, so zod stays out of its script. */
+
+import { z } from "zod";
+
+/** What a column of a file can fill. */
+export const FIELDS = [
+  "firstName",
+  "lastName",
+  "name",
+  "email",
+  "linkedin",
+  "title",
+  "company",
+  "town",
+  "country",
+  "phone",
+  "skills",
+  "noEmail"
+] as const;
+export type ImportField = (typeof FIELDS)[number];
+
+/** The most columns a file has, and the most lines under its headings. */
+export const MAX_COLUMNS = 500;
+export const MAX_LINES = 20_000;
+/** The most signs a file has: 5 MB of a file with no accent. */
+export const MAX_SIGNS = 5 * 1024 * 1024;
+
+const text = z.string({ error: "send the text of the file" });
+/** Where each column goes, by its place in the file; null is "not imported". One field takes one column. */
+const columns = z
+  .array(z.enum(FIELDS).nullable(), { error: "columns says where each column goes, or null" })
+  .max(MAX_COLUMNS)
+  .refine(to => {
+    const taken = to.filter(f => f !== null);
+    return new Set(taken).size === taken.length;
+  }, "two columns go to the same place");
+
+/** With no columns, the server finds where each one goes. */
+export const importCheckBody = z.strictObject({ text, columns: columns.optional() });
+/** expect: how many people the button said. */
+export const importBody = z.strictObject({ text, columns, expect: z.int().min(1) });
+
+export type ImportColumn = {
+  /** its place in the file, from 0 */
+  at: number;
+  /** its name in the file, "" when it has none */
+  heading: string;
+  /** its first value, "" when it holds none */
+  sample: string;
+  to: ImportField | null;
+  /** a protected part of a person (a birth date, a gender): it cannot be imported, and its value is not shown */
+  protected?: true;
+};
+/** Why a line is not added: it names nobody, its cells do not hold, or an earlier line is the same person. */
+export type Unread = "no-name" | "broken" | "twice";
+/** What says that someone is already here. */
+export type KnownBy = "email" | "linkedin" | "name";
+/** Nothing was added yet: what the file would add. add, here.n and unread.n together are every line of the file. */
+export type ImportCheck = {
+  columns: ImportColumn[];
+  add: number;
+  /** first: 50 at most */
+  here: { n: number; first: { name: string; by: KnownBy }[] };
+  unread: { n: number; first: { line: number; why: Unread }[] };
+};
+/** Everybody was added. When the number is not the one expected, nobody is: the answer is 409 with the new ImportCheck. */
+export type ImportDone = { id: string; added: number };
