@@ -1,8 +1,8 @@
 /* The keys of the connectors of the settings, their cards, and the calls of their Connect windows.
 
    One row of app_state, key KEYS_DOC ("@server/connector-keys"); the screens cannot read it (the state route refuses the scope
-   "server"). Value: { "<kind>/<name>": Entry }, Entry = { box?: { n, t, c }, last4?, by?, at?, test? } (entrySchema below); test
-   is what the last test answered (connectTestOutput of connectors/contracts/_shapes.ts) and when.
+   "server"). Value: { "<kind>/<name>": Entry }, Entry = { box?: { n, t, c }, last4?, by?, at?, test?, group? } (entrySchema
+   below); test is what the last test answered (connectTestOutput of connectors/contracts/_shapes.ts) and when.
    The key is sealed with AES-256-GCM under the keys secret APP_KEYS_SECRET (adapters/providers/store.ts seal/open), with
    "<kind>/<name>" as additional data: a box cannot be moved to another connector. A key is never logged, never answered.
 
@@ -29,6 +29,7 @@ import {
   connectTestFailed,
   connectTestOutput
 } from "../../../connectors/contracts/_shapes.ts";
+import { group as groupShape } from "../../../connectors/contracts/crm.ts";
 import type { Database, Queryable, Rows } from "../../db/database.ts";
 import type { ErrorCode } from "../../router.ts";
 
@@ -42,6 +43,7 @@ const factsSchema = z.object({
   mark: FAILED.mark.catch(undefined)
 });
 const maybe = z.string().nullish().catch(undefined);
+const groupsShape = z.array(groupShape);
 /** What is kept of one connector's key and its last test (the row's value, one entry per "<kind>/<name>"). A part that does not
     hold is dropped, but a damaged box stays one that does not open: it must never read as "no key typed". */
 const entrySchema = z.object({
@@ -57,6 +59,11 @@ const entrySchema = z.object({
       account: z.string().nullable().optional(),
       testAccount: z.boolean().optional()
     })
+    .optional()
+    .catch(undefined),
+  /** the only people a CRM's copy reads; absent: everybody. A group's number means nothing in another account than its own */
+  group: z
+    .object({ id: z.string(), label: z.string(), account: maybe, by: maybe, at: z.string() })
     .optional()
     .catch(undefined),
   /** the administrator who connected it since a key is enough to spend: scheduled runs wait for one */
@@ -80,6 +87,8 @@ export type ConnectorObject = {
   logo?: import("../../../connectors/contracts/_shapes.ts").WindowLogo;
   example?: boolean;
   off?: boolean;
+  /** the groups of people a CRM can copy instead of everybody */
+  groups?: (input: Record<string, never>) => Promise<unknown>;
 };
 export type Connector = { kind: string; name: string; dir: string; label: string; connector: ConnectorObject };
 export type Connectors = { [kind: string]: Connector | undefined };
@@ -119,6 +128,11 @@ export class ConnectionRefusal extends Error {
 }
 
 const idOf = (kind: string, name: string) => `${kind}/${name}`;
+/** The group of people the copy of this CRM reads; null for everybody. */
+export function groupIn(doc: Doc, kind: string, name: string) {
+  const group = doc[idOf(kind, name)]?.group;
+  return group ? { id: group.id, label: group.label } : null;
+}
 /** The name of the environment's copy of a connector's key. */
 export const envName = (kind: string, name: string) =>
   ENV_PREFIX + `${kind}_${name}`.toUpperCase().replace(/[^A-Z0-9]/g, "_");
@@ -243,7 +257,8 @@ export async function cardOf(
     typedAt: k.source === "typed" ? (e.at ?? null) : null,
     noAccount: c.connector?.noAccount === true,
     sample: c.connector?.sample === true,
-    logo: c.connector?.logo
+    logo: c.connector?.logo,
+    ...(e.group ? { group: e.group.label } : {})
   };
   /* nothing to test and no key to type: the connector does nothing */
   if (c.connector?.off === true) return { ...base, state: STATE_WORDS.off, can: [] };
@@ -302,6 +317,44 @@ export async function readCards({
   return out;
 }
 
+/** The two calls the core answers itself, for a CRM that offers groups of people: "groups" lists them, "group" keeps the choice. */
+const offersGroups = (c: Connector, fn: string) =>
+  c.kind === "crm" && (fn === "groups" || fn === "group") && typeof c.connector.groups === "function";
+/** What the window sends to choose: a group by its number, or null for everybody. */
+export const groupBodySchema = z.object({ id: z.string().min(1).max(200).nullable() });
+/** The groups the CRM offers now, or the failure as a test tells it. */
+async function groupsOf(c: Connector) {
+  try {
+    return { groups: groupsShape.parse(await c.connector.groups?.({})) };
+  } catch (e) {
+    return { failure: failureOf(e) };
+  }
+}
+/** Keeps the choice beside the key. The name is the CRM's own, never what the window sent. */
+async function chooseGroup(db: Database, c: Connector, body: unknown, by: string | null | undefined, now: Date) {
+  const asked = groupBodySchema.safeParse(body);
+  if (!asked.success) throw new ConnectionRefusal("invalid", "send { id }: the number of a group, or null", "id");
+  let label = "";
+  if (asked.data.id !== null) {
+    const { groups, failure } = await groupsOf(c);
+    if (failure) return failure;
+    const found = groups.find(g => g.id === asked.data.id);
+    if (!found) throw new ConnectionRefusal("not-found", "the CRM has no such group", "id");
+    label = found.label;
+  }
+  const id = idOf(c.kind, c.name);
+  return db.transaction(async tx => {
+    await tx.query("select pg_advisory_xact_lock(hashtext($1))", [KEYS_DOC]);
+    const entry = (await readDoc(tx))[id];
+    const group =
+      asked.data.id === null
+        ? undefined
+        : { id: asked.data.id, label, account: entry?.test?.account, by, at: now.toISOString() };
+    await writeEntry(tx, id, { ...entry, group }, by);
+    return { state: "connected", group: group ? { id: group.id, label } : null };
+  });
+}
+
 /** The loaded connector a window may call: the one of the settings for that kind, named so; else a refusal (forbidden). */
 export function windowTarget(
   connectors: Connectors,
@@ -319,6 +372,7 @@ export function windowTarget(
     );
   if (from != null && from !== idOf(kind, name))
     throw new ConnectionRefusal("forbidden", "a Connect window may call only its own connector", "name");
+  if (offersGroups(c, fn)) return c;
   const connect = c.connector.connect || {};
   if (!FN.test(fn) || !Object.prototype.hasOwnProperty.call(connect, fn) || typeof connect[fn] !== "function")
     throw new ConnectionRefusal("forbidden", `${fn} is not a connect function of this connector`, "path");
@@ -337,10 +391,14 @@ async function testOf(
     const answer = connectTestOutput.safeParse(await connect.test({ ...(key ? { key } : {}) }));
     return answer.success ? answer.data : { state: "failed", reason: NO_END };
   } catch (e) {
-    const word = codeOf(e);
-    const reason = (typeof word === "string" ? WORDS[word] : undefined) ?? NO_END;
-    return { state: "failed", reason, ...said(factsSchema.catch({}).parse(e)) };
+    return failureOf(e);
   }
+}
+/** What a throw of a connector says to its window. */
+function failureOf(e: unknown) {
+  const word = codeOf(e);
+  const reason = (typeof word === "string" ? WORDS[word] : undefined) ?? NO_END;
+  return { state: "failed" as const, reason, ...said(factsSchema.catch({}).parse(e)) };
 }
 
 /** What a connector that waits says is missing: its own test, asked with no key, so it has nothing to call its service with. Null
@@ -397,6 +455,11 @@ export async function windowCall({
     const { key: _drop, ...rest } = b;
     const k = await connectorKey(db, kind, name, { env });
     if (k.error) throw new ConnectionRefusal("refused", k.error);
+    if (offersGroups(c, fn)) {
+      if (fn === "group") return chooseGroup(db, c, b, by, now());
+      const { groups, failure } = await groupsOf(c);
+      return failure ?? { state: "connected", groups, group: groupIn(await readDoc(db), kind, name) };
+    }
     const call = connect[fn];
     if (typeof call !== "function")
       throw new ConnectionRefusal("forbidden", `${fn} is not a connect function of this connector`, "path");
@@ -431,6 +494,7 @@ export async function windowCall({
   const at = now().toISOString();
   /* one test at a time reads the entry again and writes it: another key accepted while this test ran stays, unless this one
      was typed after it */
+  let group: string | undefined;
   const replaced = await db.transaction(async tx => {
     await tx.query("select pg_advisory_xact_lock(hashtext($1))", [KEYS_DOC]);
     const before = (await readDoc(tx))[id];
@@ -440,8 +504,11 @@ export async function windowCall({
     const waits = answer.state === "failed" && (answer.code === "unavailable" || answer.code === "rate-limited");
     const account = waits ? before?.test?.account : undefined;
     const entry: Entry = { ...before, test: { ...said({ account }), ...answer, at } };
-    if (typed && secret && passed)
+    if (typed && secret && passed) {
       Object.assign(entry, { box: seal(secret, id, typed), last4: last4(typed), by, at: typedAt });
+      if ((entry.group?.account ?? null) !== (answer.account ?? null)) delete entry.group;
+    }
+    group = entry.group?.label;
     if (admin && passed) entry.paid = { by: by ?? null, at };
     if ((!typed && !trial) || passed) await writeEntry(tx, id, entry, by);
     return false;
@@ -457,7 +524,7 @@ export async function windowCall({
       ? { source: "typed", last4: last4(typed) }
       : await shownKey(db, kind, name, env)
     : { source: k.source, last4: k.source === "typed" ? (doc[id]?.last4 ?? null) : null };
-  return { ...answer, ...kept };
+  return { ...answer, ...kept, ...(passed && group ? { group } : {}) };
 }
 async function shownKey(db: Database, kind: string, name: string, env: NodeJS.Dict<string>) {
   const doc = await readDoc(db),

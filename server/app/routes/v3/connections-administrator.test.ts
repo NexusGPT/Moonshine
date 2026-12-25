@@ -132,6 +132,14 @@ test("a recruiter's session is refused, whatever the request says about itself",
     headers: forged
   });
   assert.equal(paid.status, 403, "only an administrator turns on what costs money");
+  for (const fn of ["groups", "group"]) {
+    const group = await ask("POST", `/api/v3/connections/crm/fixture/${fn}`, {
+      session: "inv-session-recruiter",
+      body: { id: null },
+      headers: forged
+    });
+    assert.equal(group.status, 403, "only an administrator reads the CRM's groups, or chooses which people are copied");
+  }
 });
 
 test("a caller with no session is refused before anything is read", async () => {
