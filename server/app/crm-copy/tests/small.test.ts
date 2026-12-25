@@ -172,6 +172,30 @@ test("T6 removed: a person gone is marked; a list read with a failed page marks 
   assert.deepEqual(await copyCounts(db), fake.totals());
 });
 
+test("a person of an imported file is no person of the CRM: a whole copy counts, reads and removes the CRM's own only", async () => {
+  await fullRun(engine, "first");
+  await db.query(
+    `insert into crm_person (id, kind, crm_id, first_name, raw_list, synced_at)
+     values ('candidate:file-0a1b2c3d-2', 'candidate', 'file-0a1b2c3d-2', 'Ann', '{"connector":"@file"}', now() - interval '1 day')`
+  );
+  fake.removePerson("candidate:5");
+  const end = await fullRun(engine, "manual");
+  assert.equal(end.state, "done");
+  const { rows } = await db.query("select id from crm_person where removed_at is not null");
+  assert.deepEqual(rows, [{ id: "candidate:5" }]);
+  assert.deepEqual((await engine.status()).counts, fake.totals());
+  const errors = await db.query("select crm_id from crm_sync_error");
+  assert.deepEqual(errors.rows, [], "nor asked the CRM for the record of someone it does not hold");
+  /* one who arrives while the list is read does not make it look wrong */
+  await db.query("update crm_person set synced_at = now() + interval '1 day' where id like 'candidate:file-%'");
+  fake.removePerson("candidate:900");
+  await fullRun(engine, "manual");
+  assert.equal(
+    (await db.query("select removed_at is not null as gone from crm_person where id = 'candidate:900'")).rows[0].gone,
+    true
+  );
+});
+
 test("T7 do not contact: the mark of the fake persons is true in the copy, and only theirs", async () => {
   await fullRun(engine, "first");
   const want = fake.doNotContactKeys().sort();

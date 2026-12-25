@@ -3,6 +3,7 @@
 
 import { isObject } from "./common.ts";
 import { LISTS } from "./lists.ts";
+import { NOT_OF_A_FILE } from "./sources.ts";
 
 import type { Queryable, SyncRunRow } from "./schema.ts";
 import type { Rows } from "../db/database.ts";
@@ -112,13 +113,16 @@ export const dueOf = (
   object: string,
   key: string,
   runId: string
-): { where: string; args: unknown[] } =>
-  kind === "nightly"
+): { where: string; args: unknown[] } => {
+  /* the CRM holds no record of a person of an imported file */
+  const live = `removed_at is null${object === "person" ? ` and ${NOT_OF_A_FILE}` : ""}`;
+  return kind === "nightly"
     ? {
-        where: `removed_at is null and (detail_synced_at is null or crm_updated_at > detail_synced_at or ${key} in (select e.crm_id from crm_sync_error e where e.object = $1 and e.run_id <> $2 and e.code = any($3::text[])))`,
+        where: `${live} and (detail_synced_at is null or crm_updated_at > detail_synced_at or ${key} in (select e.crm_id from crm_sync_error e where e.object = $1 and e.run_id <> $2 and e.code = any($3::text[])))`,
         args: [object, runId, RETRYABLE_CODES]
       }
-    : { where: "removed_at is null", args: [] };
+    : { where: live, args: [] };
+};
 
 /** The calls of all OTHER runs on the UTC day `day` (for the day budget). */
 export const callsOfOthers = async (db: Queryable, id: string, day: string) => {
