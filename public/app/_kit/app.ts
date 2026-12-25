@@ -394,7 +394,8 @@ export function start() {
         if (k === "Enter") run(cmdI);
         return;
       }
-      if (typing || mod || e.altKey) return;
+      /* a window over the page has the keys to itself */
+      if (typing || mod || e.altKey || one(document, "dialog:modal")) return;
       if (Date.now() - afterG < 900) {
         afterG = 0;
         const page = PAGES.find(([, letter]) => letter === k);

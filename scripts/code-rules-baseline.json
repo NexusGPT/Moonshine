@@ -24,7 +24,6 @@
   },
   "hand-made-controls": {
     "public/app/_kit/app.ts": 6,
-    "public/app/ui/crm-write.ts": 25,
     "public/app/ui/need-doc.ts": 67,
     "public/app/ui/need/requests.ts": 2,
     "public/app/ui/screen-client.ts": 2,
@@ -139,7 +138,6 @@
     "public/app/_kit/brand.ts": 2,
     "public/app/ui/ai-badge.ts": 1,
     "public/app/ui/ai-sample-line.ts": 1,
-    "public/app/ui/crm-write.ts": 1,
     "public/app/ui/data.ts": 1,
     "public/app/ui/need-doc.ts": 52,
     "public/app/ui/need/requests.ts": 2,
