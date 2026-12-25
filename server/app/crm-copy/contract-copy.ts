@@ -383,18 +383,18 @@ export function createContractCopy({
       await finish(id, "stopped", { ...progress, lastCode: got.code, reason: REASON[got.code] });
       return { ended: true, state: "stopped" };
     }
-    const tries = cursor.tries ?? 0,
-      wait = got.retryAfter ? got.retryAfter * 1000 : WAITS[tries];
-    if (got.code && BUSY.has(got.code) && tries < WAITS.length && wait <= MAX_WAIT) {
-      await db.transaction(tx => save(tx, id, { ...cursor, tries: tries + 1 }, progress));
-      return { ended: false, state: "running", wait };
-    }
-    if (got.code === "rate-limited") {
-      await db.transaction(tx => save(tx, id, { ...cursor, tries: 0 }, progress));
-      await finish(id, "stopped", { ...progress, lastCode: got.code, reason: REASON[got.code] });
-      return { ended: true, state: "stopped" };
-    }
     if (got.code !== undefined) {
+      const tries = cursor.tries ?? 0,
+        wait = got.retryAfter ? got.retryAfter * 1000 : WAITS[tries];
+      if (BUSY.has(got.code) && tries < WAITS.length && wait <= MAX_WAIT) {
+        await db.transaction(tx => save(tx, id, { ...cursor, tries: tries + 1 }, progress));
+        return { ended: false, state: "running", wait };
+      }
+      if (got.code === "rate-limited") {
+        await db.transaction(tx => save(tx, id, { ...cursor, tries: 0 }, progress));
+        await finish(id, "stopped", { ...progress, lastCode: got.code, reason: REASON[got.code] });
+        return { ended: true, state: "stopped" };
+      }
       p.failed += 1;
       p.pagesFailed += 1;
       progress.lastCode = got.code;
