@@ -82,6 +82,7 @@ async function test() {
 
 export default {
   label: "Built-in file reading",
+  logo: { box: "0 0 24 24", line: "M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6" },
   connect: { test },
 
   async read(input: { name?: unknown; type?: unknown; base64?: unknown } | null | undefined) {

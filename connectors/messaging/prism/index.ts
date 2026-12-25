@@ -64,10 +64,11 @@
    naming the messaging service. Loaded without settings (the kind's contract
    tests) it has no key and calls nothing. Errors: ConnectorError with the words of server/connectors/errors.ts. */
 
+import { LINKEDIN_LOGO } from "../../_lib/logos.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { ConnectorError, codeOf } from "../../../server/connectors/errors.ts";
 import { liveSends } from "../../../server/connectors/live-sends.ts";
-import { BASE, BASE_VAR, KEY_VAR, LOGO, settingKey } from "../../_lib/prism-client/config.ts";
+import { BASE, BASE_VAR, KEY_VAR, LOGO, REASONS, settingKey } from "../../_lib/prism-client/config.ts";
 import { asText } from "../../_lib/outside.ts";
 import { prismCall } from "../../_lib/prism-client/call.ts";
 import {
@@ -101,7 +102,7 @@ export const CHANNELS = Object.freeze(
   [
     ["network", "LinkedIn"],
     ["invitation", "an invitation"]
-  ].map(([id, label]) => Object.freeze({ id, label }))
+  ].map(([id, label]) => Object.freeze({ id, label, ...(id === "network" && { logo: LINKEDIN_LOGO }) }))
 );
 const ROUTE_OF: Record<string, string | undefined> = {
   network: "/messages",
@@ -338,6 +339,10 @@ export default function create({
   const connector = {
     label: "Prism",
     logo: LOGO,
+    preferred: [
+      ...REASONS,
+      "It runs your sequences: it waits for an invitation to be accepted, follows up, and stops when the person answers."
+    ],
     alsoConnects: ["people-search"],
     connect: {
       needsKey: async () => !(await keyNow()),

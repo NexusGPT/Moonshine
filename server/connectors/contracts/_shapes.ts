@@ -38,6 +38,8 @@ export type AnyConnector = {
   example?: boolean;
   /** the other parts the same key serves: connected with this one where nothing real is in use */
   alsoConnects?: string[];
+  /** the service to start with: listed first, and opened where nothing real is in use. Its reasons, which its window shows */
+  preferred?: string[];
   /** drawn on Connections and in the list of services; without one, its first letter is */
   logo?: WindowLogo;
   connect: {

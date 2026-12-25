@@ -17,6 +17,8 @@ export type Option = {
   keyed?: boolean;
   /** shows how a connector is written, for no firm to use */
   example?: boolean;
+  /** the service to start with, and why */
+  preferred?: string[];
   logo?: WindowLogo;
 };
 export type Choices = { current: string; file: string; options: Option[] };

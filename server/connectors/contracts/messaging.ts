@@ -121,7 +121,15 @@ const spec = contract({
     channels: {
       required: false,
       input: z.object({}).strict(),
-      output: z.array(z.object({ id: z.string().min(1), label: z.string().min(1) }).strict()),
+      output: z.array(
+        z
+          .object({
+            id: z.string().min(1),
+            label: z.string().min(1),
+            logo: z.object({ box: z.string(), paths: z.array(z.array(z.string())) }).optional()
+          })
+          .strict()
+      ),
       example: {},
       words: "optional: the channels this connector sends on (email, a network's messages)"
     },
