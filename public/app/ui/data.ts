@@ -2551,7 +2551,7 @@ export function start() {
     }
     return { find, img, attrs, url, state: () => K.state, size: () => byId.size };
   })();
-  O01LOGO = (K: App, n, size = "") => {
+  O01LOGO = (_K: App, n, size = "") => {
     if (!n) return ""; /* real mode on the first day: no need yet */
     const L = O01KEPT,
       id = n.clientId != null ? String(n.clientId) : "",
