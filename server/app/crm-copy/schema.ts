@@ -386,8 +386,8 @@ export async function countOf(db: Queryable, sql: string, args: unknown[] = []) 
 }
 
 /** The counts of a statement answering lines (object, n), by object; an object with no line counts 0. */
-export async function countsOf(db: Queryable, objects: readonly string[], sql: string) {
-  const { rows }: import("../db/database.ts").Rows<{ object: string; n: number }> = await db.query(sql);
+export async function countsOf(db: Queryable, objects: readonly string[], sql: string, args: unknown[] = []) {
+  const { rows }: import("../db/database.ts").Rows<{ object: string; n: number }> = await db.query(sql, args);
   const counts: Record<string, number> = Object.fromEntries(objects.map(o => [o, 0]));
   for (const r of rows) counts[r.object] = Number(r.n);
   return counts;

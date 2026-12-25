@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import pg from "pg";
 import { createDatabase } from "../db/index.ts";
 import { createContractCopy } from "./contract-copy.ts";
+import { createSyncEngine } from "./run.ts";
 import { createFixtureCrm } from "../../connectors/fixtures/crm/index.mjs";
 import { createSample } from "../../../connectors/crm/sample/index.ts";
 import { seedSample, SAMPLE_CRM } from "../../../scripts/seed-sample.ts";
@@ -388,4 +389,32 @@ test("a copy that stopped 20 hours ago or more starts again from the first page;
   assert.ok(fresh.started);
   assert.notEqual(fresh.id, later.id);
   await copy.stop();
+});
+
+test("the built-in copy leaves a connector's run alone, and each engine answers its own runs and lines", async () => {
+  await emptied();
+  const fx = createFixtureCrm({ people: PEOPLE, pageSize: 1 });
+  const engine = (name: string) => createContractCopy({ db, name, connector: fx.connector, log: () => {} });
+  const builtIn = createSyncEngine({ db, execute: async () => ({}), log: () => {} });
+  const mine = engine("fixture");
+  const id = await stoppedHalfWay(mine);
+  const own = await builtIn.start({ kind: "manual", autorun: false });
+  assert.ok(own.started);
+  assert.notEqual(own.id, id);
+  assert.equal((await runOf(id)).state, "stopped");
+  assert.deepEqual([(await builtIn.status()).run?.id, (await builtIn.status()).last], [own.id, null]);
+  const status = await mine.status();
+  assert.deepEqual([status.run, status.last?.id, status.counts.people], [null, id, 1]);
+  await builtIn.stop();
+
+  const left = await mine.start({ kind: "manual", autorun: false });
+  assert.ok(left.started);
+  await db.query("update crm_sync_run set heartbeat_at = now() - interval '10 minutes' where id = $1", [left.id]);
+  assert.deepEqual(await builtIn.tick(), { resumed: null, started: null });
+  assert.equal((await runOf(left.id)).state, "running", "taken up by nobody else");
+  assert.ok((await builtIn.start({ kind: "manual", autorun: false })).started, "one left behind bars nobody's way");
+  await builtIn.stop();
+
+  const none = await engine("another").status();
+  assert.deepEqual([none.run, none.last, none.counts], [null, null, { people: 0, clients: 0, needs: 0 }]);
 });

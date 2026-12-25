@@ -554,7 +554,10 @@ export function createContractCopy({
     await ensureCrmCopy(db);
     const {
       rows: [run]
-    }: Rows<{ id: string }> = await db.query("select id from crm_sync_run where state = 'running' limit 1");
+    }: Rows<{ id: string }> = await db.query(
+      "select id from crm_sync_run where state = 'running' and progress ->> 'connector' = $1 limit 1",
+      [name]
+    );
     if (!run) return { stopped: false, reason: "not-running" };
     const rec = active.get(run.id);
     if (rec) {
@@ -578,14 +581,17 @@ export function createContractCopy({
     return { resumed: run.id, started: null };
   }
 
-  /** The running run, the last run that ended, and the lines of the copy not marked removed, per object. */
+  /** This CRM's running run, its last run that ended, and its lines not marked removed, per object. */
   async function status() {
     const cols = "id, kind, state, started_at, ended_at, heartbeat_at, progress";
     const running: Promise<Rows<SyncRunRow>> = db.query(
-      `select ${cols} from crm_sync_run where state = 'running' limit 1`
+      `select ${cols} from crm_sync_run where state = 'running' and progress ->> 'connector' = $1 limit 1`,
+      [name]
     );
     const before: Promise<Rows<SyncRunRow>> = db.query(
-      `select ${cols} from crm_sync_run where state <> 'running' order by ended_at desc nulls last limit 1`
+      `select ${cols} from crm_sync_run where state <> 'running' and progress ->> 'connector' = $1
+       order by ended_at desc nulls last limit 1`,
+      [name]
     );
     const [
       {
@@ -601,9 +607,11 @@ export function createContractCopy({
       countsOf(
         db,
         OBJECTS,
-        `select 'people' as object, count(*) as n from crm_person where removed_at is null
-        union all select 'clients', count(*) from crm_company where removed_at is null
-        union all select 'needs', count(*) from crm_opportunity where removed_at is null and state = ${OPEN_STATE}`
+        `select 'people' as object, count(*) as n from crm_person where removed_at is null and raw_list ->> 'connector' = $1
+        union all select 'clients', count(*) from crm_company where removed_at is null and raw ->> 'connector' = $1
+        union all select 'needs', count(*) from crm_opportunity
+          where removed_at is null and state = ${OPEN_STATE} and raw ->> 'connector' = $1`,
+        [name]
       )
     ]);
     return { run: run ?? null, last: last ?? null, counts };

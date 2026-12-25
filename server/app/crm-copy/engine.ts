@@ -64,10 +64,10 @@ export async function source() {
   let crm = null;
   try {
     crm = await settingsCrm();
-  } catch (e) {
+  } catch {
     console.log(`[crm-copy] run: not-wired`);
   }
-  if (crm && crm.name) return { mode: "connector", crm };
+  if (crm?.name) return { mode: "connector", crm };
   return { stop: { available: false, reason: REASONS.noCrm } };
 }
 
@@ -80,7 +80,7 @@ export function engineFor(
 ) {
   const held = engines.get(db),
     with_ = s.execute ?? `connector:${s.crm.name}`;
-  if (held && held.with === with_) return held.engine;
+  if (held?.with === with_) return held.engine;
   const engine = s.execute
     ? createSyncEngine({
         db,
