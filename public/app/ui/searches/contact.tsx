@@ -2,6 +2,7 @@
 import { Button } from "@astryxdesign/core/Button";
 import type { App, Person, SearchRec } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
+import { useStop } from "../contact-marks.ts";
 import { Pill } from "../table/cells.tsx";
 import { type Way, askReach, isWhole, reachOf } from "./contact.ts";
 
@@ -9,34 +10,43 @@ const copy = (K: App, v: string) => {
   navigator.clipboard?.writeText(v).catch(() => {});
   K.toast(`Copied: ${v}`);
 };
-const Known = ({ K, w, icon, href }: { K: App; w: Way; icon: "mail" | "phone"; href: string }) => (
-  <li data-ct={icon}>
-    <Icon name={icon} />
-    <a className="ms-lnk" href={href} title={w.value}>
-      {w.value}
-    </a>
-    <small>{w.kind}</small>
-    <Button
-      size="sm"
-      variant="ghost"
-      isIconOnly
-      label={`Copy ${w.value}`}
-      icon={<Icon name="copy" />}
-      data-tip="Copy"
-      data-sr-copy={w.value}
-      onClick={() => copy(K, w.value)}
-    />
-  </li>
-);
+/** `stop`: why nobody may write there; the address is text then, and no link opens a mail program */
+const Known = (props: { K: App; w: Way; icon: "mail" | "phone"; href: string; stop?: string }) => {
+  const { K, w, icon, href, stop } = props;
+  return (
+    <li data-ct={icon}>
+      <Icon name={icon} />
+      {stop ? (
+        <span data-tip={stop}>{w.value}</span>
+      ) : (
+        <a className="ms-lnk" href={href} title={w.value}>
+          {w.value}
+        </a>
+      )}
+      <small>{w.kind}</small>
+      <Button
+        size="sm"
+        variant="ghost"
+        isIconOnly
+        label={`Copy ${w.value}`}
+        icon={<Icon name="copy" />}
+        data-tip="Copy"
+        data-sr-copy={w.value}
+        onClick={() => copy(K, w.value)}
+      />
+    </li>
+  );
+};
 
 export function Contact({ K, S, p }: { K: App; S: SearchRec; p: Person }) {
-  const r = reachOf(p, S.runId),
+  const stop = useStop(K, p, true),
+    r = reachOf(p, S.runId),
     { button: b, note } = r;
   return (
     <div data-rn-box={p.id} data-rn-state={note?.k ?? "known"}>
       <ul className="srs-ways">
         {r.mails.map(w => (
-          <Known key={w.value} K={K} w={w} icon="mail" href={`mailto:${w.value}`} />
+          <Known key={w.value} K={K} w={w} icon="mail" href={`mailto:${w.value}`} stop={stop} />
         ))}
         {r.phones.map(w => (
           <Known key={w.value} K={K} w={w} icon="phone" href={`tel:${w.value.replace(/[^\d+]/g, "")}`} />

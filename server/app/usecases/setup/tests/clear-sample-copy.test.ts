@@ -8,25 +8,22 @@ import { after, before, beforeEach, test } from "node:test";
 import pg from "pg";
 import { createSample } from "../../../../../connectors/crm/sample/index.ts";
 import { seedSample } from "../../../../../scripts/seed-sample.ts";
+import { ConnectorError } from "../../../../connectors/errors.ts";
+import { createFixtureCrm } from "../../../../connectors/fixtures/crm/index.mjs";
 import { loadConnector } from "../../../../connectors/registry.ts";
 import { loadSettings } from "../../../../settings/load.ts";
-import {
-  clientRow,
-  createContractCopy,
-  needRow,
-  personRow,
-  SAMPLE_CONNECTOR,
-  upsertSql
-} from "../../../crm-copy/contract-copy.ts";
+import { clientRow, createContractCopy, needRow, personRow, upsertSql } from "../../../crm-copy/contract-copy.ts";
+import { engineFor } from "../../../crm-copy/engine.ts";
 import { readStatus } from "../../../crm-copy/read/status.ts";
 import { COPY_TABLES } from "../../../crm-copy/schema.ts";
+import { SAMPLE_CONNECTOR } from "../../../crm-copy/sources.ts";
 import type { Database } from "../../../db/database.ts";
 import { createDatabase } from "../../../db/index.ts";
 import { testDatabaseUrl } from "../../../db/test-server.ts";
 import { heldIndexes, indexFor } from "../../../match/store.ts";
 import { up as applyDatabaseSteps } from "../../../migrations/runner.ts";
-import { clearSample } from "../clear-sample.ts";
-import { MARK, mayAddSample, sampleChosen } from "../start.ts";
+import { clearSample, sampleHere } from "../clear-sample.ts";
+import { CLEARED_BY, MARK, mayAddSample, sampleChosen } from "../start.ts";
 
 const NAME = `ms_scratch_clear_copy_t${process.pid}_${randomBytes(3).toString("hex")}`;
 const admin = new pg.Client({ connectionString: testDatabaseUrl("postgres") });
@@ -48,6 +45,7 @@ after(async () => {
 });
 beforeEach(async () => {
   await raw.query(`truncate app_state, ${COPY_TABLES.join(", ")}`);
+  Object.assign(crm, { empty: false, fails: false });
 });
 
 /** Every row of every table the clearing may touch, whole. */
@@ -61,7 +59,18 @@ async function everything() {
 }
 const counted = async () =>
   Object.fromEntries(Object.entries(await everything()).map(([table, lines]) => [table, lines.length]));
+/** The documents that hold something: those the clearing left empty say so. */
+const held = async () =>
+  (
+    await raw.query("select key from app_state where updated_by is distinct from $1 order by key", [CLEARED_BY])
+  ).rows.map(r => r.key);
 const NOTHING = Object.fromEntries(COPY_TABLES.map(t => [t, 0]));
+
+async function nothingLeft() {
+  assert.deepEqual(await held(), []);
+  const { app_state, ...copy } = await counted();
+  assert.deepEqual(copy, NOTHING);
+}
 
 const run = (id: string, connector: string) =>
   raw.query(
@@ -90,7 +99,7 @@ test("the sample alone: no line is left in any table of the copy, nor the mark, 
   for (const [table, n] of Object.entries(await counted())) assert.ok(n > 0, `${table} holds the sample`);
 
   await clearSample(db, "u-inv");
-  assert.deepEqual(await counted(), { ...NOTHING, app_state: 0 });
+  await nothingLeft();
   assert.equal(await sampleChosen(db), false);
   await assert.rejects(crm.connector.listPeople({}), { code: "not-connected" });
 
@@ -104,14 +113,14 @@ test("a sample whose people were hidden by another CRM's copy goes too", async (
   for (const table of ["crm_person", "crm_company", "crm_contact", "crm_opportunity"])
     await raw.query(`update ${table} set removed_at = now()`);
   await clearSample(db, "u-inv");
-  assert.deepEqual(await counted(), { ...NOTHING, app_state: 0 });
+  await nothingLeft();
 });
 
 test("only the mark and the copied lines left, its documents emptied by hand before: they go", async () => {
   await sampleEverywhere();
   await raw.query("delete from app_state where key <> $1", [MARK]);
   assert.deepEqual(await clearSample(db, "u-inv"), { cleared: 0 });
-  assert.deepEqual(await counted(), { ...NOTHING, app_state: 0 });
+  await nothingLeft();
 });
 
 const PERSON = { headline: null, email: null, location: null, skills: [], positions: [], history: [] };
@@ -127,11 +136,15 @@ async function own() {
   await put("@server/person-linkedin.candidate:own-1", { url: "invented" });
   await put("@server/crm-doubles.l.0123456789abcdef01234567.candidate-own-1", { copy: "candidate:own-1" });
   await raw.query(upsertSql("people"), [
-    JSON.stringify([personRow({ ...PERSON, id: "own-1", name: "Ines Vandaal" }, "fixture")])
+    JSON.stringify([personRow({ ...PERSON, id: "own-1", name: "Ines Vandaal" }, { connector: "fixture" })])
   ]);
   await raw.query("insert into crm_person (id, kind, crm_id) values ('resource:7', 'resource', '7')");
+  /* the copy writes over no line of another connector now (sources.ts); an older one did */
+  await raw.query("delete from crm_company where crm_id = 'client-brivane'");
   await raw.query(upsertSql("clients"), [
-    JSON.stringify([clientRow({ id: "client-brivane", name: "Invented Client", site: null, own: false }, "fixture")])
+    JSON.stringify([
+      clientRow({ id: "client-brivane", name: "Invented Client", site: null, own: false }, { connector: "fixture" })
+    ])
   ]);
   await raw.query(upsertSql("needs"), [
     JSON.stringify([
@@ -145,7 +158,7 @@ async function own() {
           owner: null,
           state: "open"
         },
-        "fixture"
+        { connector: "fixture" }
       )
     ])
   ]);
@@ -190,7 +203,9 @@ test("the sample beside a need of their own and lines of other CRMs: those stay 
     );
     assert.ok(left[table].length > 0, `${table} holds a line of theirs`);
   }
-  const { rows } = await raw.query("select key, value from app_state order by key");
+  const { rows } = await raw.query("select key, value from app_state where updated_by <> $1 order by key", [
+    CLEARED_BY
+  ]);
   const docs = new Map(rows.map(r => [r.key, r.value]));
   assert.deepEqual(
     [...docs.keys()].sort(),
@@ -218,11 +233,7 @@ test("a pair or a link of a searched person with a sample person goes with that 
       JSON.stringify({ copy: rows[0].id })
     ]);
   await clearSample(db, "u-inv");
-  const left = await raw.query("select key from app_state");
-  assert.deepEqual(
-    left.rows.map(r => r.key),
-    [`@server/crm-doubles.d.${at}`]
-  );
+  assert.deepEqual(await held(), [`@server/crm-doubles.d.${at}`]);
 });
 
 test("a failure half-way: every table is as it was, and the sample's services still answer", async () => {
@@ -260,6 +271,140 @@ test("a failure half-way: every table is as it was, and the sample's services st
   assert.equal(await sampleChosen(db), false);
 });
 
+/* ---------- the first whole copy of a CRM ---------- */
+
+/** An invented CRM: `empty`, it lists nobody; `fails`, its second list does not answer. */
+const crm = { empty: false, fails: false };
+const { connector: fixture } = createFixtureCrm();
+const connector: typeof fixture = {
+  ...fixture,
+  listPeople: input => (crm.empty ? Promise.resolve({ items: [], next: null }) : fixture.listPeople(input)),
+  listClients: async input => {
+    if (crm.fails) throw Object.assign(new ConnectorError("unavailable"), { retryAfter: 600 });
+    return fixture.listClients(input);
+  }
+};
+/** Its copy, by the button's own engine: how the run stands after it. */
+async function copy(kind: string, by = "admin@example.com") {
+  const engine = engineFor(db, { crm: { name: "fixture", connector: async () => connector } });
+  assert.equal((await engine.start({ kind, by })).started, true);
+  await engine.idle();
+  const { rows } = await raw.query("select kind, state, started_by from crm_sync_run order by started_at desc limit 1");
+  return rows[0];
+}
+/** The sample, a person its search found, and one its CRM listed, both in a need of the team's own. */
+async function olderInstallation() {
+  await seedSample(raw);
+  await own();
+  await raw.query(
+    `update app_state set updated_by = 'u1', value = jsonb_set(value, '{d}', (value -> 'd') || $1::jsonb) where key = 'x.needs'`,
+    [
+      JSON.stringify([
+        {
+          need: "Own need",
+          i: 1,
+          seed: "",
+          added: [{ id: "roster-1" }, { who: "bo:candidate:roster-2" }, { id: "own-1" }]
+        }
+      ])
+    ]
+  );
+  await raw.query(
+    `update app_state set updated_by = 'u1', value = jsonb_set(value, '{d}', (value -> 'd') || $1::jsonb) where key = 'x.found.0'`,
+    [
+      JSON.stringify({
+        "roster-1": { person: { name: "Ysolde Vantreck" } },
+        "own-1": { person: { name: "Ines Vandaal" } }
+      })
+    ]
+  );
+  const put = (key: string, value: object) =>
+    raw.query("insert into app_state (key, value, updated_by) values ($1, $2::jsonb, 'people-run')", [
+      key,
+      JSON.stringify(value)
+    ]);
+  for (const [id, source] of [
+    ["0a", "sample"],
+    ["0b", "folio"]
+  ]) {
+    await put(`@server/people-run.${id}`, { v: 3, source });
+    await put(`@server/people-run.${id}.p0`, { people: [] });
+  }
+}
+const needs = async () => (await raw.query("select value -> 'd' as d from app_state where key = 'x.needs'")).rows[0].d;
+
+for (const empty of [false, true])
+  test(`a first copy ${empty ? "of a CRM with nobody in it" : "that read everything"}: the sample leaves for good, what the team made stays`, async () => {
+    await olderInstallation();
+    assert.equal(await sampleHere(db), true);
+    crm.empty = empty;
+    assert.equal((await copy("first")).state, "done");
+    const { rows } = await raw.query(
+      `select id as line from crm_person where raw_list ->> 'connector' = 'sample'
+       union all select crm_id from crm_company where raw ->> 'connector' = 'sample'`
+    );
+    assert.deepEqual(rows, []);
+    assert.deepEqual(await needs(), [{ need: "Own need", i: 0, seed: "", added: [{ id: "own-1" }] }]);
+    const found = await raw.query("select value -> 'd' as d, updated_by from app_state where key = 'x.found.0'");
+    assert.deepEqual(found.rows, [
+      { d: { "own-1": { person: { name: "Ines Vandaal" } } }, updated_by: "admin@example.com" }
+    ]);
+    const runs = await raw.query("select key from app_state where key like '@server/people-run.%' order by key");
+    assert.deepEqual(
+      runs.rows.map(r => r.key),
+      ["@server/people-run.0b", "@server/people-run.0b.p0"],
+      "the run of a real service stays"
+    );
+    assert.deepEqual([await sampleHere(db), await sampleChosen(db)], [false, false]);
+    assert.ok((await raw.query("select 1 from crm_person where id = 'candidate:own-1'")).rows.length);
+  });
+
+test("a copy whose user was never told deletes nothing: by hand, by the night, and a first one that was not whole", async () => {
+  await olderInstallation();
+  const docs = async () => (await everything()).app_state.filter(line => !line.includes("@server/crm-keys"));
+  const was = await docs();
+  for (const kind of ["manual", "nightly"]) {
+    assert.deepEqual([(await copy(kind)).kind, await docs()], [kind, was]);
+    const { rows } = await raw.query(
+      "select count(*)::int as n from crm_person where raw_list ->> 'connector' = 'sample'"
+    );
+    assert.ok(rows[0].n > 0, "its lines are hidden, not deleted");
+  }
+  const { rows } = await raw.query(
+    "select id from crm_person where removed_at is not null and raw_list ->> 'connector' is distinct from 'sample'"
+  );
+  assert.equal((await readStatus(db)).counts.removedPeople, rows.length, "Removed people lists nobody of the sample");
+  crm.fails = true;
+  assert.equal((await copy("first")).state, "stopped");
+  assert.deepEqual(await docs(), was);
+});
+
+test("a first copy that was not whole stays the first: pressed again, or run by the night the next day; then it is over", async () => {
+  await olderInstallation();
+  crm.fails = true;
+  assert.equal((await copy("manual", "member@example.com")).kind, "manual");
+  assert.deepEqual(await copy("first"), { kind: "first", state: "stopped", started_by: "admin@example.com" });
+  assert.equal((await copy("manual", "member@example.com")).kind, "first", "gone on with by a member");
+  await raw.query(
+    "update crm_sync_run set ended_at = ended_at - interval '21 hours', started_at = started_at - interval '22 hours'"
+  );
+  crm.fails = false;
+  assert.deepEqual(await copy("nightly", "tick"), { kind: "first", state: "done", started_by: "admin@example.com" });
+  assert.equal(await sampleHere(db), false);
+  assert.equal((await copy("nightly", "tick")).kind, "nightly");
+});
+
+test("a document that cannot be read keeps the sample, and the CRM is copied all the same", async () => {
+  await olderInstallation();
+  await raw.query("update app_state set value = '{\"d\": {\"lost\": 1}}' where key = 'x.needs'");
+  assert.equal((await copy("first")).state, "done");
+  assert.equal(await sampleChosen(db), true);
+  assert.ok(
+    (await raw.query("select 1 from crm_person where raw_list ->> 'connector' = 'fixture' and removed_at is null")).rows
+      .length
+  );
+});
+
 test("a copy of the sample under way: it ends, and writes no line back", async () => {
   await seedSample(raw);
   const copy = createContractCopy({ db, connector: createSample(), name: SAMPLE_CONNECTOR, log: () => {} });
@@ -268,7 +413,7 @@ test("a copy of the sample under way: it ends, and writes no line back", async (
   await copy.runLoop(started.id, { maxSteps: 1 });
   await clearSample(db, "u-inv");
   assert.equal((await copy.runLoop(started.id)).ended, true);
-  assert.deepEqual(await counted(), { ...NOTHING, app_state: 0 });
+  await nothingLeft();
 });
 
 test("what the server keeps in memory of the copy is counted again, without a new copy", async () => {

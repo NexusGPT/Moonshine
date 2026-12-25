@@ -3,14 +3,31 @@
 import { APP } from "../../_kit/app.ts";
 import type { App, CrmLine, Person } from "../../../../src/screen-types.ts";
 import { O01COPY } from "../copy.ts";
+import { LINKS } from "../crm-links.ts";
 import { listCopy } from "../list-empty.ts";
 import { answerOf } from "../read-ahead.ts";
 import { APPBOOT } from "../store.ts";
 import type { Question, Remote } from "../table/model.ts";
 import type { TFilter } from "../table/rules.ts";
 import { APPBRAND } from "../words.ts";
-import { DB } from "./doubles.ts";
-import { Q, again, data, furthest, idx, mode, ms, openNeeds, ownerOf, page, shown } from "./members.ts";
+import {
+  Q,
+  again,
+  data,
+  furthest,
+  idx,
+  mine,
+  mode,
+  ms,
+  openNeeds,
+  ownerOf,
+  page,
+  replaced,
+  shown,
+  type Source,
+  sourceOf,
+  sources
+} from "./members.ts";
 import type { CopyAnswer, CopyQuestion, CopyStatus, Facet, Row } from "./types.ts";
 
 const PAGE = 50;
@@ -69,21 +86,42 @@ export const CP: {
 let linked: { P: Person[]; n: number; v: number; by: Map<string, Person> } | null = null;
 /** the people of the app by their record in the CRM: their own, or the one a double was linked to */
 export function byRecord(K: App) {
-  if (linked && linked.P === K.P && linked.n === K.P.length && linked.v === DB.v) return linked.by;
+  if (linked && linked.P === K.P && linked.n === K.P.length && linked.v === LINKS.v) return linked.by;
   const by = new Map<string, Person>();
   for (const p of K.P) if (p?.bo?.id) by.set(String(p.bo.id), p);
-  for (const [ref, l] of DB.links) {
+  for (const [ref, l] of LINKS.of) {
     const p = K.P.find(x => x?.id === ref);
     if (p) by.set(l.id, p);
   }
-  linked = { P: K.P, n: K.P.length, v: DB.v, by };
+  linked = { P: K.P, n: K.P.length, v: LINKS.v, by };
   return by;
 }
 export const forgetLinks = () => {
   linked = null;
 };
+/** People of an import that was undone leave this page too, when the app held them. Whoever was made one with a line that is gone stays,
+    without it. What the page keeps goes by a person's place, so it is written down by their ids first, and read again after. */
+export function letGo(K: App, gone: Set<string>) {
+  if (!gone.size) return;
+  const without = (list: Person[]) => {
+    for (let i = list.length - 1; i >= 0; i--) {
+      const p = list[i],
+        line = String(p?.bo?.id ?? "");
+      if (!gone.has(line)) continue;
+      if (String(p.id) === line) list.splice(i, 1);
+      else delete p.bo;
+    }
+  };
+  replaced(K, () => {
+    without(K.P);
+    without(mine().added ?? []);
+  });
+  for (const id of gone) page.T?.state.tick.delete(id);
+  if (gone.has(String(Q.open))) Q.open = null;
+  forgetLinks();
+}
 /** the people who are not in the CRM; one with a link is the line of the copy */
-export const only = (K: App) => K.P.filter(p => p && !p.bo?.id && !DB.links.has(p.id) && !Q.removed.has(idx(K, p)));
+export const only = (K: App) => K.P.filter(p => p && !p.bo?.id && !LINKS.of.has(p.id) && !Q.removed.has(idx(K, p)));
 /** everyone in an open need, as the view "In a need" counts them */
 export const inNeed = (K: App) => [...only(K), ...byRecord(K).values()].filter(p => ms(K, p).length);
 export const all = (K: App) => (CP.st?.counts?.candidate ?? 0) + (CP.st?.counts?.resource ?? 0) + only(K).length;
@@ -185,9 +223,15 @@ const years = (f: TFilter) => {
   return !v || !Number.isFinite(n) || n < 0 ? null : Math.min(100, n);
 };
 
+const SOURCES: Source[] = ["CRM", "file", "search", "cv"];
+/** the sources a filter picks; null without one */
+function picked(s: Question): Set<Source> | null {
+  const labels = s.f.filter(f => f.c === "src").flatMap(f => [f.v].flat().filter(Boolean));
+  return labels.length ? new Set(SOURCES.filter(x => labels.includes(sources()[x].label))) : null;
+}
 function questionOf(K: App, s: Question): CopyQuestion {
-  /* someone gone from the CRM is found by a search and is in no count */
-  const q: CopyQuestion = { removed: s.q ? "with" : "without" };
+  /* someone the CRM no longer lists is only in the needs they stand in, and under "Removed people" */
+  const q: CopyQuestion = { removed: s.view === "inneed" || s.f.some(f => f.c === "needs") ? "with" : "without" };
   if (["consultants", "bench", "free60"].includes(s.view)) {
     q.view = s.view;
     if (s.view === "free60") q.withinDays = 60;
@@ -218,6 +262,12 @@ function questionOf(K: App, s: Question): CopyQuestion {
     } else if (f.c === "needs")
       q.ids = recordsOf(K, p => ms(K, p).some(m => vs.includes(data(K).needs[m.n].need))).slice(0, 200);
   }
+  const from = picked(s);
+  if (from) {
+    q.sources = [...(from.has("CRM") ? (["crm"] as const) : []), ...(from.has("file") ? (["file"] as const) : [])];
+    /* the app's own people alone: nobody of the copy */
+    if (!q.sources.length) q.ids = [];
+  }
   /* an empty list of ids would ask for everyone */
   if (q.ids && !q.ids.length) q.ids = ["none:0"];
   if (!q.states?.length) delete q.states;
@@ -230,8 +280,9 @@ function questionOf(K: App, s: Question): CopyQuestion {
 /** the app's own people of a question: the same rules, for what is known of them */
 function ownOf(K: App, s: Question, words: string[]) {
   const needs = s.f.filter(f => f.c === "needs").flatMap(f => f.v),
-    exp = s.f.filter(f => f.c === "exp");
-  if (s.f.some(f => f.c !== "needs" && f.c !== "exp") || !GENERAL.some(([id]) => id === s.view)) return [];
+    exp = s.f.filter(f => f.c === "exp"),
+    from = picked(s);
+  if (s.f.some(f => !["needs", "exp", "src"].includes(f.c)) || !GENERAL.some(([id]) => id === s.view)) return [];
   const inView = (p: Person) =>
       s.view === "inneed" ? ms(K, p).length > 0 : s.view === "notcontacted" ? furthest(K, p) < 2 : true,
     has = (p: Person) => {
@@ -246,6 +297,7 @@ function ownOf(K: App, s: Question, words: string[]) {
     found = only(K).filter(
       p =>
         inView(p) &&
+        (!from || from.has(sourceOf(K, p))) &&
         (!needs.length || ms(K, p).some(m => needs.includes(data(K).needs[m.n].need))) &&
         exp.every(f => inYears(p, f)) &&
         has(p)
@@ -365,6 +417,21 @@ async function values(col: string, word: string, s: Question) {
     return openNeeds(K)
       .filter(n => has(n.need))
       .map(n => ({ v: n.need, n: inNeed(K).filter(p => ms(K, p).some(m => m.n === n.i)).length }));
+  if (col === "src") {
+    const rest = { ...s, f: s.f.filter(f => f.c !== "src") },
+      q = questionOf(K, rest),
+      own = ownOf(K, rest, flat(s.q).split(/\s+/).filter(Boolean));
+    const counts = await Promise.all(
+      SOURCES.map(async x => {
+        const mine = own.filter(p => sourceOf(K, p) === x).length;
+        if (x !== "CRM" && x !== "file") return { v: sources()[x].label, n: mine };
+        const of = x === "file" ? "file" : "crm",
+          a: CopyAnswer = await O01COPY.people({ ...q, limit: 0, sources: [of] }, `pp-f${x}`);
+        return { v: sources()[x].label, n: mine + (a.total || 0) };
+      })
+    );
+    return counts.filter(o => o.n && has(o.v));
+  }
   if (col === "avail") {
     const q = questionOf(K, { ...s, f: s.f.filter(f => f.c !== "avail") });
     return Promise.all(
@@ -377,6 +444,12 @@ async function values(col: string, word: string, s: Question) {
   return FACETS[col] ? facet(K, col, word, s) : [];
 }
 
+/** the lines of the copy as a part of the table: they are sorted together, whoever brought them */
+const copied = () => {
+  const [one, both] = CP.q.sources ?? [];
+  if (one && !both) return one === "file" ? "From a file" : "In the CRM";
+  return CP.st?.counts?.file ? "In the CRM or from a file" : "In the CRM";
+};
 const rowOf = (l: CrmLine): Row => ({ id: l.id ?? "", line: l, p: byRecord(APP).get(l.id ?? "") });
 const ownRow = (p: Person): Row => ({ id: idx(APP, p), p });
 export const remote: Remote<Row> = {
@@ -384,9 +457,10 @@ export const remote: Remote<Row> = {
   found: () => (CP.ready ? CP.own.length + CP.total : null),
   all: () => all(APP),
   viewCount(id) {
-    const v = CP.views ?? {};
-    if (id === "all") return (v.all || 0) + only(APP).length;
     if (id === "inneed") return inNeed(APP).length;
+    const v = CP.views;
+    if (!v) return null;
+    if (id === "all") return (v.all || 0) + only(APP).length;
     if (id === "notcontacted") return (v.notcontacted || 0) + only(APP).filter(p => furthest(APP, p) < 2).length;
     return id.startsWith("crm:") ? idsOfView(id).length : v[id] || 0;
   },
@@ -409,14 +483,14 @@ export const remote: Remote<Row> = {
     }
     return remote.rows();
   },
-  filter: ["state", "skills", "loc", "owner", "needs", "avail", "exp"],
+  filter: ["state", "skills", "loc", "owner", "needs", "avail", "exp", "src"],
   sort: ["state", "exp", "loc", "owner", "avail", "upd"],
   /* the copy sorts its own lines, so the app's people are sorted apart */
   parts: () =>
     CP.said.sort.length && CP.own.length && CP.total
       ? {
-          of: r => (r.line ? "In the CRM" : `In ${APPBRAND.name} only`),
-          size: part => (part === "In the CRM" ? CP.total : CP.own.length)
+          of: r => (r.line ? copied() : `In ${APPBRAND.name} only`),
+          size: part => (part === copied() ? CP.total : CP.own.length)
         }
       : null
 };
@@ -431,11 +505,6 @@ export async function refresh() {
   if (!s || s === CP.st || (s.available === false && CP.st)) return;
   CP.st = s;
   again();
-}
-export async function stopImport() {
-  await O01COPY.sync.stop();
-  O01COPY.forget();
-  refresh();
 }
 /** what the list says of the CRM and its copy, and "Copy now": the same on Clients */
 export const LIST = listCopy("people", {
@@ -463,9 +532,19 @@ const off = () => /[?&]copy=0(&|$)/.test(location.search);
 const holds = (s: CopyStatus | null) =>
   !!s && s.available !== false && (s.counts?.candidate || 0) + (s.counts?.resource || 0) > 0;
 let held: boolean | null = null,
-  asking = false;
+  asking = false,
+  heard = false;
+/** people came from a file: a page that listed the app's own may have a copy to list now */
+function imported() {
+  held = null;
+  refresh();
+  page.T?.ask(true);
+  again();
+}
 /** the first drawing is of the copy; its status comes beside it and can give the app's own people back. `turn` makes the other table. */
 export async function decide(turn: (copy: boolean) => void) {
+  if (!heard) document.addEventListener("app:imported", imported);
+  heard = true;
   if (off()) return turn(false);
   if (O01COPY.mode !== "real") return turn(true);
   if (held) return;

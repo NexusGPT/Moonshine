@@ -11,6 +11,8 @@ import { personLine, LINE_COLUMNS } from "./person-line.ts";
 import { photoStamps } from "../person-photos.ts"; /* lane person-photos: `photo` of a line, the version stamp of a kept picture (never its bytes) */
 import { whereOf, orderOf, viewFilters } from "./people-sql.ts";
 import { withFileLink } from "../person-linkedin.ts"; /* lane person-linkedin: the link read from a person's files, for the lines answered only */
+import { inUse } from "../in-use.ts";
+import { daysLeft } from "../removed.ts";
 import { countOf, stateIsMade } from "../schema.ts";
 
 import type { Rows } from "../../db/database.ts";
@@ -128,7 +130,8 @@ export const isStartAsk = (req: PeopleBody) =>
   !req.towns.length &&
   !req.owners.length &&
   !req.clients.length &&
-  !req.ids.length;
+  !req.ids.length &&
+  !req.sources.length;
 
 /** The total and the view counts of a start ask, from the kept counts. Keys hold every input of their statement (the day: free60). */
 async function keptCounts(db: Queryable, req: PeopleBody): Promise<[number, ViewCounts | null]> {
@@ -147,8 +150,20 @@ async function keptCounts(db: Queryable, req: PeopleBody): Promise<[number, View
   return [t, vs ? { ...vs } : null];
 }
 
+/** The days each removed line of a page has left before it is erased; null for one that is not: someone in use, the sample's, a
+    file's, or anybody while it cannot be told who is in use. */
+async function daysOf(db: Queryable, rows: import("./person-line.ts").LineRow[], now: Date) {
+  const left = new Map<string, number>();
+  if (!rows.some(r => r.removedAt)) return left;
+  const used = await inUse(db).catch(() => null);
+  if (used)
+    for (const r of rows)
+      if (r.removedAt && r.ofCrm && !used.people.has(r.id)) left.set(r.id, daysLeft(r.removedAt, now));
+  return left;
+}
+
 /** The answer's parts: { total, offset, limit, tookMs, people, facets?, views? } for a checked request (requests.ts parsePeople). */
-export async function readPeople(db: Queryable, req: PeopleBody) {
+export async function readPeople(db: Queryable, req: PeopleBody, now: Date = new Date()) {
   const started = performance.now();
   const counted = isStartAsk(req)
     ? keptCounts(db, req)
@@ -159,10 +174,13 @@ export async function readPeople(db: Queryable, req: PeopleBody) {
     photoStamps(db),
     ...req.facets.map(f => FACETS[f](db, req))
   ]);
-  const names = await namesOf(
-    db,
-    rows.map(r => r.mainManagerId)
-  );
+  const [names, days] = await Promise.all([
+    namesOf(
+      db,
+      rows.map(r => r.mainManagerId)
+    ),
+    daysOf(db, rows, now)
+  ]);
   const out: {
     total: number;
     offset: number;
@@ -176,7 +194,11 @@ export async function readPeople(db: Queryable, req: PeopleBody) {
     offset: req.offset,
     limit: req.limit,
     tookMs: 0,
-    people: rows.map(r => ({ ...personLine(r, names), photo: photos.get(r.id) ?? null }))
+    people: rows.map(r => ({
+      ...personLine(r, names),
+      photo: photos.get(r.id) ?? null,
+      daysLeft: days.get(r.id) ?? null
+    }))
   };
   if (req.facets.length) out.facets = Object.fromEntries(req.facets.map((f, i) => [f, facets[i]]));
   if (views) out.views = views;

@@ -1,6 +1,7 @@
 /* The history of Connections, worked out from the cards' own last test and key, and from the log of x.connections, where the
    hourly check writes one line per check (ev "check", "stop" when the account stopped). */
 import { connectionsDoc as doc, OWN, type LogLine } from "../connect-part.ts";
+import { pastCopy } from "../crm-copy-state.ts";
 import { CONN, type Card } from "../screen-connections.ts";
 
 const { COPY, nameOf, safeMsg } = CONN;
@@ -9,20 +10,21 @@ const WEEK = 7 * 864e5;
 const ends = (c: Card) => (c.last4 && c.last4 !== "····" ? c.last4 : "");
 export type Event = { at: string; what: string; more: string };
 
-/** The tests, the kept keys, the last copy of the CRM, the stops and the repairs, the newest first. */
+/** The tests, the kept keys, the last copies of the CRM, the stops and the repairs, the newest first. */
 export function events(cards: Card[]): Event[] {
   const out: Event[] = [];
   for (const c of cards) {
     const name = nameOf(c);
     if (c.testedAt)
       out.push(
-        c.state === "failed"
+        /* a copy that was refused later takes nothing back from the test */
+        c.state === "failed" && !c.refusedAt
           ? { at: c.testedAt, what: `${name} tested: failed`, more: safeMsg(c.reason, "no reason was given") }
           : {
               at: c.testedAt,
               /* the test of a messaging connector asks its account only, it sends no message: the line says so */
               what: `${name} tested: connected${c.kind === "messaging" ? ". Nothing was sent" : ""}`,
-              more: ends(c) ? `The key that ends in ${ends(c)} works.` : "The connector answered."
+              more: ends(c) ? `The key that ends in ${ends(c)} worked.` : "The connector answered."
             }
       );
     if (c.typedAt)
@@ -32,9 +34,12 @@ export function events(cards: Card[]): Event[] {
         more: `Typed on this page.${ends(c) ? ` It ends in ${ends(c)}.` : ""}`
       });
   }
-  const crm = cards.find(c => c.kind === "crm"),
-    copy = COPY.last();
-  if (crm && copy) out.push({ at: copy.at, what: `${nameOf(crm)}: ${copy.how}`, more: copy.lists });
+  const crm = cards.find(c => c.kind === "crm");
+  if (crm)
+    for (const copy of COPY.history()) {
+      const { how, more } = pastCopy(copy);
+      out.push({ at: copy.at, what: `${nameOf(crm)}: ${how}`, more });
+    }
   for (const l of doc().log || []) {
     const c = l && cards.find(x => OWN[x.kind] === l.id);
     if (!c || !(l.ev === "stop" || l.ev === "repair") || Date.now() - Date.parse(l.at) > WEEK) continue;

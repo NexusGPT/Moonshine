@@ -7,12 +7,14 @@ import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/Segme
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { Html, Icon } from "../../_kit/react/kit.tsx";
 import { AiSampleLine } from "../ai-sample-line.ts";
+import { useStop } from "../contact-marks.ts";
 import { noAiLine, notReached } from "../ai-draft.ts";
 import { SaidLine } from "../missing.tsx";
 import { held, notReady, nothingConnected } from "../not-connected.ts";
 import { INBOX } from "../screen-inbox.ts";
 import { APPBRAND, APPSERVICE } from "../words.ts";
 import { type Of, Sign } from "./parts.tsx";
+import { byMail } from "./said.ts";
 
 /** a colleague holds it: it can be read, asked for, or answered from a conversation of one's own */
 const ReadOnly = ({ K, t }: Of) => (
@@ -47,6 +49,7 @@ export function Composer({ K, t }: Of) {
     [, draw] = useState(0),
     box = useRef<HTMLTextAreaElement>(null),
     p = K.P[t.p],
+    stop = useStop(K, p, byMail(t.ch)),
     holder = INBOX.holder(t),
     text = INBOX.textOf(t),
     writing = Q.ai === "wait",
@@ -110,9 +113,14 @@ export function Composer({ K, t }: Of) {
         data-s-text=""
       />
       {Q.ai === "none" ? <SaidLine said={noAiLine()} /> : null}
+      {stop ? (
+        <small className="o01ib-dry" id="o01ib-stop" data-ib-stop="">
+          <Icon name={byMail(t.ch) ? "mail-x" : "ban"} size={12} /> {stop}
+        </small>
+      ) : null}
       {notReady("messaging") ? (
         <SaidLine said={nothingConnected("messaging")} />
-      ) : INBOX.liveReply(t) ? (
+      ) : stop ? null : INBOX.liveReply(t) ? (
         <small className="o01ib-dry" data-s-live="">
           <Icon name="send" size={12} /> Send writes from your {APPSERVICE.networkName} now. Answering them yourself
           takes them out of any sequence they are in.
@@ -189,7 +197,7 @@ export function Composer({ K, t }: Of) {
             icon={<Icon name="send" />}
             tooltip={/Mac|iPhone|iPad/.test(navigator.userAgent) ? "Send (⌘ Enter)" : "Send (Ctrl Enter)"}
             isLoading={Q.sending}
-            {...held("messaging")}
+            {...(stop ? { isDisabled: true, "aria-describedby": "o01ib-stop" } : held("messaging"))}
             data-s-send=""
             onClick={send}
           />

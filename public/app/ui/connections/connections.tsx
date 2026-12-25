@@ -10,6 +10,7 @@ import { Skeleton } from "@astryxdesign/core/Skeleton";
 import type { ScreenView } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
 import { Head, Title } from "../../_kit/react/page.tsx";
+import { brokeSaid } from "../connector-row.ts";
 import { CONN, type Card } from "../screen-connections.ts";
 import { APPSERVICE } from "../words.ts";
 import { builtIn, Failed, Mark, Row } from "./card.tsx";
@@ -79,25 +80,29 @@ function Own() {
 
 const Count = ({ n }: { n: number }) => <span data-cx-n="">{n}</span>;
 
-/** @param first only the first row is the next step: a page of black buttons has no next step */
-function Group(props: { title: string; list: Card[]; words?: string; first?: boolean; said?: boolean }) {
-  const { title, list, words, first, said } = props;
+/** @param first only the first row is the next step: a page of black buttons has no next step
+    @param quiet none is: a service that broke comes first */
+function Group(props: {
+  title: string;
+  list: Card[];
+  words?: string;
+  first?: boolean;
+  quiet?: boolean;
+  said?: boolean;
+}) {
+  const { title, list, words, first, quiet, said } = props;
   if (!list.length && !words) return null;
   return (
     <section>
       <Title said={<Count n={list.length} />}>{title}</Title>
       {words ? <small>{words}</small> : null}
       {list.map((c, i) => (
-        <Row key={keyOf(c)} c={c} quiet={first && i > 0} said={said} />
+        <Row key={keyOf(c)} c={c} quiet={quiet || (first && i > 0)} said={said} />
       ))}
     </section>
   );
 }
 
-const IS: { [state: string]: string } = {
-  "failed": "failed its last test",
-  "stopped": "stopped"
-};
 /** what matters now, in one line */
 function headline({ attention, never, sample }: ReturnType<typeof CONN.groups>) {
   const [a, b, ...more] = attention;
@@ -106,7 +111,7 @@ function headline({ attention, never, sample }: ReturnType<typeof CONN.groups>) 
   if (N.err) return "The connections could not be read";
   if (b)
     return `${nameOf(a)}${more.length ? "," : " and"} ${nameOf(b)}${more.length ? ` and ${more.length} more` : ""} need attention`;
-  if (a) return `${nameOf(a)} ${IS[a.state] || "needs attention"}`;
+  if (a) return brokeSaid(a, nameOf(a), when);
   const own = CONN.own();
   if (sample.length || never.length) return "Connect your own services";
   return own && "does" in own && own.does
@@ -122,9 +127,9 @@ const Connections: ScreenView = ({ K }) => {
   }, []);
   /* another service was connected: the page is read again once no window is open */
   useEffect(() => void readAgain());
-  /* the copy of a connected CRM is followed while the page is open */
+  /* the copy of the agency's CRM is followed while the page is open */
   useEffect(() => {
-    if (!OFFLINE && CONN.cards().some(CONN.canCopy)) CONN.COPY.follow();
+    if (!OFFLINE && N.cards?.some(CONN.hasCopy)) CONN.COPY.follow();
   });
   const list = CONN.groups(),
     team = N.tab === "team",
@@ -159,7 +164,12 @@ const Connections: ScreenView = ({ K }) => {
             {N.cards ? (
               <>
                 <Group title="Needs attention" list={list.attention} said />
-                <Group title="Not connected" list={[...list.never, ...list.off]} first />
+                <Group
+                  title="Not connected"
+                  list={[...list.never, ...list.off]}
+                  first
+                  quiet={list.attention.length > 0}
+                />
                 <Group
                   title="Sample data"
                   list={list.sample}

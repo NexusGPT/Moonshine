@@ -28,7 +28,7 @@ const NEEDS = [
 /** A person of the fixture CRM; the gender and the birth date are kept only to prove the copy leaves them out.
     @typedef {{ id: string, name: string, headline: string | null, email: string | null, location: string | null, skills: string[],
       positions: { title: string, company: string, from: string, to: string | null }[], history: { at: string, kind: string, text: string }[],
-      gender?: string, birthDate?: string }} FixturePerson */
+      noEmail?: boolean | null, noCalls?: boolean | null, gender?: string, birthDate?: string }} FixturePerson */
 /** @type {FixturePerson[]} */
 const PEOPLE = [
   {
@@ -56,6 +56,12 @@ const CLIENTS = [
   { id: "client-1", name: "Brivane", site: null, own: true },
   { id: "client-2", name: "Lumenhal", site: null, own: false }
 ];
+/* Two invented groups: the first holds one person, the second nobody. */
+/** @type {{ id: string, label: string, people: string[] }[]} */
+const GROUPS = [
+  { id: "group-1", label: "Candidates", people: ["person-2"] },
+  { id: "group-2", label: "Newsletter", people: [] }
+];
 /* Two invented saved views: views() answers their id and label, viewPeople({ id }) the people each holds. */
 /** @type {{ id: string, label: string, test: (p: (typeof PEOPLE)[number]) => boolean }[]} */
 const VIEWS = [
@@ -73,14 +79,21 @@ const one = (list, id) => {
 
 /** A fixture CRM made with its own people, paged: { connector, people } (the list can be changed between two calls).
     pageSize: the lines of one page of listPeople (the cursor `after` is the offset, as text); failPage: a page number (1, 2...)
-    whose listPeople throws ConnectorError "unavailable", or null. The clients and needs are the fixture's own. */
-/** @param {{ people?: FixturePerson[], pageSize?: number, failPage?: number | null }} [opts] */
-export function createFixtureCrm({ people = PEOPLE, pageSize = 2, failPage = null } = {}) {
-  const held = { people: people.slice(), failPage };
+    whose listPeople throws, or null; failWith: what it throws, "unavailable" when not given. The clients and needs are the fixture's own. */
+/** @param {{ people?: FixturePerson[], pageSize?: number, failPage?: number | null,
+    failWith?: { code: import("../../errors.ts").ErrorCode, retryAfter?: number, missing?: string[] } }} [opts] */
+export function createFixtureCrm({
+  people = PEOPLE,
+  pageSize = 2,
+  failPage = null,
+  failWith = { code: "unavailable" }
+} = {}) {
+  const held = { people: people.slice(), failPage, failWith };
   const paged = (/** @type {(typeof PEOPLE)[number][]} */ list, /** @type {string | undefined} */ after) => {
     const from = after ? Number(after) : 0,
       to = from + pageSize;
-    if (held.failPage && from / pageSize + 1 === held.failPage) throw new ConnectorError("unavailable");
+    if (held.failPage && from / pageSize + 1 === held.failPage)
+      throw Object.assign(new ConnectorError(held.failWith.code), held.failWith);
     return { items: list.slice(from, to), next: to < list.length ? String(to) : null };
   };
   /** @type {CrmConnector} */
@@ -105,8 +118,16 @@ const connector = {
   },
   listNeeds: async ({ state = "open" } = {}) => page(NEEDS.filter(n => state === "all" || n.state === "open")),
   getNeed: async ({ id }) => one(NEEDS, id),
-  listPeople: async ({ query } = {}) =>
-    page(PEOPLE.filter(p => !query || p.name.toLowerCase().includes(query.toLowerCase()))),
+  listPeople: async ({ query, group } = {}) => {
+    const only = group ? one(GROUPS, group).people : null;
+    return page(
+      PEOPLE.filter(
+        p => (!only || only.includes(p.id)) && (!query || p.name.toLowerCase().includes(query.toLowerCase()))
+      )
+    );
+  },
+  groups: async () =>
+    GROUPS.map(({ id, label, people }) => ({ id, label, people: PEOPLE.filter(p => people.includes(p.id)).length })),
   getPerson: async ({ id }) => one(PEOPLE, id),
   listClients: async () => page(CLIENTS),
   views: async () => VIEWS.map(({ id, label }) => ({ id, label })),

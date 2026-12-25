@@ -19,7 +19,7 @@ import { useSignIn } from "../../identity/signin.ts";
 import { up as applyDatabaseSteps } from "../../migrations/runner.ts";
 import { createAppRouter } from "../../router.ts";
 import { KEYS_DOC } from "../../usecases/connections/connector-keys.ts";
-import { MARK, SETUP_KEY } from "../../usecases/setup/start.ts";
+import { CLEARED_BY, MARK, SETUP_KEY } from "../../usecases/setup/start.ts";
 
 const NAME = `ms_scratch_setup_writes_t${process.pid}_${randomBytes(3).toString("hex")}`;
 const admin = new pg.Client({ connectionString: testDatabaseUrl("postgres") });
@@ -174,7 +174,9 @@ test("the sample cleared: the next read finds an empty installation, and its ser
 
   const r = await call("POST", CLEAR, { as: ADMIN });
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.deepEqual(await rows(), [SETUP_KEY], "what was skipped is theirs");
+  const { rows: emptied } = await raw.query("select key from app_state where updated_by = $1", [CLEARED_BY]);
+  const left = (await rows()).filter(key => !emptied.some(r => r.key === key));
+  assert.deepEqual(left, [SETUP_KEY], "what was skipped is theirs, and the sample's documents are empty");
   await assert.rejects(crm.connector.listPeople({}), { code: "not-connected" });
   const asked = await reasons();
   assert.deepEqual([asked.available, asked.sample], [false, false], "the answer to the same question was not kept");
@@ -198,7 +200,7 @@ test("a member can do neither and reads nothing of the services; without a sessi
   assert.deepEqual(await rows(), []);
   assert.deepEqual(await call("GET", "/api/v3/setup", { as: "inv-recruiter" }), {
     status: 200,
-    body: { admin: false }
+    body: { admin: false, copy: null }
   });
 });
 
@@ -215,6 +217,10 @@ test("with another CRM in the settings, its step is done when its first copy is 
     assert.deepEqual(connected.skipped, [], "connected: the skip counts no more, and nobody undid it");
     assert.deepEqual([connected.steps.crm, connected.parts.crm.account], [false, "Invented Agency"]);
     assert.deepEqual(connected.copy, { state: "none", people: 0, at: null });
+    assert.deepEqual((await call("GET", "/api/v3/setup", { as: "inv-recruiter" })).body, {
+      admin: false,
+      copy: connected.copy
+    });
 
     const started = await call("POST", "/api/v3/crm-sync/start", { as: ADMIN, body: { kind: "first" } });
     assert.equal(started.body.started, true, JSON.stringify(started.body));
@@ -233,6 +239,18 @@ test("with another CRM in the settings, its step is done when its first copy is 
     );
     const later = await read();
     assert.deepEqual([later.copy.state, later.steps.crm], ["stopped", true], "a later copy takes nothing back");
+    assert.equal(later.copy.whole, now.copy.at, "and it says when the last whole one ended");
+
+    const failed = { test: { state: "failed", code: "refused", at: "2026-03-02T09:00:00.000Z" } };
+    await raw.query("update app_state set value = $2 where key = $1", [KEYS_DOC, { "crm/fixture": failed }]);
+    assert.equal((await read()).copy, null, "a key that fails its test says nothing of the copy");
+    await raw.query(`update crm_sync_run set progress = progress || '{"lastCode":"refused"}' where id = 'later'`);
+    const refused = await read();
+    assert.deepEqual(
+      [refused.copy?.state, refused.steps.crm],
+      ["refused", false],
+      "but Home still says it was refused"
+    );
   } finally {
     await useSettings();
   }

@@ -70,7 +70,7 @@ function setUp(entry: object = sealed(KEY)) {
 /** The parts of an object that a case is about. */
 const part = (whole: object | undefined, ...names: string[]) =>
   Object.fromEntries(Object.entries(whole ?? {}).filter(([name]) => names.includes(name)));
-const FACTS = ["state", "code", "missing", "read", "retryAfter", "mark", "account", "testAccount"];
+const FACTS = ["state", "code", "missing", "read", "retryAfter", "mark", "account", "testAccount", "hidden"];
 
 test("a connector that throws keeps its error word and the wait the service asked for", async () => {
   const { ask, kept, card } = setUp();
@@ -138,6 +138,17 @@ test("a test that passed says whose account answered, and that it is a test acco
   assert.deepEqual(part(await card(), ...FACTS), answer);
   await ask(async () => ({ state: "connected" }));
   assert.deepEqual(part(await card(), ...FACTS), { state: "connected", account: null }, "nothing is claimed");
+});
+
+test("what the service keeps from the key is told, and stays on the card until a test says nothing of it", async () => {
+  const { ask, kept, card } = setUp();
+  const answer = { state: "connected", account: "Invented agency", hidden: ["Opt-out"] } as const;
+  const told = await ask(async () => ({ ...answer, hidden: ["Opt-out"] }));
+  assert.deepEqual(part(told, ...FACTS), answer);
+  assert.deepEqual(part((await kept()).test, ...FACTS), answer);
+  assert.deepEqual(part(await card(), ...FACTS), answer);
+  await ask(async () => ({ state: "connected", account: "Invented agency" }));
+  assert.deepEqual(part(await card(), "hidden"), {});
 });
 
 test("an answer outside the shape is a test that did not end, and nothing of it is kept", async () => {

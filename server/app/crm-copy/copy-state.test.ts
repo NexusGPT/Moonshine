@@ -3,7 +3,7 @@
    Run: node --test server/app/crm-copy/copy-state.test.ts */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BUILT_IN, copyStateOf, type Run } from "./copy-state.ts";
+import { BUILT_IN, copyStateOf, endedOf, type Run } from "./copy-state.ts";
 
 const NOW = new Date("2026-03-02T09:10:00.000Z");
 const FRESH = "2026-03-02T09:09:30.000Z";
@@ -113,6 +113,21 @@ const CASES: Case[] = [
     { run: null, last: ended("stopped", kept(PEOPLE)) },
     { state: "stopped", people: 1240, at: ENDED }
   ],
+  ...(["unavailable", "rate-limited", "busy"] as const).map(
+    (lastCode): Case => [
+      `paused: ${lastCode}`,
+      {
+        run: null,
+        last: ended("stopped", kept(PEOPLE, { lastCode, tries: 4, retryAt: "2026-03-02T09:15:00.000Z" }))
+      },
+      { state: "waiting", people: 1240, at: ENDED, why: lastCode === "unavailable" ? lastCode : "rate-limited" }
+    ]
+  ),
+  [
+    "asked to wait too long: nobody goes on with it",
+    { run: null, last: ended("stopped", kept(PEOPLE, { lastCode: "rate-limited", tries: 1 })) },
+    { state: "stopped", people: 1240, at: ENDED }
+  ],
   [
     "stopped because the CRM has no key",
     { run: null, last: ended("stopped", kept(PEOPLE, { lastCode: "not-connected" })) },
@@ -125,6 +140,19 @@ const CASES: Case[] = [
       { state: "refused", people: 1240, at: ENDED }
     ]
   ),
+  [
+    "a permission is missing: the key itself was not refused",
+    { run: null, last: ended("failed", kept(PEOPLE, { lastCode: "refused", missing: ["deals.read"] })) },
+    { state: "refused", people: 1240, at: ENDED, missing: ["deals.read"] }
+  ],
+  [
+    "the group it reads is gone",
+    {
+      run: null,
+      last: ended("failed", kept({}, { error: "group-gone", group: { id: "7", label: "Candidates" } }))
+    },
+    { state: "group-gone", people: 0, at: ENDED, group: "Candidates" }
+  ],
   [
     "a list refused while the next one is read",
     { run: running(kept({ people: counts(0, 1) }, { lastCode: "refused" })), last: null },
@@ -171,3 +199,26 @@ for (const [what, status, expected] of BUILT_IN_CASES)
   test(`the built-in copy, ${what}: ${expected.state}`, () => {
     assert.deepEqual(copyStateOf(status, BUILT_IN, NOW), expected);
   });
+
+test("a copy that ended says what it did with each list: a page that was not read is no record that failed", () => {
+  const people = { ...counts(248, 1, 3), removed: 2 };
+  assert.deepEqual(endedOf(ended("done", kept({ people })), "invented"), {
+    at: ENDED,
+    state: "partial",
+    objects: {
+      people: { read: 248, gone: 2, failed: 2, cut: true },
+      clients: { read: 0, gone: 0, failed: 0 },
+      requests: { read: 0, gone: 0, failed: 0 }
+    }
+  });
+  const refused = endedOf(ended("failed", kept({}, { lastCode: "refused", missing: ["deals.read"] })), "invented");
+  assert.deepEqual([refused?.state, refused?.missing], ["refused", ["deals.read"]]);
+  const builtIn = endedOf(ended("done", keptBuiltIn(BOTH)), BUILT_IN);
+  assert.deepEqual(builtIn?.objects, {
+    people: { read: 460, gone: 0, failed: 0 },
+    clients: { read: 5, gone: 0, failed: 0 }
+  });
+  const paused = kept(PEOPLE, { lastCode: "unavailable", retryAt: "2026-03-02T09:15:00.000Z" });
+  assert.equal(endedOf(ended("stopped", paused), "invented"), null, "a paused copy goes on");
+  assert.equal(endedOf(ended("done", kept(PEOPLE, other)), "invented"), null);
+});

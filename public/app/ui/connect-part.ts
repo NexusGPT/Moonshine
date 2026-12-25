@@ -11,6 +11,8 @@ import { partName } from "./connector-row.ts";
 import { openConnector, windowKit } from "./connector-window.ts";
 import { inDemo } from "./demo.ts";
 import { copyFollower, keepRefusedStart } from "./crm-copy-state.ts";
+import { readPageAgain } from "./typing.ts";
+import { openImport } from "./import/open.ts";
 import { messagingService, offerSignIn, signInNext } from "./own-account.ts";
 import { readAnew, SETUP_URL } from "./read-ahead.ts";
 import { APPBOOT, AppStore, type BootApp } from "./store.ts";
@@ -40,7 +42,11 @@ export type Doc = { accounts: { [id: string]: Account }; log: LogLine[]; range: 
 
 /** connected, failed (the window stays open), closed or unopened; changed: another service is in use now; copy: "Copy now" was
     pressed, so the page starts the copy (crm-copy-state.ts) */
-export type AfterConnect = { result: string; changed: boolean; copy: boolean };
+/** told: the window said that the sample leaves with the copy it asks for */
+export type AfterConnect = { result: string; changed: boolean; copy: boolean; told?: true };
+/** What leaves once a CRM is copied, as the server says it to an administrator: the CRMs whose people are in the lists now, and the sample. */
+type Here = { crms: { name: string | null; label: string }[]; sample?: boolean };
+type Connections = { cards?: Card[]; me?: { admin?: boolean } | null; leaves?: Here };
 export type ConnectPage = {
   /** draws the screen again; what a box of it holds must still be there after */
   redraw: () => void;
@@ -49,7 +55,7 @@ export type ConnectPage = {
   /** the button that was pressed: it has the focus again when the window closes */
   opener?: HTMLElement | null;
   /** a screen that holds the cards, and reads them again itself */
-  held?: { card: Card; admin: boolean; choices: ReturnType<typeof connectorChoices> };
+  held?: { card: Card; admin: boolean; choices: ReturnType<typeof connectorChoices>; leaves?: Here };
 };
 
 /* a person's own accounts (li: messaging, pd: people search) start not connected; the sample of ?nostore=1 draws messaging connected */
@@ -147,28 +153,53 @@ export async function signInPage(
 /** Opens the sign-in page beside the app; null when the browser held it back. */
 export const signInWindow = (url: string) => window.open(url, "connect-network", "popup,width=520,height=720");
 
-const TEXT_BOXES = `textarea, [contenteditable="true"], ${["checkbox", "radio", "range", "color", "file", "button", "submit", "reset", "hidden"].reduce((s, t) => `${s}:not([type="${t}"])`, "input")}`;
-/** Whether some box of the page holds text a person typed. */
-export function typing(root: ParentNode = document): boolean {
-  return [...root.querySelectorAll(TEXT_BOXES)].some(b => {
-    const text = "value" in b ? b.value : b.textContent;
-    return typeof text === "string" && text.trim() !== "";
+/** The card of a CRM that refused its key during the copy, whatever its last test said: its window marks the box, or the
+    permission that was missing. */
+export const refusedCard = (c: Card, { missing, at }: { missing?: string[]; at?: string | null }): Card => ({
+  ...c,
+  state: "failed",
+  code: "refused",
+  refusedAt: at,
+  missing,
+  read: undefined,
+  mark: undefined
+});
+/** The refusal that ended the copy of the CRM, as the server says it now; null without one. No answer: nobody knows. */
+const copyRefused = () =>
+  fetch("/api/v3/crm-sync")
+    .then((r): Promise<{ copy?: { state?: string; missing?: string[]; at?: string | null } | null }> | null =>
+      r.ok ? r.json() : null
+    )
+    .then(
+      j => (j?.copy?.state === "refused" ? j.copy : null),
+      () => null
+    );
+
+const readConnections = () =>
+  fetch("/api/v3/connections").then((r): Promise<Connections> => {
+    if (!r.ok) throw new Error(`the connections answered ${r.status}`);
+    return r.json();
   });
-}
+/** What would leave, for a page that holds the cards: a copy may have ended since it read them. No answer: nothing is said. */
+const leavesNow = () =>
+  readConnections().then(
+    j => j.leaves,
+    () => undefined
+  );
 
 /** The card of a part and the services to pick from, for a screen that does not hold them. */
 async function readPart(kind: string, page: ConnectPage): Promise<ConnectPage["held"]> {
   const choices = connectorChoices({ reload() {}, say: page.say });
-  const answer = fetch("/api/v3/connections").then(
-    (r): Promise<{ cards?: Card[]; me?: { admin?: boolean } | null }> => {
-      if (!r.ok) throw new Error(`the connections answered ${r.status}`);
-      return r.json();
-    }
-  );
-  const j = await choices.with(answer);
+  const answer = readConnections();
+  const [j, refused] = await Promise.all([choices.with(answer), kind === "crm" ? copyRefused() : null]);
   const card = j.cards?.find(c => c.kind === kind);
   if (!card) throw new Error(`no card of ${kind}`);
-  return { card, admin: j.me?.admin === true, choices };
+  return {
+    card: refused ? refusedCard(card, refused) : card,
+    admin: j.me?.admin === true,
+    choices,
+    leaves: j.leaves
+  };
 }
 
 /** What the start answer says of the services, read again, with their names. */
@@ -208,14 +239,15 @@ async function settled(card: Card, a: AfterConnect, page: ConnectPage) {
   const invented = APPBOOT?.app?.connectors?.crm?.sample === true;
   const agency = await readServices();
   /* a page that is told of the answer starts the copy itself, and follows it */
-  if (a.copy && !page.answered) await copyFollower({ redraw() {}, here: () => false }).start();
+  if (a.copy && !page.answered)
+    await copyFollower({ redraw() {}, here: () => false }).start(a.told ? "first" : "manual");
   /* Connections reads its own again when it is next opened */
   document.dispatchEvent(new CustomEvent("app:connected", { detail: card.kind }));
   /* the sample agency's people leave every list with its CRM, and the lists are filled once, when the page loads */
   const leaves = card.kind === "crm" && a.changed && invented && agency;
-  if (leaves && !typing() && !document.querySelector("[data-ck-veil]")) {
+  if (leaves) {
     keepRefusedStart();
-    return location.reload();
+    if (readPageAgain()) return;
   }
   page.redraw();
   if (!a.copy) APP?.toast(`${partName(card.kind, APPSERVICE.networkHead)}: connected`);
@@ -242,6 +274,7 @@ export async function connectPart(kind: string, page: ConnectPage): Promise<void
     const held = page.held ?? (await readPart(kind, page));
     if (!held) return;
     const { card, admin, choices } = held;
+    const leaves = page.held && admin && kind === "crm" ? await leavesNow() : held.leaves;
     /* "Stop using it" reads the whole page again, so it is offered on Connections only */
     const words = page.held ? choices.leave(kind) : null;
     await openConnector(card, {
@@ -252,7 +285,9 @@ export async function connectPart(kind: string, page: ConnectPage): Promise<void
       admin,
       choices: choices.of(kind),
       leave: words ? { words, go: () => choices.stop(kind) } : null,
+      leaves: kind === "crm" ? leaves : undefined,
       say: page.say,
+      importFile: () => void openImport(true),
       answered: async a => {
         const connected = a.result === "connected";
         /* another service took the place of the card, which may be a sample with no account of its own */

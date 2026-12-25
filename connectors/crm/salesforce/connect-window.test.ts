@@ -138,6 +138,13 @@ test("Run As wants a username, and says where it is; the person's own will do", 
   assert.doesNotMatch(step.textContent, /dedicated|new user/i);
 });
 
+test("Email Opt Out is a field and not a right: after them, step 5 names the way to it", () => {
+  const { steps } = open();
+  const words = steps()[4].textContent;
+  assert.match(words, /Save.*Object Manager › Contact: show Email Opt Out/);
+  assert.ok(words.indexOf("Email Opt Out") > words.indexOf("Access Activities"));
+});
+
 test("the callback address, the scope and each right have their own copy button", async () => {
   const { doc, copied } = open();
   const texts = ["https://localhost/callback", "Manage user data via APIs (api)", ...RIGHTS];
@@ -311,6 +318,24 @@ test("connected, the account takes the place of the steps, and another key bring
   [...later.doc.querySelectorAll("button")].find(b => b.textContent === "Use another key")?.click();
   assert.equal(later.steps().length, 6);
   assert.equal(later.doc.querySelectorAll("input").length, 3);
+});
+
+test("a hidden Email Opt Out is said above Copy now, with what to do; a key that sees it brings no line", async () => {
+  const { doc, type, connect, done } = open({
+    state: "connected",
+    account: "Invented Talent",
+    hidden: ["Email Opt Out"]
+  });
+  type(TYPED);
+  await connect();
+  assert.equal(
+    el(doc, ".ck-hidden").textContent,
+    'Salesforce hides Email Opt Out, so nobody will show as "No e-mail". Make it visible to this user, then copy again.'
+  );
+  el(doc, ".ck-leads").click();
+  assert.deepEqual(done, [{ result: "connected", next: "copy" }]);
+  const seen = open({}, { state: { state: "connected", account: "Invented Talent" } });
+  assert.equal(seen.doc.querySelector(".ck-hidden"), null);
 });
 
 test("a member sees no step and no box", () => {

@@ -1,6 +1,7 @@
 /* The text read from a person's CV files (GET /api/v3/copy/person/cv), asked once per person per visit. Nothing is shown for a person
    without one. A recruiter sees it; nothing else reads it. */
 import { O01COPY } from "../copy.ts";
+import { isPersonId } from "../copy-ids.ts";
 import { changed } from "./live.ts";
 import { txt } from "./text.ts";
 import type { CvRec, CvSlot } from "./types.ts";
@@ -26,7 +27,7 @@ async function load(person: string) {
 }
 /** what is read of a person's CV; null when there is nothing to show */
 export function cvOf(person: string): CvSlot | null {
-  if (O01COPY?.mode !== "real" || !/^(candidate|resource):[A-Za-z0-9_-]{1,40}$/.test(person)) return null;
+  if (O01COPY?.mode !== "real" || !isPersonId(person)) return null;
   if (!slots[person]) void load(person);
   const s = slots[person];
   return s.st === "none" || (s.st === "wait" && !s.slow) ? null : s;

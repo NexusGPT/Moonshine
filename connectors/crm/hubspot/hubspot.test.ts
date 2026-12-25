@@ -43,8 +43,31 @@ test("a contact is a person: name, job title, company, city and country, e-mail,
     history: [
       { at: "2026-11-12T09:30", kind: "note", text: "Invented call: open to a planner role." },
       { at: "2026-10-20T15:00", kind: "note", text: "Invented note: met at an invented fair & asked for news." }
-    ]
+    ],
+    noEmail: true
   });
+});
+
+test("a contact who unsubscribed from all e-mail says so, and one HubSpot says nothing of is unknown", async () => {
+  const said = [
+    { hs_email_optout: "true" },
+    { hs_email_optout: "false" },
+    { hs_email_optout: "" },
+    { hs_email_optout: null },
+    {}
+  ];
+  const f = fakeFetch(200, { results: said.map((properties, i) => ({ id: String(i + 1), properties })) });
+  const c = createHubspot({ key: INVENTED_KEY, fetch: f });
+  assert.deepEqual(
+    (await c.listPeople({})).items.map(p => p.noEmail),
+    [true, false, false, false, null]
+  );
+  assert.equal(
+    new URL(f.seen[0].url).searchParams.get("properties"),
+    "firstname,lastname,email,jobtitle,company,city,country,hs_email_optout",
+    "and nothing else is asked for"
+  );
+  assert.equal((await hubspot().getPerson({ id: "51001" })).noEmail, true);
 });
 
 test("a contact with no name is named by its e-mail; empty fields are null", async () => {
@@ -438,6 +461,8 @@ function anyVersion(
   };
   return routeFetch((method, p) => {
     if (/\/owners\//.test(p)) return [ownerStatus, owner];
+    if (/\/lists\//.test(p))
+      return [200, { lists: [], list: { processingStatus: "COMPLETE" }, results: [{ recordId: "51001" }] }];
     if (companyStatus !== 200 && /\/companies\/61001/.test(p))
       return [companyStatus, { status: "error", message: "Invented.", correlationId: "invented-c" }];
     if (/\/stages$/.test(p)) return [200, STAGES_77001];
@@ -455,7 +480,8 @@ test("every address carries the current API version, in its place of each family
     getNeed: [() => c.getNeed({ id: "81001" })],
     listPeople: [() => c.listPeople({}), () => c.listPeople({ query: "ounsley" })],
     getPerson: [() => c.getPerson({ id: "51001" })],
-    listClients: [() => c.listClients({})]
+    listClients: [() => c.listClients({})],
+    groups: [() => c.groups(), () => c.listPeople({ group: "31001" })]
   };
   assert.deepEqual(
     Object.keys(walk).sort(),
@@ -467,10 +493,10 @@ test("every address carries the current API version, in its place of each family
   for (const calls of Object.values(walk)) for (const ask of calls) await ask();
   const paths = f.seen.map(s => s.path);
   assert.deepEqual(
-    paths.filter(p => !/^\/crm\/(objects|owners|pipelines)\/2026-09\//.test(p) || p.includes("/crm/v3/")),
+    paths.filter(p => !/^\/crm\/(objects|owners|pipelines|lists)\/2026-09\//.test(p) || p.includes("/crm/v3/")),
     []
   );
-  for (const family of ["objects", "owners", "pipelines"])
+  for (const family of ["objects", "owners", "pipelines", "lists"])
     assert.ok(
       paths.some(p => p.startsWith(`/crm/${family}/`)),
       `${family} was read`
@@ -529,6 +555,22 @@ test("two readings of the needs at once ask for the pipelines once", async () =>
   await Promise.all([c.listNeeds({}), c.listNeeds({})]);
   assert.equal(f.seen.filter(s => /\/pipelines\/.*deals$/.test(s.path)).length, 1);
   assert.equal(f.seen.filter(s => /\/stages$/.test(s.path)).length, 1);
+});
+
+test("the stages and the names are read anew for a later copy: HubSpot may have changed them since", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-24T05:00:00Z") });
+  const f = anyVersion();
+  const c = createHubspot({ key: INVENTED_KEY, fetch: f });
+  const asked = (what: RegExp) => f.seen.filter(s => what.test(s.path)).length;
+  const reads = () => [/\/stages$/, /\/companies\/61001$/, /\/owners\/.*\/91001$/].map(asked);
+  await c.listNeeds({});
+  await c.listNeeds({ after: "2" });
+  assert.deepEqual(reads(), [1, 1, 1], "once for the pages of one copy");
+  t.mock.timers.tick(24 * 60 * 60 * 1000);
+  await c.listNeeds({ after: "3" });
+  assert.deepEqual(reads(), [1, 1, 1], "a copy keeps to its end what it began with");
+  await c.listNeeds({});
+  assert.deepEqual(reads(), [2, 2, 2], "the copy of the next day");
 });
 
 test("correction 3: a deal's state comes from its stage's probability in the pipeline (1.0 won, 0.0 lost), numeric stage ids included", async () => {

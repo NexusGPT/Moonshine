@@ -195,7 +195,7 @@ const noTable = (e: unknown) =>
   e !== null &&
   (("pgCode" in e && e.pgCode === NO_TABLE) || ("code" in e && e.code === NO_TABLE));
 
-/** `company:<n>` (the id of a client line of the clients list) -> "<n>" (crm_company.crm_id), or null. */
+/** `company:<CRM id>` (the id of a client line of the clients list) -> "<CRM id>" (crm_company.crm_id), or null. */
 export function parseClientId(v: unknown) {
   const m = typeof v === "string" ? CLIENT.exec(v) : null;
   return m ? m[1] : null;

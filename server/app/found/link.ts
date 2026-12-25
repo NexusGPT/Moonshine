@@ -5,8 +5,9 @@
    crm-copy/person-linkedin.test.ts (lines 219 to 248) refuses any module outside its list that reaches person-linkedin.ts or imports
    ALLOWED_SQL (a test file is outside its scan). A "do not contact" CRM person is linked too and is named in the answer with doNotContact: true.
    Basis: "crm-link" (the CRM's own link) or "file-link" (the link kept from the person's files, @server/person-linkedin.*). The mark is written ON the found record, crm_do_not_contact:
-   true when ANY CRM person with the handle is marked, false when none is, set again on every run (both ways). The linked CRM person: the
-   lowest id among the marked ones when one is marked, else the lowest id, so that a reader who follows crm_person_id also meets the mark.
+   true when ANY CRM person with the handle is marked, false when none is, set again on every run (both ways). The linked CRM person is one
+   the CRM still lists: the lowest id among the marked ones when one is marked, else the lowest id, so that a reader who follows
+   crm_person_id also meets the mark. Someone the CRM no longer lists still gives the mark, and is linked only for it, when no other has the handle.
    Writes only found_person (under the store's lock). Never logs. */
 
 import type { Queryable, Rows } from "../db/database.ts";
@@ -17,7 +18,7 @@ export type Rule = {
   matchLinkSql?: (column: string, id: string) => string;
 };
 /** A CRM person's line: its link text, id, whether the link is its own, and its mark. */
-export type CrmLine = { link: string; id: string; own: boolean; dnc: boolean };
+export type CrmLine = { link: string; id: string; own: boolean; dnc: boolean; gone: boolean };
 /** What the write answers, a line per linked found person. */
 export type LinkedRow = { key: string; crm_person_id: string; crm_link_basis: string; dnc: boolean; changed: boolean };
 import { ensureFoundSchema } from "./schema.ts";
@@ -52,11 +53,11 @@ export function crmByHandle(rows: CrmLine[]) {
     by.set(h, same);
     same.push(r);
   }
-  return [...by].map(([h, list]) => {
+  return [...by].flatMap(([h, list]) => {
     const sorted = list.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
       marked = sorted.filter(x => x.dnc === true);
-    const pick = marked[0] || sorted[0];
-    return { h, id: pick.id, basis: pick.own ? "crm-link" : "file-link", dnc: marked.length > 0 };
+    const pick = marked.find(x => !x.gone) ?? sorted.find(x => !x.gone) ?? marked[0];
+    return pick ? [{ h, id: pick.id, basis: pick.own ? "crm-link" : "file-link", dnc: marked.length > 0 }] : [];
   });
 }
 
@@ -85,7 +86,7 @@ export async function linkCrm(db: FoundDb, rule: Rule) {
   await ensureFoundSchema(db);
   const link = crmLinkSql(rule, t.rows[0].state === true);
   const crmAnswer: Rows<CrmLine> =
-    await db.query(`select b.id, coalesce(b.do_not_contact, false) as dnc, nullif(btrim(b.linkedin_url), '') is not null as own, ${link} as link
+    await db.query(`select b.id, coalesce(b.do_not_contact, false) as dnc, b.removed_at is not null as gone, nullif(btrim(b.linkedin_url), '') is not null as own, ${link} as link
     from crm_person b where ${link} is not null`);
   const lines = crmByHandle(crmAnswer.rows);
   const run = async (tx: Queryable) => {

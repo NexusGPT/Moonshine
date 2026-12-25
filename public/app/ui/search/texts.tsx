@@ -24,7 +24,7 @@ import { balanced, parseB } from "./lists.ts";
 import { DET } from "./marks.ts";
 import { jdText } from "./run.ts";
 import { M, SR, data } from "./state.ts";
-import { openJd, pickRequest, readRequests, takeFile, typeJd } from "./visit.ts";
+import { TEXT_FILES, openJd, pickRequest, readRequests, takeFile, typeJd } from "./visit.ts";
 
 /** the open requests of the CRM; real mode reads them, the sample shows its own */
 function Requests({ K }: { K: App }) {
@@ -139,7 +139,7 @@ function Upload({ K }: { K: App }) {
       <Button
         className="sch-drop"
         variant="secondary"
-        label="Choose a PDF, a Word or a text file"
+        label="Choose a text file (.txt or .md)"
         icon={<Icon name="file-up" size={18} />}
         data-s-drop=""
         onClick={() =>
@@ -152,7 +152,7 @@ function Upload({ K }: { K: App }) {
         ref={chosen}
         type="file"
         hidden
-        accept=".pdf,.doc,.docx,.txt,.md,text/plain"
+        accept={TEXT_FILES}
         onChange={e => {
           const f = e.target.files?.[0];
           e.target.value = "";

@@ -362,7 +362,8 @@ test("A7 fairness: only the copy's routes import the CV module, and no other ser
   assert.deepEqual(importers, ["routes/v3/crm-copy.ts"], "only the copy's routes import the CV module");
   assert.deepEqual(
     namers,
-    ["match/store.ts"],
+    /* erase.ts reads no CV: it deletes those of a person who is erased */
+    ["crm-copy/erase.ts", "match/store.ts"],
     "one search names a CV key: the match of the firm's own database; no other score, search or AI file does"
   );
 });

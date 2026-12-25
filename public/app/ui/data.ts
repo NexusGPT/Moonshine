@@ -23,6 +23,7 @@ import type {
   SearchField
 } from "../../../src/screen-types.ts";
 import { DATA_VERSION } from "../_data/data.ts";
+import { marksOf } from "./contact-marks.ts";
 import { APPBOOT, AppStore } from "./store.ts";
 import { APPSERVICE, APPWORDS } from "./words.ts";
 import { TEAM } from "../_kit/team.ts";
@@ -30,7 +31,7 @@ import { O01LOGOS } from "./logos/index.ts";
 import { O01NEEDPPL } from "./screen-need.ts";
 import { O01SEQSAMPLE } from "./screen-sequences.ts";
 import { APP } from "../_kit/app.ts";
-import { shared } from "./shared.ts";
+import { TYPED, shared } from "./shared.ts";
 import { answerOf } from "./read-ahead.ts";
 import { NOAI, UNREAD, mustRank, noScore, profileReader, verdictOf } from "./verdicts.ts";
 import { nothingConnected, notReady } from "./not-connected.ts";
@@ -381,7 +382,7 @@ export function start() {
     const NOCRM = "The CRM is not connected",
       noCrmWhy = () => (REAL ? (MODE.reason ? String(MODE.reason) : NOCRM) : MODE.reason || null);
     if (REAL && !O01OWN()) {
-      const keepP = K.P.filter(p => p && (p.src === "crm" || p.pdl));
+      const keepP = K.P.filter(p => p && (p.src === "crm" || p.pdl || String(p.id).startsWith(TYPED)));
       K.P.length = 0;
       keepP.forEach(p => K.P.push(p));
     } /* K.P is the kit's D.people: emptied in place of its invented people */
@@ -1248,8 +1249,7 @@ export function start() {
     const critBack = () => {
       if (!CUR) return;
       crit.forEach(c => POOL.set(c.id, c));
-      const wait = (CUR.ids || []).filter(id => !POOL.has(id));
-      CUR.ids = [...crit.map(c => c.id), ...wait];
+      CUR.ids = [...crit.map(c => c.id), ...(CUR.ids || []).filter(id => !POOL.has(id))];
       CUR.so = scored.map(c => c.id);
     };
     const critFill = (st: { ids: string[] | undefined; so: string[] | undefined; readonly S: ScoreSettings }) => {
@@ -2356,7 +2356,7 @@ export function start() {
     }
     X.hideSequences = L => (!REAL || !HIDE_SAMPLE || !Array.isArray(L) ? L : hideList(L, s => sampleSeq(s)));
     X.real = REAL;
-    X.canContact = p => !(p && p.bo && p.bo.doNotContact === true);
+    X.canContact = p => !p || !marksOf(K, p).doNotContact;
     return X;
   };
   /* The icon lies over the letter tile (edge = the width of its border), hidden until it has loaded; a failed icon is

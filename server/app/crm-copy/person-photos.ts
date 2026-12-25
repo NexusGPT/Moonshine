@@ -120,10 +120,10 @@ export async function savePersonPhoto(
 
 const noTable = (e: unknown) => faultOf(e).pgCode === NO_TABLE || faultOf(e).code === NO_TABLE;
 
-/* ONE statement over the small records only: the WHERE reads the key alone (a person key ends with digits, a ".d" key never does), so a
+/* ONE statement over the small records only: the WHERE reads the key alone (a CRM's number holds no dot, a ".d" key does), so a
    picture's value is never opened; `value` is read in the select list for the rows kept. */
 export const STAMPS_SQL = `select substr(key, ${PREFIX.length + 1}) as person, left(value->>'sha', 8) as photo from app_state
-  where left(key, ${PREFIX.length}) = '${PREFIX}' and key ~ '^@server/person-photo\\.(candidate|resource):[0-9]+$'`;
+  where left(key, ${PREFIX.length}) = '${PREFIX}' and key ~ '^@server/person-photo\\.${PERSON.source.slice(1)}'`;
 
 /**
  * Map "<kind>:<crmId>" -> 8 characters of the sha, for every person with a picture. Kept STAMPS_MS.

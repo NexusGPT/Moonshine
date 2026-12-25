@@ -91,12 +91,13 @@ async function call(
 const sessionPair = setCookie => setCookie.map(s => s.split(";")[0]).find(p => /session_token=/.test(p)) ?? null;
 
 test("the start applies the database steps on an empty database", async () => {
-  assert.match(out(), /database steps: 8 of 8 applied \(8 new\)/, out().slice(0, 3000));
+  const [, steps] = out().match(/database steps: (\d+) of \1 applied \(\1 new\)/) ?? [];
+  assert.ok(steps, out().slice(0, 3000));
   const c = new pg.Client({ connectionString: url });
   await c.connect();
   const n = (await c.query("select count(*)::int as n from app_migration")).rows[0].n;
   await c.end();
-  assert.equal(n, 8);
+  assert.equal(n, Number(steps));
 });
 
 test("by default the start listens on 127.0.0.1 and one port only", async () => {

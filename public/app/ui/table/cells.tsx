@@ -1,7 +1,10 @@
 /* The small cells the big tables share: a step, a mark, a text, two lines, a few tokens. */
 import { Badge } from "@astryxdesign/core/Badge";
+import type { App, Person } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
+import { type ContactMarks, optedOutIn, useMarks } from "../contact-marks.ts";
 import { webLink } from "../dom.ts";
+import { useGone } from "../gone.ts";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
 import { APPSERVICE } from "../words.ts";
 
@@ -25,6 +28,52 @@ export const NoContact = () => (
     <Pill tone="bad" icon="ban" label="Do not contact" />
   </span>
 );
+const NoEmail = ({ of }: { of: ContactMarks }) => (
+  <span data-tip={`Opted out of e-mail ${optedOutIn(of)}. ${APPSERVICE.networkCap} is still possible.`}>
+    <Pill tone="warn" icon="mail-x" label="No e-mail" />
+  </span>
+);
+const NoCalls = () => <Pill tone="mute" icon="phone-off" label="No calls" />;
+/** What the CRM says of reaching a person. "Do not contact" says it all, so it stands alone; nobody without a mark has a place for one.
+    In a list (small) the two others are their icons: the words would cut the name. */
+export function Marks({ of, small }: { of: ContactMarks; small?: boolean }) {
+  if (of.doNotContact) return <NoContact />;
+  if (!of.noEmail && !of.noCalls) return null;
+  if (!small)
+    return (
+      <>
+        {of.noEmail ? <NoEmail of={of} /> : null}
+        {of.noCalls ? <NoCalls /> : null}
+      </>
+    );
+  return (
+    <span className="ms-marks">
+      {of.noEmail ? (
+        <span className="warn" role="img" aria-label="No e-mail" data-tip={`No e-mail: opted out ${optedOutIn(of)}`}>
+          <Icon name="mail-x" />
+        </span>
+      ) : null}
+      {of.noCalls ? (
+        <span role="img" aria-label="No calls" data-tip="No calls">
+          <Icon name="phone-off" />
+        </span>
+      ) : null}
+    </span>
+  );
+}
+/** the marks of a person the app holds, as the CRM says them now */
+export const PersonMarks = ({ K, p, small }: { K: App; p: Person; small?: boolean }) => (
+  <Marks of={useMarks(K, p)} small={small} />
+);
+/** a client or a person the CRM no longer lists: a plain word, nothing is wrong and nothing is to do */
+export const LeftCrm = () => (
+  <small className="ms-ic">
+    <Icon name="unplug" size={12} />
+    <span>No longer in the CRM</span>
+  </small>
+);
+/** the same beside someone a need or a conversation still holds; nothing for anybody else */
+export const NoLongerInCrm = ({ p }: { p: Pick<Person, "bo"> }) => (useGone(p.bo?.id) ? <LeftCrm /> : null);
 
 export const None = ({ said = "Not stated" }: { said?: string }) => <span className="z">{said}</span>;
 export const Text = ({ children }: { children: string }) =>

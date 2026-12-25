@@ -68,6 +68,7 @@ async function keysOf(kind: string, name: string, deps: Deps) {
     deps.key !== undefined
       ? { key: deps.key || null }
       : await typedKeyState(deps.db ?? null, kind, name, { env: env0 });
+  if (unreadable) console.error(`connector ${kind}/${name}: the key typed on Connections cannot be read, so it waits`);
   if (unreadable) return { typed: null, key: null, env: { ...env0, [envVar]: undefined }, unreadable };
   const key = typed || (typeof env0[envVar] === "string" && env0[envVar].trim() ? env0[envVar].trim() : null);
   return { typed, key, env: typed ? { ...env0, [envVar]: typed } : env0, unreadable };

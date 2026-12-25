@@ -173,9 +173,11 @@ export default function create({
     if (settings == null) return null;
     if (key) return key;
     if (db) {
-      const { typedKeyOf } = await import("../../../server/app/usecases/connections/connector-keys.ts");
-      const k = await typedKeyOf(db, "people-search", "prism", { env });
-      if (k) return k;
+      const { typedKeyState } = await import("../../../server/app/usecases/connections/connector-keys.ts");
+      const typed = await typedKeyState(db, "people-search", "prism", { env });
+      /* one that cannot be read may open another account than the server's own */
+      if (typed.unreadable) return null;
+      if (typed.key) return typed.key;
     }
     return settingKey(env) || null;
   }

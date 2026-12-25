@@ -331,12 +331,18 @@ test("A3 refusals: a person not in the copy, a removed person, a PDF, 200,001 by
 });
 
 /* ---------------- A4 ---------------- */
+test("A4 a person whose number holds letters shows their picture too", async () => {
+  const id = "candidate:003Ab00000InvAAA";
+  await db.query("insert into crm_person (id, kind, crm_id) values ($1, 'candidate', $2)", [id, id.split(":")[1]]);
+  assert.deepEqual(await PP.savePersonPhoto(db, { person: id, bytes: RED, at: DAY }), { ok: true, stored: true });
+  assert.equal((await PP.photoStamps(db)).get(id), sha(RED).slice(0, 8));
+});
 test("A4 the People rows and the person detail answer `photo` (8 characters of the sha, or null); the set is ONE statement kept a minute and read again after a save", async () => {
   await PP.savePersonPhoto(db, { person: "candidate:8101", bytes: RED, at: DAY });
   await PP.savePersonPhoto(db, { person: "resource:8103", bytes: BLUE, at: DAY });
   PP.forgetStamps(db);
   cap.lines.length = 0;
-  const page = await post(`${BASE}/people`, { limit: 50 });
+  const page = await post(`${BASE}/people`, { limit: 50, removed: "with" });
   assert.equal(page.status, 200);
   const byId = Object.fromEntries(page.json.people.map(p => [p.id, p.photo]));
   assert.deepEqual(byId, {
@@ -345,7 +351,7 @@ test("A4 the People rows and the person detail answer `photo` (8 characters of t
     "resource:8103": sha(BLUE).slice(0, 8),
     "candidate:8104": null
   });
-  assert.equal(Object.keys(page.json.people[0]).at(-1), "photo", "photo is the line's last key");
+  assert.deepEqual(Object.keys(page.json.people[0]).slice(-2), ["photo", "daysLeft"], "they end the line");
   const one = await get(`${BASE}/person?id=candidate:8101`),
     other = await get(`${BASE}/person?id=candidate:8102`);
   assert.deepEqual(
@@ -379,7 +385,7 @@ test("A4 the People rows and the person detail answer `photo` (8 characters of t
   /* the statement never opens a ".d" record: its WHERE reads the key alone, and a ".d" key cannot match its shape */
   const where = PP.STAMPS_SQL.slice(PP.STAMPS_SQL.indexOf(" where ") + 7);
   assert.ok(!/value/.test(where), `the WHERE reads only the key: ${where}`);
-  assert.match(where, /\[0-9\]\+\$'/, "the key must end with the digits of a person id");
+  assert.match(where, /\[A-Za-z0-9_-\]\{1,40\}\$'/, "the key must end with the id of a person, which holds no dot");
   const plan = (await db.query(`explain (verbose, costs off) ${PP.STAMPS_SQL}`)).rows
     .map(r => Object.values(r)[0])
     .join("\n");
@@ -487,8 +493,9 @@ test("A7 fairness: no body the server sends to an AI task or to the score for a 
   walk(APP);
   assert.deepEqual(
     importers.sort(),
-    ["crm-copy/read/people.ts", "routes/v3/crm-copy.ts"],
-    "only the copy's people read and the copy's routes import the picture store"
+    /* erase.ts reads no picture: it deletes the one of a person who is erased, and has the kept list read again */
+    ["crm-copy/erase.ts", "crm-copy/read/people.ts", "routes/v3/crm-copy.ts"],
+    "only the copy's people read, the copy's routes and the erasing import the picture store"
   );
 });
 

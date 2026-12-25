@@ -22,16 +22,16 @@ An ES module whose default export is `mount(kit, ctx)`:
   - `pick(question, options, onPick)`: one question first, its answers as tiles with a logo (`{ label, logo }`, the logo as SVG paths; without one, the first letter). Use it when the answer decides which boxes to draw.
   - `pack(values)`: several values as the one key the server keeps sealed. The connector opens it with `unpack` of `connectors/_lib/packed-key.ts`.
   - `testButton(onTest)`: the main button. It reads Connect, then Try again beside Cancel after a failure. A window with steps or with `failed` has no Cancel: the × closes it.
-  - `failed({ service, steps, boxes, marks, stillMissing })` and `connected(answer, { again })`: what the service answered (see "What the test answered" below).
+  - `failed({ service, steps, boxes, marks, stillMissing })` and `connected(answer, { again, choice, hidden })`: what the service answered (see "What the test answered" below).
   - `stateLine(state, words)`: the state in words. `set("missing", words)` says what is still to be typed; `say(words, good)` writes your own words, green or red.
   - `good(text)`: what works now, with a tick. `action(text, onPress, leads)`: another button, black when it leads. `row(...els)`: buttons side by side.
   - `cost(text)`: one line above the button that says what a use of the service costs. A key is all a paid service needs: once it is connected, it may be used.
   - `help: { words, url }` on a box draws "Where do I find this?" under it. With `action`, the words and a button to that page stand above the box: for what a person has to do there first.
-- `ctx.state`: the connector's state as the core knows it (`{ state, last4, account, reason }`), with what its last test found: `code`, `missing`, `read`, `mark`, `retryAfter`, `testAccount`. Give it to `failed(...).set` and the window opens on the same mark.
+- `ctx.state`: the connector's state as the core knows it (`{ state, last4, account, reason }`), with what its last test found: `code`, `missing`, `read`, `mark`, `retryAfter`, `testAccount`, `hidden`; for a CRM also `leaves`, what goes once this one is copied (`former`, another CRM whose people leave; `sample`, the sample): `connected` says it above "Copy now"; `group` (`{ id, label }`), the only people of it that are copied now; and `copied: false` while nobody of it is in the lists. Give it to `failed(...).set` and the window opens on the same mark.
 - `ctx.kept`: true when it is set up already, here or on the server, so it can be tested as it is.
 - `ctx.brand`: the brand styles of the settings (`{ name, colour, accent }`).
-- `ctx.call(path, body)`: the only way to reach the server. It calls `/api/v3/connections/<kind>/<name>/<path>`; the core forwards it to the connector's connect functions (`connect.test` and the others the connector defines).
-- `ctx.done(answer)`: `{ result: "connected" }` ends the window, with `next: "copy"` when the person pressed "Copy now", `{ result: "failed", reason }` leaves it open to try again, `{ result: "closed" }` says the person closed it.
+- `ctx.call(path, body)`: the only way to reach the server. It calls `/api/v3/connections/<kind>/<name>/<path>`; the core forwards it to the connector's connect functions (`connect.test` and the others the connector defines). For a CRM with `groups()` (docs/connectors/crm.md) the core answers two calls itself: `groups` gives `{ groups: [{ id, label, people }], group }`, and `group` with `{ id }` keeps which one is copied, `null` for everybody.
+- `ctx.done(answer)`: `{ result: "connected" }` ends the window, with `next: "copy"` when the person pressed "Copy now" (and `told: true` when the window said above it that the sample leaves: without it, the copy never deletes the sample), `{ result: "failed", reason }` leaves it open to try again, `{ result: "closed" }` says the person closed it.
 
 The window may call only `/api/v3/connections/<kind>/<name>/*`. It names no other route: the contract test `window-calls` fails when it does.
 
@@ -130,6 +130,37 @@ if (ctx.state.state === "connected") reached(ctx.state);
 - `failed.set(ctx.state)` draws the failure the window opens on. A state that is no failure draws nothing.
 
 `connected` shows the service's logo, the account's name, "Test account" only when the answer has `testAccount: true`, and "Copy now", which has the focus. It says nothing the service did not say: no name when there is none, and no word that an account is the real one. Opened on a service in use, it also has "Use another key", which calls `again`. A member gets no button.
+
+A passed test may name in `hidden` what the service keeps from the key. `connected` then shows a warning above "Copy now", which stays. Give it your words by name: what is lost, and what to do. A name with no words reads "... hides ... from this key." A member is not told.
+
+```js
+const hidden = { "Opt-out": "Invented CRM hides Opt-out, so nobody will show as opted out. Show it to this key, then copy again." };
+kit.connected(answer, { again, hidden });
+```
+
+`choice` asks, above "Copy now", which people of the CRM to copy: everybody, chosen at first, or one group. Give it the words of your service and the two calls:
+
+```js
+const choice = {
+  title: "People to copy",
+  all: "Everybody",
+  one: "One group",
+  hint: "Pick a group if your people include client contacts.",
+  pick: "Pick a group",
+  reading: "Reading your groups",
+  none: "Invented CRM has no group.",
+  narrower: "People outside this group leave Moonshine, except those in a need or a conversation.",
+  noAnswer: "Invented CRM did not answer.",
+  permissionHint: "Add it to the key in Invented CRM, then try again.",
+  read: () => ctx.call("groups", {}),
+  save: id => ctx.call("group", { id })
+};
+```
+
+- It opens on `answer.group`, the group in use. The groups are read only once "One group" is pressed, or when one is in use.
+- "Copy now" keeps the choice first. With no group picked it marks the box and copies nothing. A group that is alone is picked by itself.
+- A missing permission is named with its copy button and `permissionHint`; a service that is silent says `noAnswer`. Both have "Try again", and everybody can still be copied.
+- `narrower` shows above the button when another group than the one in use is picked and people of this CRM are in the lists.
 
 Such a window closes only from the panel's button or the ×. "Copy now" answers `{ result: "connected", next: "copy" }`: the page that opened the window starts the copy and shows how it goes. After the ×, the service stays connected and nothing is copied.
 

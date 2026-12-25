@@ -1,6 +1,6 @@
 /* One row of Connections in words (connections/row.tsx draws it): the part of the app as a recruiter says it, its state, and
    the one thing to do next, which opens the connector's own window (connector-window.ts). */
-import type { TestFacts } from "../../../server/connectors/contracts/_shapes.ts";
+import type { TestFacts, WindowGroup } from "../../../server/connectors/contracts/_shapes.ts";
 import type { Tone } from "./screen-connections.ts";
 
 export type Logo = { box: string; paths?: string[][] };
@@ -16,7 +16,11 @@ export type Card = Omit<TestFacts, "field"> & {
   last4: string | null;
   /** whose account the last test signed in, in the connector's words */
   account?: string | null;
+  /** the only people of a CRM that are copied; absent: everybody */
+  group?: WindowGroup;
   testedAt?: string | null;
+  /** the CRM's copy was refused then, though the last test of its key passed */
+  refusedAt?: string | null;
   typedAt?: string | null;
   downAt?: string | null;
   can: string[];
@@ -139,6 +143,8 @@ export function connectorRow(c: Card, v: RowView) {
     by: named ? c.label || c.name : "",
     /** for an administrator: the account the service reached, or the permissions it lacks */
     who: named && v.admin && (works || canWait(c)) ? (c.account ?? "") : "",
+    /** for an administrator: the group of people that is copied, when it is not everybody */
+    group: named && v.admin && works ? (c.group?.label ?? "") : "",
     lacks: named && v.admin && look === MISSING ? (c.missing ?? []) : [],
     testAccount: named && v.admin && works && !!c.testAccount,
     tone,
@@ -157,6 +163,13 @@ export function connectorRow(c: Card, v: RowView) {
     broken: !fixed && (c.state === "failed" || c.state === "stopped"),
     why: why(c, v, acts)
   };
+}
+
+/** The one service that needs attention, in the head of the page. A copy that was refused is no test that failed. */
+export function brokeSaid(c: Card, name: string, when: RowView["when"]) {
+  if (c.refusedAt) return `The CRM copy of ${when(c.refusedAt)} was refused`;
+  if (c.state === "failed") return `${name} failed its last test`;
+  return `${name} ${c.state === "stopped" ? "stopped" : "needs attention"}`;
 }
 
 /** The rows in groups, what is left to do first: what broke, what was never connected, what is on invented data, what is switched

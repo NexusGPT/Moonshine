@@ -173,7 +173,9 @@ export function typeJd(K: App, text: string) {
 }
 
 /* ---- a file or a long pasted text, in the place of the sentence ---- */
-const isText = (f: File) => /^text\//.test(f.type) || /\.(txt|md|text)$/i.test(f.name);
+/** what a file button takes: the files whose text is read here */
+export const TEXT_FILES = ".txt,.md,.text";
+export const isText = (f: Pick<File, "name" | "type">) => /^text\//.test(f.type) || /\.(txt|md|text)$/i.test(f.name);
 const showFile = (K: App) => (K.state() === "file" ? K.redraw() : K.setState("file"));
 
 /** a text file is read; another kind is named and not read here */

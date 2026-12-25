@@ -76,8 +76,16 @@ test("2 the labels come from codes.ts: state by kind, availability of a consulta
   );
 });
 
-test("2 total is the direct count of the same filter; removed lines are in the page with removedAt, and in no count of views or facets", async () => {
-  assert.equal((await people({})).total, await direct("true"), "default: removed lines are part of the set");
+test("2 total is the direct count of the same filter; someone the CRM no longer lists is in no list, no search and no count unless they are asked for", async () => {
+  assert.equal((await people({})).total, await direct("removed_at is null"), "nobody asked for them");
+  assert.equal((await people({ removed: "with" })).total, await direct("true"));
+  const { rows: gone }: import("../../../db/database.ts").Rows<{ id: string; name: string }> = await db.query(
+    "select id, name_search as name from crm_person where removed_at is not null"
+  );
+  for (const g of gone) {
+    assert.ok(!idsOf(await people({ q: g.name, limit: 200 })).includes(g.id), "a search does not find them");
+    assert.ok(idsOf(await people({ q: g.name, limit: 200, removed: "with" })).includes(g.id));
+  }
   const without = await people({ removed: "without", limit: 200 });
   assert.equal(without.total, await direct("removed_at is null"));
   assert.ok(without.people.every(p => p.removedAt === null));
@@ -97,7 +105,7 @@ test("2 total is the direct count of the same filter; removed lines are in the p
     await direct("state in (0, 1) and removed_at is null")
   );
   assert.equal((await people({ limit: 0 })).people.length, 0, "limit 0 answers the count only");
-  assert.equal((await people({ limit: 0, offset: 40000 })).total, await direct("true"));
+  assert.equal((await people({ limit: 0, offset: 40000 })).total, await direct("removed_at is null"));
 });
 
 test("2 paging: pages of 50 repeat no line, whatever the sort; the order is the sort's, with the id as the last tie-break", async () => {
@@ -205,11 +213,13 @@ test("2 views: the consultants, the bench, the free ones, the ones not contacted
 });
 
 test("2 ids and exceptIds", async () => {
-  const a = await people({ ids: ["candidate:5", "resource:7", "candidate:999999"] });
+  const ids = ["candidate:5", "resource:7", "candidate:999999"];
+  assert.deepEqual(idsOf(await people({ ids })), ["candidate:5"]);
+  const a = await people({ ids, removed: "with" });
   assert.deepEqual(
     idsOf(a).sort(),
     ["candidate:5", "resource:7"],
-    "a removed line is in the answer, an unknown id is not"
+    "the people of a need: a removed line is in the answer, an unknown id is not"
   );
   assert.equal(
     (await people({ exceptIds: ["candidate:5"], removed: "without" })).total,
@@ -286,7 +296,7 @@ test("3 find: a name that starts with the text comes first (order relevance); th
     assert.ok(Array.isArray(r.people) && r.available === true && r.total <= n, `q ${JSON.stringify(q)} broke the find`);
   }
   assert.equal((await db.query("select to_regclass('crm_person') as t")).rows[0].t, "crm_person");
-  assert.equal((await people({ q: "   " })).total, await direct("true"), "a blank text is no find");
+  assert.equal((await people({ q: "   " })).total, await direct("removed_at is null"), "a blank text is no find");
 });
 
 test("4 filters: states, kind, skills (every one), towns (one of), owners, clients, each equal to its direct count", async () => {

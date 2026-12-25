@@ -13,6 +13,7 @@ import { Logo } from "../need-parts.tsx";
 import { INBOX } from "../screen-inbox.ts";
 import { Composer } from "./composer.tsx";
 import { Channel, Facts, Letters, type Of, Stands, Turn } from "./parts.tsx";
+import { isOpenNeed } from "./stored.ts";
 
 /** the need of the conversation with the person's score, or what is known without one; a click opens the profile */
 function NeedChip({ K, t }: Of) {
@@ -20,7 +21,7 @@ function NeedChip({ K, t }: Of) {
     p = K.P[t.p],
     fits = INBOX.couldFit(t),
     others = n ? 0 : INBOX.needsOf(K, p).length,
-    score = (n || fits)?.i === INBOX.data(K).open.i ? p.score : null,
+    score = isOpenNeed(INBOX.data(K), n || fits) ? p.score : null,
     words = n
       ? n.need
       : others

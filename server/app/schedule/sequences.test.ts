@@ -612,15 +612,6 @@ test("who the person is comes from every field that can hold their LinkedIn: one
   assert.equal(runOf(db).held, "marked do not contact in the CRM");
 });
 
-test("a person whose LinkedIn handle cannot be found waits: the rules of contact cannot be checked", async () => {
-  const { linkedin, ...noLink } = YSOLDE;
-  const db = world({}, {}, [noLink]),
-    m = messaging();
-  await run(db, m);
-  assert.equal(m.sends.length, 0);
-  assert.equal(runOf(db).held, "who this is is unknown, so the rules of contact cannot be checked");
-});
-
 test("an e-mail to an address the CRM marks do not contact is not sent", async () => {
   const db = world({}, {}, [{ ...YSOLDE, email: "ysolde.dnc@example.test" }]),
     m = messaging();

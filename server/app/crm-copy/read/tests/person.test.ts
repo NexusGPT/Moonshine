@@ -66,12 +66,41 @@ test("5 one person: the keys of the shapes file, the stored fields, the mails an
   assert.ok(typeof p.hrManager.name === "string" && p.hrManager.name.length > 3);
   assert.ok(p.source === null || typeof p.source === "string");
   const {
-    rows: [d]
-  } = await db.query("select max(ended_at) as at from crm_sync_run where state = 'done'");
-  const {
     rows: [row]
   } = await db.query("select detail_synced_at as at from crm_person where id = 'candidate:777'");
-  assert.deepEqual([a.syncedAt, a.detailSyncedAt], [d.at, row.at]);
+  assert.deepEqual(["syncedAt" in a, a.detailSyncedAt], [false, row.at]);
+});
+
+test("the company of someone of a connector's copy, or of a file, shows: their jobs are in the line the copy wrote", async () => {
+  const lines: [string, object][] = [
+    [
+      "990901",
+      { connector: "invented", positions: [{ title: "Buyer", company: "Orvane", from: "2021-03-01", to: null }] }
+    ],
+    ["file-0a1b2c3d-2", { connector: "@file", positions: [{ title: "", company: "Orvane", from: null, to: null }] }],
+    ["990902", { connector: "invented", positions: "not a list" }]
+  ];
+  const seen: unknown[] = [];
+  const back = new Error("the tests beside this one count the same people: nothing is kept");
+  await db
+    .transaction(async tx => {
+      for (const [id, raw] of lines) {
+        await tx.query(
+          `insert into crm_person (id, kind, crm_id, first_name, raw_list) values ('candidate:' || $1, 'candidate', $1, 'Ann', $2::jsonb)`,
+          [id, JSON.stringify(raw)]
+        );
+        const read = await personRead.readPerson(tx, `candidate:${id}`);
+        seen.push([read?.person.positions, read?.history.map(h => h.kind)]);
+      }
+      throw back;
+    })
+    .catch(e => assert.equal(e, back));
+  const none = { location: null, description: null };
+  assert.deepEqual(seen, [
+    [[{ title: "Buyer", company: "Orvane", from: "2021-03-01", to: null, ...none }], ["entered"]],
+    [[{ title: null, company: "Orvane", from: null, to: null, ...none }], []],
+    [[], ["entered"]]
+  ]);
 });
 
 test("5 a planted date of birth, civility or picture is in no field of the answer, at any depth", async () => {

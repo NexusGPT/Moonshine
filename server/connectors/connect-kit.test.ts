@@ -292,6 +292,25 @@ test("the keyboard stays in the window: with no box the first service to pick ha
   assert.ok(el(doc, ".ck-card").contains(at()), "a focus that was lost comes back in the window");
 });
 
+test("a choice in a window: Tab stops at its select, and Enter on one of its answers tests nothing", async () => {
+  const { doc, calls, dom } = await render(REFUSED);
+  const answer = doc.createElement("input"),
+    select = doc.createElement("select");
+  answer.type = "radio";
+  el(doc, ".ck-body").append(answer, select);
+  const press = (from: HTMLElement, key: string) => {
+    from.focus();
+    const e = new dom.window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+    from.dispatchEvent(e);
+    return e.defaultPrevented;
+  };
+  press(answer, "Enter");
+  await wait();
+  assert.equal(calls.length, 0);
+  assert.equal(press(select, "Tab"), true, "the last one of the window");
+  assert.equal(doc.activeElement, el(doc, ".ck-close"));
+});
+
 test("Escape closes the window, Enter in a box connects, and the first box has the focus", async () => {
   const { doc, calls, done, dom } = await render(REFUSED);
   assert.equal(doc.activeElement, el(doc, ".ck-key"));

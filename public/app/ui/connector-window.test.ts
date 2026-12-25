@@ -379,6 +379,53 @@ test("with no CRM in use the window asks which one first: one tile each, never t
   }
 });
 
+test("a CRM that is not listed: the last tile, and the last service of an open window, import a file", async () => {
+  let files = 0;
+  const importFile = () => void files++;
+  const { asked, load } = windows(copies);
+  const w = await opened(SAMPLE, { choices: NO_CRM, leave: null, load, importFile });
+  try {
+    const last = [...w.doc.querySelectorAll("[data-ck-pick]")].at(-1);
+    assert.equal(last?.querySelector("span")?.textContent, "My CRM isn't listed");
+    assert.ok(last?.querySelector("svg"));
+    await w.press("[data-ck-pick]:last-child");
+    assert.deepEqual([files, w.veils(), asked], [1, 0, []], "its window takes the place of this one");
+    assert.deepEqual(w.answers, [{ result: "closed", changed: false, copy: false }]);
+  } finally {
+    w.restore();
+  }
+  const beside = await opened({}, { importFile });
+  try {
+    const services = [...beside.doc.querySelectorAll("[data-ck-service]")];
+    assert.equal(services.at(-1)?.getAttribute("data-ck-service"), "@file");
+    await beside.press('[data-ck-service="@file"]');
+    assert.deepEqual([files, beside.veils()], [2, 0]);
+  } finally {
+    beside.restore();
+  }
+});
+
+test("a member, and another part of the app, are offered no file", async () => {
+  const importFile = () => assert.fail("no file here");
+  const pdl = { current: "pdl", file: "pdl", options: [option("pdl"), option("prism")] };
+  const cases: [Partial<Card>, Partial<WindowDeps>][] = [
+    [{}, { admin: false, choices: null, leave: null }],
+    [
+      { kind: "people-search", name: "pdl" },
+      { choices: pdl, load: windows(copies).load }
+    ]
+  ];
+  for (const [card, more] of cases) {
+    const w = await opened(card, { ...more, importFile });
+    try {
+      assert.equal(w.doc.querySelector('[data-ck-service="@file"]'), null);
+      assert.equal(w.veils(), 1);
+    } finally {
+      w.restore();
+    }
+  }
+});
+
 test("a part that is not connected asks which service first too; with the sample agency its sample window opens, as before", async () => {
   const choices = {
     current: "canned",
@@ -493,9 +540,10 @@ test("the window gets all that the last test found, so it opens on the same mark
     read: ["a.read"],
     mark: "rights",
     retryAfter: 42,
-    testAccount: true
+    testAccount: true,
+    hidden: ["Opt-out"]
   } as const;
-  const facts = { ...found, missing: [...found.missing], read: [...found.read] };
+  const facts = { ...found, missing: [...found.missing], read: [...found.read], hidden: [...found.hidden] };
   const w = await opened(
     { state: "failed", reason: "a right is missing", account: "Invented agency", ...facts },
     { load, choices: { ...NO_CRM, current: "folio" } }
@@ -519,4 +567,52 @@ test("a member sees no box, no service and no way to switch it off", async () =>
   } finally {
     w.restore();
   }
+});
+
+test("a password manager leaves every secret box alone, and no other box is marked", async () => {
+  const own = { current: "folio", file: "folio", options: [option("folio"), option("salesforce")] };
+  const all: Element[] = [];
+  for (const name of ["hubspot", "salesforce"]) {
+    const w = await opened({ name, state: "not connected", last4: null }, { choices: { ...own, current: name } });
+    try {
+      all.push(...w.doc.querySelectorAll("input"));
+    } finally {
+      w.restore();
+    }
+  }
+  const secret = all.filter(b => b.getAttribute("type") === "password"),
+    marks = ["data-1p-ignore", "data-lpignore", "data-bwignore", "data-form-type"];
+  assert.ok(secret.length >= 2 && all.length > secret.length, `${secret.length} of ${all.length}`);
+  for (const box of all)
+    assert.deepEqual(
+      marks.map(m => box.getAttribute(m)),
+      secret.includes(box) ? ["", "true", "", "other"] : [null, null, null, null]
+    );
+});
+
+test("the window of a CRM says who leaves: the people of another one, not its own", async () => {
+  const crms = [
+    { name: "folio", label: "Folio" },
+    { name: null, label: "your former CRM" }
+  ];
+  const saidIn = async (name: string, given: typeof crms, sample = false) => {
+    const w = await opened({}, { leaves: { crms: given, sample } }, { state: "connected", account: "Invented Agency" });
+    try {
+      if (name !== "folio") await w.press(`[data-ck-service="${name}"]`);
+      for (const box of w.doc.querySelectorAll("input")) box.value = "invented-key-0002";
+      await w.press(".ck-test");
+      return w.doc.querySelector(".ck-leaves")?.textContent;
+    } finally {
+      w.restore();
+    }
+  };
+  assert.equal(await saidIn("hubspot", crms), "The people and clients of Folio leave once The hubspot is copied.");
+  assert.equal(
+    await saidIn("hubspot", [crms[1]]),
+    "The people and clients of your former CRM leave once The hubspot is copied."
+  );
+  assert.equal(await saidIn("hubspot", [{ name: "hubspot", label: "HubSpot" }]), undefined);
+  assert.equal(await saidIn("hubspot", []), undefined);
+  const leaves = "The sample people, clients and need leave once your CRM is copied.";
+  assert.equal(await saidIn("hubspot", [], true), leaves);
 });

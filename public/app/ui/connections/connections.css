@@ -81,11 +81,15 @@
   gap: 10px;
 }
 .o01cx-by {
-  margin-right: 8px;
+  margin-right: 5px;
   color: var(--text);
+}
+.o01cx-who:not(:last-child) {
+  margin-right: 5px;
 }
 /* the name of an account can be long: it stays on its line, whole on hover; a missing permission is always whole */
 .o01cx-is:has(.o01cx-who):not(:has(code)) {
+  display: block; /* a line of text has no width to be cut at */
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -116,6 +120,11 @@
   gap: 10px;
   padding: 0 116px 16px 44px;
   font-size: 13px;
+}
+/* its words start where the row's do, not in the middle of the line */
+:where(.o01cx-body) > button {
+  justify-self: start;
+  margin-left: -9px;
 }
 [data-cx-sending] {
   display: grid;

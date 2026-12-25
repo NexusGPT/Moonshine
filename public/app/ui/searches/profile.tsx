@@ -7,12 +7,11 @@ import type { App, Person, SearchRec } from "../../../../src/screen-types.ts";
 import { Html, Icon } from "../../_kit/react/kit.tsx";
 import { Title } from "../../_kit/react/page.tsx";
 import { Window } from "../../_kit/react/window.tsx";
-import { NoContact } from "../table/cells.tsx";
+import { PersonMarks } from "../table/cells.tsx";
 import { saidOf } from "../verdicts.ts";
 import { R, again, data, nameOf, pos, privOf, sc, str, yn } from "./base.ts";
 import { bornOf } from "./judged.ts";
 import { Contact } from "./contact.tsx";
-import { noContact } from "./crm.ts";
 import { Free, Ring } from "./marks.tsx";
 import { Answers, Fit, Languages, Record } from "./person.tsx";
 import { profOf, recent, spanOf } from "./person.ts";
@@ -182,7 +181,7 @@ export function FullProfile({ K, S, p }: { K: App; S: SearchRec; p: Person }) {
         <div>
           <div className="srs-who">
             <Html html={K.av(p, 64)} />
-            {noContact(K, p) ? <NoContact /> : null}
+            <PersonMarks K={K} p={p} />
             {p.open_to_work === true ? <span data-otw="">Open to work</span> : null}
             <Free p={p} />
           </div>

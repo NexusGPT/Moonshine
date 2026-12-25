@@ -31,6 +31,20 @@ const STEPS = {
   ]
 };
 
+/* All contacts, or one of HubSpot's contact lists. The permission of the lists is named only when they are asked for without it. */
+const CHOICE = {
+  title: "Contacts to copy",
+  all: "All contacts",
+  one: "One list",
+  hint: "Pick a list if your contacts include client contacts.",
+  pick: "Pick a list",
+  reading: "Reading your lists",
+  none: "HubSpot has no contact list.",
+  narrower: "People outside this list leave Moonshine, except those in a need or a conversation.",
+  noAnswer: "HubSpot did not answer.",
+  permissionHint: "Add it to the key in HubSpot, then try again."
+};
+
 /** @type {import("../../../server/connectors/contracts/_shapes.ts").Mount} */
 export default function mount(kit, ctx) {
   const frame = kit.frame({
@@ -58,7 +72,10 @@ export default function mount(kit, ctx) {
   const whole = [...frame.body.children];
   /** @param {Parameters<typeof kit.connected>[0]} answer */
   function reached(answer) {
-    const panel = kit.connected(answer, { again: () => frame.body.replaceChildren(...whole) });
+    const panel = kit.connected(answer, {
+      again: () => frame.body.replaceChildren(...whole),
+      choice: { ...CHOICE, read: () => ctx.call("groups", {}), save: id => ctx.call("group", { id }) }
+    });
     frame.body.replaceChildren(panel.el);
     panel.focus();
   }

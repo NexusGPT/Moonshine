@@ -70,6 +70,7 @@ export const PEOPLE_VIEWS: ("all" | "consultants" | "bench" | "free60" | "notcon
   "notcontacted"
 ];
 const FACETS: ("state" | "skill" | "town" | "owner")[] = ["state", "skill", "town", "owner"];
+const SOURCES: ("crm" | "file")[] = ["crm", "file"];
 const DESC_FIRST = new Set(["updated", "experience", "relevance"]);
 
 /** The body of POST /people: the search, its filters, its order and its page. */
@@ -86,9 +87,10 @@ export const peopleBodySchema = bodyWith({
   clients: list("clients", 10, textItem("clients", 40)),
   ids: list("ids", 200, textItem("ids", 60)),
   exceptIds: list("exceptIds", 500, textItem("exceptIds", 60)),
+  sources: list("sources", 2, oneOf("sources", SOURCES)),
   minYears: whole("minYears", 0, 100, null),
   maxYears: whole("maxYears", 0, 100, null),
-  removed: choice("removed", ["with", "without", "only"]).transform(v => v ?? "with"),
+  removed: choice("removed", ["with", "without", "only"]).transform(v => v ?? "without"),
   dir: choice("dir", ["asc", "desc"]),
   offset: whole("offset", 0, 1000000, 0),
   limit: whole("limit", 0, 200, 50),
@@ -110,6 +112,9 @@ export const peopleBodySchema = bodyWith({
 export type PeopleBody = z.infer<typeof peopleBodySchema>;
 /** The body of POST /people, checked and completed (Invalid on a fault). */
 export const parsePeople = (body: unknown) => parseWith(peopleBodySchema, body);
+
+/** The body of POST /marks: the people whose marks are asked. */
+export const marksBodySchema = bodyWith({ ids: list("ids", 500, textItem("ids", 60)) });
 
 export const CLIENT_SORTS: ("name" | "lastContact" | "openNeeds" | "proposals" | "relationship")[] = [
   "name",

@@ -7,12 +7,13 @@ import type { App, Needs, Person, Screen } from "../../../src/screen-types.ts";
 import type { Team, Who } from "./inbox-team.ts";
 import type { Entry, Fit, InboxDoc, InboxLine, Made, Reply, ServerThread, State, Thread } from "./inbox/types.ts";
 import { colleagues, firstName, nameIn } from "./inbox-team.ts";
+import { canEmail, stopOf } from "./contact-marks.ts";
 import { askNeed, askReply } from "./inbox/ask.ts";
 import { sampleThreads } from "./inbox/sample.ts";
 import { channels } from "./inbox/channels.ts";
-import { dayOf, sayings } from "./inbox/said.ts";
+import { byMail, dayOf, sayings } from "./inbox/said.ts";
 import { postReply, readThreads } from "./inbox/server.ts";
-import { joinPeople, madeAt, placesOf, storedThreads, whoOf, entryOf, newest } from "./inbox/stored.ts";
+import { isOpenNeed, joinPeople, madeAt, placesOf, storedThreads, whoOf, entryOf, newest } from "./inbox/stored.ts";
 import { tab } from "./inbox/tab.ts";
 import { dayLabel } from "./inbox/times.ts";
 import { messagesIn } from "./last-contact.ts";
@@ -52,8 +53,6 @@ const say = (e: unknown) => (e instanceof Error && e.message) || String(e);
 
 function model() {
   const { CH, KINDS } = channels(APPSERVICE);
-  /** the kinds a new conversation can start on */
-  const STARTS = ["li", "rec", "ol"];
 
   /* ---------- who reads, and the team ---------- */
   let XX: Needs;
@@ -258,7 +257,7 @@ function model() {
         open: new Set(),
         unfolded: "",
         beside: state === "beside" ? "dragos-li" : null,
-        nt: state === "newthread" ? { p: 3, ch: "ol", need: X.open.i } : null,
+        nt: state === "newthread" ? { p: 3, ch: "ol", need: X.open?.i ?? null } : null,
         add: false,
         text: {},
         done: new Set(state === "empty" ? T.filter(t => t.wait).map(t => t.id) : []),
@@ -468,7 +467,7 @@ function model() {
       need,
       fits,
       /* only the open need of the page has criteria read for each person */
-      crit: (need || fits)?.i === XX.open.i ? XX.model.crit.map(c => ({ c, r: XX.model.read(p, c) })) : null,
+      crit: isOpenNeed(XX, need || fits) ? XX.model.crit.map(c => ({ c, r: XX.model.read(p, c) })) : null,
       stage: APPWORDS.stages[ms.find(m => m.n === need?.i)?.s ?? -1] ?? APPWORDS.stageOf(K.stage(p)),
       also: ms
         .filter(m => m.n !== need?.i)
@@ -587,7 +586,7 @@ function model() {
   const send = (K: App, t: Thread) => {
     const v = textOf(t).trim();
     /* asked again here: Ctrl Enter sends without the button */
-    if (notReady("messaging")) return false;
+    if (notReady("messaging") || stopOf(K, K.P[t.p], byMail(t.ch))) return false;
     if (!v) K.toast("Write a message first");
     else if (liveReply(t)) sendLive(K, t, v);
     else keepDry(K, t, v);
@@ -663,8 +662,10 @@ function model() {
   const newThread = (K: App, p: number) => {
     const cur = tOf(Q.sel),
       base = cur?.p === p && isMe(holder(cur)) ? cur : threadsOf(p).find(t => isMe(holder(t))),
-      need = (base && needOf(base)?.i) ?? data(K).open.i;
-    set(K, { nt: { p, ch: ["ol", "rec", "li"].find(ch => !taken(p, ch, need)) || "ol", need } });
+      need = (base && needOf(base)?.i) ?? data(K).open?.i ?? null;
+    /* a new one starts by e-mail when it may, and on a channel that is allowed when it may not */
+    const kinds = canEmail(K, K.P[p]) ? ["ol", "rec", "li"] : ["li", "rec"];
+    set(K, { nt: { p, ch: kinds.find(ch => !taken(p, ch, need)) ?? kinds[0], need } });
   };
   const startThread = (K: App) => {
     const n = Q.nt;
@@ -782,7 +783,6 @@ function model() {
   return {
     Q,
     CH,
-    STARTS,
     LANGS,
     tab,
     open,

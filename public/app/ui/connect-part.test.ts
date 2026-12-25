@@ -7,17 +7,20 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
-import { type AfterConnect, connectPart, typing } from "./connect-part.ts";
+import { type AfterConnect, connectPart } from "./connect-part.ts";
 import { answerOf, readAhead, readAnew } from "./read-ahead.ts";
 import { APPBOOT, start as startStore, startAddresses } from "./store.ts";
+import { typing } from "./typing.ts";
 import { APPSERVICE, start as startWords } from "./words.ts";
 
-/* the window of every service here: two buttons, no box */
+/* the window of every service here: two buttons, no box; it keeps what it was told of the last test */
 const WINDOW = `data:text/javascript,${encodeURIComponent(`export default (kit, ctx) => {
   const f = kit.frame({ title: "Invented", brand: ctx.brand, onClose: () => ctx.done({ result: "closed" }) });
+  f.body.dataset.told = [ctx.state?.state, ctx.state?.code, ...(ctx.state?.missing ?? [])].join(" ");
   f.body.append(
     kit.action("Connect it", () => ctx.done({ result: "connected" }), true).el,
-    kit.action("Copy now", () => ctx.done({ result: "connected", next: "copy" })).el
+    kit.action("Copy now", () => ctx.done({ result: "connected", next: "copy" })).el,
+    kit.action("Copy, told", () => ctx.done({ result: "connected", next: "copy", told: true })).el
   );
   return f;
 };`)}`;
@@ -37,14 +40,26 @@ const boot = (kind: string, sample: boolean) => ({
   search: { defaultPlace: "" }
 });
 /** Home, with a box; a service of invented data behind the part, and one real service to connect in its place. */
-async function home(kind: string, { typed = "", agency = true, cards = 200 } = {}) {
+async function home(
+  kind: string,
+  {
+    typed = "",
+    agency = true,
+    cards = 200,
+    copy = "",
+    missing
+  }: { typed?: string; agency?: boolean; cards?: number; copy?: string; missing?: readonly string[] } = {}
+) {
   const dom = new JSDOM(
     `<!doctype html><body><div class="scr v-o01-home"><textarea></textarea><button id="go">Connect</button></div></body>`,
     { runScripts: "outside-only", url: "http://localhost/" }
   );
   const { document } = dom.window;
   let connected = false;
+  /* with a state of the copy, the real service is in use already */
+  const name = copy ? "folio" : "sample";
   const asked: string[] = [],
+    sent: string[] = [],
     said: string[] = [];
   const at = { reloads: 0, redraws: 0 };
   const answers: { [address: string]: () => object } = {
@@ -57,14 +72,14 @@ async function home(kind: string, { typed = "", agency = true, cards = 200 } = {
       app: { ...boot(kind, true), brand: { name: "The app" } }
     }),
     "/api/v3/connections": () => ({
-      cards: [{ kind, name: "sample", state: "connected", sample: true, source: null, last4: null, can: [] }],
+      cards: [{ kind, name, state: "connected", sample: !copy, source: null, last4: null, can: [] }],
       me: { admin: true }
     }),
     "/api/v3/connections/choices": () => ({
       kinds: {
         [kind]: {
-          current: "sample",
-          file: "sample",
+          current: name,
+          file: name,
           options: [
             { name: "sample", label: "Invented", loads: true, idle: true },
             { name: "folio", label: "Folio", loads: true, idle: false }
@@ -73,6 +88,7 @@ async function home(kind: string, { typed = "", agency = true, cards = 200 } = {
       }
     }),
     "/api/v3/boot/app": () => boot(kind, !connected),
+    ...(copy ? { "/api/v3/crm-sync": () => ({ available: true, copy: { state: copy, people: 3, missing } }) } : {}),
     "/api/v3/setup": () => ({ admin: true, sample: agency }),
     "/api/screens/connect-signin?a=li": () => ({ data: { state: "not connected", ready: true, product: "Harbour" } })
   };
@@ -83,8 +99,9 @@ async function home(kind: string, { typed = "", agency = true, cards = 200 } = {
     sessionStorage: dom.window.sessionStorage,
     localStorage: dom.window.localStorage,
     location: { search: "", reload: () => at.reloads++ },
-    fetch: async (url: string, init?: { method?: string }) => {
+    fetch: async (url: string, init?: { method?: string; body?: string }) => {
       asked.push(url);
+      if (init?.method === "POST") sent.push(String(init.body));
       if (init?.method === "PUT") return Response.json({ ok: true }); /* the person's own documents are saved */
       if (url === "/api/v3/connections" && cards !== 200) return new Response("", { status: cards });
       return answers[url] ? Response.json(answers[url]()) : new Response("", { status: 404 });
@@ -113,6 +130,7 @@ async function home(kind: string, { typed = "", agency = true, cards = 200 } = {
   return {
     document,
     asked,
+    sent,
     said,
     at,
     box,
@@ -124,6 +142,7 @@ async function home(kind: string, { typed = "", agency = true, cards = 200 } = {
       b.click();
       await settle();
     },
+    told: () => document.querySelector<HTMLElement>("[data-told]")?.dataset.told,
     windowText: () => document.querySelector("[data-ck-veil]")?.textContent ?? "",
     restore: () => {
       for (const [name, was] of before)
@@ -202,6 +221,22 @@ test("Copy now, pressed over a screen that hands over nothing to do after: the c
   }
 });
 
+test("the copy is the first one only when the window said that the sample leaves", async () => {
+  for (const [button, kind] of [
+    ["Copy now", "manual"],
+    ["Copy, told", "first"]
+  ]) {
+    const h = await home("crm", { agency: false });
+    try {
+      await h.open();
+      await h.press(button);
+      assert.deepEqual(h.sent, [JSON.stringify({ kind })]);
+    } finally {
+      h.restore();
+    }
+  }
+});
+
 test("messaging: the person's own sign-in is offered over the screen they are on, under the service's new name", async () => {
   const h = await home("messaging");
   try {
@@ -213,6 +248,22 @@ test("messaging: the person's own sign-in is offered over the screen they are on
     assert.equal(APPSERVICE.live, true, "a sequence no longer says that its messages are only written down");
   } finally {
     h.restore();
+  }
+});
+
+test("a key refused during the copy: the window over any screen marks it, though its last test passed", async () => {
+  for (const [copy, told, missing] of [
+    ["refused", "failed refused"],
+    ["refused", "failed refused deals.read", ["deals.read"]],
+    ["whole", "connected "]
+  ] as const) {
+    const h = await home("crm", { copy, missing });
+    try {
+      await h.open();
+      assert.equal(h.told(), told, copy);
+    } finally {
+      h.restore();
+    }
   }
 });
 

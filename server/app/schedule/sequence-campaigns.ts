@@ -78,20 +78,18 @@ import { safeKey, SENDS } from "../routes/v3/state.ts";
 import { handleOf, handleOfValue } from "../found/identity.ts";
 import { minutesIn } from "../usecases/campaigns/clock.ts";
 import { loadSettings } from "../../settings/load.ts";
+import { addressOf, ruleOf, str } from "./person.ts";
 import {
   KEY,
   LIMITS,
   REMOVED,
   inner,
-  str,
   ruleOn,
   needOf,
   peopleOf,
   ownersOf,
   sectorOf,
-  addressOf,
   valuesOf,
-  ruleOf,
   contactedElsewhere,
   ELSEWHERE
 } from "./sequences.ts";
@@ -220,7 +218,9 @@ const madeFrom = (s: { [field: string]: unknown } | null | undefined) =>
   JSON.stringify([s?.owner, s?.name, ...SENDS.map(k => s?.[k])]);
 /* a step of this sequence that reached the person for real through the own setup (a campaign's own steps are by "campaign") */
 const reachedBy = (r: PersonRun | undefined) =>
-  Object.values(own(r, "steps") ?? {}).some(x => x && x.dry === false && !x.failed && x.by !== "campaign");
+  Object.values(own(r, "steps") ?? {}).some(
+    x => x && x.dry === false && !x.failed && !x.skipped && x.by !== "campaign"
+  );
 
 /** This installation's id: made once, kept in app_state, never taken from a page. With none it throws: a search for campaigns
     without it would answer other installations' campaigns too. */

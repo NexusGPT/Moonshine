@@ -13,7 +13,7 @@ import { O01CO } from "../data.ts";
 import { SaidLine } from "../missing.tsx";
 import { blocked, closed, missing } from "../search-asked.ts";
 import { O01RUNMAX } from "../screen-search-read.ts";
-import { NoContact, None, Pill, Profile, Text, Tokens, Two } from "../table/cells.tsx";
+import { None, PersonMarks, Pill, Profile, Text, Tokens, Two } from "../table/cells.tsx";
 import type { Col } from "../table/model.ts";
 import { BigTable, type Draw } from "../table/table.tsx";
 import { APPSERVICE } from "../words.ts";
@@ -86,7 +86,7 @@ function Who({ K, S, p }: { K: App; S: SearchRec; p: Person }) {
           {p.years_total != null && !wide ? ` · ${p.years_total} years` : ""}
         </small>
       </span>
-      {noContact(K, p) ? <NoContact /> : null}
+      <PersonMarks K={K} p={p} small />
       {isReading(p) ? <small data-reading="">reading</small> : null}
       {model(K).inB(p) ? (
         <span className="ms-tdb" role="img" aria-label="Also in the CRM" data-tip="Also in the CRM">

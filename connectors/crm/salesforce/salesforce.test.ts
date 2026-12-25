@@ -25,20 +25,25 @@ export type Reply = { status: number; body: unknown };
 type Page = { done?: boolean; nextRecordsUrl?: string; records: unknown[]; totalSize: number };
 function fakeFetch({
   token = () => LIVE.token,
-  data = () => ({ status: 200, body: { totalSize: 0, done: true, records: [] } })
+  data = () => ({ status: 200, body: { totalSize: 0, done: true, records: [] } }),
+  fields = () => shows()
 }: {
   token?: () => Reply | Error;
   data?: (url: string) => Reply | Error;
+  /** the description of an object: by default one that shows neither mark */
+  fields?: () => Reply | Error;
 } = {}) {
   const calls: { url: string; init: { method?: string; body?: string; headers?: { authorization?: string } } }[] = [];
   const fetch = async (url, init = {}) => {
     calls.push({ url: String(url), init });
-    const r = String(url).endsWith("/services/oauth2/token") ? token() : data(String(url));
+    const to = String(url);
+    const r = to.endsWith("/oauth2/token") ? token() : to.endsWith("/describe") ? fields() : data(to);
     if (r instanceof Error) throw r;
     return { status: r.status, json: async () => r.body };
   };
   return { fetch, calls };
 }
+const shows = (...names: string[]): Reply => ({ status: 200, body: { fields: names.map(name => ({ name })) } });
 const NONE: Reply = { status: 200, body: { totalSize: 0, done: true, records: [] } };
 const live = (f, own = {}) => createSalesforce({ address: ADDRESS, key: KEY, own, fetch: f.fetch, testHosts: [HOST] });
 const code = c => e => e instanceof Error && "code" in e && e.name === "ConnectorError" && e.code === c;
@@ -144,6 +149,86 @@ test("a name query is a SOQL LIKE with the quote and the wildcards escaped", asy
     soql,
     "SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact WHERE Name LIKE '%o\\'brien%' AND Name LIKE '%50%'"
   );
+});
+
+const MARKS = ["HasOptedOutOfEmail", "DoNotCall"];
+const RECORD = { Id: "003INVENTED0000001", Name: "Ysolde Vantreck" };
+const holds = (more: object): Reply => ({
+  status: 200,
+  body: { totalSize: 1, done: true, records: [{ ...RECORD, ...more }] }
+});
+/** the queries sent, as SOQL */
+const asked = (f: ReturnType<typeof fakeFetch>) =>
+  f.calls.flatMap(x => new URL(x.url).searchParams.get("q") ?? []).filter(q => !/FROM (Task|Event)/.test(q));
+const marksOf = (p: { noEmail?: boolean | null; noCalls?: boolean | null }) => [p.noEmail, p.noCalls];
+
+test("Email Opt Out and Do Not Call are read for a contact and for a lead", async () => {
+  const c = sf({ lead_people: true });
+  const one = await c.listPeople({});
+  assert.deepEqual(one.items.map(marksOf), [
+    [false, false],
+    [true, false],
+    [false, false]
+  ]);
+  const two = await c.listPeople({ after: one.next });
+  assert.deepEqual(marksOf(two.items[0]), [true, true], "the next page goes on with the first one's query");
+  assert.deepEqual((await c.listPeople({ after: two.next })).items.map(marksOf), [[false, false]], "a lead");
+  assert.deepEqual(marksOf(await c.getPerson({ id: "003INVENTED0000004" })), [true, true]);
+});
+
+test("a field the organisation hides is not asked for: the copy goes on and that mark is unknown", async () => {
+  const f = fakeFetch({
+    fields: () => shows("Id", "hasoptedoutofemail"),
+    data: () => holds({ HasOptedOutOfEmail: true })
+  });
+  assert.deepEqual(marksOf((await live(f).listPeople({})).items[0]), [true, null]);
+  assert.match(asked(f)[0], /MailingCountry, HasOptedOutOfEmail FROM Contact$/);
+  for (const refusal of [LIVE.notFound, LIVE.forbidden]) {
+    const g = fakeFetch({ fields: () => refusal, data: () => holds({}) });
+    assert.deepEqual(marksOf((await live(g).listPeople({})).items[0]), [null, null], "the description is refused");
+    assert.match(asked(g)[0], /MailingCountry FROM Contact$/);
+  }
+  assert.deepEqual((await live(fakeFetch()).connect.test({})).state, "connected", "the test does without them");
+});
+
+test('a description with no answer fails like a page: silence is not "nobody opted out"', async () => {
+  const cases: [Reply | Error, string][] = [
+    [new Error("socket hang up"), "unavailable"],
+    [LIVE.serverDown, "unavailable"],
+    [LIVE.limitExceeded, "rate-limited"],
+    [{ status: 200, body: { odd: 1 } }, "unavailable"]
+  ];
+  for (const [answer, want] of cases) {
+    const f = fakeFetch({ fields: () => answer });
+    await assert.rejects(live(f).listPeople({}), code(want));
+    assert.deepEqual(asked(f), [], "no person is read without it");
+  }
+});
+
+test("a copy taken up in the middle of a list reads what each record holds, with no other question", async () => {
+  const f = fakeFetch({ data: () => holds({ DoNotCall: true }) });
+  const { items } = await live(f).listPeople({ after: "contact:01gINVENTEDLIVE-2" });
+  assert.deepEqual(marksOf(items[0]), [null, true]);
+  assert.ok(!f.calls.some(x => x.url.endsWith("/describe")));
+});
+
+test("one person asks for the description once, and again when a field was hidden since", async () => {
+  let shown = MARKS;
+  const f = fakeFetch({
+    fields: () => shows(...shown),
+    data: url =>
+      shown.length < 2 && url.includes("DoNotCall")
+        ? { status: 400, body: [{ errorCode: "INVALID_FIELD" }] }
+        : holds({ HasOptedOutOfEmail: true })
+  });
+  const c = live(f, { history: false });
+  const described = () => f.calls.filter(x => x.url.endsWith("/describe")).length;
+  await c.getPerson({ id: RECORD.Id });
+  await c.getPerson({ id: RECORD.Id });
+  assert.equal(described(), 1);
+  shown = ["HasOptedOutOfEmail"];
+  assert.deepEqual(marksOf(await c.getPerson({ id: RECORD.Id })), [true, null]);
+  assert.equal(described(), 2);
 });
 
 test("an unknown id throws not-found, live and recorded", async () => {
@@ -301,7 +386,7 @@ test("the key never leaves: the secret goes only in the body of the token reques
         errors.push(`${e.code} ${e.message} ${e.stack}`);
       }
     }
-    /* every field a test may answer: code and mark, code alone, missing and read, account and testAccount. The bodies quote
+    /* every field a test may answer: code and mark, code alone, missing and read, account, testAccount and hidden. The bodies quote
        the key and the token back, as an error text of Salesforce may */
     const quote = `${KEY} ${LIVE.token.body.access_token}`;
     const org = { Name: "Brivane Group", IsSandbox: true, OrganizationType: quote };
@@ -325,6 +410,7 @@ test("the key never leaves: the secret goes only in the body of the token reques
     assert.deepEqual([...fields].sort(), [
       "account",
       "code",
+      "hidden",
       "mark",
       "missing",
       "read",
@@ -356,7 +442,11 @@ test("connect.test: a typed key is tested and kept in memory", async () => {
   const f = fakeFetch();
   const c = createSalesforce({ fetch: f.fetch, testHosts: [HOST] });
   assert.equal(c.mode(), "recorded");
-  assert.deepEqual(await c.connect.test({ key: `${ADDRESS}|${KEY}` }), { state: "connected", account: HOST });
+  assert.deepEqual(await c.connect.test({ key: `${ADDRESS}|${KEY}` }), {
+    state: "connected",
+    account: HOST,
+    hidden: ["Email Opt Out"]
+  });
   assert.equal(c.mode(), "live");
   await c.listClients({});
   assert.ok(f.calls[f.calls.length - 1].url.startsWith(`${ADDRESS}/services/data/v68.0/query?q=`));

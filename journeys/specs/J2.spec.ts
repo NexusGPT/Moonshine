@@ -447,7 +447,7 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     await expect(card.locator("[data-cx-copy]"), msg).toContainText("Copied", { timeout: 30_000 });
     const line = page.locator("[data-cx-ev]", { hasText: "Your CRM: copied" });
     await line.click();
-    await expect(page.locator("[data-cx-ev-open]"), msg).toContainText("People: 3 read, 3 written, 0 failed.");
+    await expect(page.locator("[data-cx-ev-open]"), msg).toContainText("3 people. 1 client. 1 request.");
     st.cardTime = ((await line.textContent()) ?? "").match(/\d{1,2}[:h.]\d{2}/)?.[0] ?? "";
     expect(st.cardTime !== "", msg).toBe(true);
     // the run's record may land a moment after the card says so: read until it holds (expect.poll), then read it once more

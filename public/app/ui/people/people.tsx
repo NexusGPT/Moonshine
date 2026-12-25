@@ -1,90 +1,57 @@
 /* The People page: everyone the CRM and the searches hold, in one table. The painting says how many and how fresh the copy of the CRM is; under
    it, how far the people in needs are, then the table. state.ts and the files beside it hold the state and the rules; this page draws them. */
-import { useEffect, useState } from "react";
-import { Banner } from "@astryxdesign/core/Banner";
+import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import type { App, ScreenView } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
 import { Head, Title } from "../../_kit/react/page.tsx";
 import { Beside } from "../../_kit/react/side.tsx";
+import { CopyAge, CopyNotice } from "../copying.tsx";
 import { saveCsv } from "../table/files.ts";
+import { LastImportLine } from "../import/last.tsx";
 import { BigTable } from "../table/table.tsx";
-import { SaidBlock, SaidLine } from "../missing.tsx";
+import { SaidBlock } from "../missing.tsx";
 import { plural } from "../words.ts";
 import { addToCrm, addToSequence, askRemove, openAdd, ticked } from "./actions.ts";
 import { Average, PersonCard, drawPeople } from "./cells.tsx";
-import { CP, LIST, all, inNeed, only, stopImport } from "./copy.ts";
+import { CP, LIST, all, inNeed, only } from "./copy.ts";
 import { doublesSaid, pairCount } from "./doubles.ts";
-import { Q, furthest, here, mode, ms, openNeeds, sourceOf, sources, steps, table } from "./members.ts";
+import { type Source, Q, furthest, here, mode, ms, openNeeds, sourceOf, sources, steps, table } from "./members.ts";
 import { PersonPanel, openRow } from "./panel.tsx";
-import { ago, dayOf, many, when } from "./said.ts";
+import { many } from "./said.ts";
 import { arrive, enter, openSheet, width } from "./state.ts";
-import type { CopyRun } from "./types.ts";
 import { Windows } from "./windows.tsx";
 import "./people.css";
 
 /** where the people come from, the empty sources left out */
 function Sources({ K }: { K: App }) {
   const own = mode.copy ? only(K) : here(K),
-    { candidate = 0, resource = 0 } = CP.st?.counts ?? {},
-    of = (s: "search" | "CRM" | "cv") =>
-      (mode.copy && s === "CRM" ? candidate + resource : 0) + own.filter(p => sourceOf(K, p) === s).length,
-    said = (["CRM", "search", "cv"] as const).filter(of).map(s => `${sources()[s].label} ${many(of(s))}`);
+    { candidate = 0, resource = 0, file = 0 } = CP.st?.counts ?? {},
+    copied: { [source in Source]?: number } = mode.copy ? { CRM: candidate + resource - file, file } : {},
+    of = (s: Source) => (copied[s] ?? 0) + own.filter(p => sourceOf(K, p) === s).length,
+    said = (["CRM", "file", "search", "cv"] as const).filter(of).map(s => `${sources()[s].label} ${many(of(s))}`);
   return <span data-pp-sources="">{said.length ? `Sources: ${said.join(" · ")}` : "No source yet"}</span>;
 }
 
-/** how the CRM stands, and "Copy now" */
-function Copy() {
-  const { words, copy } = LIST.head(when),
-    at = CP.st?.syncedAt;
-  if (!words) return null;
-  return (
-    <span className="pp-copy" data-pp-copy="">
-      <small data-tip={at ? `Copy made ${dayOf(at)} ${when(at)}, ${ago(at)}` : undefined}>{words}</small>
-      {copy ? (
-        <Button
-          size="sm"
-          variant="secondary"
-          isIconOnly
-          label="Copy now"
-          icon={<Icon name="refresh-cw" />}
-          data-tip="Copy now"
-          data-pp-sync=""
-          onClick={copy}
-        />
-      ) : null}
-    </span>
-  );
-}
+/** the copy of the CRM has not said yet what it holds: there is no figure to show, not even 0 */
+const unread = () => mode.copy && !CP.st;
 
-const sum = (r: CopyRun | null | undefined, get: "read" | "total" | "written") => {
-  const o = r?.progress?.objects;
-  return (o?.candidate?.[get] ?? 0) + (o?.resource?.[get] ?? 0);
-};
-/** a copy that runs, or that has something to say, over the rows it left */
-function Notice({ total }: { total: number }) {
-  const run = CP.st?.run;
-  if (!total) return null;
-  if (!mode.copy || !run) return <SaidLine said={LIST.above()} />;
-  const end = Date.parse(run.progress?.speed?.projectedEnd ?? ""),
-    left = Number.isNaN(end) ? 0 : Math.max(1, Math.round((end - Date.now()) / 60_000)),
-    all = sum(run, "total");
+/** the head of the page: how many people, then where they come from */
+export function Totals({ K, children }: { K: App; children?: ReactNode }) {
+  if (unread()) return <Head title="People">{children}</Head>;
+  const total = mode.copy ? all(K) : here(K).length;
   return (
-    <Banner
-      status="info"
-      title="Copying from the CRM"
-      data-pp-banner=""
-      description={
-        <ProgressBar
-          label={`${many(sum(run, "read"))} of ${many(all)} people read, ${many(sum(run, "written"))} full records${left ? `, about ${left} min left` : ""}`}
-          value={sum(run, "read")}
-          max={all || 1}
-        />
+    <Head
+      title={
+        <>
+          <span data-pp-total="">{many(total)}</span> {total === 1 ? "person" : "people"}
+        </>
       }
-      endContent={<Button size="sm" variant="secondary" label="Stop" data-pp-stop="" onClick={stopImport} />}
-    />
+      said={<Sources K={K} />}
+    >
+      {children}
+    </Head>
   );
 }
 
@@ -167,15 +134,8 @@ const PeoplePage: ScreenView = ({ K, state }) => {
       side={beside ? <PersonPanel key={String(beside.id)} K={K} r={beside} /> : null}
     >
       <div>
-        <Head
-          title={
-            <>
-              <span data-pp-total="">{many(total)}</span> {total === 1 ? "person" : "people"}
-            </>
-          }
-          said={<Sources K={K} />}
-        >
-          <Copy />
+        <Totals K={K}>
+          <CopyAge list={LIST} rows={total} />
           <span className="ms-end pp-two">
             <Button
               size="sm"
@@ -189,15 +149,15 @@ const PeoplePage: ScreenView = ({ K, state }) => {
             <Button
               size="sm"
               variant="secondary"
-              label={gone ? `${many(gone)} removed` : "Removed: none yet"}
+              label={gone ? `${many(gone)} removed` : unread() ? "Removed" : "Removed: none yet"}
               icon={<Icon name="trash-2" />}
               data-pp-open="removed"
               onClick={() => openSheet("removed")}
             />
           </span>
-        </Head>
+        </Totals>
         <div className="ms-page">
-          <Notice total={total} />
+          {total && (LIST.running() || LIST.above()) ? <CopyNotice list={LIST} /> : <LastImportLine />}
           <Steps K={K} />
           <BigTable
             K={K}

@@ -47,11 +47,6 @@
 .cl-fold {
   margin: 4px 0 0 -12px;
 }
-.cl-sync {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
 /* words with how often each was said */
 .cl-bars {
   display: grid;

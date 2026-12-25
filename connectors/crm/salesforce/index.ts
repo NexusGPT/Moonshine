@@ -4,8 +4,8 @@
                                                             client app: client id and client secret -> a short access token
      GET  <address>/services/data/<version>/query?q=<SOQL>   one page of records: { totalSize, done, nextRecordsUrl?, records }
      GET  <address>/services/data/<version>/query/<locator>  the next page (nextRecordsUrl of the page before)
-     GET  <address>/services/data/<version>/sobjects/<object>/describe   the fields this user sees, asked by the test only when
-                                                            Salesforce refuses a field: it names the hidden one
+     GET  <address>/services/data/<version>/sobjects/<object>/describe   the fields this user sees: before a list of people, for those of
+                                                            OPTIONAL; by the test when Salesforce refuses a field, to name it
    A Contact is a person (a Lead too when lead_people is on), an Account is a client, an Opportunity is a need; a
    person's history is read from Task and Event records. Every object and field name read is in OBJECTS below; the
    connector's own settings (connector_settings.crm.salesforce) override them.
@@ -54,9 +54,10 @@ export type SfBodyObj = {
 export type SfBody = SfBodyObj | SfError[] | null;
 /** The connector's settings, by setting name. */
 export type Own = { [name: string]: string | number | boolean | undefined };
-/** What a role reads: its object and, by field role, the field. */
-export type Read = { object: string; fields: { [role: string]: string } };
-export const OBJECTS: { [role: string]: Read } = {
+type Fields = { [role: string]: string };
+/** What a role reads: its object and, by field role, the field; and the fields read only when this user sees them. */
+export type Read = { object: string; fields: Fields; optional: Fields };
+export const OBJECTS: { [role: string]: Omit<Read, "optional"> } = {
   person: {
     object: "Contact",
     fields: {
@@ -100,6 +101,16 @@ export const OBJECTS: { [role: string]: Read } = {
   event: { object: "Event", fields: { who: "WhoId", text: "Subject", at: "StartDateTime" } }
 };
 
+/* "Email Opt Out" and "Do Not Call". Many organisations hide them, and a query that names a hidden field is refused whole: they
+   are asked only when the object's description shows them, and hidden they are unknown, never "no". */
+export const OPTIONAL: { [role: string]: Fields } = {
+  person: { no_email: "HasOptedOutOfEmail", no_calls: "DoNotCall" },
+  lead: { no_email: "HasOptedOutOfEmail", no_calls: "DoNotCall" }
+};
+
+/** HasOptedOutOfEmail as Salesforce's screens name it, and connect-window.js. */
+const OPT_OUT = "Email Opt Out";
+
 /* The connector's own settings that are not object or field names. */
 const DEFAULTS = { api_version: "v68.0", lead_people: false, needs_state: "open", history: true, own_account_id: "" };
 
@@ -137,9 +148,15 @@ export function objectsOf(own: Own = {}) {
     return value;
   };
   for (const [role, { object, fields }] of Object.entries(OBJECTS)) {
-    const o = { object: checked(`${role}_object`, own[`${role}_object`] ?? object), fields: { ...fields } };
-    for (const f of Object.keys(fields)) o.fields[f] = checked(`${role}_${f}`, own[`${role}_${f}`] ?? fields[f]);
-    out[role] = o;
+    const named = (of: Fields) =>
+      Object.fromEntries(
+        Object.entries(of).map(([f, field]) => [f, checked(`${role}_${f}`, own[`${role}_${f}`] ?? field)])
+      );
+    out[role] = {
+      object: checked(`${role}_object`, own[`${role}_object`] ?? object),
+      fields: named(fields),
+      optional: named(OPTIONAL[role] ?? {})
+    };
   }
   return out;
 }
@@ -395,16 +412,54 @@ export function createSalesforce({
     return { records: body.records ?? [], next: m ? m[1] : null };
   }
   const queryRoute = (soql: string) => `${DATA}/query?q=${encodeURIComponent(soql)}`;
-  /** SELECT <every field of the role, once> FROM <its object><extra>. */
-  const select = (role: string, extra = "") =>
-    `SELECT ${[...new Set(Object.values(O[role].fields))].join(", ")} FROM ${O[role].object}${extra}`;
+  /** SELECT <every field of the role, once> FROM <its object><extra>. optional: those of its optional fields to read too. */
+  const select = (role: string, extra = "", optional: string[] = []) =>
+    `SELECT ${[...new Set([...Object.values(O[role].fields), ...optional])].join(", ")} FROM ${O[role].object}${extra}`;
+  /** The description of an object as this user sees it, and whether Salesforce refused it. A limit or no answer throws. */
+  async function describe(object: string, s: Session | null) {
+    const r = await ask(`${DATA}/sobjects/${object}/describe`, s);
+    const code = errorOf(r.status, r.body);
+    if (code === "rate-limited" || code === "unavailable" || r.status === 401)
+      throw new ConnectorError(code ?? "refused", saidBy("Salesforce", r));
+    return { refused: code !== null, fields: describeAnswer.safeParse(code ? null : r.body).data?.fields ?? null };
+  }
+  /** What optionalOf last answered, by role: a list asks anew, one person does not. */
+  const seen: { [role: string]: string[] } = {};
+  /** The optional fields of a role this user sees; null when Salesforce refuses to describe its object. An answer that says
+      nothing throws like a page: read as "hidden", every mark of a night would be unknown with no word of it. */
+  async function shownOf(role: string, s: Session | null) {
+    const { object, optional } = O[role];
+    const { refused, fields } = await describe(object, s);
+    if (refused) return null;
+    if (!fields) throw new ConnectorError("unavailable", "Salesforce answered a body that is not a description");
+    const names = new Set(fields.map(f => f.name.toLowerCase()));
+    return Object.values(optional).filter(f => names.has(f.toLowerCase()));
+  }
+  async function optionalOf(role: string) {
+    seen[role] = (await shownOf(role, session())) ?? [];
+    return seen[role];
+  }
+  /** Is the e-mail opt-out of a person hidden from this user? Only a description that was read can say so. */
+  async function hidesOptOut(s: Session | null) {
+    for (const role of leadPeople ? ["person", "lead"] : ["person"]) {
+      const shown = await shownOf(role, s).catch(() => null);
+      if (shown && !shown.includes(O[role].optional.no_email)) return true;
+    }
+    return false;
+  }
   const locator = (after: string) => {
     if (!LOCATOR_RE.test(after)) throw new ConnectorError("invalid", "after is not a cursor this connector answered");
     return after;
   };
 
+  /** A mark of a record: null when the record does not hold the field, which a page read further on tells by itself. */
+  const mark = (r: SfRecord, field: string) => {
+    const v = read(r, field);
+    return typeof v === "boolean" ? v : null;
+  };
   const personOf = (role: string) => (r: SfRecord) => {
-    const f = O[role].fields;
+    const f = O[role].fields,
+      { no_email, no_calls } = O[role].optional;
     const title = text(read(r, f.title)),
       company = text(read(r, f.company));
     return {
@@ -415,7 +470,9 @@ export function createSalesforce({
       location: [read(r, f.city), read(r, f.country)].map(text).filter(Boolean).join(", ") || null,
       skills: [],
       positions: title || company ? [{ title: title ?? "", company, from: null, to: null }] : [],
-      history: []
+      history: [],
+      noEmail: mark(r, no_email),
+      noCalls: mark(r, no_calls)
     };
   };
   const clientOf = (r: SfRecord) => {
@@ -475,7 +532,8 @@ export function createSalesforce({
     if (!m || (m[1] === "contact" && after != null && !m[2]) || (m[1] === "lead" && !leadPeople))
       throw new ConnectorError("invalid", "after is not a cursor this connector answered");
     const role = m[1] === "contact" ? "person" : "lead";
-    const page = await query(select(role, where(role)), m[2] ? locator(m[2]) : null);
+    /* the next pages are those of the first one's query */
+    const page = m[2] ? await query("", locator(m[2])) : await query(select(role, where(role), await optionalOf(role)));
     const items = page.records.map(personOf(role)).filter(p => words.every(w => lowerOf(p.name).includes(w)));
     const next = page.next ? `${m[1]}:${page.next}` : role === "person" && leadPeople ? "lead:" : null;
     return { items, next };
@@ -484,7 +542,14 @@ export function createSalesforce({
   async function onePerson(id: string) {
     if (!RECORD_ID_RE.test(id)) throw new ConnectorError("not-found", "no person with this id");
     for (const role of leadPeople ? ["person", "lead"] : ["person"]) {
-      const { records } = await query(select(role, ` WHERE ${O[role].fields.id} = '${soqlText(id)}' LIMIT 1`));
+      const one = (optional: string[]) =>
+        query(select(role, ` WHERE ${O[role].fields.id} = '${soqlText(id)}' LIMIT 1`, optional));
+      const known = seen[role];
+      const { records } = await one(known ?? (await optionalOf(role))).catch(async (e: unknown) => {
+        /* a field hidden since it was last seen */
+        if (!known?.length || !(e instanceof ConnectorError) || e.code !== "invalid") throw e;
+        return one(await optionalOf(role));
+      });
       if (records.length) return { ...personOf(role)(records[0]), history: await historyOf(id) };
     }
     throw new ConnectorError("not-found", "no person with this id");
@@ -495,14 +560,10 @@ export function createSalesforce({
       already (unread, in lower case), so nothing is added here. When nothing tells, the object itself is named. */
   async function hiddenOf(role: string, unread: string[], s: Session | null) {
     const { object, fields } = O[role];
-    const r = await ask(`${DATA}/sobjects/${object}/describe`, s);
-    const code = errorOf(r.status, r.body);
-    if (code === "rate-limited" || code === "unavailable" || r.status === 401)
-      throw new ConnectorError(code ?? "refused", saidBy("Salesforce", r));
-    const seen = describeAnswer.safeParse(code ? null : r.body);
-    if (!seen.success) return [rightOf(object)];
-    const names = new Set(seen.data.fields.map(f => f.name.toLowerCase()));
-    const links = new Map(seen.data.fields.map(f => [f.relationshipName?.toLowerCase(), f.referenceTo ?? []]));
+    const { fields: shown } = await describe(object, s);
+    if (!shown) return [rightOf(object)];
+    const names = new Set(shown.map(f => f.name.toLowerCase()));
+    const links = new Map(shown.map(f => [f.relationshipName?.toLowerCase(), f.referenceTo ?? []]));
     const out: string[] = [];
     let told = false;
     for (const field of new Set(Object.values(fields))) {
@@ -564,8 +625,9 @@ export function createSalesforce({
         const given = keyInUse();
         return !given || !("origin" in held(given));
       },
-      /* A new access token, then what the copy reads, then whose account it is. An accepted key is kept in memory for the calls
-         that follow; a refused one leaves the key in use as it was. With no key at all the recorded replies answer. */
+      /* A new access token, then what the copy cannot do without, then whose account it is and whether the
+         e-mail opt-out is hidden. An accepted key is kept in memory for the calls that follow; a refused one leaves the key in
+         use as it was. With no key at all the recorded replies answer. */
       async test({ key: given }: ConnectTestInput = {}): Promise<ConnectTestOutput> {
         const tested = given || keyInUse();
         const k = tested ? held(tested) : null;
@@ -583,9 +645,10 @@ export function createSalesforce({
               read
             };
           const account = s ? await accountOf(s) : {};
+          const hidden = (await hidesOptOut(s)) ? { hidden: [OPT_OUT] } : {};
           if (given) typedKey = given;
           if (keyInUse() === tested) inUse = s;
-          return { state: "connected", ...account };
+          return { state: "connected", ...account, ...hidden };
         } catch (e) {
           if (!(e instanceof ConnectorError)) return { state: "failed", reason: "The test did not finish." };
           const code = TOLD.find(word => word === e.code);

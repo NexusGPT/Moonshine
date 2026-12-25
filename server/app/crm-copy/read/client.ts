@@ -26,6 +26,7 @@ import { readCurve, relationshipOf } from "./relationship.ts";
 
 import type { Rows } from "../../db/database.ts";
 import type { ActionRow, CompanyRow, ContactRow, OpportunityRow, Queryable } from "../schema.ts";
+import { crmNumberOf } from "../sources.ts";
 import type { Names, OutcomeClass } from "./common.ts";
 /** The columns of COMPANY, and of needColumns. */
 export type ClientRow = Omit<CompanyRow, "raw" | "nameSearch" | "syncedAt" | "detailSyncedAt" | "agencyId">;
@@ -76,9 +77,12 @@ export async function findClient(
     `select ${COMPANY} from crm_company c where c.name_search = $1 order by c.crm_id limit 20`,
     [plain(key.name)]
   );
-  if (rows.length === 0) return null;
-  if (rows.length === 1) return { row: rows[0] };
-  return { pick: rows.map(r => ({ id: `company:${r.crmId}`, name: r.name, town: text(r.town) })) };
+  /* the client of a former CRM left the lists: it is not one to choose from beside the one of the CRM in use */
+  const live = rows.filter(r => !r.removedAt),
+    found = live.length ? live : rows;
+  if (found.length === 0) return null;
+  if (found.length === 1) return { row: found[0] };
+  return { pick: found.map(r => ({ id: `company:${r.crmId}`, name: r.name, town: text(r.town) })) };
 }
 
 /**
@@ -239,7 +243,7 @@ export async function readClient(db: Queryable, row: ClientRow) {
   return {
     client: {
       id: `company:${cid}`,
-      crmNumber: cid,
+      crmNumber: crmNumberOf(cid),
       name: row.name,
       state: coded(COMPANY_STATE, row.state),
       town: text(row.town),

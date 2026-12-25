@@ -1,6 +1,7 @@
 /* The job registry: the six jobs both the timer and the outside caller run.
 
-     crm-copy   the CRM copy's tick (crm-copy.ts)
+     crm-copy   copies the CRM once a day from 05:00 of the agency's time, and goes on with a copy that a restart or an outage left at
+                its place (crm-copy.ts)
      searches   the scheduled searches of x.searches start their runs (searches.ts)
      sequences  the due steps of x.sequences go through the messaging connector, or wait with a reason (sequences.ts)
      connections-hourly-check   each connected own account of x.connections is tested; a failed one is written down (connections-check.ts)
@@ -18,6 +19,7 @@
      routes/schedule/jobs.ts (POST /api/schedule/<job>). */
 
 import { runCrmCopy } from "./crm-copy.ts";
+import { copyJobRan, jobsStarted } from "./daily.ts";
 import { runSearches } from "./searches.ts";
 import { pauseLeft, runSequences } from "./sequences.ts";
 import { runConnectionsCheck } from "./connections-check.ts";
@@ -81,7 +83,10 @@ export function createRunner({
     (await connectors?.[kind]?.refused?.()) ? { ok: true, note } : null;
   const unsent = () => idle("messaging", "messaging is not connected: nothing sent");
   const JOBS: { [name: string]: () => Promise<{ ok: boolean; note?: string }> } = {
-    "crm-copy": () => runCrmCopy({ db, crm }),
+    "crm-copy": () => {
+      copyJobRan(now());
+      return runCrmCopy({ db, crm, now: now() });
+    },
     searches: async () => {
       const no = await idle("people-search", "no people search is connected: nothing searched");
       if (no) return no;
@@ -152,6 +157,7 @@ export async function startSchedule(deps: Parameters<typeof createRunner>[0]) {
     run
   });
   started = timer;
+  jobsStarted(deps.connectors?.["scheduled-jobs"]?.name ?? null);
   return out;
 }
 
@@ -159,5 +165,6 @@ export async function stopSchedule() {
   if (!started) return;
   const t = started;
   started = null;
+  jobsStarted(null);
   await t.stop({});
 }

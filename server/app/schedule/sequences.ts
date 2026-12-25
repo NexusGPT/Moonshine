@@ -39,14 +39,18 @@
        {sector} of the need's client (sectorOf: by ids in the copy of the CRM, never by a name) and {me}, the first name of
        the owner (their member row);
      - the person has no address for the channel: an e-mail address, or a link to their profile on the network;
-     - who the person is is unknown: no LinkedIn handle by the rule of found/identity.ts handleOf (the rules of contact are
-       kept by it), so they cannot be checked; or a step to their LinkedIn goes to an address whose handle is not that one;
+     - who the person is is unknown: a step to their LinkedIn, and no handle by the rule of found/identity.ts handleOf, so the
+       rules of contact cannot be checked; or it goes to an address whose handle is not that one. An e-mail needs no handle:
+       the rules are asked by the address, the person's id in the app and their record in the CRM;
      - a rule of contact refuses the person (contactRules of routes/v3/similar.ts) as the step would reach them: by the
        handle of the very address messaged, and the very e-mail address written to (do not contact in the CRM, a rule of
        contact, said no, contacted too recently, at a client), held with that rule's words;
      - the team's limit a day for the channel (x.team rules.lim, screen-team.ts) is reached by the real sends of today and
        the claims not answered yet;
      - "Skip people contacted in 90 days" (rules[2]) and another sequence sent to the same person (id or address) in that time.
+   An e-mail step of someone who opted out of e-mail (usecases/outreach/no-email.ts) is skipped, not held: the record says so
+   (skipped), nothing goes, and the next step falls due as usual. This comes before any reason to hold it, except a person who
+   replied, was removed or is not one known person, and a step that may have gone. It is asked again right before each e-mail.
    One step a person goes in a run, across every sequence: the earliest due; the others wait.
    At most PER_SEND_MAX steps go in one run; the others wait for the next. Else the step is recorded first,
    runs[<seq>][<person>].steps[<i>] = { ch, at "HH:MM" (on the clock of the sending hours), on <ISO>, by: "timer" }, on the version read only (docs.ts), so two writers never send one step twice: the claim is refused when that step
@@ -55,7 +59,8 @@
    plans it again. Right before each send it is read again on fresh data: the person still enrolled, not stopped and not at
    Replied or later (a reply check of their own in this run, else asked again then), the sequence active and unchanged, its
    need open, the owner's account still connected with the same id, the rules of contact, the window (and the rule
-   "Weekdays only") on the clock; anything changed, the claim is taken back and the step waits for the next run. Then
+   "Weekdays only") on the clock; anything changed, or a check that could not be made, the claim is taken back and the step
+   waits for the next run. Then
    send({ channel, to, text }). The answer is written on the record: "sent" dry: false (only such steps count in the
    sequence's sent), "dry-run" dry: true, a throw failed: <why>.
    A messaging connector that runs campaigns of steps itself (startCampaign) sends none of this: each sequence goes as its
@@ -105,10 +110,11 @@ export type PlanCtx = {
   offered: Set<string>;
   sectors: Map<JobNeed, string>;
 };
-/** Held, and why; stop: they replied. */
+/** Held, and why; stop: they replied; skip: this step never goes, and the next one may. */
 export type Held = {
   why: Why;
   stop?: boolean;
+  skip?: boolean;
   ch?: undefined;
   channel?: undefined;
   to?: undefined;
@@ -119,6 +125,7 @@ export type Held = {
 export type Going = {
   why?: Why | null;
   stop?: boolean;
+  skip?: boolean;
   ch: string;
   channel: string;
   to: string;
@@ -132,6 +139,7 @@ export type Going = {
 export type PlanOf = DueStep & { from: string };
 export type GoingPlan = PlanOf & Going;
 export type Plan = (PlanOf & Held) | GoingPlan;
+import { addCrmMails, addressOf, crmIdOf, everyMail, noMail, ruleOf, str } from "./person.ts";
 import { stepDue, awaitsAcceptance, inHours, zonePlace } from "./when.ts";
 import { readDoc, updateDoc } from "./docs.ts";
 import { faultOf } from "../db/database.ts";
@@ -142,6 +150,7 @@ import { safeKey, SENDS } from "../routes/v3/state.ts";
 import { contactRules } from "../routes/v3/similar.ts";
 import { handleOf, handleOfValue } from "../found/identity.ts";
 import { PER_SEND_MAX } from "../usecases/outreach/constants.ts";
+import { OPTED_OUT, whyNoEmail } from "../usecases/outreach/no-email.ts";
 import { isSampleText } from "../usecases/outreach/sample-text.ts";
 import { runCampaigns, CAMPAIGN } from "./sequence-campaigns.ts";
 
@@ -171,12 +180,7 @@ const PRODUCT_OF: { [channel: string]: string | undefined } = {
   invitation: "LinkedIn",
   paid: "LinkedIn Recruiter"
 };
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PROFILE_RE = /^https?:\/\/([\w-]+\.)?linkedin\.com\/in\/[^/?#\s]+/i;
-/* the words the screens write where a person has no name or a need no title (searches/base.ts, screen-need.ts) */
-const NO_VALUE = new Set(["Name not given", "New need"]);
 const pad = (n: number) => String(n).padStart(2, "0");
-export const str = (v: unknown) => (typeof v === "string" && !NO_VALUE.has(v.trim()) ? v.trim() : "");
 export function inner<T extends object>(V: Stored<T>): T;
 export function inner<T extends object>(V: Stored<T> | null | undefined): T | null | undefined;
 export function inner(V: { d?: unknown } | null | undefined): unknown {
@@ -185,10 +189,11 @@ export function inner(V: { d?: unknown } | null | undefined): unknown {
 export const ruleOn = (s: Pick<Sequence, "rules">, k: number) =>
   (Array.isArray(s.rules) && typeof s.rules[k] === "boolean" ? s.rules[k] : RULES[k]) ===
   true; /* each rule its own default */
-export const went = (r: Pick<SentStep, "dry" | "failed" | "already"> | null | undefined) =>
-  !!r && r.dry === false && !r.failed && !r.already;
+export const went = (r: Pick<SentStep, "dry" | "failed" | "already" | "skipped"> | null | undefined) =>
+  reached(r) && !r?.already;
 /* a step that reached the person: a real send, or an invitation step they had no need of (already: connected or invited) */
-const reached = (r: SentStep | null | undefined) => !!r && r.dry === false && !r.failed;
+const reached = (r: Pick<SentStep, "dry" | "failed" | "skipped"> | null | undefined) =>
+  !!r && r.dry === false && !r.failed && !r.skipped;
 /** Whether a step's record counts in this mode: live, a real send only; dry runs, a dry run or a real send. */
 const countsIn = (live: boolean) => (r: import("./when.ts").StepRecord | undefined) =>
   !!r && !r.failed && (r.dry === false || (!live && r.dry === true));
@@ -355,6 +360,7 @@ export async function peopleOf(db: Queryable) {
       ? Object.keys(page.removed)
       : [];
   for (const id of removed) if (people.has(id)) people.set(id, { ...people.get(id), removed: true });
+  await addCrmMails(db, people);
   return people;
 }
 
@@ -429,18 +435,6 @@ export function needOf(
       why: s.needId == null ? "its need is not linked for certain: make the sequence again" : "its need is not found"
     };
   return m[0].state === "closed" ? { why: "its need is closed" } : { need: m[0] };
-}
-
-/** Where a step goes: the person's first e-mail address as the screens list them (searches/people-table.ts), else their profile link. */
-export function addressOf(p: JobPerson, channel: string) {
-  if (channel !== "email") return PROFILE_RE.test(str(p.linkedin)) ? str(p.linkedin) : null;
-  const c = p.contact || {};
-  return (
-    [c.workEmail, c.personalEmails, c.recommendedPersonalEmail, c.emails, p.email, p.emails]
-      .flat()
-      .map(v => str(typeof v === "string" ? v : v?.address))
-      .find(v => EMAIL_RE.test(v)) ?? null
-  );
 }
 
 /** The values of a step's {variables} for one person: theirs, their need's and the first name of the sequence's owner. */
@@ -518,15 +512,6 @@ function planOf(
   };
 }
 
-/** The person as the contact rules read one: a LinkedIn handle, an e-mail address, their employers now. */
-export const ruleOf = (p: JobPerson, url: string | null, email: string | null) => ({
-  url,
-  email,
-  experience: (Array.isArray(p.positions) ? p.positions : []).map(x => ({
-    company: x?.company,
-    current: x?.to == null
-  }))
-});
 /**
  * Whether the person wrote back since this sequence's first real send to them: null, or the plan's hold (stop: they replied).
  * Asked of every address and account a real send of this sequence went with, as the server's records keep them (an e-mail
@@ -554,7 +539,7 @@ async function replyOf(
       if ((await messaging.repliedSince({ channel, to: r.to, since, account: r.account }))?.replied === true)
         return { why: "the person replied", stop: true };
     } catch (e) {
-      return { why: `could not check for a reply: ${String(e instanceof Error ? e.message : e).split("\n")[0]}` };
+      return { why: `could not check for a reply: ${noMail(e instanceof Error ? e.message : String(e))}` };
     }
   }
   return null;
@@ -743,6 +728,21 @@ export async function runSequences({
       from: madeFrom(s, d.i)
     };
   });
+  /* by all that is known of them, not only by the address written to */
+  const optedOut = (who: JobPerson) =>
+    whyNoEmail(db, {
+      crmId: crmIdOf(who),
+      id: str(String(who.id ?? "")),
+      handle: handleOf(who),
+      mails: everyMail(who)
+    });
+  for (const p of plans) {
+    const who = ctx.people.get(p.person),
+      old = recordOf(D0, p);
+    if (p.stop || !who || who.removed || who.twice || (old && old.dry !== true)) continue;
+    const why = listed(p).steps[p.i].ch === "out" && (await optedOut(who));
+    if (why) Object.assign(p, { why, skip: true });
+  }
   /* the rules of contact on the very address a step goes to: null, or why they refuse it */
   const rules = plans.some(p => !p.why)
     ? await contactRules(db, now)
@@ -751,7 +751,7 @@ export async function runSequences({
     const who = ctx.people.get(p.person),
       id = handleOf(who),
       mail = p.channel === "email";
-    return !id || !who
+    return !who || !(id || mail)
       ? "who this is is unknown, so the rules of contact cannot be checked"
       : !mail && handleOfValue(p.to) !== id
         ? "this person's LinkedIn details don't agree"
@@ -789,7 +789,8 @@ export async function runSequences({
   const needsNow = inner((await readDoc(db, "x.needs"))?.value);
   let claimed: GoingPlan[] = [],
     held: (DueStep & { why: Why })[] = [],
-    holding = 0;
+    holding = 0,
+    skipped = 0;
   let marked = false;
   await updateDoc(db, KEY, V => {
     const D = inner(V),
@@ -816,12 +817,27 @@ export async function runSequences({
     claimed = [];
     held = [];
     holding = asks.waiting.length;
+    skipped = 0;
     const once = new Set();
     for (const p of plans) {
       const s = D.list.find(x => x.id === p.seq);
       if (!s || !still.has(key(p)) || madeFrom(s, p.i) !== p.from) continue;
       const r = (((D.runs ||= {})[p.seq] ||= {})[p.person] ||= { steps: {} }),
         k = LIMIT_OF[String(p.ch)] ?? String(p.ch);
+      const old = r.steps?.[p.i],
+        /* nothing goes for this step, now or later: its record says why, and the next one may */
+        settled = (ch: string, more: Partial<SentStep>) => {
+          delete r.held;
+          delete r.wait;
+          (r.steps ||= {})[p.i] = { ch, at, on, by: "timer", ...more, dry: false };
+          marked = true;
+        };
+      if (p.skip) {
+        if (old && old.dry !== true) continue;
+        settled("out", { skipped: p.why ?? OPTED_OUT });
+        skipped++;
+        continue;
+      }
       if (p.stop) r.stopped = "replied"; /* the screen says "Stopped: they replied" (screen-sequences.ts runLine) */
       const why: Why | null = p.why || (used[k] >= lim[k] ? `the team's limit of ${lim[k]} a day is reached` : null);
       if (why) {
@@ -832,7 +848,6 @@ export async function runSequences({
         }
         continue;
       }
-      const old = r.steps?.[p.i];
       if ((old && !(live && old.dry === true)) || needOf(s, Array.isArray(needsNow) ? needsNow : []).why) continue;
       if (
         p.why ||
@@ -845,21 +860,13 @@ export async function runSequences({
       once.add(p.person);
       if (p.already) {
         /* no invitation goes: done, and accepted when they are connected already */
-        delete r.held;
-        delete r.wait;
-        (r.steps ||= {})[p.i] = {
-          ch: p.ch,
-          at,
-          on,
-          by: "timer",
+        settled(p.ch, {
           channel: p.channel,
           to: p.to,
           ...(p.account ? { account: p.account } : {}),
-          dry: false,
           already: p.already
-        };
+        });
         if (p.already === "connected") r.accepted = true;
-        marked = true;
         continue;
       }
       used[k] += 1;
@@ -918,6 +925,8 @@ export async function runSequences({
     )
       return false;
     if (p.i > 0 && !(Number(p.replyAt) >= started) && (await replyOf(messaging, r, ctx))) return false;
+    const who = ctx.people.get(p.person);
+    if (p.channel === "email" && (!who || (await optedOut(who)))) return false;
     if (!p.account) return true; /* a dry run goes from no account */
     const lines = await accountsOf(db, ctx.owners.get(String(s.owner))?.member);
     return lines.some(
@@ -934,7 +943,11 @@ export async function runSequences({
     late: DueStep[] = [],
     waiting: (DueStep & { why: string })[] = [];
   for (const p of claimed) {
-    if (!(await goes(p))) {
+    const may = await goes(p).catch(e => {
+      console.log(`${LOG} ${p.seq} step ${p.i + 1} back to wait: a check failed (${faultOf(e).code ?? "no code"})`);
+      return false;
+    });
+    if (!may) {
       late.push(p);
       continue;
     }
@@ -951,9 +964,8 @@ export async function runSequences({
         : dryRuns
       ).push(p);
     } catch (e) {
-      if (faultOf(e).code === "not-yet") waiting.push({ ...p, why: String(faultOf(e).message).split("\n")[0] });
-      else
-        failed.push({ ...p, failed: String(e instanceof Error ? e.message : e).split("\n")[0] || "the send failed" });
+      if (faultOf(e).code === "not-yet") waiting.push({ ...p, why: noMail(String(faultOf(e).message)) });
+      else failed.push({ ...p, failed: noMail(e instanceof Error ? e.message : String(e)) || "the send failed" });
     }
   }
   for (const p of waiting)
@@ -992,7 +1004,7 @@ export async function runSequences({
   }
   const dry = dryRuns.length;
   const note =
-    `${due.length} step${due.length === 1 ? "" : "s"} due: ${dry} dry run, ${sent.length} sent, ${holding + waiting.length} held${late.length ? `, ${late.length} back to wait` : ""}` +
+    `${due.length} step${due.length === 1 ? "" : "s"} due: ${dry} dry run, ${sent.length} sent, ${holding + waiting.length} held${skipped ? `, ${skipped} skipped` : ""}${late.length ? `, ${late.length} back to wait` : ""}` +
     (failed.length ? `; failed: ${failed.map(p => `${p.seq} step ${p.i + 1}: ${p.failed}`).join("; ")}` : "");
   return { ok: failed.length === 0, note };
 }

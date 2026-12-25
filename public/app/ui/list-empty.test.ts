@@ -12,11 +12,12 @@ import type { PartState } from "./not-connected.ts";
 import { readAnew, SETUP_URL } from "./read-ahead.ts";
 import { askedOf, blocked, missing, sourceWords, unread } from "./search-asked.ts";
 import { APPBOOT, start as startStore, startAddresses } from "./store.ts";
+import { when } from "./when.ts";
 import { APPSERVICE, start as startWords } from "./words.ts";
 
 const ready = { state: "ready", label: "Folio", admin: true } satisfies PartState;
 const copyIs = (state: CopyState["state"], people = 0): CopyState => ({ state, people, at: null });
-const GIVEN: EmptyGiven = { crm: ready, skipped: false, copy: null, filtered: false, rows: 0 };
+const GIVEN: EmptyGiven = { crm: ready, skipped: false, copy: null, mine: false, filtered: false, rows: 0 };
 const LISTS = ["people", "clients"] as const;
 
 const does = { start() {}, again() {} };
@@ -57,9 +58,10 @@ test("connected and never copied: Nothing copied yet, with Copy now", () => {
     assert.deepEqual(said(list, { copy: copyIs("none") }), ["body", "Nothing copied yet", "Copy now"]);
 });
 
-test("a running copy shows its figure in an empty list, and above the rows of another", () => {
+test("a running copy shows its figure in an empty list; above the rows of another only when this page started it", () => {
   assert.deepEqual(said("people", { copy: copyIs("copying", 1240) }), ["body", "Copying 1,240 people", "Copy now"]);
-  assert.deepEqual(said("people", { copy: copyIs("copying", 1240), rows: 4 }), [
+  assert.equal(said("people", { copy: copyIs("copying", 1240), rows: 4 }), null);
+  assert.deepEqual(said("people", { copy: copyIs("copying", 1240), mine: true, rows: 4 }), [
     "above",
     "Copying 1,240 people",
     "Copy now"
@@ -70,6 +72,7 @@ test("a copy that did not end well stands above the rows it brought, and in the 
   const cases: [EmptyGiven["copy"], string, string][] = [
     [copyIs("partial", 9), "Copied in part", "Copy now"],
     [copyIs("stopped", 9), "The copy stopped.", "Copy now"],
+    [copyIs("waiting", 9), "Trying again.", "Copy now"],
     [copyIs("refused", 9), "Key refused", "Reconnect"],
     ["unread", "The app did not answer.", "Try again"]
   ];
@@ -85,8 +88,11 @@ test("a copy that did not end well stands above the rows it brought, and in the 
 
 test("a whole copy that brought nobody, and an agency without a CRM: no one here yet, never a missing CRM", () => {
   const none = { ...ready, state: "none" } satisfies PartState;
-  for (const given of [{ copy: copyIs("whole") }, { crm: none, skipped: true }]) {
-    assert.deepEqual(said("people", given), ["body", "No one here yet", "New search"]);
+  for (const [given, act] of [
+    [{ copy: copyIs("whole") }, "New search"],
+    [{ crm: none, skipped: true }, "Import a file"]
+  ] as const) {
+    assert.deepEqual(said("people", given), ["body", "No one here yet", act]);
     assert.deepEqual(said("clients", given), ["body", "No client yet", "New need"]);
   }
 });
@@ -100,7 +106,7 @@ test("a search or a filter that leaves nobody keeps the list's own words", () =>
 
 /* ---- a copy over a list ---- */
 const tick = () => new Promise(r => setImmediate(r));
-type Server = { state: string; crm: string; at: string | null; setup: object; rows: number };
+type Server = { state: string; crm: string; at: string | null; whole?: string; setup: object; rows: number };
 /** A list as a screen draws it: the line above, then its rows or what stands in their place. */
 async function opened(t: TestContext, first: Partial<Server> = {}) {
   const dom = new JSDOM(`<!doctype html><body><div id="view"></div></body>`, { url: "http://localhost/" });
@@ -121,7 +127,11 @@ async function opened(t: TestContext, first: Partial<Server> = {}) {
       app: { connectors: { crm: { name: "folio", label: "Folio", state: server.crm } }, skipped: [], admin: true }
     }),
     [SETUP_URL]: () => server.setup,
-    "/api/v3/crm-sync": () => ({ available: true, copy: { state: server.state, people: 5, at: server.at } }),
+    "/api/v3/crm-sync": () => ({
+      available: true,
+      copy: { state: server.state, people: 5, at: server.at, whole: server.whole },
+      run: { kind: "manual" }
+    }),
     "/api/v3/crm-sync/start": () => ({ started: true })
   };
   const put = {
@@ -163,7 +173,7 @@ async function opened(t: TestContext, first: Partial<Server> = {}) {
       above = rows ? list.above() : null,
       reading = place === "reading",
       said = reading ? null : place;
-    view.innerHTML = `<div class="above">${saidHtml(above)}</div><div data-t-card tabindex="-1">${rows ? `${rows} rows` : reading ? "reading" : saidHtml(said)}</div><small>${list.head(at => at ?? "").words}</small>`;
+    view.innerHTML = `<div class="above">${saidHtml(above)}</div><div data-t-card tabindex="-1">${rows ? `${rows} rows` : reading ? "reading" : saidHtml(said)}</div><small>${list.head(rows).words}</small>`;
     const act = said?.act;
     if (act?.press && !act.busy) view.querySelector("[data-said-act]")?.addEventListener("click", act.press);
     list.follow();
@@ -187,6 +197,9 @@ async function opened(t: TestContext, first: Partial<Server> = {}) {
     body: () => document.querySelector("[data-t-card]")?.textContent,
     above: () => document.querySelector(".above")?.textContent,
     head: () => document.querySelector("small")?.textContent,
+    /** what a page with no list says: a person's, a client's, a panel */
+    alone: () => list.head(),
+    running: () => list.running(),
     button: () => document.querySelector<HTMLButtonElement>("[data-t-card] button")
   };
 }
@@ -203,7 +216,7 @@ test("Copy now from an empty list: its figure, then the rows, read again once, a
   assert.deepEqual([h.body(), h.head(), h.ended()], ["Copying 5 peopleCopy now", "", 0]);
   Object.assign(h.server, { state: "whole", at: "2026-12-24T10:00:00Z", rows: 5 });
   await h.pass(1000);
-  assert.deepEqual([h.body(), h.head(), h.ended()], ["5 rows", "CRM copied 2026-12-24T10:00:00Z", 1]);
+  assert.deepEqual([h.body(), h.head(), h.ended()], ["5 rows", `CRM copied ${when("2026-12-24T10:00:00Z")}`, 1]);
   assert.equal(h.document.activeElement?.hasAttribute("data-t-card"), true);
   assert.equal(h.asked.filter(a => a.startsWith("POST")).length, 1);
 });
@@ -215,17 +228,52 @@ test("a copy that ended in part while the list was left: the rows are read again
   Object.assign(h.server, { state: "partial", at: "2026-12-24T11:00:00Z", rows: 4 });
   h.open();
   await h.pass();
-  assert.deepEqual([h.body(), h.above(), h.ended()], ["4 rows", "Copied in partCopy now", 1]);
+  assert.deepEqual(
+    [h.body(), h.above(), h.ended()],
+    ["4 rows", `Copied in part ${when("2026-12-24T11:00:00Z")}Copy now`, 1]
+  );
   await h.pass(60_000);
   assert.equal(h.asked.length, 2, "an ended copy is not asked about again");
 });
 
-test("a key that works again no longer reads as refused, once the setup answer says so", async t => {
-  const at = "2026-12-24T10:00:00Z",
-    copy = { state: "stopped", people: 5, at };
-  const h = await opened(t, { state: "refused", at, setup: { admin: true, copy } });
+test("a copy started elsewhere is no news over the rows: the last whole one is said, until Copy now is pressed here", async t => {
+  const whole = "2026-12-24T10:00:00Z";
+  const h = await opened(t, { state: "copying", whole, rows: 2 });
   await h.pass();
-  assert.equal(h.body(), "The copy stopped.Copy now");
+  const copied = `CRM copied ${when(whole)}`;
+  assert.deepEqual([h.above(), h.head(), h.running()], ["", copied, null]);
+  assert.deepEqual([h.alone().words, h.alone().busy], [copied, false]);
+  h.alone().copy?.();
+  assert.deepEqual([h.running()?.words, h.running()?.percent], ["Copying 5 people", null]);
+  assert.deepEqual([h.head(), h.alone().words, h.alone().busy], [copied, "Copying 5 people", true]);
+  assert.equal(h.asked.filter(a => a.startsWith("POST")).length, 0, "the copy that runs is the one that was asked for");
+  Object.assign(h.server, { state: "whole", at: whole });
+  await h.pass(1000);
+  h.server.state = "copying";
+  h.open();
+  await h.pass();
+  assert.equal(h.running(), null, "the next copy is not this page's");
+});
+
+test("a page with no list says every state of the copy, and offers Copy now where that helps", async t => {
+  const at = "2026-12-24T11:00:00Z",
+    whole = "2026-12-24T10:00:00Z",
+    last = `Last full copy ${when(whole)}.`;
+  const h = await opened(t, { rows: 2 });
+  for (const [state, words, act] of [
+    ["none", "Nothing copied yet", true],
+    ["whole", `CRM copied ${when(at)}`, true],
+    ["partial", `Copied in part ${when(at)}. ${last}`, true],
+    ["stopped", `The copy stopped. ${last}`, true],
+    ["waiting", `Trying again. ${last}`, true],
+    ["refused", `Key refused. ${last}`, false]
+  ] as const) {
+    Object.assign(h.server, { state, at, whole: state === "none" ? undefined : whole });
+    h.open();
+    await h.pass();
+    assert.deepEqual([h.alone().words, !!h.alone().copy], [words, act], state);
+    assert.equal(h.head(), state === "none" || state === "whole" ? words : "", `${state}: the line above says it`);
+  }
 });
 
 test("with no CRM, or a service that waits, the copy is not asked about; the head says where it stands", async t => {

@@ -12,7 +12,7 @@ import { askNeed, askReply } from "./inbox/ask.ts";
 import { dayOf, sayings } from "./inbox/said.ts";
 import { postReply, readThreads } from "./inbox/server.ts";
 import { sampleThreads } from "./inbox/sample.ts";
-import { entryOf, joinPeople, madeAt, newest, placesOf, storedThreads, whoOf } from "./inbox/stored.ts";
+import { entryOf, isOpenNeed, joinPeople, madeAt, newest, placesOf, storedThreads, whoOf } from "./inbox/stored.ts";
 import { tab } from "./inbox/tab.ts";
 import { dayLabel } from "./inbox/times.ts";
 import { colleagues, firstName, nameIn } from "./inbox-team.ts";
@@ -58,6 +58,7 @@ function page(
     askReply,
     dayLabel,
     dayOf,
+    isOpenNeed,
     joinPeople,
     madeAt,
     entryOf,

@@ -156,6 +156,8 @@ export type StepRecord = {
   dry?: boolean;
   failed?: string | boolean;
   already?: string;
+  /** nothing went and nothing will, and why (usecases/outreach/no-email.ts); dry is false: it holds in every mode */
+  skipped?: string;
   ref?: string;
 };
 export type Run = {

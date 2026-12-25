@@ -3,6 +3,7 @@
 
 import { isObject } from "./common.ts";
 import { LISTS } from "./lists.ts";
+import { NOT_OF_A_FILE } from "./sources.ts";
 
 import type { Queryable, SyncRunRow } from "./schema.ts";
 import type { Rows } from "../db/database.ts";
@@ -50,7 +51,7 @@ export type Progress = {
 /** a line of crm_sync_error
    how a step ended
    how a loop ended */
-export type Run = Pick<SyncRunRow, "id" | "kind" | "state" | "startedAt" | "cursor" | "progress">;
+export type Run = Pick<SyncRunRow, "id" | "kind" | "state" | "startedBy" | "startedAt" | "cursor" | "progress">;
 export type ErrorLine = { object: string; crm_id: string; code: string };
 export type StepEnd = { ended: boolean; state: string };
 export type LoopEnd = StepEnd & { steps: number; error?: string };
@@ -112,13 +113,16 @@ export const dueOf = (
   object: string,
   key: string,
   runId: string
-): { where: string; args: unknown[] } =>
-  kind === "nightly"
+): { where: string; args: unknown[] } => {
+  /* the CRM holds no record of a person of an imported file */
+  const live = `removed_at is null${object === "person" ? ` and ${NOT_OF_A_FILE}` : ""}`;
+  return kind === "nightly"
     ? {
-        where: `removed_at is null and (detail_synced_at is null or crm_updated_at > detail_synced_at or ${key} in (select e.crm_id from crm_sync_error e where e.object = $1 and e.run_id <> $2 and e.code = any($3::text[])))`,
+        where: `${live} and (detail_synced_at is null or crm_updated_at > detail_synced_at or ${key} in (select e.crm_id from crm_sync_error e where e.object = $1 and e.run_id <> $2 and e.code = any($3::text[])))`,
         args: [object, runId, RETRYABLE_CODES]
       }
-    : { where: "removed_at is null", args: [] };
+    : { where: live, args: [] };
+};
 
 /** The calls of all OTHER runs on the UTC day `day` (for the day budget). */
 export const callsOfOthers = async (db: Queryable, id: string, day: string) => {
@@ -131,7 +135,7 @@ export const callsOfOthers = async (db: Queryable, id: string, day: string) => {
 
 export async function loadRun(db: Queryable, id: string) {
   const { rows }: Rows<Run> = await db.query(
-    "select id, kind, state, started_at, cursor, progress from crm_sync_run where id = $1",
+    "select id, kind, state, started_by, started_at, cursor, progress from crm_sync_run where id = $1",
     [id]
   );
   return rows[0] ?? null;

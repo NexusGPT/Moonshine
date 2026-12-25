@@ -10,6 +10,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import type { App } from "../../../../src/screen-types.ts";
 import { Html, Icon } from "../../_kit/react/kit.tsx";
 import { Window } from "../../_kit/react/window.tsx";
+import { openImport } from "../import/open.ts";
 import { Logo } from "../need-parts.tsx";
 import { APPBRAND, APPSERVICE, plural } from "../words.ts";
 import { SAMPLES, addPerson, addToNeed, inIt, remove, restore } from "./actions.ts";
@@ -17,7 +18,7 @@ import { Photo } from "./cells.tsx";
 import { CP } from "./copy.ts";
 import { Double } from "./double.tsx";
 import { Q, again, here, isReal, mode, ms, newForm, openNeeds, steps } from "./members.ts";
-import { dayOf, many } from "./said.ts";
+import { leftSaid, many } from "./said.ts";
 import { openSheet } from "./state.ts";
 import type { NewPerson } from "./types.ts";
 import "./people.css";
@@ -153,16 +154,28 @@ function NewPersonForm({ K }: { K: App }) {
       width={520}
       onClose={shut}
       footer={
-        <End>
-          <Cancel />
+        <>
           <Button
-            variant="primary"
-            label="Add the person"
-            isDisabled={!F.name.trim()}
-            data-pp-newok=""
-            onClick={() => addPerson(K)}
+            variant="secondary"
+            label="Import a file"
+            icon={<Icon name="file-up" />}
+            data-pp-import=""
+            onClick={() => {
+              shut();
+              void openImport();
+            }}
           />
-        </End>
+          <End>
+            <Cancel />
+            <Button
+              variant="primary"
+              label="Add the person"
+              isDisabled={!F.name.trim()}
+              data-pp-newok=""
+              onClick={() => addPerson(K)}
+            />
+          </End>
+        </>
       }
     >
       <div className="pp-form">
@@ -210,6 +223,7 @@ function NewPersonForm({ K }: { K: App }) {
 function Removed({ K }: { K: App }) {
   const mine = [...Q.removed].filter(([i]) => K.P[i]),
     gone = mode.copy ? (CP.gone?.people ?? []) : [],
+    held = new Set(CP.st?.goneInUse),
     n = mine.length + (mode.copy ? (CP.gone?.total ?? CP.st?.counts?.removedPeople ?? 0) : 0);
   return (
     <Window
@@ -259,11 +273,11 @@ function Removed({ K }: { K: App }) {
               startContent={<Photo K={K} r={{ id: l.id ?? "", line: l }} size={30} />}
               label={l.name ?? ""}
               description={l.title}
-              endContent={<small>Gone from the CRM since {dayOf(l.removedAt)}</small>}
+              endContent={<small className="num">{leftSaid(l, held.has(String(l.id)))}</small>}
             />
           ))}
           {gone.length && (CP.gone?.total ?? 0) > gone.length ? (
-            <ListItem label={`${many((CP.gone?.total ?? 0) - gone.length)} more, found by the search`} />
+            <ListItem label={`${many((CP.gone?.total ?? 0) - gone.length)} more`} />
           ) : null}
         </List>
       ) : (
@@ -272,7 +286,7 @@ function Removed({ K }: { K: App }) {
           title="No one removed"
           description={
             mode.copy
-              ? "A person the CRM no longer lists stays here and in the search."
+              ? "Someone the CRM no longer lists is shown here for 30 days, then erased."
               : "A removed person leaves every need, and stays here 30 days."
           }
         />

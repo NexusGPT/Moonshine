@@ -5,14 +5,22 @@
                     one of four failures, told apart by its icon and by what it marks: a wrong key marks its box, a missing
                     permission its line in the steps; no answer and too many requests are nobody's fault and mark nothing.
                     -> { el, set(answer), clear() }
-     connected({ account, testAccount }, { again })
+     connected({ account, testAccount, hidden, group }, { again, choice, hidden })
                     the account that was reached, in place of the steps and the boxes, and "Copy now". A real account has no
-                    mark of its own: the service may not say. -> { el, focus() }
+                    mark of its own: the service may not say. Above "Copy now", who leaves once it is copied
+                    (ctx.state.leaves: former, another CRM's label; sample, whose answer then says told). -> { el, focus() }
+                    hidden: the names of what the service keeps from this key, and by name the window's words for it: what it
+                    costs and what to do. Said above "Copy now", which stays: the copy works without it.
+                    choice: everybody, or one group of the CRM (group: the one in use). The groups are asked for only once one is
+                    wanted, and "Copy now" keeps the choice before it asks for the copy. Its words are the window's own.
    The sentences are here and come from the code of the answer, never from the service's own words. */
 /**
  * @typedef {import("../../../server/connectors/contracts/_shapes.ts").KitTools} Tools
  * @typedef {import("../../../server/connectors/contracts/_shapes.ts").WindowKit} WindowKit
- * @typedef {Pick<Window, "document"> & { ConnectKit?: { answers?: (tools: Tools) => Pick<WindowKit, "failed" | "connected"> } }} Page
+ * @typedef {import("../../../server/connectors/contracts/_shapes.ts").WindowChoice} Choice
+ * @typedef {import("../../../server/connectors/contracts/_shapes.ts").WindowGroup} Group
+ * @typedef {import("../../../server/connectors/contracts/_shapes.ts").WindowAnswer} Answer
+ * @typedef {Pick<Window, "document" | "navigator"> & { ConnectKit?: { answers?: (tools: Tools) => Pick<WindowKit, "failed" | "connected"> } }} Page
  */
 ((/** @type {Page} */ root) => {
   if (!root.ConnectKit) return;
@@ -110,10 +118,182 @@
       return { el: place, set, clear };
     }
 
+    /** A permission as the service writes it, with its copy button; where there is no clipboard it is selected. @param {string} name */
+    function permission(name) {
+      const words = el("code", { text: name });
+      const copy = el("button", { type: "button", class: "ck-copy", "aria-label": `Copy ${name}` }, icon("copy"));
+      copy.addEventListener("click", async () => {
+        try {
+          await root.navigator.clipboard.writeText(name);
+          copy.classList.add("ck-copied");
+          copy.replaceChildren(icon("check"));
+        } catch {
+          root.document.getSelection()?.selectAllChildren(words);
+        }
+      });
+      return [words, copy];
+    }
+
+    /** Everybody, or one group. @param {Choice} words @param {Group | null} inUse @param {string} service */
+    function choose(words, inUse, service) {
+      const way = (/** @type {string} */ value) => el("input", { type: "radio", name: "ck-choice", value });
+      const all = way("all"),
+        one = way("one"),
+        select = el("select", { class: "ck-list", "aria-label": words.one }),
+        place = el("div", { class: "ck-failed" }),
+        leaves = el("p", { class: "ck-narrower", id: "ck-narrower", role: "status" });
+      /** @type {HTMLElement | null} */
+      let tryAgain = null;
+      let known = false,
+        reading = false,
+        unread = false;
+      /** @param {(Group & { people?: number | null })[]} groups @param {string} picked */
+      const fill = (groups, picked) => {
+        select.replaceChildren(
+          ...groups.map(({ id, label, people }) =>
+            el("option", { value: id, text: people == null ? label : `${label} (${people.toLocaleString("en")})` })
+          )
+        );
+        select.value = picked;
+      };
+      const draw = () => {
+        /* the group in use stays in sight when its name is all that is known */
+        select.hidden = all.checked || (unread && !select.value);
+        const other = one.checked && select.value && select.value !== inUse?.id;
+        leaves.textContent = other && ctx.state?.copied !== false ? words.narrower : "";
+      };
+      /** @param {Answer} answer @param {() => void} [again] */
+      const fail = (answer, again) => {
+        const lacks = answer.code === "refused" ? answer.missing?.[0] : undefined,
+          refused = answer.code === "refused" && !lacks && !answer.error;
+        const line = (/** @type {"lock" | "key" | "cloud"} */ shape, /** @type {(string | Node)[]} */ ...says) =>
+          el(
+            "p",
+            { role: "alert", "data-tone": shape === "cloud" ? "wait" : "bad" },
+            icon(shape),
+            el("span", { class: "ck-says" }, ...says)
+          );
+        if (lacks)
+          place.replaceChildren(
+            line("lock", "Missing: ", ...permission(lacks)),
+            el("p", { class: "ck-hint", text: words.permissionHint })
+          );
+        else if (refused) place.replaceChildren(line("key", `${service} refused this key.`));
+        else
+          place.replaceChildren(
+            line("cloud", answer.error ? `${ctx.brand?.name ?? "The server"} did not answer.` : words.noAnswer)
+          );
+        tryAgain = again ? action("Try again", again).el : null;
+        if (tryAgain) place.append(tryAgain);
+      };
+      async function read(alone = true) {
+        if (reading) return;
+        reading = true;
+        unread = false;
+        place.replaceChildren();
+        if (!select.value) fill([{ id: "", label: words.reading }], "");
+        draw();
+        const answer = await words.read(),
+          groups = answer.state === "connected" ? answer.groups : undefined;
+        reading = false;
+        known = !!groups?.length;
+        if (groups?.length) {
+          const was = select.value || (alone && groups.length === 1 && !inUse ? groups[0].id : ""),
+            picked = groups.some(g => g.id === was) ? was : "";
+          fill(picked ? groups : [{ id: "", label: words.pick }, ...groups], picked);
+        } else if (one.checked) {
+          unread = !groups;
+          if (groups) {
+            all.checked = true;
+            place.replaceChildren(el("p", { class: "ck-hint", role: "status", text: words.none }));
+          } else fail(answer, retry);
+        }
+        draw();
+      }
+      /** The button that asks again goes with its sentence: the focus goes to what came in its place. */
+      async function retry() {
+        await read();
+        (unread && tryAgain ? tryAgain : select.hidden ? all : select).focus();
+      }
+      /** Nothing is picked: the box says it. */
+      const mark = () => {
+        if (select.hidden) return tryAgain?.focus();
+        select.setAttribute("aria-invalid", "true");
+        select.focus();
+      };
+      for (const radio of [all, one])
+        radio.addEventListener("change", () => {
+          place.replaceChildren();
+          unread = false;
+          select.removeAttribute("aria-invalid");
+          if (one.checked && !known) void read();
+          draw();
+        });
+      select.addEventListener("change", () => {
+        select.removeAttribute("aria-invalid");
+        draw();
+      });
+      /** Keeps the choice; false when it could not, or when nothing is picked. */
+      async function save() {
+        const id = one.checked ? select.value : null;
+        if (id === "") {
+          mark();
+          return false;
+        }
+        if (id === (inUse?.id ?? null)) return true;
+        const answer = await words.save(id);
+        if (answer.state === "connected") return true;
+        if (answer.error?.code === "not-found") {
+          /* deleted since the groups were read */
+          select.value = "";
+          await read(false);
+          mark();
+        } else fail(answer);
+        return false;
+      }
+      (inUse ? one : all).checked = true;
+      if (inUse) {
+        fill([inUse], inUse.id);
+        void read();
+      }
+      draw();
+      const box = el(
+        "fieldset",
+        { class: "ck-choice" },
+        el("legend", { text: words.title }),
+        el("label", { class: "ck-way" }, all, words.all),
+        el("div", { class: "ck-one" }, el("label", { class: "ck-way" }, one, words.one), select),
+        place,
+        el("p", { class: "ck-hint", text: words.hint })
+      );
+      return { el: box, leaves, save };
+    }
+
     /** @type {WindowKit["connected"]} */
-    function connected({ account, testAccount }, { again }) {
+    function connected({ account, testAccount, group, hidden = [] }, { again, choice, hidden: words = {} }) {
       const mine = ctx.services?.find(s => s.name === ctx.name);
-      const copy = action("Copy now", () => ctx.done?.({ result: "connected", next: "copy" }), true).el;
+      const chosen =
+        choice && ctx.mayType !== false ? choose(choice, group ?? null, mine?.label ?? ctx.name) : undefined;
+      const kept =
+        ctx.mayType === false
+          ? []
+          : hidden.map(name =>
+              Object.hasOwn(words, name) ? words[name] : `${mine?.label ?? ctx.name} hides ${name} from this key.`
+            );
+      /* a member copies nothing, and is told nothing */
+      const gone = ctx.mayType === false ? undefined : ctx.state?.leaves;
+      const leaving = [
+        gone?.sample ? "The sample people, clients and need leave once your CRM is copied." : "",
+        gone?.former ? `The people and clients of ${gone.former} leave once ${mine?.label ?? ctx.name} is copied.` : ""
+      ].filter(Boolean);
+      const copy = action(
+        "Copy now",
+        async () => {
+          if (!chosen || (await chosen.save()))
+            ctx.done?.({ result: "connected", next: "copy", ...(gone?.sample ? { told: true } : {}) });
+        },
+        true
+      ).el;
       const other = action("Use another key", () => {
         again();
         boxes()
@@ -130,9 +310,23 @@
         el("div", { class: "ck-face" }, mine?.logo ? logoOf(mine.logo) : letter(mine?.label ?? ctx.name)),
         account ? el("b", { class: "ck-whose", id: "ck-whose", title: account, text: account }) : null,
         testAccount ? el("span", { class: "ck-pill" }, icon("flask"), "Test account") : null,
+        chosen?.el ?? null,
+        kept.length
+          ? el("p", { class: "ck-hidden", id: "ck-hidden" }, icon("alert"), el("span", { text: kept.join(" ") }))
+          : null,
+        leaving.length ? el("p", { class: "ck-leaves", id: "ck-leaves", text: leaving.join(" ") }) : null,
+        chosen?.leaves ?? null,
         actions.length ? el("div", { class: "ck-actions" }, ...actions) : null
       );
-      if (account) copy.setAttribute("aria-describedby", "ck-whose");
+      const described = [
+        account && "ck-whose",
+        kept.length && "ck-hidden",
+        leaving.length && "ck-leaves",
+        chosen && "ck-narrower"
+      ]
+        .filter(Boolean)
+        .join(" ");
+      if (described) copy.setAttribute("aria-describedby", described);
       const focus = () => {
         const to = actions[0] ?? panel.closest(".ck-card")?.querySelector(".ck-close");
         if (to && "focus" in to && typeof to.focus === "function") to.focus();

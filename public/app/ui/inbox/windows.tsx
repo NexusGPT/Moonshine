@@ -5,9 +5,12 @@ import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
 import type { App, Need } from "../../../../src/screen-types.ts";
 import { Faces, Score } from "../../_kit/react/kit.tsx";
 import { Window } from "../../_kit/react/window.tsx";
+import { useStop } from "../contact-marks.ts";
 import { Logo } from "../need-parts.tsx";
 import { INBOX } from "../screen-inbox.ts";
 import { APPBRAND } from "../words.ts";
+import { byMail } from "./said.ts";
+import { isOpenNeed } from "./stored.ts";
 import type { Starting } from "./types.ts";
 import { type Of, Sign } from "./parts.tsx";
 
@@ -39,9 +42,16 @@ const Needs = (props: {
   </RadioList>
 );
 
+/** the kinds a new conversation can start on */
+const STARTS = ["li", "rec", "ol"];
+
 export function NewThread({ K, nt }: { K: App; nt: Starting }) {
   const close = () => INBOX.set(K, { nt: null }),
-    taken = (ch: string) => INBOX.taken(nt.p, ch, nt.need);
+    mail = useStop(K, K.P[nt.p], true),
+    elsewhere = useStop(K, K.P[nt.p], false),
+    stop = (ch: string) => (byMail(ch) ? mail : elsewhere),
+    taken = (ch: string) => INBOX.taken(nt.p, ch, nt.need),
+    from = (ch: string) => `From your ${byMail(ch) ? "email" : "network"}`;
   return (
     <Window
       className="o01ib-win"
@@ -55,7 +65,7 @@ export function NewThread({ K, nt }: { K: App; nt: Starting }) {
           <Button
             variant="primary"
             label="Start the thread"
-            isDisabled={taken(nt.ch) || nt.need == null}
+            isDisabled={!!stop(nt.ch) || taken(nt.ch) || nt.need == null}
             data-s-ntok=""
             onClick={() => INBOX.startThread(K)}
           />
@@ -64,22 +74,18 @@ export function NewThread({ K, nt }: { K: App; nt: Starting }) {
     >
       <div className="o01ib-nt">
         <RadioList label="Channel" value={nt.ch} onChange={ch => INBOX.set(K, { nt: { ...nt, ch } })}>
-          {INBOX.STARTS.map(ch => (
+          {STARTS.map(ch => (
             <RadioListItem
               key={ch}
               value={ch}
               label={INBOX.CH[ch].name}
-              description={
-                taken(ch)
-                  ? "You already hold this thread for this need"
-                  : `From your ${INBOX.CH[ch].kind === "li" ? "network" : "email"}`
-              }
+              description={stop(ch) || (taken(ch) ? "You already hold this thread for this need" : from(ch))}
               startContent={
                 <span className="o01ib-mark">
                   <Sign {...INBOX.CH[ch]} />
                 </span>
               }
-              isDisabled={taken(ch)}
+              isDisabled={!!stop(ch) || taken(ch)}
               data-s-ntch={ch}
             />
           ))}
@@ -123,7 +129,7 @@ export function AddToNeed({ K, t }: Of) {
         end={n => (
           <span className="o01ib-pickend">
             <Faces who={n.own || []} size={20} />
-            {n.i === X.open.i ? <Score of={p} /> : null}
+            {isOpenNeed(X, n) ? <Score of={p} /> : null}
           </span>
         )}
       />

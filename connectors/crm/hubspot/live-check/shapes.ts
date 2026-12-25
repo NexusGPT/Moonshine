@@ -9,7 +9,7 @@
    value (an address, a number, a sentence) is not printed either, and a line that holds the key is dropped.
 
    It asks through the connector itself, so what is tried is what the copy sends. It writes nothing: a call that is
-   neither a GET nor one of the two POST that read (the search, the batch of notes) is not sent. */
+   neither a GET nor one of the POST that read (a search, a batch of records) is not sent. */
 
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
@@ -25,7 +25,7 @@ const FIELDS_MAX = 80;
 
 /* The parts of an address that are no id. Any other part is printed as "…". */
 const ADDRESS_WORDS = new Set(
-  "crm objects owners pipelines account-info details contacts companies deals 0-3 notes search batch read stages".split(
+  "crm objects owners pipelines account-info details contacts companies deals 0-3 notes search batch read stages lists memberships".split(
     " "
   )
 );
@@ -150,9 +150,15 @@ export async function checkShapes({
   );
 
   const people = (await ask("the people", () => c.listPeople({})))?.items ?? [];
+  if (people.length)
+    tell(`a contact says whether they opted out of e-mail: ${people.some(p => p.noEmail !== null) ? "yes" : "no"}`);
   await ask("a search", () => c.listPeople({ query: "a" }));
   for (const p of people) if (!notesAsked) await ask("a person", () => c.getPerson({ id: p.id }));
   if (!notesAsked && !stopped) tell("the notes: not asked, none of the first contacts has one");
+  const lists = await ask("the lists", () => c.groups());
+  if (lists) tell(`the lists say how many they hold: ${lists.some(l => l.people !== null) ? "yes" : "no"}`);
+  const list = lists?.find(l => l.people) ?? lists?.[0];
+  if (list) await ask("the people of a list", () => c.listPeople({ group: list.id }));
   await ask("the clients", () => c.listClients({}));
   const needs = (await ask("the needs", () => c.listNeeds({ state: "all" })))?.items ?? [];
   if (needs.length) {

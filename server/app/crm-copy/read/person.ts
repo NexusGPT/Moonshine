@@ -1,15 +1,18 @@
 /* GET /api/v3/copy/person?id=: one person for the panel, with the history of notes and proposals. */
 
+import { z } from "zod";
 import { coded, ACTION_TYPE } from "../../../../src/contracts/crm-connector.ts";
 import { positionsOf, languageLevel } from "../../../../src/contracts/crm-connector.ts";
 import { text } from "../../../../src/contracts/crm-connector.ts";
 import { at } from "../common.ts";
-import { namesOf, personRef, outcomeOf, reasonOf, syncedAtOf } from "./common.ts";
+import { namesOf, personRef, outcomeOf, reasonOf } from "./common.ts";
 import { personLine, LINE_COLUMNS } from "./person-line.ts";
 import { withFileLink } from "../person-linkedin.ts"; /* lane person-linkedin: the link read from the person's files, by its key */
 import { stateIsMade } from "../schema.ts";
 
 import type { Rows } from "../../db/database.ts";
+import { emptied } from "../removed.ts";
+import { crmNumberOf } from "../sources.ts";
 import type { PersonRow, Queryable } from "../schema.ts";
 /** One line of the history as the statement answers it: an action (its type and body) or a proposal (its need and state). */
 export type HistoryRow = {
@@ -138,7 +141,23 @@ const textsOf = (v: unknown) =>
     )
     .filter(Boolean);
 
-async function historyOf(db: Queryable, r: Pick<PersonRow, "id" | "kind" | "crmId" | "crmCreatedAt">) {
+const said = z
+  .string()
+  .nullish()
+  .transform(v => text(v));
+/** The jobs of a person as a connector gives them (server/connectors/contracts/crm.ts), and as the import of a file writes them. */
+const jobs = z
+  .array(
+    z
+      .object({ title: said, company: said, from: said, to: said })
+      .transform(job => ({ ...job, location: null, description: null }))
+  )
+  .catch([]);
+
+async function historyOf(
+  db: Queryable,
+  r: Pick<PersonRow, "id" | "kind" | "crmId" | "crmCreatedAt"> & { fromFile: boolean }
+) {
   const { rows }: Rows<HistoryRow> = await db.query(
     `
     (select 'action' as kind, a.crm_id as id, coalesce(a.action_date, a.crm_created_at) as at, a.type_of, left(a.body, ${MAX_BODY}) as body, a.created_by,
@@ -151,7 +170,8 @@ async function historyOf(db: Queryable, r: Pick<PersonRow, "id" | "kind" | "crmI
     [r.kind, r.crmId, r.id]
   );
   const items: HistoryItem[] = rows.map(h => ({ kind: h.kind, at: h.at, h }));
-  items.push({ kind: "entered", at: r.crmCreatedAt, h: null });
+  /* someone of a file entered no CRM */
+  if (!r.fromFile) items.push({ kind: "entered", at: r.crmCreatedAt, h: null });
   items.sort((a, b) => (a.at === b.at ? 0 : a.at === null ? 1 : b.at === null ? -1 : a.at < b.at ? 1 : -1));
   return items.slice(0, MAX_HISTORY);
 }
@@ -178,7 +198,7 @@ const historyItem = (it: HistoryItem, names: import("./common.ts").Names, kindOf
   };
 };
 
-/** { person, history, syncedAt, detailSyncedAt } of a person id, or null when the copy does not hold it. */
+/** { person, history, detailSyncedAt } of a person id, or null when the copy does not hold it. */
 export async function readPerson(db: Queryable, id: string) {
   const {
     rows: [r]
@@ -198,23 +218,27 @@ export async function readPerson(db: Queryable, id: string) {
         | "hrManagerId"
         | "detailSyncedAt"
       > &
-      Record<"fullReferences" | "listReferences" | "numberOfResumes", unknown>
+      Record<"fullReferences" | "listReferences" | "listPositions" | "numberOfResumes", unknown>
   > = await db.query(
     withFileLink(
       `select ${LINE_COLUMNS}, p.crm_id, p.emails, p.phones, p.summary, p.training, p.diplomas, p.expertise_areas, p.mobility_areas, p.source,
     p.hr_manager_id, p.detail_synced_at, p.raw_technical #> '{attributes,references}' as full_references, p.raw_list #> '{attributes,references}' as list_references,
-    p.raw_list #> '{attributes,numberOfResumes}' as number_of_resumes from crm_person p where p.id = $1`,
+    p.raw_list -> 'positions' as list_positions,
+    p.raw_list #> '{attributes,numberOfResumes}' as number_of_resumes from crm_person p where p.id = $1 and not ${emptied("p")}`,
       stateIsMade(db)
     ),
     [id]
   ); /* lane person-linkedin: + the file link, by key */
   if (!r) return null;
-  const [syncedAt, items] = await Promise.all([syncedAtOf(db), historyOf(db, r)]);
+  const items = await historyOf(db, r);
   const names = await namesOf(db, [r.mainManagerId, r.hrManagerId, ...items.map(i => i.h?.createdBy)]);
   const line = personLine(r, names);
+  const past = positionsOf({
+    references: Array.isArray(r.fullReferences) && r.fullReferences.length ? r.fullReferences : r.listReferences
+  });
   const person = {
     ...line,
-    crmNumber: r.crmId,
+    crmNumber: crmNumberOf(r.crmId),
     emails: textsOf(r.emails),
     phones: textsOf(r.phones),
     summary: text(r.summary),
@@ -223,15 +247,14 @@ export async function readPerson(db: Queryable, id: string) {
     languageLevels: (Array.isArray(r.languages) ? r.languages : [])
       .filter(l => text(at(l, "language")))
       .map(l => ({ name: text(at(l, "language")), level: languageLevel(at(l, "level")) })),
-    /* the full record's past jobs when it holds one, else the list line's (CRM gives them there for many more people) */
-    positions: positionsOf({
-      references: Array.isArray(r.fullReferences) && r.fullReferences.length ? r.fullReferences : r.listReferences
-    }),
+    /* the full record's past jobs when it holds one, else the list line's (CRM gives them there for many more people): the built-in
+       copy keeps them as references, a connector's copy and an import as positions */
+    positions: past.length ? past : jobs.parse(r.listPositions),
     cvs: cvsOf(r.numberOfResumes),
     sectors: textsOf(r.expertiseAreas),
     mobility: textsOf(r.mobilityAreas),
     source: text(at(r.source, "detail")),
     hrManager: personRef(names, r.hrManagerId)
   };
-  return { person, history: items.map(i => historyItem(i, names, r.kind)), syncedAt, detailSyncedAt: r.detailSyncedAt };
+  return { person, history: items.map(i => historyItem(i, names, r.kind)), detailSyncedAt: r.detailSyncedAt };
 }

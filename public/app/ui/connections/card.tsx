@@ -7,7 +7,8 @@ import { Item } from "@astryxdesign/core/Item";
 import { Icon } from "../../_kit/react/kit.tsx";
 import { CONN, type Card } from "../screen-connections.ts";
 import { copySaid } from "../crm-copy-state.ts";
-import { SaidLine } from "../missing.tsx";
+import { CopyLine } from "../held.tsx";
+import { readAnew, SETUP_URL } from "../read-ahead.ts";
 import { ServiceMark } from "../service-mark.tsx";
 import { Sending } from "./sending.tsx";
 import { connect, leave, stopUsing, tryAgain } from "./run.ts";
@@ -43,12 +44,13 @@ function Leave({ c }: { c: Card }) {
   );
 }
 
-/** the service behind the part, then the account it reached or the permission it lacks */
+/** the service behind the part, then the account it reached and the group of its people that is copied, or the permission it lacks */
 function Service({ r }: { r: ReturnType<typeof CONN.rowOf> }) {
   const [lacks, ...more] = r.lacks;
   return (
     <small className="o01cx-is">
-      {r.by ? <span className="o01cx-by">{r.by}</span> : null}
+      {/* the spaces are for who hears the line or copies it */}
+      {r.by ? <span className="o01cx-by">{r.by}</span> : null}{" "}
       {lacks ? (
         <span className="o01cx-who">
           Missing <code>{lacks}</code>
@@ -57,6 +59,11 @@ function Service({ r }: { r: ReturnType<typeof CONN.rowOf> }) {
       ) : r.who ? (
         <span className="o01cx-who" title={r.who}>
           {r.who}
+        </span>
+      ) : null}{" "}
+      {r.group ? (
+        <span className="o01cx-who" title={r.group}>
+          {r.group}
         </span>
       ) : null}
       {r.testAccount ? <span className="o01cx-who">Test account</span> : null}
@@ -95,9 +102,14 @@ const Offers = ({ kind }: { kind: string }) => (
 /** @param quiet another row of its group is the next step
     @param said its state in words: the heading of its group does not say it */
 export function Row({ c, quiet, said }: { c: Card; quiet?: boolean; said?: boolean }) {
+  const again = () => {
+    COPY.leave(); /* asked about again at the next draw */
+    void readAnew(SETUP_URL); /* Home draws what was read last while it asks */
+    CONN.redraw();
+  };
   const r = CONN.rowOf(c),
     k = CONN.keyOf(c),
-    says = [r.why, N.says[k]].filter(Boolean),
+    says = [r.why, CONN.refusedCopy(c), N.says[k]].filter(Boolean),
     copy = CONN.copyOf(c),
     sends = c.kind === "messaging" && !!N.sending,
     press = () => (r.tries ? tryAgain(c) : connect(c));
@@ -162,7 +174,15 @@ export function Row({ c, quiet, said }: { c: Card; quiet?: boolean; said?: boole
           {/* how its copy stands: the row above keeps its own state, for the key works */}
           {copy ? (
             <div data-cx-copy="">
-              <SaidLine said={copySaid(copy, !!N.me?.admin, { start: COPY.start, again: COPY.again })} />
+              <CopyLine
+                said={copySaid(copy, !!N.me?.admin, {
+                  start: () => void COPY.start(),
+                  again: COPY.again,
+                  change: () => void connect(c)
+                })}
+                done={again}
+                place="[data-cx-copy]"
+              />
             </div>
           ) : null}
         </div>

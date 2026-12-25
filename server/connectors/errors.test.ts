@@ -61,6 +61,16 @@ test("a test that passed says whose account answered, and whether it is a test a
   assert.equal(holds({ state: "connected", account: "x".repeat(121) }), false);
 });
 
+test("a test that passed names the optional things the service keeps from the key: a few, in short words", () => {
+  const hides = (...hidden: string[]) => holds({ state: "connected", hidden });
+  assert.ok(hides("Opt-out"));
+  assert.ok(hides(), "an empty list names nothing");
+  assert.equal(hides("x".repeat(81)), false);
+  assert.equal(hides(""), false);
+  assert.equal(hides("a", "b", "c", "d", "e", "f"), false);
+  assert.equal(holds({ ...FAILED, hidden: ["Opt-out"] }), false, "what stops the test is missing, not hidden");
+});
+
 test("the answers of before are still valid, and a field the contract does not name is refused", () => {
   assert.ok(holds({ state: "connected" }));
   assert.ok(holds(FAILED));

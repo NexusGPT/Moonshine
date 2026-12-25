@@ -13,7 +13,7 @@ import { APPSERVICE } from "../words.ts";
 import { Found } from "./box.tsx";
 import { hsh, nrm, rlab, setExpr, setRange, srcTip } from "./lists.ts";
 import { type Line, T, add, change, drop, linesOf, listKey, pin, skipped, takeLine, toggle } from "./manual.ts";
-import { fmt } from "./state.ts";
+import { data, fmt } from "./state.ts";
 import { ReadsAs } from "./texts.tsx";
 
 type Of = { K: App; g: SearchField };
@@ -387,6 +387,7 @@ function Finder({ K, g }: Of) {
 }
 
 function Values({ K, g }: Of) {
+  const { real } = data(K);
   const typed = (v: string) =>
     g.list?.length && !g.list.some(x => x.v === v) ? `Typed value, not in ${APPSERVICE.search}'s list` : undefined;
   return (
@@ -441,8 +442,9 @@ function Values({ K, g }: Of) {
               variant="secondary"
               label={v}
               icon={<Icon name="plus" />}
-              endContent={<small className="num">+{40 + (hsh(v) % 380)}</small>}
-              data-tip="People this adds"
+              /* the demo's figure is invented, and nothing counts it on the agency's own data */
+              endContent={real ? undefined : <small className="num">+{40 + (hsh(v) % 380)}</small>}
+              data-tip={real ? undefined : "People this adds"}
               data-s-sug={v}
               onClick={() => add(K, v)}
             />

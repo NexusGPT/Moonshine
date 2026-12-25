@@ -55,8 +55,9 @@ import { O01X } from "./data.ts";
 import { APP } from "../_kit/app.ts";
 import { shared } from "./shared.ts";
 import { connectorChoices } from "./connector-pick.ts";
-import { connectionsDoc, ownOf, signInPage, signInWindow } from "./connect-part.ts";
-import { copyFollower, copySince, type CopyView, copyView } from "./crm-copy-state.ts";
+import { connectionsDoc, ownOf, refusedCard, signInPage, signInWindow } from "./connect-part.ts";
+import { copyFollower, type CopyView, lineView } from "./crm-copy-state.ts";
+import { when } from "./when.ts";
 import { accountSaid, type MeData } from "./own-account.ts";
 import { safeWords } from "./safe-words.ts";
 
@@ -260,9 +261,10 @@ function model() {
    line per check in log: { at, id, ev: "check", ok } (ev "stop" when it stops). An own account that stopped is "stopped". */
   /* the messaging connector's own account is the member's network account: its connection row connected (meOn), it is not "off" */
   /* a CRM that refused its key during the copy is one to reconnect, whatever its last test said */
-  const canCopy = (c: Card) =>
-    c.kind === "crm" && c.state === "connected" && !isSample(c) && (c.can || []).includes("test");
-  const copyNow = (c: Card) => copySince(COPY.now(), c.testedAt);
+  const canCopy = (c: Card) => c.state === "connected" && hasCopy(c);
+  /** a CRM of the agency's own: what its copies did stays in the History, also after a test that failed */
+  const hasCopy = (c: Card) =>
+    c.kind === "crm" && /^(connected|failed)$/.test(c.state) && !isSample(c) && (c.can || []).includes("test");
   const view = (c: Card): Card => {
     const a = ownOf(c);
     if (a && a.state === "down")
@@ -272,9 +274,8 @@ function model() {
         reason: a.reason || "the hourly check could not reach the account",
         downAt: a.downAt || null
       };
-    const copy = canCopy(c) && copyNow(c);
-    if (copy && copy !== "unread" && copy.state === "refused")
-      return { ...c, state: "failed", code: "refused", missing: undefined, read: undefined, mark: undefined };
+    const copy = canCopy(c) && COPY.now();
+    if (copy && copy !== "unread" && copy.state === "refused") return refusedCard(c, copy);
     return a && a.state === "off" && c.state === "connected" && c.kind === "messaging" && !meOn()
       ? { ...c, state: "not connected" }
       : c;
@@ -346,8 +347,17 @@ function model() {
     if (APP && here()) APP.redraw();
   };
   const COPY = copyFollower({ redraw, here });
+  /** a label may say what the service does after its name: "Name: what it does" */
+  const serviceOf = (c: Card) => c.label?.split(":")[0];
   /** how the copy of this CRM stands; null for a connector that copies nothing */
-  const copyOf = (c: Card): CopyView | null => (canCopy(c) && !OFFLINE ? copyView(copyNow(c), APPBRAND.name) : null);
+  const copyOf = (c: Card): CopyView | null =>
+    canCopy(c) && !OFFLINE ? lineView(COPY.now(), APPBRAND.name, serviceOf(c)) : null;
+  /** the state of the row says what was refused; under it, which copy that was and when the last whole one was */
+  const refusedCopy = (c: Card) => {
+    const copy = c.kind === "crm" && c.state === "failed" && COPY.now();
+    if (!copy || copy === "unread" || copy.state !== "refused") return "";
+    return `The copy of ${when(copy.at)} was refused.${copy.whole ? ` Last full copy ${when(copy.whole)}.` : ""}`;
+  };
   const readChoices = () => connectorChoices({ reload: () => location.reload(), say: safeMsg });
   let CHOICES = readChoices();
   /** a service is in use, though a member may still have to sign in to it */
@@ -383,6 +393,9 @@ function model() {
         N.cards = Array.isArray(j.cards) ? j.cards : [];
         N.me = j.me || null;
         N.err = "";
+        /* its key may have passed a test since: the server is asked again, at the next draw */
+        const copy = COPY.now();
+        if (copy && copy !== "unread" && copy.state === "refused") COPY.leave();
         readCredits();
         return readSending();
       })
@@ -493,15 +506,6 @@ function model() {
       ? r
       : { ...r, who: `${left.toLocaleString("en-US")} ${left === 1 ? "credit" : "credits"} left` };
   };
-  const when = (v: string | null | undefined) => {
-    const d = v ? new Date(v) : null;
-    if (!d || Number.isNaN(d.getTime())) return "";
-    const t = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-    return d.toDateString() === new Date().toDateString()
-      ? t
-      : `${d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} ${t}`;
-  };
-
   /* on a phone the history is below the connectors: the top bar's button goes to it */
   const toHistory = () => {
     const h = document.getElementById("o01cx-history");
@@ -577,8 +581,9 @@ function model() {
     API,
     choices: () => CHOICES,
     COPY,
-    canCopy,
+    hasCopy,
     copyOf,
+    refusedCopy,
     here,
     open,
     load,

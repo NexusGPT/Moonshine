@@ -1,6 +1,7 @@
 /* What is done to a person of a need on their page: a step, a yes or a no with its reason, a sequence, a record in the CRM. What is kept
    for this page alone (its activity, a draft, what was written in a dry run) lives on the person, under the place of the need. */
 import type { App, Person, PersonNeedRecord } from "../../../../src/screen-types.ts";
+import { isFromFile } from "../copy-ids.ts";
 import { notReady } from "../not-connected.ts";
 import { data, idx, isReal, steps } from "../people/members.ts";
 import { decode } from "../person/text.ts";
@@ -167,7 +168,7 @@ export function crmWriter(K: App) {
   return isReal(K) ? writer : { on: true, why: "", busy: false };
 }
 export const inCrm = (K: App, p: Person) =>
-  isReal(K) ? !!p.bo?.id : kept(K, p).bo || P.addedToCrm(p) || P.inCrm(p) || P.stepOf(p) >= 5;
+  isReal(K) ? !!p.bo?.id && !isFromFile(p.bo.id) : kept(K, p).bo || P.addedToCrm(p) || P.inCrm(p) || P.stepOf(p) >= 5;
 /** what a new record of the CRM holds */
 export function crmFields(p: Person) {
   const [job] = p.positions ?? [];

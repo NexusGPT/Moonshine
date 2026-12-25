@@ -55,10 +55,12 @@ export type ConnectorOf<C extends { functions: Record<string, FunctionSpec> }> =
 
 /** What the last test found, as a window reads it: the parts of connectTestOutput below, each only when it was said. */
 export type TestFacts = Pick<ConnectTestFailed, "code" | "missing" | "read" | "retryAfter" | "mark"> &
-  Pick<ConnectTestPassed, "testAccount"> & {
+  Pick<ConnectTestPassed, "testAccount" | "hidden"> & {
     /** the box the server refused before any test ran */
     field?: string;
   };
+/** A group of people of the CRM, with its name there. */
+export type WindowGroup = { id: string; label: string };
 /** What a connector's own server functions answer its window: a state, a link, or the route's refusal. */
 export type WindowAnswer = TestFacts & {
   state: string;
@@ -70,6 +72,10 @@ export type WindowAnswer = TestFacts & {
   to?: string;
   on?: boolean;
   locked?: boolean;
+  /** the groups of people a CRM offers to copy */
+  groups?: (WindowGroup & { people: number | null })[];
+  /** the group in use; null, or absent: everybody */
+  group?: WindowGroup | null;
   /** the refusal of the app's own server, which asked nobody: its code and its field stand above as well */
   error?: { code?: string; message?: string; field?: string | null };
 };
@@ -114,6 +120,27 @@ export type WindowStep = {
 export type WindowSteps = { title: string; who: string; whoElse?: string; list: WindowStep[] };
 /** A logo as its paths, each with its colour; or one line drawn in the colour of the text. */
 export type WindowLogo = { box: string; paths?: string[][]; line?: string };
+/** Everybody, or one group of the CRM: the words as the service says them, and the two calls. */
+export type WindowChoice = {
+  title: string;
+  all: string;
+  one: string;
+  /** when to choose a group */
+  hint: string;
+  /** in the box while nothing is picked, and while the groups are read */
+  pick: string;
+  reading: string;
+  /** the CRM has no group */
+  none: string;
+  /** who leaves when another group is chosen */
+  narrower: string;
+  noAnswer: string;
+  /** what to do about a missing permission */
+  permissionHint: string;
+  /** asked only once a group is wanted */
+  read: () => Promise<WindowAnswer>;
+  save: (id: string | null) => Promise<WindowAnswer>;
+};
 export type WindowKit = {
   frame: (given: {
     title: string;
@@ -167,10 +194,11 @@ export type WindowKit = {
     stillMissing?: string;
   }) => { el: HTMLElement; set: (answer: Partial<WindowAnswer>) => void; clear: () => void };
   /** The account that was reached, in place of the steps and the boxes, with "Copy now". again: puts back what the body held,
-      for "Use another key", which shows when the window opened on a service in use. */
+      for "Use another key", which shows when the window opened on a service in use. choice: which people are copied, asked above
+      the button. hidden: by its name, what it costs that the service keeps a thing from this key, and what to do. */
   connected: (
-    answer: Pick<WindowAnswer, "account" | "testAccount">,
-    given: { again: () => void }
+    answer: Pick<WindowAnswer, "account" | "testAccount" | "hidden" | "group">,
+    given: { again: () => void; choice?: WindowChoice; hidden?: { [name: string]: string } }
   ) => { el: HTMLElement; focus: () => void };
   pack: (values: string[]) => string;
   testButton: (onTest: () => Promise<void>) => { el: HTMLElement };
@@ -189,22 +217,24 @@ export type WindowKit = {
   row: (...els: HTMLElement[]) => { el: HTMLElement };
   good: (text: string) => { el: HTMLElement };
 };
+/** What leaves once the CRM of this window is copied: the people of another CRM, named by its label, and the sample. Absent when nothing does. */
+export type Leaves = { former?: string; sample?: true };
 /** What connect-kit-answers.js draws with: parts of connect-kit.js, made for one window. */
 export type KitTools = {
   ctx: {
     name: string;
     brand?: { name?: string };
-    state?: { state?: string };
+    state?: { state?: string; leaves?: Leaves; copied?: boolean };
     services?: { name: string; label: string; logo?: WindowLogo }[];
     mayType?: boolean;
-    done?: (answer: { result: "connected"; next: "copy" }) => void;
+    done?: (answer: { result: "connected"; next: "copy"; told?: true }) => void;
   };
   el: <K extends keyof HTMLElementTagNameMap>(
     tag: K,
     attrs?: { [name: string]: string } | null,
     ...kids: (Node | string | null)[]
   ) => HTMLElementTagNameMap[K];
-  icon: (name: "key" | "lock" | "cloud" | "clock" | "alert" | "check" | "flask") => Element;
+  icon: (name: "key" | "lock" | "cloud" | "clock" | "alert" | "check" | "flask" | "copy") => Element;
   logoOf: (logo: WindowLogo) => Element;
   letter: (label: string) => Element;
   action: WindowKit["action"];
@@ -227,16 +257,24 @@ export type KitTools = {
 };
 /** What a window is opened with (docs/connectors/connect-window.md). */
 export type WindowCtx = {
-  state: TestFacts & { state?: string; last4?: string; reason?: string; account?: string };
+  state: TestFacts & { state?: string; last4?: string; reason?: string; account?: string; leaves?: Leaves } & {
+    /** the group of people in use */
+    group?: WindowGroup;
+    /** false: nobody of this CRM is in the lists yet, so nobody can leave them */
+    copied?: boolean;
+  };
   brand: { colour?: string };
   call: (path: string, body: object) => Promise<WindowAnswer>;
   /** false for a member, who tests what an administrator set up */
   mayType?: boolean;
   /** set up already, here or on the server: it can be tested as it is */
   kept?: boolean;
-  /** next: the page that opened the window starts the copy, and says there how it goes */
+  /** next: the page that opened the window starts the copy, and says there how it goes; told: the window said that the sample leaves with it */
   done: (
-    answer: { result: "connected"; next?: "copy" } | { result: "closed" } | { result: "failed"; reason: string }
+    answer:
+      | { result: "connected"; next?: "copy"; told?: true }
+      | { result: "closed" }
+      | { result: "failed"; reason: string }
   ) => void;
 };
 /** The default export of a connector's connect-window.js. */
@@ -277,12 +315,14 @@ export type Given = {
    code: which failure it is, a word of errors.ts. refused with missing is a permission that was not given; refused without it is
    a wrong key. Every part is optional: a connector that cannot tell says only its reason. */
 export const connectTestInput = z.object({ key: z.string().optional() }).strict();
-const connectTestPassed = z
+export const connectTestPassed = z
   .object({
     state: z.literal("connected"),
     /* null: the service answers, and nobody is signed in there */
     account: z.string().min(1).max(120).nullable().optional(),
-    testAccount: z.boolean().optional()
+    testAccount: z.boolean().optional(),
+    /** what the service keeps from this key and the copy can do without, in its own names: the window says what that costs */
+    hidden: z.array(z.string().min(1).max(80)).max(5).optional()
   })
   .strict();
 export const connectTestFailed = z

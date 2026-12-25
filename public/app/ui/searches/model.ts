@@ -230,8 +230,8 @@ export function model(K: App) {
     /* a CRM search in real mode: the people it listed, by their CRM id (kept with the people of Moonshine by X.crm.add or as lines) */
     if (RL && s.src === "CRM") {
       s.bq = it.bq != null ? it.bq : null;
-      s.bkind = it.bkind || "candidates";
-      s.bdays = it.bdays || null;
+      s.bkind = (X.crm.available && it.bkind) || "candidates";
+      s.bdays = (X.crm.available && it.bdays) || null;
       s.btotal = it.btotal || 0;
       s.bpage = it.bpage || 0;
       load(s, it);

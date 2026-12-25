@@ -8,7 +8,7 @@ import { Side, Walk } from "../../_kit/react/side.tsx";
 import type { Reason } from "../reason.ts";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
 import { saidOf } from "../verdicts.ts";
-import { NoContact, Pill, StepPill } from "../table/cells.tsx";
+import { NoLongerInCrm, PersonMarks, Pill, StepPill } from "../table/cells.tsx";
 import { Why } from "./why.tsx";
 
 /** a criterion that reads well goes to the strong points of a reason, any other to the weak ones */
@@ -119,7 +119,8 @@ export function PersonPanel({ K, p }: { K: App; p: Person }) {
       bar={
         <>
           {skip ? <Pill tone="mute" icon="minus" label="Skipped" /> : <StepPill v={P.STEPS[P.stepOf(p)]} />}
-          {dnc ? <NoContact /> : null}
+          <PersonMarks K={K} p={p} />
+          <NoLongerInCrm p={p} />
           <small className="ms-ic">
             <Icon name="map-pin" size={12} />
             {K.city(p)}

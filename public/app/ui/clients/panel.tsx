@@ -13,13 +13,12 @@ import { agoDays, short } from "../client/days.ts";
 import { needLines } from "../client/needs.ts";
 import { ContactFace, Decides, Level, LineItem, LineState, Mark, roleOf } from "../client/parts.tsx";
 import { docOf, nameOf, visitOf } from "../client/record.ts";
-import { copy } from "../client/sync.ts";
 import { timeline } from "../client/timeline.ts";
 import type { ClientFound } from "../client/types.ts";
-import { ago } from "../people/said.ts";
+import { CopyAge } from "../copying.tsx";
 import { O01NEED } from "../screen-need.ts";
 import { plural } from "../words.ts";
-import { S, newNeed, open, order, readRecord, share, since, walk, type ClientLine } from "./list.ts";
+import { LIST, S, newNeed, open, order, readRecord, share, since, walk, type ClientLine } from "./list.ts";
 
 /** the page of the client; its tab when one is named */
 const go = (K: App, r: ClientLine, tab = "") =>
@@ -114,7 +113,7 @@ export function ClientPanel({ K, r }: { K: App; r: ClientLine }) {
       onClose={() => open(null)}
       bar={
         <>
-          <small>{copy.st?.syncedAt ? `Synced with the CRM ${ago(copy.st.syncedAt)}` : "From the CRM"}</small>
+          <CopyAge list={LIST} />
           <Walk at={ids.indexOf(r.id)} of={ids.length} by={walk} />
         </>
       }

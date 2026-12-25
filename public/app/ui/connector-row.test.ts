@@ -8,7 +8,15 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { tryConnector } from "../../../server/connectors/registry.ts";
 import { loadSettings } from "../../../server/settings/load.ts";
-import { canTest, connectorGroups, connectorRow, partName, type Card, type RowView } from "./connector-row.ts";
+import {
+  brokeSaid,
+  canTest,
+  connectorGroups,
+  connectorRow,
+  partName,
+  type Card,
+  type RowView
+} from "./connector-row.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const VIEW: RowView = {
@@ -149,6 +157,9 @@ test("a service nobody chose is not named, nor one that is off; one that waits f
 test("the account and what a key lacks are for the administrator alone", () => {
   assert.equal(row({ account: "Invented agency" }).who, "Invented agency");
   assert.equal(row({ account: "Invented agency" }, { admin: false }).who, "");
+  const group = { id: "7", label: "Candidates" };
+  assert.equal(row({ group }).group, "Candidates");
+  assert.deepEqual([row({}).group, row({ group }, { admin: false }).group], ["", ""]);
   const lacks = { state: "failed", code: "refused", missing: ["Read people"] } satisfies Partial<Card>;
   assert.deepEqual(row(lacks, { admin: false }).lacks, []);
 });
@@ -171,4 +182,11 @@ test("only a service that was set up can be tested: Test all never counts anothe
   );
   assert.equal(canTest(card("connected", { sample: true })), false, "a sample service would always pass");
   assert.equal(canTest(card("connected", { can: [] })), false);
+});
+
+test("a copy that was refused is told as that copy, never as a test that failed", () => {
+  const broke = (card: Partial<Card>) => brokeSaid({ ...CARD, state: "failed", ...card }, "Your CRM", VIEW.when);
+  assert.equal(broke({}), "Your CRM failed its last test");
+  assert.equal(broke({ refusedAt: "12:04" }), "The CRM copy of 12:04 was refused");
+  assert.equal(broke({ state: "stopped" }), "Your CRM stopped");
 });

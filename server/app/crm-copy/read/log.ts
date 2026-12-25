@@ -4,6 +4,7 @@ export const PREFIX = "[crm-copy-read]";
 const ROUTES = new Set([
   "status",
   "people",
+  "marks",
   "person",
   "clients",
   "client",

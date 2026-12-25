@@ -130,14 +130,6 @@ export const emptyByOutcome = (): Record<OutcomeClass, number> => ({
   unknown: 0
 });
 
-/** The ended run of the newest `done` run: when the copy was last filled. */
-export async function syncedAtOf(db: Queryable) {
-  const { rows }: Rows<{ endedAt: string }> = await db.query(
-    "select ended_at from crm_sync_run where state = 'done' and ended_at is not null order by ended_at desc limit 1"
-  );
-  return rows[0]?.endedAt ?? null;
-}
-
 /** Parameters of one statement: add(value) -> "$n". */
 export type Params = ReturnType<typeof params>;
 export function params() {

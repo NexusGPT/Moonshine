@@ -5,10 +5,11 @@ import { Tab, TabList } from "@astryxdesign/core/TabList";
 import type { App, Person, ScreenView } from "../../../../src/screen-types.ts";
 import { Html, Icon } from "../../_kit/react/kit.tsx";
 import { Blank, Head } from "../../_kit/react/page.tsx";
-import { Q, idx, isReal, noContact } from "../people/members.ts";
+import { isFromFile } from "../copy-ids.ts";
+import { Q, idx, isReal } from "../people/members.ts";
 import { AddToNeed } from "../people/windows.tsx";
 import { initials } from "../people/said.ts";
-import { NoContact, Pill } from "../table/cells.tsx";
+import { NoLongerInCrm, PersonMarks, Pill } from "../table/cells.tsx";
 import { webLink } from "../dom.ts";
 import { APPBRAND, APPSERVICE } from "../words.ts";
 import { CopyPhoto, GetFull } from "./parts.tsx";
@@ -26,6 +27,8 @@ const FROM: { [from: string]: string } = { crm: "From the CRM", file: "From thei
 
 function Top({ K, p }: { K: App; p: Person }) {
   const id = p.bo?.id,
+    ofFile = isFromFile(id),
+    record = id && !ofFile,
     copy = copyOf(id),
     name = decode(p.name),
     link = webLink(copy?.linkedin || p.linkedin),
@@ -53,14 +56,20 @@ function Top({ K, p }: { K: App; p: Person }) {
       said={decode(p.headline)}
     >
       {p.open_to_work ? <Pill tone="good" icon="circle-check" label="Open to work" /> : null}
-      {noContact(K, p) ? <NoContact /> : null}
+      <PersonMarks K={K} p={p} />
+      <NoLongerInCrm p={p} />
       <span className="pe-facts">
         {[place, company, !p.years_total ? "" : `${p.years_total} years of experience`].filter(Boolean).join(" · ") ||
           "Location not stated"}
         {link ? (
           <>
             {" · "}
-            <a href={link} target="_blank" rel="noopener" data-tip={FROM[from ?? ""]}>
+            <a
+              href={link}
+              target="_blank"
+              rel="noopener"
+              data-tip={ofFile && from === "crm" ? "From the imported file" : FROM[from ?? ""]}
+            >
               {APPSERVICE.searchHead} profile <Icon name="external-link" size={12} />
             </a>
           </>
@@ -71,9 +80,9 @@ function Top({ K, p }: { K: App; p: Person }) {
         <Button
           size="sm"
           variant="secondary"
-          label={id ? "Note in the CRM" : "Add to the CRM"}
-          icon={<Icon name={id ? "sticky-note" : "database"} />}
-          data-crm-write={id ? "note" : "candidate"}
+          label={record ? "Note in the CRM" : "Add to the CRM"}
+          icon={<Icon name={record ? "sticky-note" : "database"} />}
+          data-crm-write={record ? "note" : "candidate"}
           data-crm-person={idx(K, p)}
         />
       </span>

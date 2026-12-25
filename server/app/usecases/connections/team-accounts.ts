@@ -62,7 +62,7 @@ export type Sends = { week: number[]; today: { inv: number; msg: number; inm: nu
 const noSends = (): Sends => ({ week: [0, 0, 0, 0, 0, 0, 0], today: { inv: 0, msg: 0, inm: 0, mail: 0 } });
 
 /** What went for real this week from each account of the messaging service, as the sequences' own records name it (a campaign's
-    record names it for its steps). A dry run, a failed step and an invitation that was not needed are no send. */
+    record names it for its steps). A dry run, a failed or skipped step and an invitation that was not needed are no send. */
 export function sendsByAccount(D: Pick<SequencesDoc, "runs"> | null | undefined, now: Date, zone: string) {
   const out: Map<string, Sends> = new Map(),
     today = dayIn(now, zone),
@@ -71,7 +71,8 @@ export function sendsByAccount(D: Pick<SequencesDoc, "runs"> | null | undefined,
     for (const run of Object.values(runs))
       for (const x of Object.values(run?.steps ?? {})) {
         const account = x.account ?? (x.by === "campaign" ? runs["@campaign"]?.account : undefined);
-        if (!account || x.dry !== false || x.failed || x.already || Number.isNaN(Date.parse(x.on))) continue;
+        if (!account || x.dry !== false || x.failed || x.already || x.skipped || Number.isNaN(Date.parse(x.on)))
+          continue;
         const day = dayIn(new Date(x.on), zone),
           at = Math.round((Date.parse(day) - monday) / 864e5);
         if (at < 0 || at > 6) continue;

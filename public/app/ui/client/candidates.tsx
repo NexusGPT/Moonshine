@@ -7,7 +7,7 @@ import { Figure, Figures, Title } from "../../_kit/react/page.tsx";
 import { O01COPY } from "../copy.ts";
 import { Ribbon } from "../need-parts.tsx";
 import type { Choice } from "../reason.ts";
-import { NoContact, Pill } from "../table/cells.tsx";
+import { Marks, Pill } from "../table/cells.tsx";
 import { APPBRAND } from "../words.ts";
 import {
   OUTCOMES,
@@ -188,7 +188,7 @@ function People({ v, rows, choices }: { v: Visit; rows: Proposal[]; choices: Cho
                       ) : (
                         <b>{nameOf(r.person)}</b>
                       )}
-                      {r.person.doNotContact ? <NoContact /> : null}
+                      <Marks of={r.person} />
                     </span>
                   </span>
                 </td>

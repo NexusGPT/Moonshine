@@ -1,7 +1,8 @@
-/* The CRM contract: five functions (listNeeds, getNeed, listPeople, getPerson, listClients) and three optional
-   functions, views() with viewPeople(), and writeCandidate(). Guide: docs/connectors/crm.md.
+/* The CRM contract: five functions (listNeeds, getNeed, listPeople, getPerson, listClients) and four optional
+   functions, views() with viewPeople(), groups(), and writeCandidate(). Guide: docs/connectors/crm.md.
    views() is the CRM's saved views of its people ({ id, label }); viewPeople({ id, after? }) a page of the people of one
    view, in the person shape of listPeople. A connector without them offers no view: the People page shows its own only.
+   groups() is what an agency can copy instead of everybody: listPeople({ group }) then answers the people of one.
    writeCandidate is the CRM's write: a connector that has it can write; a connector without it only reads. */
 
 import { z } from "zod";
@@ -30,11 +31,18 @@ export const person = z
     positions: z.array(
       z.object({ title: z.string(), company: maybeText, from: isoDay.nullable(), to: isoDay.nullable() }).strict()
     ),
-    history: z.array(z.object({ at: isoTime, kind: z.string(), text: z.string() }).strict())
+    history: z.array(z.object({ at: isoTime, kind: z.string(), text: z.string() }).strict()),
+    /** They opted out of e-mail; left out, or null, when the CRM does not say. It is not "do not contact". */
+    noEmail: z.boolean().nullable().optional(),
+    /** They asked not to be called; the same. */
+    noCalls: z.boolean().nullable().optional()
   })
   .strict();
 
 export const view = z.object({ id, label: z.string().min(1) }).strict();
+
+/** A group of people of the CRM, with how many it holds; null when the CRM does not say. */
+export const group = z.object({ id, label: z.string().min(1), people: z.number().int().min(0).nullable() }).strict();
 
 export const client = z.object({ id, name: z.string().min(1), site: maybeText, own: z.boolean() }).strict();
 
@@ -59,10 +67,11 @@ const spec = contract({
     },
     listPeople: {
       required: true,
-      input: z.object({ query: z.string().optional(), after: z.string().optional() }).strict(),
+      input: z.object({ query: z.string().optional(), group: id.optional(), after: z.string().optional() }).strict(),
       output: page(person),
       example: {},
-      words: "the people of the CRM, a page at a time; query filters by name"
+      words:
+        "the people of the CRM, a page at a time; query filters by name; group, only with groups(): the people of one group, and a group that is gone throws ConnectorError not-found"
     },
     getPerson: {
       required: true,
@@ -103,6 +112,13 @@ const spec = contract({
       words:
         "optional, with views(): the people of one view, a page at a time (after: the next of the page before); an unknown view id throws ConnectorError not-found"
     },
+    groups: {
+      required: false,
+      input: z.object({}).strict(),
+      output: z.array(group),
+      example: {},
+      words: "optional: the groups of people the agency can copy instead of everybody"
+    },
     writeCandidate: {
       required: false,
       input: z
@@ -124,6 +140,7 @@ export default spec;
 export type Need = z.infer<typeof need>;
 export type Person = z.infer<typeof person>;
 export type View = z.infer<typeof view>;
+export type Group = z.infer<typeof group>;
 export type Client = z.infer<typeof client>;
 /** What an example is built from: the lists of the connector the contract runs on. */
 export type Lists = {

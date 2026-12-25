@@ -1,13 +1,13 @@
 /* What is left to set up on this installation, for "Get set up" on Home (public/app/ui/setup-card.ts).
    GET  /api/v3/setup               the administrator -> SetupAnswer (src/contracts/setup.ts), any other signed-in person ->
-          { admin: false } and nothing else.
+          { admin: false, copy }, for the one line of Home about the CRM: figures only, as GET /api/v3/crm-sync answers them too.
             steps         crm: a real CRM is connected and was copied whole once, whatever a later copy did
                           (crm-copy/whole-copy.ts); search, messaging, ai: a real service is connected; need: a need of
                           their own was made
             skipped       the parts the agency does without, while they are not connected
             parts         each service: the word of its card, the account, its logo and the logos to pick from
-            copy          how the copy of the CRM stands (crm-copy/copy-state.ts), null when no CRM is connected; one that was
-                          refused reads "stopped" once the key passed a later test
+            copy          how the copy of the CRM stands (crm-copy/engine.ts), null when no CRM is connected
+            fromFile      how many people of an imported file are here
             sample        the sample agency's records are still there
    PUT  /api/v3/setup/skip          the administrator, { part: "crm" | "ai-steps" } -> { ok, skipped }: the agency does without
           that part; skipped is what the next GET answers. Nothing undoes it but connecting the part.
@@ -22,15 +22,17 @@ import type { CopyState, SetupAnswer, SetupPart, Skippable } from "../../../../s
 import { currentConnectors, installed, tryConnector } from "../../../connectors/registry.ts";
 import { loadSettings, ROOT } from "../../../settings/load.ts";
 import type { Settings } from "../../../settings/schema.ts";
-import { sinceTest } from "../../crm-copy/copy-state.ts";
-import { ensureState } from "../../crm-copy/schema.ts";
+import { copyForMember } from "../../crm-copy/copy-state.ts";
+import { copyNow } from "../../crm-copy/engine.ts";
+import { ensureCrmCopy, ensureState } from "../../crm-copy/schema.ts";
+import { NOT_OF_A_FILE } from "../../crm-copy/sources.ts";
+import type { Rows } from "../../db/database.ts";
 import type { Ctx as RouterCtx } from "../../router.ts";
 import { readCards, STATE_WORDS } from "../../usecases/connections/connector-keys.ts";
 import { clearSample, type Docs, holdsSample } from "../../usecases/setup/clear-sample.ts";
 import { skipPart, skippedParts } from "../../usecases/setup/start.ts";
 import { bodyOf, objectOf } from "../_body.ts";
 import { adminOf, reader, writer } from "./connections.ts";
-import { copyNow } from "./crm-sync.ts";
 
 export type AppDb = import("../../usecases/connections/connector-choice.ts").Db & {
   configured?: boolean;
@@ -60,7 +62,6 @@ type Card = {
   state: string;
   account?: string | null;
   testAccount?: boolean;
-  testedAt?: string | null;
   logo?: Logo;
 };
 
@@ -90,7 +91,8 @@ export function setupOf(given: {
   cards: Card[];
   docs: Docs;
   skipped: Skippable[];
-  copy: { now: CopyState; onceWhole: boolean } | null;
+  copy: CopyState | null;
+  fromFile: number;
   logos: Logos;
 }): Extract<SetupAnswer, { admin: true }> {
   const { connectors, cards, docs, copy } = given;
@@ -109,7 +111,7 @@ export function setupOf(given: {
   return {
     admin: true,
     steps: {
-      crm: real("crm") && copy?.onceWhole === true,
+      crm: real("crm") && !!copy?.whole,
       search: real("people-search"),
       messaging: real("messaging"),
       ai: real("ai-steps"),
@@ -122,29 +124,54 @@ export function setupOf(given: {
       messaging: part("messaging"),
       "ai-steps": part("ai-steps")
     },
-    copy: copy ? sinceTest(copy.now, card("crm")?.testedAt) : null,
+    copy,
+    fromFile: given.fromFile,
     sample: holdsSample(docs)
   };
 }
 
-/** Everything the answer needs, read for an administrator. */
-async function setupNow(ctx: RouterCtx) {
+/** The services, the cards of Connections, and the copy of the CRM when a real one is connected. */
+async function servicesNow(ctx: RouterCtx) {
   await ensureState(ctx.db);
   const settings = loadSettings();
   const connectors = await currentConnectors(settings);
   const cards = await readCards({ db: ctx.db, connectors });
+  const crm = cards.find(c => c.kind === "crm");
+  const real = connectors.crm.connector.sample !== true,
+    now = real && (crm?.state === STATE_WORDS.connected || crm?.state === STATE_WORDS.failed);
+  const read = now ? await copyNow(ctx.db) : null;
+  /* a key that failed its test says nothing of the copy, but that the copy was refused stays true */
+  const copy = stepDone(connectors.crm.connector, crm) || read?.state === "refused" ? read : null;
+  return { settings, connectors, cards, copy };
+}
+
+/** What a member's Home says of the copy. */
+export const memberSetup = (copy: CopyState | null): Extract<SetupAnswer, { admin: false }> => ({
+  admin: false,
+  copy: copy && copyForMember(copy)
+});
+
+/** Everything the answer needs, read for an administrator. */
+async function setupNow(ctx: RouterCtx) {
+  const { settings, connectors, cards, copy } = await servicesNow(ctx);
   const { rows } = await ctx.db.query(
     "select key, coalesce(value->'d', value) as doc from app_state where key = any($1::text[])",
     [["x.needs", "data"]]
   );
   const docs: Docs = Object.fromEntries(rows.map(r => [r.key, r.doc]));
-  const crm = cards.find(c => c.kind === "crm");
+  await ensureCrmCopy(ctx.db);
+  const {
+    rows: [file]
+  }: Rows<{ n: number }> = await ctx.db.query(
+    `select count(*)::int as n from crm_person where removed_at is null and not (${NOT_OF_A_FILE})`
+  );
   return setupOf({
     connectors,
     cards,
     docs,
     skipped: await skippedParts(ctx.db),
-    copy: stepDone(connectors.crm.connector, crm) ? await copyNow(ctx) : null,
+    copy,
+    fromFile: file.n,
     logos: await logosOf(settings)
   });
 }
@@ -163,9 +190,9 @@ export const routes = [
     method: "GET",
     path: "/api/v3/setup",
     handler: async (ctx: RouterCtx): Promise<SetupAnswer> => {
-      if (!adminOf(await reader(ctx)).admin) return { admin: false };
+      const { admin } = adminOf(await reader(ctx));
       usable(ctx);
-      return setupNow(ctx);
+      return admin ? setupNow(ctx) : memberSetup((await servicesNow(ctx)).copy);
     }
   },
   {

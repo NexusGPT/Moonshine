@@ -59,7 +59,8 @@ export async function testAll(K: App) {
     N.all.done++;
     redraw();
   }
-  const failed = cards().filter(c => canTest(c) && c.state === "failed").length;
+  /* as their tests went: a copy that was refused is none */
+  const failed = N.cards.filter(c => canTest(c) && c.state === "failed").length;
   N.all = null;
   K.toast(`${list.length} tested: ${failed ? `${failed} failed` : "all connected"}`);
   redraw();
@@ -93,7 +94,7 @@ export function connect(c: Card) {
     say: safeMsg,
     async answered(a) {
       /* "Copy now" in the window: started before the page is read again, and its row says how it goes */
-      if (a.copy) await COPY.start();
+      if (a.copy) await COPY.start(a.told ? "first" : "manual");
       N.stale ||= a.changed;
       if (readAgain()) return;
       if (a.result === "connected" && !a.copy) APP.toast(`${nameOf(c)}: connected`);

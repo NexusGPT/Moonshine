@@ -2,7 +2,7 @@
    Run: node --test server/app/found/link.test.ts (own scratch databases) */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { linkCrm, crmHandleSql } from "./link.ts";
+import { linkCrm, crmByHandle, crmHandleSql } from "./link.ts";
 import { savePage } from "./store.ts";
 import { scratch, pdlRecord, renidlyRow } from "./_harness.ts";
 import { ALLOWED_SQL } from "../routes/v3/similar.ts";
@@ -78,6 +78,21 @@ describe("found store CRM link", () => {
       ["li:vellis-ardon-5", "li:zorvan-quillet-1", "li:zorvan-quillet-2"]
     );
     assert.equal(rows.length, 6);
+  });
+
+  it("L2 someone the CRM no longer lists gives the mark, and is linked for it only", () => {
+    const at = (id: string, dnc = false, gone = false) => ({
+      link: "https://www.linkedin.com/in/ada",
+      id,
+      own: true,
+      dnc,
+      gone
+    });
+    const linked = (...lines: ReturnType<typeof at>[]) => crmByHandle(lines).map(({ id, dnc }) => [id, dnc]);
+    assert.deepEqual(linked(at("candidate:1", true, true), at("candidate:2")), [["candidate:2", true]]);
+    assert.deepEqual(linked(at("candidate:1", true, true)), [["candidate:1", true]]);
+    assert.deepEqual(linked(at("candidate:1", false, true)), []);
+    assert.deepEqual(linked(at("candidate:1"), at("candidate:2", true)), [["candidate:2", true]]);
   });
 
   it("L3 a second call changes nothing; no CRM copy answers skipped", async () => {

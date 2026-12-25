@@ -37,6 +37,7 @@ export type WriteAnswer = {
   field?: string;
 };
 export type WriteOpts = { kind?: string; type?: string; text?: string; need?: string; to?: string };
+import { isFromFile } from "./copy-ids.ts";
 import { AppStore } from "./store.ts";
 import { APPBRAND, APPSERVICE, APPWORDS } from "./words.ts";
 import { APP } from "../_kit/app.ts";
@@ -158,9 +159,10 @@ const names = (v: Person["training"]) =>
     .filter(Boolean);
 export const dnc = (p: Person | null) =>
   !!(p && (p.dnc || (p.bo && p.bo.state && /do not contact/i.test(str(p.bo.state.label || p.bo.state)))));
+/** their record in the CRM, "" when they have none: someone of an imported file has a key of the copy, and no record */
 export const crmNo = (p: Person | null) => {
   const id = p && (p.crmId || (p.bo && p.bo.id));
-  return id == null ? "" : String(id).split(":").pop();
+  return id == null || isFromFile(id) ? "" : String(id).split(":").pop();
 };
 /* The copy marks each link: linkedinFrom "crm" (CRM's own
  field) or "file" (read from a CV), null when it has none. The link goes to CRM only when it came from CRM; a person with no

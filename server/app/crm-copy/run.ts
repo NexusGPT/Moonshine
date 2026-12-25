@@ -62,6 +62,7 @@ import {
   loadRun
 } from "./run-state.ts";
 import { pickDomain } from "./domain.ts";
+import { NOT_OF_A_FILE } from "./sources.ts";
 import { startLogoFind } from "../logos/logo-find.ts";
 
 export const STALE_HEARTBEAT_SECONDS = 60;
@@ -305,12 +306,13 @@ export function createSyncEngine({
 
   /** Marks removed the lines this run did not see, when the list was read to its end. Returns how many. */
   async function markRemoved(tx: Queryable, def: import("./lists.ts").ListDef, run: Run, total: number | null) {
-    const kindIs = def.kind ? "kind = $2 and " : "";
+    /* only people have a kind, and only people come from a file: those are not the CRM's to count or to remove */
+    const kindIs = def.kind ? `kind = $2 and ${NOT_OF_A_FILE} and ` : "";
     const args = def.kind ? [run.id, def.kind] : [run.id];
     const thisRun = "(select started_at from crm_sync_run where id = $1)";
     const lines = `select count(*) as n from ${def.table} where`;
     const seen = await countOf(tx, `${lines} ${kindIs}synced_at >= ${thisRun}`, args);
-    const heldSql = `${lines} ${def.kind ? "kind = $1 and " : ""}removed_at is null`;
+    const heldSql = `${lines} ${def.kind ? `kind = $1 and ${NOT_OF_A_FILE} and ` : ""}removed_at is null`;
     const held = await countOf(tx, heldSql, def.kind ? [def.kind] : []);
     if (total === 0 && held > 0) {
       lg(def.object, "list-empty", { held });
@@ -678,6 +680,12 @@ export function createSyncEngine({
     await ensureCrmCopy(db);
     let id: string | null = null;
     try {
+      /* a connector's run is not this engine's: one a restart left behind is ended, so it bars no way */
+      await db.query(
+        `update crm_sync_run set state = 'stopped', ended_at = heartbeat_at, heartbeat_at = now()
+         where state = 'running' and progress ->> 'engine' is not null
+           and heartbeat_at < now() - make_interval(secs => ${STALE_HEARTBEAT_SECONDS})`
+      );
       const {
         rows: [live]
       }: Rows<{ id: string }> = await db.query("select id from crm_sync_run where state = 'running' limit 1");
@@ -685,7 +693,7 @@ export function createSyncEngine({
       const {
         rows: [last]
       }: Rows<Pick<Run, "id" | "state">> = await db.query(
-        "select id, state from crm_sync_run order by started_at desc limit 1"
+        "select id, state from crm_sync_run where progress ->> 'engine' is null order by started_at desc limit 1"
       );
       if (last && last.state === "stopped") {
         const r = await db.query(
@@ -717,7 +725,9 @@ export function createSyncEngine({
     await ensureCrmCopy(db);
     const {
       rows: [run]
-    }: Rows<{ id: string }> = await db.query("select id from crm_sync_run where state = 'running' limit 1");
+    }: Rows<{ id: string }> = await db.query(
+      "select id from crm_sync_run where state = 'running' and progress ->> 'engine' is null limit 1"
+    );
     if (!run) return { stopped: false, reason: "not-running" };
     const rec = active.get(run.id);
     if (rec) {
@@ -734,7 +744,8 @@ export function createSyncEngine({
     const {
       rows: [run]
     }: Rows<{ id: string; stale: boolean }> = await db.query(
-      `select id, heartbeat_at < now() - make_interval(secs => ${STALE_HEARTBEAT_SECONDS}) as stale from crm_sync_run where state = 'running' limit 1`
+      `select id, heartbeat_at < now() - make_interval(secs => ${STALE_HEARTBEAT_SECONDS}) as stale from crm_sync_run
+       where state = 'running' and progress ->> 'engine' is null limit 1`
     );
     if (run) {
       if (!run.stale || active.has(run.id)) return { resumed: null, started: null };
@@ -748,7 +759,8 @@ export function createSyncEngine({
       const {
         rows: [recent]
       } = await db.query(
-        `select 1 as x from crm_sync_run where started_at > now() - make_interval(hours => ${NIGHTLY_GAP_HOURS}) limit 1`
+        `select 1 as x from crm_sync_run where started_at > now() - make_interval(hours => ${NIGHTLY_GAP_HOURS})
+           and progress ->> 'engine' is null limit 1`
       );
       if (!recent) {
         const s = await start({ kind: "nightly", by: "tick", autorun });
@@ -762,10 +774,10 @@ export function createSyncEngine({
   async function status() {
     const cols = "id, kind, state, started_at, ended_at, heartbeat_at, progress";
     const running: Promise<Rows<SyncRunRow>> = db.query(
-      `select ${cols} from crm_sync_run where state = 'running' limit 1`
+      `select ${cols} from crm_sync_run where state = 'running' and progress ->> 'engine' is null limit 1`
     );
     const before: Promise<Rows<SyncRunRow>> = db.query(
-      `select ${cols} from crm_sync_run where state <> 'running' order by ended_at desc nulls last limit 1`
+      `select ${cols} from crm_sync_run where state <> 'running' and progress ->> 'engine' is null order by ended_at desc nulls last limit 1`
     );
     const [
       {
@@ -784,7 +796,7 @@ export function createSyncEngine({
         `select 'company' as object, count(*) as n from crm_company where removed_at is null
         union all select 'contact', count(*) from crm_contact where removed_at is null
         union all select 'opportunity', count(*) from crm_opportunity where removed_at is null
-        union all select kind, count(*) from crm_person where removed_at is null group by kind
+        union all select kind, count(*) from crm_person where removed_at is null and ${NOT_OF_A_FILE} group by kind
         union all select 'positioning', count(*) from crm_positioning where removed_at is null
         union all select 'action', count(*) from crm_action where removed_at is null`
       )

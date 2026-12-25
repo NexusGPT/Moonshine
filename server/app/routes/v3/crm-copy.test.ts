@@ -18,7 +18,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const { wireCrmExecute } = await import(
   pathToFileURL(path.join(here, "../../../../src/contracts/crm-connector.ts")).href
 );
-const { REASONS } = await import(pathToFileURL(path.join(here, "crm-sync.ts")).href);
+const { REASONS } = await import(pathToFileURL(path.join(here, "../../crm-copy/engine.ts")).href);
 const logos = await import(pathToFileURL(path.join(here, "../../logos/logos.ts")).href);
 const cap = captureConsole();
 const saved = process.env.CRM_MODE;
@@ -134,7 +134,7 @@ test("8 real mode, the tables do not exist: 'the copy is empty', no table made, 
     assert.equal(await tableExists(t), false, `${t} was made by a read route`);
 });
 
-test("8 real mode, the tables exist and hold nothing: every list empty, every count 0, syncedAt null", async () => {
+test("8 real mode, the tables exist and hold nothing: every list empty, every count 0", async () => {
   mode("real");
   await ensureCrmCopy(empty);
   const s = await call(empty, "GET", BASE);
@@ -145,8 +145,8 @@ test("8 real mode, the tables exist and hold nothing: every list empty, every co
     { withDomain: 0, found: 0, none: 0, unknown: 0, noDomain: 0 },
     "the logos (lane copy-logos) are counted: nothing yet"
   );
-  assert.deepEqual([s.available, s.syncedAt, s.run, s.lastFailed, s.crm], [true, null, null, null, "not-wired"]);
-  assert.ok(Object.values(s.counts).every(n => n === 0) && Object.keys(s.counts).length === 8);
+  assert.deepEqual([s.available, s.run, s.lastFailed, s.crm], [true, null, null, "not-wired"]);
+  assert.ok(Object.values(s.counts).every(n => n === 0) && Object.keys(s.counts).length === 9);
   const p = await call(empty, "POST", `${BASE}/people`, {
     body: { counts: true, facets: ["state", "skill", "town", "owner"] }
   });
@@ -167,7 +167,7 @@ test("8 real mode, the tables exist and hold nothing: every list empty, every co
   assert.deepEqual(await call(empty, "GET", `${BASE}/client`, { query: "id=company:1" }), none);
 });
 
-test("8 a small copy: syncedAt is the end of the last done run; a failure counts only when it came after it; the CRM call wired or not changes nothing but `crm`", async () => {
+test("8 a small copy: a failure counts only when it came after it; the CRM call wired or not changes nothing but `crm`", async () => {
   mode("real");
   const fake = createFakeCrm({
     seed: 5,
@@ -181,13 +181,10 @@ test("8 a small copy: syncedAt is the end of the last done run; a failure counts
   });
   const end = await fullRun(engineOf(createSyncEngine, empty, fake), "first");
   assert.equal(end.state, "done");
-  const {
-    rows: [d]
-  } = await empty.query("select ended_at as at from crm_sync_run where id = $1", [end.id]);
   let s = await call(empty, "GET", BASE);
   assert.deepEqual(
-    [s.syncedAt, s.run, s.lastFailed, s.counts.candidate, s.counts.resource, s.counts.removedPeople],
-    [d.at, null, null, 80, 10, 0]
+    [s.run, s.lastFailed, s.counts.candidate, s.counts.resource, s.counts.removedPeople],
+    [null, null, 80, 10, 0]
   );
   await empty.query(
     "insert into crm_sync_run (id, kind, started_at, ended_at, state) values ('old-fail', 'manual', now() - interval '3 days', now() - interval '3 days', 'failed')"
@@ -201,7 +198,7 @@ test("8 a small copy: syncedAt is the end of the last done run; a failure counts
     "insert into crm_sync_run (id, kind, started_at, ended_at, state) values ('new-fail', 'manual', now() + interval '1 second', now() + interval '2 seconds', 'failed')"
   );
   s = await call(empty, "GET", BASE);
-  assert.deepEqual([s.lastFailed.state, s.syncedAt], ["failed", d.at]);
+  assert.equal(s.lastFailed.state, "failed");
   await empty.query(
     "insert into crm_sync_run (id, kind, started_at, ended_at, state) values ('new-stop', 'manual', now() + interval '3 seconds', now() + interval '4 seconds', 'stopped')"
   );
@@ -236,8 +233,8 @@ test("8 the router loads the file: its routes are registered (nine read routes +
     assert.deepEqual(r.failed, [], "the router refused the file");
     assert.equal(
       r.registered,
-      12 + 3 + 2 + 1 + 1 + 1 + 1
-    ); /* + a stored file's text (lane parser-connect); + a person's CV records (lane person-cv); + the team from the copy (lane team-copy); + the person's picture (lane person-photos); the nine read routes (the open requests and one request since lane copy-requests), the logos route, the client picture and the kept list routes (lane client-logos-server), the three doubles routes, a person's files and one file (lane person-files) */
+      12 + 3 + 2 + 1 + 1 + 1 + 1 + 1
+    ); /* + the marks of the people on screen; + a stored file's text (lane parser-connect); + a person's CV records (lane person-cv); + the team from the copy (lane team-copy); + the person's picture (lane person-photos); the nine read routes (the open requests and one request since lane copy-requests), the logos route, the client picture and the kept list routes (lane client-logos-server), the three doubles routes, a person's files and one file (lane person-files) */
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -467,7 +464,7 @@ test("logos: the start route asks each domain once with the reader; the status c
     assertShape(assert, s.logos, "status.logos"); /* the shapes file names the logos since 6 Dec */
     const list = await call(empty, "POST", `${BASE}/clients`, { body: {} });
     const mark = Object.fromEntries(list.clients.map(c => [c.crmNumber, c.logo]));
-    assert.deepEqual(mark, { L1: true, L2: true, L3: false, L4: null, L5: null });
+    assert.deepEqual(mark, { L1: true, L2: true, L3: false, L4: null }, "L5 is no longer in the CRM");
     for (const c of list.clients) {
       assert.ok(Object.keys(c).includes("logo"));
       assertShape(assert, c, "clientLine", c.id);

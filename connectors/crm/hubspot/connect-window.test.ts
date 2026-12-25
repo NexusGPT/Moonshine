@@ -201,6 +201,47 @@ test("opened on a connected service: the account first, and Use another key brin
   assert.equal(w.key().getAttribute("placeholder"), "•••• 4d2e");
 });
 
+test("one of HubSpot's lists: asked for when it is pressed, kept, then copied", async () => {
+  const lists = [
+    { id: "7", label: "Candidates", people: 180 },
+    { id: "9", label: "Newsletter", people: 40 }
+  ];
+  const w = open([{ state: "connected", groups: lists }, { state: "connected" }], {
+    state: { state: "connected", account: "Invented Talent" }
+  });
+  assert.deepEqual(w.texts(".ck-way"), ["All contacts", "One list"]);
+  assert.equal(w.calls.length, 0);
+  await w.press('.ck-way input[value="one"]');
+  assert.deepEqual(w.texts(".ck-list option"), ["Pick a list", "Candidates (180)", "Newsletter (40)"]);
+  const box = w.doc.querySelector("select");
+  assert.ok(box);
+  box.value = "7";
+  await w.press(".ck-actions button");
+  assert.deepEqual(
+    w.calls.map(c => [c.url.split("/").pop(), c.body]),
+    [
+      ["groups", {}],
+      ["group", { id: "7" }]
+    ]
+  );
+  assert.deepEqual(w.done, [{ result: "connected", next: "copy" }]);
+});
+
+test("the lists need a permission the steps do not ask for: it is named only then, and All contacts goes on without it", async () => {
+  const w = open([{ state: "failed", code: "refused", missing: ["crm.lists.read"] }], {
+    state: { state: "connected" }
+  });
+  assert.ok(!w.texts(".ck-account").join().includes("crm.lists.read"));
+  await w.press('.ck-way input[value="one"]');
+  assert.equal(
+    el(w.doc, ".ck-choice .ck-failed").textContent,
+    "Missing: crm.lists.readAdd it to the key in HubSpot, then try again.Try again"
+  );
+  await w.press('.ck-way input[value="all"]');
+  await w.press(".ck-actions button");
+  assert.deepEqual(w.done, [{ result: "connected", next: "copy" }]);
+});
+
 test("opened with a kept key that failed: the steps are marked at once, and the kept key can be tried again", async () => {
   const w = open([{ state: "connected" }], { state: { ...NO_DEALS, last4: "4d2e" } });
   assert.equal(w.says(), `Missing: ${DEALS}`);

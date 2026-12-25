@@ -19,6 +19,7 @@ export type CopyReader = {
   mode: string;
   status(): Promise<CopyJson>;
   people(query: CopyAsk | null | undefined, slot?: string): Promise<CopyJson>;
+  marks(ids: string[]): Promise<CopyJson>;
   person(id: string): Promise<CopyJson>;
   clients(query: CopyAsk | null | undefined, slot?: string): Promise<CopyJson>;
   client(key: CopyKey): Promise<CopyJson>;
@@ -142,6 +143,12 @@ export function start() {
             qq,
             slot || "people",
             mode === "sample" ? () => S?.people(qq) : () => http("POST", BASE + "/people", qq)
+          );
+        },
+        /* who of these has a mark (contact-marks.ts) */
+        marks(ids: string[]) {
+          return call("marks", ids, null, () =>
+            mode === "sample" ? undefined : http("POST", BASE + "/marks", { ids })
           );
         },
         person(id: string) {

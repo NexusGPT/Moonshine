@@ -240,31 +240,36 @@ export type SimilarRunBody = z.infer<typeof similarRunBodySchema>;
 const HANDLE_SQL = handleSql;
 /* $1 the person's LinkedIn handle (lower case) or null, $2 their current employers (lower case), $3 the start of the
    said-no window, $4 the start of the days-between-contacts window, $5 true when the people of the app's clients may be contacted,
-   $6 an e-mail address of the person or null (a CRM person holding it, trimmed, case ignored, as crm-copy/team.ts matches one). */
+   $6 an e-mail address of the person or null (a CRM person holding it, trimmed, case ignored, as crm-copy/team.ts matches one),
+   $7 their record in the CRM or null, $8 their other addresses: "do not contact" is asked of all that is known of them,
+   $9 their id in the app or null: someone of the CRM may have no LinkedIn address, and a rule that names them or their "no" must hold. */
+const HIM = `(${HANDLE_SQL("p.profile_url")} = $1::text or p.id = $9::text)`;
 export const ALLOWED_SQL = (
   crm: boolean,
   state = false
 ) => `select exists (select 1 from person p join thread t on t.person_id = p.id join message m on m.thread_id = t.id
-           where $1::text is not null and ${HANDLE_SQL("p.profile_url")} = $1::text and m.at >= $4::timestamptz
+           where ${HIM} and m.at >= $4::timestamptz
              and m.direction = 'out' and m.send_mode = 'live') as recent,
   (not $5::boolean and exists (select 1 from client c where lower(btrim(c.name)) = any($2::text[]))) as ownclient,
   exists (select 1 from rule_of_contact r join person p on p.id = r.target->>'personId'
-           where r.target->>'kind' = 'person' and $1::text is not null and ${HANDLE_SQL("p.profile_url")} = $1::text) as personrule,
+           where r.target->>'kind' = 'person' and ${HIM}) as personrule,
   exists (select 1 from rule_of_contact r join client c on c.id = r.target->>'clientId'
            where r.target->>'kind' = 'client' and lower(btrim(c.name)) = any($2::text[])) as clientrule,
   exists (select 1 from person p join thread t on t.person_id = p.id
-           where $1::text is not null and ${HANDLE_SQL("p.profile_url")} = $1::text and t.status = 'refused'
+           where ${HIM} and t.status = 'refused'
              and exists (select 1 from message m where m.thread_id = t.id and m.at >= $3::timestamptz)) as saidno,
+  ($7::text is not null and ${crm ? "exists (select 1 from crm_person b where b.do_not_contact and b.id = $7::text)" : "false"}) as crmdncid,
   ${crm ? `exists (select 1 from crm_person b where $1::text is not null and b.do_not_contact and ${HANDLE_SQL(state ? matchLinkSql("b.linkedin_url", "b.id") : "b.linkedin_url")} = $1::text)` : "false"} as crmdnc,
-  ($6::text is not null and ${
+  (cardinality(array_remove($8::text[] || $6::text, null)) > 0 and ${
     crm
       ? `exists (select 1 from crm_person b where b.do_not_contact and exists (select 1 from jsonb_array_elements_text(case when jsonb_typeof(b.emails) = 'array' then b.emails else '[]'::jsonb end) e
-           where lower(btrim(e)) = lower(btrim($6::text))))`
+           join unnest($8::text[] || $6::text) m on btrim(m) <> '' and lower(btrim(e)) = lower(btrim(m))))`
       : "false"
   }) as crmdncmail`;
 
 /* Each rule of ALLOWED_SQL in the words of its refusal, for a caller that names the rule (the sequences job). */
 const REFUSALS: [rule: string, words: import("../../schedule/stored-docs.ts").Why][] = [
+  ["crmdncid", "marked do not contact in the CRM"],
   ["crmdnc", "marked do not contact in the CRM"],
   ["crmdncmail", "marked do not contact in the CRM"],
   ["personrule", "a rule of contact names this person"],
@@ -327,7 +332,14 @@ export async function contactRules(db: Queryable, now: Date) {
   const sent =
     rows[0] && rows[0].state === false ? [] : sequenceSends(inner((await readDoc(db, SEQUENCES))?.value), recent);
   const refusal = async (
-    person: { url?: string | null; email?: unknown; experience?: { current?: boolean; company?: unknown }[] },
+    person: {
+      url?: string | null;
+      email?: unknown;
+      experience?: { current?: boolean; company?: unknown }[];
+      crmId?: string | null;
+      mails?: string[];
+      appId?: string | null;
+    },
     sequence: string | null = null
   ) => {
     const url = handleOfValue(person.url);
@@ -345,7 +357,10 @@ export async function contactRules(db: Queryable, now: Date) {
       saidNo.toISOString(),
       recent.toISOString(),
       r.contactOwnClientsPeople === true,
-      email
+      email,
+      person.crmId ?? null,
+      person.mails ?? [],
+      person.appId ?? null
     ]);
     const x = asked.rows[0] || {};
     x.recent ||= sent.some(

@@ -58,7 +58,8 @@ import { linkUsed, resumeSignIns } from "../usecases/connections/request-sign-in
 import { handleOf, handleOfValue, handleSql } from "../found/identity.ts";
 import { publish as streamPublish } from "../stream/index.ts";
 import { updateDoc } from "./docs.ts";
-import { KEY, inner, sentOf, peopleOf, str } from "./sequences.ts";
+import { str } from "./person.ts";
+import { KEY, inner, sentOf, peopleOf } from "./sequences.ts";
 import { CAMPAIGN, applyMove } from "./sequence-campaigns.ts";
 import { safeKey } from "../routes/v3/state.ts";
 import { loadSettings } from "../../settings/load.ts";

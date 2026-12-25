@@ -137,7 +137,8 @@
   font-weight: 600;
   color: var(--sub);
 }
-.ck-key {
+.ck-key,
+.ck-list {
   height: 38px;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -147,7 +148,8 @@
   box-shadow: var(--sh-xs);
   outline: 0;
 }
-.ck-key:focus {
+.ck-key:focus,
+.ck-list:focus {
   border-color: var(--ink);
   box-shadow: 0 0 0 3px rgba(20, 20, 20, 0.08);
 }
@@ -481,8 +483,10 @@
   flex: none;
   display: inline-grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
+  /* large enough to press, and its line stays as low as its words: a long window must fit a laptop */
+  margin-block: -3px;
   border-radius: 5px;
   color: var(--sub);
   cursor: pointer;
@@ -573,10 +577,12 @@
   align-items: center;
   gap: 8px;
 }
-.ck-key[aria-invalid="true"] {
+.ck-key[aria-invalid="true"],
+.ck-list[aria-invalid="true"] {
   border-color: var(--bad);
 }
-.ck-key[aria-invalid="true"]:focus {
+.ck-key[aria-invalid="true"]:focus,
+.ck-list[aria-invalid="true"]:focus {
   box-shadow: 0 0 0 3px rgba(179, 38, 30, 0.1);
 }
 .ck-key:read-only {
@@ -648,6 +654,7 @@
 }
 .ck-account {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: 12px;
   padding: 16px 0 12px;
@@ -704,6 +711,106 @@
   font-size: 17px;
   font-weight: 600;
   line-height: 1.25;
+}
+.ck-leaves,
+.ck-narrower {
+  max-width: 44ch;
+  margin: 0;
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.45;
+  text-wrap: balance;
+}
+/* what the service keeps from this key: a warning, never a failure */
+.ck-hidden {
+  display: flex;
+  gap: 8px;
+  max-width: 44ch;
+  margin: 0;
+  color: var(--warn);
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: left;
+}
+.ck-hidden .ck-icon {
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+}
+/* which people to copy: the only part of the panel that is read from the left */
+.ck-choice {
+  display: grid;
+  /* a long name is cut in the closed box, and never widens the panel */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  justify-self: stretch;
+  min-width: 0;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
+  text-align: left;
+}
+.ck-choice legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 600;
+}
+.ck-way {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  justify-self: start;
+  min-height: 24px;
+  cursor: pointer;
+}
+.ck-way input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+.ck-way input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.ck-one {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 38px;
+}
+.ck-one .ck-list {
+  flex: 1;
+  min-width: 0;
+  padding-right: 28px;
+  background-color: #fff;
+  text-overflow: ellipsis;
+}
+.ck-choice .ck-hint {
+  margin: 0;
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+.ck-choice .ck-failed {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.ck-choice .ck-failed:empty,
+.ck-narrower:empty {
+  display: none;
+}
+.ck-choice [role="alert"] {
+  align-items: center;
+}
+.ck-choice .ck-copy {
+  margin: -3px 0 -3px 4px;
+  vertical-align: middle;
 }
 .ck-account > .ck-actions {
   margin-top: 8px;
@@ -769,7 +876,8 @@
     padding-bottom: calc(20px + env(safe-area-inset-bottom)) !important;
     font-size: 15px;
   }
-  .ck-key {
+  .ck-key,
+  .ck-list {
     height: 44px;
     font-size: 16px;
   }
@@ -781,6 +889,21 @@
   .ck-close {
     width: 44px;
     height: 44px;
+  }
+  .ck-way {
+    min-height: 44px;
+  }
+  /* the way out stays in sight while the steps scroll under it */
+  .ck-wide > .ck-head {
+    position: sticky;
+    top: -20px;
+    z-index: 1;
+    margin: -8px -20px 0;
+    padding: 8px 20px 4px;
+    background: var(--canvas);
+  }
+  .ck-wide {
+    scroll-padding-top: 64px;
   }
   /* one column: the steps, then the boxes, with the button always at the bottom of the sheet */
   .ck-wide .ck-body {

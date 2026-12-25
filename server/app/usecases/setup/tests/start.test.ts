@@ -90,12 +90,12 @@ const COPIED = {
       positions: [],
       history: []
     },
-    "fixture"
+    { connector: "fixture" }
   ),
-  clients: clientRow({ id: "c1", name: "Invented Client", site: null, own: false }, "fixture"),
+  clients: clientRow({ id: "c1", name: "Invented Client", site: null, own: false }, { connector: "fixture" }),
   needs: needRow(
     { id: "n1", title: "Invented need", client: null, description: null, openedOn: null, owner: null, state: "open" },
-    "fixture"
+    { connector: "fixture" }
   )
 };
 for (const object of ["people", "clients", "needs"] as const)

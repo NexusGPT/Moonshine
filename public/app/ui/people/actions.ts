@@ -6,7 +6,7 @@ import { O01CLOCK } from "../data.ts";
 import { webLink } from "../dom.ts";
 import { O01REASON } from "../reason.ts";
 import { O01SEQ } from "../screen-sequences.ts";
-import { noDetails, shared } from "../shared.ts";
+import { TYPED, noDetails, shared } from "../shared.ts";
 import { reached } from "../step-days.ts";
 import { AppStore } from "../store.ts";
 import { APPBRAND, APPSERVICE, plural } from "../words.ts";
@@ -113,7 +113,7 @@ export function addPerson(K: App) {
   if (f.link.trim() && !link) return K.toast("The link is not a web address");
   const p: Person = {
     ...noDetails(),
-    id: `app-${Date.now().toString(36)}`,
+    id: `${TYPED}${Date.now().toString(36)}`,
     name,
     short: name,
     initials: name
@@ -255,10 +255,12 @@ export function addToCrm(K: App, ps: Person[]) {
 
 /* ---- out of the list, and back ---- */
 
-/** with the copy, a person of the CRM stays: no record of the CRM is removed from here */
+/** with the copy, a person of the CRM stays: no record of the CRM is removed from here. Nor is one of an import, which goes whole */
 export function askRemove(K: App, ps: Person[]) {
-  const ours = mode.copy ? ps.filter(p => !inCrm(K, p)) : ps,
-    there = ps.length - ours.length;
+  const ours = mode.copy ? ps.filter(p => !p.bo?.id) : ps,
+    there = mode.copy ? ps.filter(p => inCrm(K, p)).length : 0,
+    ofFile = ps.length - ours.length - there;
+  if (ofFile) K.toast(`${people(ofFile)} from a file stay: an import is undone whole, on its day`);
   if (there) K.toast(`${people(there)} of the CRM stay: ${APPBRAND.name} removes no record of the CRM`);
   if (ours.length) {
     Q.rm = ours.map(p => idx(K, p));

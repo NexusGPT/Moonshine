@@ -13,6 +13,7 @@ import { Side } from "../../_kit/react/side.tsx";
 import { AiSampleLine } from "../ai-sample-line.ts";
 import { Logo } from "../need-parts.tsx";
 import { INBOX } from "../screen-inbox.ts";
+import { NoLongerInCrm } from "../table/cells.tsx";
 import { saidOf } from "../verdicts.ts";
 import { APPBRAND } from "../words.ts";
 import { Closed, Facts, NewThreadRow, type Of, Turn } from "./parts.tsx";
@@ -141,7 +142,8 @@ export function Profile({ K, t }: Of) {
         <>
           {p.current}
           <br />
-          {[K.city(p), p.years_total == null ? "" : `${p.years_total} years`].filter(Boolean).join(" · ")}
+          {[K.city(p), p.years_total == null ? "" : `${p.years_total} years`].filter(Boolean).join(" · ")}{" "}
+          <NoLongerInCrm p={p} />
         </>
       }
       onClose={() => INBOX.set(K, { prof: false })}

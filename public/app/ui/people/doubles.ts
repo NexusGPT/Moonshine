@@ -3,6 +3,7 @@
 import { APP } from "../../_kit/app.ts";
 import type { App, CrmLine, Person } from "../../../../src/screen-types.ts";
 import { O01COPY } from "../copy.ts";
+import { LINKS, askDoubles, keyOf, mailsOf, outside, readLinks } from "../crm-links.ts";
 import { AppStore } from "../store.ts";
 import { APPBRAND, APPSERVICE, plural } from "../words.ts";
 import {
@@ -23,7 +24,6 @@ import {
   sources
 } from "./members.ts";
 
-type Link = { id: string };
 type ServerPair = { ref: string; pair: string; copy?: CrmLine; employer?: string; why?: string[] };
 /** a line of the comparison: the value here, the value there; `pick` when a person can choose between them */
 export type Field = { id: string; name: string; a: string; b: string; pick: boolean; keep: "a" | "b" };
@@ -45,10 +45,6 @@ export const DB: {
   ok: boolean;
   total: number;
   pairs: ServerPair[];
-  /** people that share an address with a record of the CRM: already one person */
-  links: Map<string, Link>;
-  /** counts the times the links changed */
-  v: number;
   key: string;
   busy: boolean;
   note: string;
@@ -60,8 +56,6 @@ export const DB: {
   ok: false,
   total: 0,
   pairs: [],
-  links: new Map(),
-  v: 0,
   key: "",
   busy: false,
   note: "",
@@ -70,60 +64,26 @@ export const DB: {
   byName: new Map()
 };
 
-const post = async (route: string, body: { [key: string]: unknown }) => {
-  const r = await fetch(`/api/v3/copy/doubles${route}`, {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body)
-    }).catch(() => null),
-    j = await r?.json().catch(() => null);
-  return { status: r?.status ?? 0, j: r?.status === 200 && j?.available !== false ? j : null };
-};
-const mailsOf = (p: Person) => {
-  const c = p.contact || {},
-    all = [c.email, c.workEmail, ...(c.personalEmails || []), c.recommendedPersonalEmail];
-  for (const e of c.emails || []) all.push(e?.address);
-  return [...new Set(all.flatMap(x => (typeof x === "string" && x.trim() ? [x.trim()] : [])))].slice(0, 10);
-};
-const outside = (K: App) => K.P.filter(p => p?.id && !p.bo?.id);
-
 /** the doubtful pairs, but not the sample agency's own people, who are in the sample CRM on purpose; read again when the window opens and after each decision */
 export async function readPairs(K: App) {
   const refs = outside(K)
       .filter(p => !/^sample-\d+$/.test(String(p.id)))
       .map(p => String(p.id))
       .slice(0, 200),
-    { j } = await post("", { offset: 0, limit: 50, refs });
+    { j } = await askDoubles("", { offset: 0, limit: 50, refs });
   if (j) Object.assign(DB, { ok: true, total: j.total, pairs: j.pairs || [] });
 }
 /** everyone who is not in the CRM is compared with the copy, once until who that is changes */
 export async function compare(K: App) {
-  const people = outside(K),
-    key = people.map(p => p.id).join("|");
+  const key = keyOf(outside(K));
   if (!mode.copy || O01COPY.mode !== "real" || DB.busy || key === DB.key) return;
   DB.busy = true;
   DB.key = key;
-  const links = new Map<string, Link>();
-  for (let i = 0; i < people.length; i += 200) {
-    const { j } = await post("/check", {
-      people: people.slice(i, i + 200).map(p => ({
-        ref: String(p.id).slice(0, 80),
-        name: String(p.name || "").slice(0, 200),
-        linkedin: String(p.linkedin || "").slice(0, 500),
-        mails: mailsOf(p),
-        employer: String(p.positions?.[0]?.company || "").slice(0, 200)
-      }))
-    });
-    if (!j) {
-      DB.ok = false;
-      DB.busy = false;
-      return;
-    }
-    for (const x of j.results || []) if (x.links?.[0]) links.set(x.ref, x.links[0]);
+  if (!(await readLinks(K))) {
+    DB.ok = false;
+    DB.busy = false;
+    return;
   }
-  DB.links = links;
-  DB.v++;
   await readPairs(K);
   DB.busy = false;
   page.T?.ask(true);
@@ -297,11 +257,11 @@ async function decideServer(K: App, at: number, same: boolean) {
     /* the window can close, and forget the picks, before the server answers */
     pick = { ...Q.dup.pick };
   if (!pair) return;
-  const { status } = await post("/decide", { pair: pair.pair, decision: same ? "same" : "two" });
+  const { status } = await askDoubles("/decide", { pair: pair.pair, decision: same ? "same" : "two" });
   DB.note = status === 404 || status === 409 ? "The list changed, so it was read again." : "";
   if (status === 200) {
     if (same && shape) await mergeServer(K, shape, pair.copy ?? {}, pick);
-    DB.key = "";
+    DB.key = LINKS.key = "";
     say(K, same, shape?.p);
   } else if (!DB.note) K.toast("The decision was not saved. Try again");
   await readPairs(K);

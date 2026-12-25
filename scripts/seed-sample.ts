@@ -34,11 +34,12 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { STATE_SQL } from "../server/app/crm-copy/schema.ts";
-import { OBJECTS, SAMPLE_CONNECTOR, linesOf, upsertSql } from "../server/app/crm-copy/contract-copy.ts";
+import { OBJECTS, linesOf, upsertSql } from "../server/app/crm-copy/contract-copy.ts";
+import { SAMPLE_CONNECTOR } from "../server/app/crm-copy/sources.ts";
 import { createSample } from "../connectors/crm/sample/index.ts";
 import { testDatabaseUrl } from "../server/app/db/test-server.ts";
 import { dayIn } from "../server/app/usecases/campaigns/clock.ts";
-import { MARK, mayAddSample } from "../server/app/usecases/setup/start.ts";
+import { CLEARED_BY, MARK, mayAddSample } from "../server/app/usecases/setup/start.ts";
 import { loadSettings } from "../server/settings/load.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -251,8 +252,9 @@ async function writeSample(
     .map(r => ({ ...r, value: movedBy(r.value, days) }));
   const all = [...rows, { key: MARK, value: { at: new Date().toISOString(), keys: rows.map(r => r.key) } }];
   await tx.query(
-    "insert into app_state (key, value, updated_by) select k, v::jsonb, $3 from unnest($1::text[], $2::text[]) t(k, v) on conflict (key) do nothing",
-    [all.map(r => r.key), all.map(r => JSON.stringify(r.value)), BY]
+    `insert into app_state (key, value, updated_by) select k, v::jsonb, $3 from unnest($1::text[], $2::text[]) t(k, v)
+     on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by where app_state.updated_by = $4`,
+    [all.map(r => r.key), all.map(r => JSON.stringify(r.value)), BY, CLEARED_BY]
   );
   return { wrote: rows.length, ...(await seedCrm(tx, crmFile, requestsFile)) };
 }

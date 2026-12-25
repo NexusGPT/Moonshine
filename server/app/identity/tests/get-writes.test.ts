@@ -39,6 +39,9 @@ export const REVIEWED = new Map([
   ["GET /api/v3/copy/client/proposals", READ],
   ["GET /api/v3/copy/client/activity", READ],
   ["GET /api/v3/crm-sync", HOUSEKEEPING_DDL],
+  ["GET /api/v3/crm-sync/held", HOUSEKEEPING_DDL],
+  // the file name and the figures of the last import, for who may undo it; the undo itself is a POST
+  ["GET /api/v3/import/last", READ],
   ["GET /api/v3/people-search/run/:id", READ],
   ["GET /api/v3/people-search/runs/:id", READ],
   ["GET /api/v3/people-search/person/cost", READ],

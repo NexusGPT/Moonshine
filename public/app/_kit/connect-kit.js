@@ -25,9 +25,9 @@
      testButton(onTest)                 the main button: "Connect", busy while onTest runs, then "Try again" beside
                                         "Cancel" when the test failed (no "Cancel" where failed() or steps() are drawn); Enter in a
                                         box presses it. -> { el }
-     failed(given), connected(answer, { again })
+     failed(given), connected(answer, { again, choice })
                                         what a test that failed says and marks; the account that was reached, in place of the
-                                        steps and the boxes (both in connect-kit-answers.js)
+                                        steps and the boxes, and which of its people to copy (both in connect-kit-answers.js)
      pick(question, options, onPick)    one question, its answers as tiles with a logo; onPick gets the option pressed. An empty
                                         question when the title of the window asks it
      action(text, onPress), row(...els), good(text)
@@ -49,7 +49,7 @@
  * @typedef {import("../../../server/connectors/contracts/_shapes.ts").WindowSteps} Steps
  * @typedef {{ el: HTMLElement, names: string[], permission: boolean }} Drawn an act on screen, and the names it answers to
  * @typedef {{ kind: string, name: string, state?: { state?: string, last4?: string | null, reason?: string | null, account?: string | null }, brand?: Brand,
- *   done?: (answer: { result?: string, reason?: string, next?: string }) => void, services?: Service[], pick?: (name: string) => void,
+ *   done?: (answer: { result?: string, reason?: string, next?: string, told?: true }) => void, services?: Service[], pick?: (name: string) => void,
  *   leave?: { words: string, go: () => Promise<string | undefined> } | null, mayType?: boolean,
  *   say?: (message: unknown, fallback: string) => string }} OpenCtx
  * @typedef {import("../../../server/connectors/contracts/_shapes.ts").KitTools} Tools what connect-kit-answers.js draws with
@@ -57,7 +57,7 @@
  * @typedef {{ answers?: (tools: Tools) => Answers, open(windowModule: { default(api: object, ctx: object): unknown }, ctx: OpenCtx): unknown }} Kit
  */
 (function (
-  /** @type {Pick<Window & typeof globalThis, "document" | "fetch" | "navigator" | "setTimeout" | "clearTimeout"> & { ConnectKit?: Kit }} */ root
+  /** @type {Pick<Window & typeof globalThis, "document" | "fetch" | "navigator" | "HTMLInputElement" | "setTimeout" | "clearTimeout"> & { ConnectKit?: Kit }} */ root
 ) {
   "use strict";
   const doc = () => root.document;
@@ -86,6 +86,15 @@
       testing: "Testing…"
     };
 
+  /* a password manager takes the box of a key for a sign-in, and its menu covers "Connect": each one has its own word to leave a box
+     alone, for none of them reads autocomplete="off" on a password */
+  const SECRET = {
+    type: "password",
+    "data-1p-ignore": "",
+    "data-lpignore": "true",
+    "data-bwignore": "",
+    "data-form-type": "other"
+  };
   const lower = (/** @type {string} */ t) => (/^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t);
   const button = (/** @type {Attrs} */ attrs, /** @type {() => void} */ press) =>
     el("button", { type: "button", ...attrs, onclick: press });
@@ -358,7 +367,9 @@
         if (e.key === "Escape") return close();
         if (e.key !== "Tab") return;
         const stops = [
-          ...card.querySelectorAll("button, input, textarea, summary, .ck-first a, .ck-steps a, details[open] a")
+          ...card.querySelectorAll(
+            "button, input, select, textarea, summary, .ck-first a, .ck-steps a, details[open] a"
+          )
         ].filter(n => !n.hasAttribute("disabled"));
         const at = doc().activeElement,
           end = stops.at(e.shiftKey ? 0 : -1),
@@ -378,7 +389,9 @@
       inside = side;
       body.addEventListener("keydown", e => {
         const from = e.target;
-        if (e.key === "Enter" && from && "tagName" in from && from.tagName === "INPUT") press();
+        /* a box that is typed in; on a choice, Enter would test the key again */
+        if (e.key === "Enter" && from instanceof root.HTMLInputElement && !/^(radio|checkbox)$/.test(from.type))
+          press();
       });
       list = services();
       const card = el(
@@ -423,7 +436,7 @@
     function keyBox({ label = "Key", last4, help, step } = {}) {
       const input = el("input", {
         class: "ck-key",
-        type: "password",
+        ...SECRET,
         autocomplete: "off",
         spellcheck: "false",
         placeholder: last4
@@ -457,7 +470,7 @@
       const inputs = list.map(f =>
         el("input", {
           class: "ck-key",
-          type: f.type === "secret" ? "password" : f.type,
+          ...(f.type === "secret" ? SECRET : { type: f.type }),
           autocomplete: "off",
           spellcheck: "false",
           placeholder: f.placeholder || "",
@@ -830,6 +843,8 @@
         b.disabled = true;
         await onPress();
         b.disabled = false;
+        /* a button that waits loses the focus */
+        if (b.isConnected && doc().activeElement === doc().body) b.focus();
       });
       return { el: b };
     };
@@ -895,7 +910,7 @@
     });
     /* connected ends it, whichever way the window closes. A window closed during its test says nothing more, unless that test
        did connect the service. */
-    const done = (/** @type {{ result?: string, reason?: string, next?: string }} */ answer) => {
+    const done = (/** @type {{ result?: string, reason?: string, next?: string, told?: true }} */ answer) => {
       if (works && answer?.result === "closed") answer = { result: "connected" };
       const result = String(answer?.result);
       if (said === "connected" || (said === "closed" && result !== "connected")) return;
@@ -927,7 +942,7 @@
       wrong ??
       empty ??
       doc().querySelector(
-        "[data-ck-veil] input, [data-ck-veil] [data-ck-pick], [data-ck-veil] .ck-test, [data-ck-veil] .ck-account button"
+        "[data-ck-veil] input:not([type='radio']), [data-ck-veil] [data-ck-pick], [data-ck-veil] .ck-test, [data-ck-veil] .ck-account button"
       ) ??
       doc().querySelector('[data-ck-veil] .ck-service[aria-pressed="false"]:not([disabled])') ??
       doc().querySelector("[data-ck-veil] .ck-close");

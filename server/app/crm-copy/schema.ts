@@ -30,6 +30,7 @@ export type CompanyRow = {
   syncedAt: string;
   detailSyncedAt: string | null;
   removedAt: string | null;
+  missingSince: string | null;
 };
 export type ContactRow = {
   crmId: string;
@@ -104,6 +105,10 @@ export type PersonRow = {
   source: unknown;
   evaluations: unknown;
   doNotContact: boolean;
+  /** opted out of e-mail; null: the CRM or the file does not say */
+  noEmail: boolean | null;
+  /** asked not to be called; null as above */
+  noCalls: boolean | null;
   mainManagerId: string | null;
   hrManagerId: string | null;
   agencyId: string | null;
@@ -120,6 +125,8 @@ export type PersonRow = {
   syncedAt: string;
   detailSyncedAt: string | null;
   removedAt: string | null;
+  missingSince: string | null;
+  erasedAt: string | null;
 };
 export type PositioningRow = {
   crmId: string;
@@ -203,8 +210,10 @@ create table if not exists crm_company (
   synced_at         timestamptz not null default now(),
   detail_synced_at  timestamptz,
   removed_at        timestamptz,
+  missing_since     timestamptz,                     -- on hold: a list much shorter than before no longer names it
   constraint crm_company_id_filled check (crm_id <> '')
 );
+alter table crm_company add column if not exists missing_since timestamptz;
 create index if not exists crm_company_name_trgm on crm_company using gin (name_search gin_trgm_ops);
 create index if not exists crm_company_manager on crm_company (main_manager_id);
 
@@ -306,14 +315,31 @@ create table if not exists crm_person (
   synced_at        timestamptz not null default now(),
   detail_synced_at timestamptz,
   removed_at       timestamptz,
+  missing_since    timestamptz,                      -- on hold: a list much shorter than before no longer names them
+  erased_at        timestamptz,                      -- what was copied about them was emptied, the marks kept
+  no_email         boolean,                          -- opted out of e-mail, null when it is not said
+  no_calls         boolean,                          -- asked not to be called, null when it is not said
   constraint crm_person_id_shape check (id = kind || ':' || crm_id and crm_id <> '')
 );
+alter table crm_person add column if not exists missing_since timestamptz;
+alter table crm_person add column if not exists erased_at timestamptz;
+alter table crm_person add column if not exists no_email boolean;
+alter table crm_person add column if not exists no_calls boolean;
 create index if not exists crm_person_search on crm_person using gin (search);
 create index if not exists crm_person_name_trgm on crm_person using gin (name_search gin_trgm_ops);
 create index if not exists crm_person_kind_state on crm_person (kind, state);
 create index if not exists crm_person_updated on crm_person (crm_updated_at desc);
 create index if not exists crm_person_manager on crm_person (main_manager_id);
 create index if not exists crm_person_detail_due on crm_person (detail_synced_at) where removed_at is null;
+create index if not exists crm_person_no_email on crm_person (id) where no_email;
+
+-- what an imported file says of someone already here (migration 0011)
+create table if not exists file_opt_out (
+  import_id text not null,
+  key       text not null,
+  primary key (import_id, key)
+);
+create index if not exists file_opt_out_key on file_opt_out (key);
 
 create table if not exists crm_positioning (
   crm_id         text primary key,
@@ -386,8 +412,8 @@ export async function countOf(db: Queryable, sql: string, args: unknown[] = []) 
 }
 
 /** The counts of a statement answering lines (object, n), by object; an object with no line counts 0. */
-export async function countsOf(db: Queryable, objects: readonly string[], sql: string) {
-  const { rows }: import("../db/database.ts").Rows<{ object: string; n: number }> = await db.query(sql);
+export async function countsOf(db: Queryable, objects: readonly string[], sql: string, args: unknown[] = []) {
+  const { rows }: import("../db/database.ts").Rows<{ object: string; n: number }> = await db.query(sql, args);
   const counts: Record<string, number> = Object.fromEntries(objects.map(o => [o, 0]));
   for (const r of rows) counts[r.object] = Number(r.n);
   return counts;

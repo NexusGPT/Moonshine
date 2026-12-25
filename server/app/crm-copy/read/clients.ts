@@ -16,6 +16,7 @@ import { readCurve, relationshipOf, placesOf } from "./relationship.ts";
 
 const OPEN = `(${OPEN_OPPORTUNITY_STATES.map(Number).join(", ")})`;
 import type { CompanyRow, Queryable } from "../schema.ts";
+import { crmNumberOf } from "../sources.ts";
 import type { ClientsBody } from "./requests.ts";
 /** The parameters holding the ids and the places of the clients on the curve. */
 export type Places = { ids: string; places: string };
@@ -53,7 +54,7 @@ export function clientsRest(body: unknown, req: ClientsBody): ClientsBody {
 /** { total, offset, limit, clients } for a checked request (requests.ts parseClients). */
 export async function readClients(db: Queryable, req: ClientsBody) {
   const P = params(),
-    c = [];
+    c = ["c.removed_at is null"];
   const curve = await readCurve(db),
     active = placesOf(curve);
   const levelCondition = (Q: import("./common.ts").Params) => {
@@ -67,7 +68,7 @@ export async function readClients(db: Queryable, req: ClientsBody) {
   if (req.states.length) c.push(`c.state = any(${P.add(req.states)}::int[])`);
   if (req.owners.length) c.push(`c.main_manager_id = any(${P.add(req.owners)}::text[])`);
   if (req.withOpenNeeds) c.push("coalesce(o.open_needs, 0) > 0");
-  const where = c.length ? c.join(" and ") : "true";
+  const where = c.join(" and ");
   const sent = P.add(POSITIONING_SENT),
     go = P.add(GO_STATES),
     today = P.add(todayIso());
@@ -97,7 +98,7 @@ export async function readClients(db: Queryable, req: ClientsBody) {
   if (!rows.length && req.offset > 0) {
     /* a page past the end: the total is still the filter's */
     const Q = params(),
-      d = [];
+      d = ["c.removed_at is null"];
     for (const w of req.words) d.push(`c.name_search like ${Q.add(`%${w}%`)}`);
     if (req.states.length) d.push(`c.state = any(${Q.add(req.states)}::int[])`);
     if (req.owners.length) d.push(`c.main_manager_id = any(${Q.add(req.owners)}::text[])`);
@@ -105,11 +106,7 @@ export async function readClients(db: Queryable, req: ClientsBody) {
     const open = req.withOpenNeeds
       ? ` and exists (select 1 from crm_opportunity x where x.company_id = c.crm_id and x.removed_at is null and x.state in ${OPEN})`
       : "";
-    total = await countOf(
-      db,
-      `select count(*) as n from crm_company c where ${d.length ? d.join(" and ") : "true"}${open}`,
-      Q.list
-    );
+    total = await countOf(db, `select count(*) as n from crm_company c where ${d.join(" and ")}${open}`, Q.list);
   }
   const names = await namesOf(
     db,
@@ -121,7 +118,7 @@ export async function readClients(db: Queryable, req: ClientsBody) {
     limit: req.limit,
     clients: rows.map(r => ({
       id: `company:${r.crmId}`,
-      crmNumber: r.crmId,
+      crmNumber: crmNumberOf(r.crmId),
       name: r.name,
       state: coded(COMPANY_STATE, r.state),
       town: text(r.town),

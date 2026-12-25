@@ -2,8 +2,8 @@
 /* The live check of the Salesforce connector: what a real account answers, as shapes. It runs ONLY with a key in the
    environment, "<address>|<consumer key>|<consumer secret>":
      node connectors/crm/salesforce/live-check/shapes.ts          (MOONSHINE_KEY_CRM_SALESFORCE holds the key)
-   Without one it calls nothing and says so. It runs the connector's own test, then asks for the description of the person
-   object, so it makes about ten calls, and it only reads: the token request and GETs, anything else is stopped here.
+   Without one it calls nothing and says so. It runs the connector's own test, asks for the description of the person object, then
+   reads one page of people as the copy does, so it makes about twelve calls, and it only reads: the token request and GETs, anything else is stopped here.
 
    What it prints can be pasted: for each call the method, the path, the status, the names and types of the fields and the
    error word. Never a value, an address, a key, a token or a sentence of Salesforce. Where the connector rests on a guide
@@ -11,11 +11,11 @@
      the error words of a refused token, and which of the two known sentences came with invalid_grant
      whether Organization may be read, and whether its edition is written "Developer Edition"
      which form of the address was typed, as the token request shows if it was turned into the right one
-     whether the description of an object shows each field the copy reads */
+     whether the description of an object shows each field the copy reads, and the two it does without when they are hidden */
 
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
-import { createSalesforce, OBJECTS, tokenMarkOf } from "../index.ts";
+import { createSalesforce, OBJECTS, OPTIONAL, tokenMarkOf } from "../index.ts";
 
 type Fetch = NonNullable<NonNullable<Parameters<typeof createSalesforce>[0]>["fetch"]>;
 
@@ -145,12 +145,15 @@ export async function checkShapes({
     return { status, json: async () => body };
   };
 
-  const answer = await createSalesforce({ address, key, fetch: told }).connect.test({});
+  const c = createSalesforce({ address, key, fetch: told });
+  const answer = await c.connect.test({});
   say(`account: ${organization}`);
   if (session) await describePerson(told, session, say);
-  if (answer.state === "connected")
+  if (answer.state === "connected") {
     say(`the test: connected; test account: ${answer.testAccount ? "yes" : "not said"}`);
-  else
+    const page = await c.listPeople({}).catch(() => null);
+    say(`a page of people: ${page ? "read" : "not read"}`);
+  } else
     say(
       [
         "the test: failed",
@@ -181,6 +184,8 @@ async function describePerson(
     const names = new Set(seen.data.fields.flatMap(f => [f.name, f.relationshipName]));
     const hidden = Object.values(fields).filter(f => !names.has(f.split(".")[0]));
     say(`${object}: fields of the copy its description does not show: ${hidden.join(", ") || "none"}`);
+    for (const field of Object.values(OPTIONAL.person))
+      say(`${object}: ${field} can be read: ${names.has(field) ? "yes" : "no"}`);
   } catch {
     say(`${object}: its description could not be read`);
   }

@@ -1,34 +1,22 @@
-/* How the People page says a date, a time, a count and a state of the CRM. */
+/* How the People page says a day, a count and a state of the CRM. */
 import type { CopyEvent } from "./types.ts";
 
 export const many = (n: number) => n.toLocaleString("en-GB");
 const day = (t: Date) => t.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-const hour = (t: Date) => t.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 const read = (iso: string | null | undefined) => {
   const t = new Date(iso ?? Number.NaN);
   return Number.isNaN(+t) ? null : t;
-};
-export const dayOf = (iso: string | null | undefined) => {
-  const t = read(iso);
-  return t ? day(t) : "";
-};
-/** the hour today, else the day and the hour */
-export const when = (iso: string | null | undefined) => {
-  const t = read(iso);
-  return t ? `${t.toDateString() === new Date().toDateString() ? "" : `${day(t)} `}${hour(t)}` : "";
-};
-export const ago = (iso: string | null | undefined) => {
-  const t = read(iso);
-  if (!t) return "";
-  const m = Math.max(0, Math.round((Date.now() - +t) / 60_000));
-  if (m < 1) return "just now";
-  if (m < 60) return `${m} min ago`;
-  return m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`;
 };
 /** when a consultant is free: "Free on 14 Jan", "Free since 2 Dec", or the words of the CRM */
 export const freeOn = (a: string | null | undefined) => {
   const t = /^\d{4}-\d\d-\d\d/.test(a ?? "") ? read(a) : null;
   return t ? `${+t > Date.now() ? "Free on" : "Free since"} ${day(t)}` : (a ?? "");
+};
+/** what becomes of someone the CRM no longer lists; `held`: a need or a conversation holds them, so they are not erased */
+export const leftSaid = ({ daysLeft: days }: { daysLeft?: number | null }, held: boolean) => {
+  if (held) return "In a need or a conversation";
+  if (days == null) return "";
+  return days ? `${days} ${days === 1 ? "day" : "days"} left` : "Erased today";
 };
 export const stateTone = (state: string) =>
   /hired|mission/i.test(state) ? "good" : /not retained|sourced|declined/i.test(state) ? "mute" : "info";

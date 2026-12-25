@@ -17,7 +17,7 @@ import { allNotes, placesOf } from "../person/talk.ts";
 import { decode } from "../person/text.ts";
 import type { Reason } from "../reason.ts";
 import { O01NEED, O01NEEDPAGE as P } from "../screen-need.ts";
-import { NoContact, Pill, StepPill } from "../table/cells.tsx";
+import { NoLongerInCrm, PersonMarks, Pill, StepPill } from "../table/cells.tsx";
 import { APPBRAND, APPSERVICE, plural } from "../words.ts";
 import { addToCrm, ask, changeStep, closed, crmWriter, inCrm, openSequences, saveReason } from "./actions.ts";
 import { Crm, Events } from "./crm.tsx";
@@ -81,7 +81,8 @@ function Top({ K, p }: Of) {
       said={decode(p.headline)}
     >
       {p.open_to_work ? <Pill tone="good" icon="circle-check" label="Open to work" /> : null}
-      {noContact(K, p) ? <NoContact /> : null}
+      <PersonMarks K={K} p={p} />
+      <NoLongerInCrm p={p} />
       <span className="pe-facts">
         {facts.join(" · ") || "Location not stated"}
         {link ? (

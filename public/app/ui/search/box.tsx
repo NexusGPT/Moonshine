@@ -21,7 +21,7 @@ import { type Row, boxKey, closeMenu, menuOf, openAdd, openPiece, pick, pressWor
 import { canRun, run } from "./run.ts";
 import { onAnswer } from "./service.ts";
 import { AV, B, FILE, M, SR, avLabel, data } from "./state.ts";
-import { fileFinds, takeFile, takePaste } from "./visit.ts";
+import { TEXT_FILES, fileFinds, takeFile, takePaste } from "./visit.ts";
 
 export const SOURCES = [
   { id: "LinkedIn", icon: "linkedin", label: () => APPSERVICE.searchHead },
@@ -383,7 +383,7 @@ export function Box({ K, state }: { K: App; state: string }) {
           size="sm"
           variant="ghost"
           label="Add a file"
-          data-tip="Add a file: a need, a job description or a profile"
+          data-tip="Add a text file: a need, a job description or a profile"
           icon={<Icon name="paperclip" size={16} />}
           data-s-file=""
           onClick={() => {
@@ -396,7 +396,7 @@ export function Box({ K, state }: { K: App; state: string }) {
           ref={chosen}
           type="file"
           hidden
-          accept=".pdf,.doc,.docx,.txt,.md,text/plain"
+          accept={TEXT_FILES}
           data-s-fpick=""
           onChange={e => {
             const f = e.target.files?.[0];
@@ -418,7 +418,7 @@ export function Box({ K, state }: { K: App; state: string }) {
             {s.label()}
           </ToggleButton>
         ))}
-        {M.src.has("CRM") ? <Availability K={K} /> : null}
+        {M.src.has("CRM") && X.crm.available ? <Availability K={K} /> : null}
         <Button
           className="ms-end"
           variant="primary"

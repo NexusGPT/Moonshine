@@ -14,7 +14,7 @@ import { O01REASON } from "./reason.ts";
 import { O01CONN } from "./screen-connections.ts";
 import { O01TEAM } from "./screen-team.ts";
 import { spread, weekdays } from "./needs/angles.ts";
-import { figuresOf, LIMITS, nextStep, sentByWeek } from "./sequence-figures.ts";
+import { figuresOf, left, LIMITS, nextStep, sentByWeek } from "./sequence-figures.ts";
 import { campaignRules } from "./sequences/campaign.ts";
 import { readySequences } from "./sequences/ready.ts";
 import { accountOf, dayAt, figuresOfSteps, fill, gist, initials, linesOf, sector, stopped } from "./sequences/said.ts";
@@ -515,7 +515,7 @@ function model() {
 
   /* ---------- the state of the address ---------- */
   const contacted = (K: App, p: Person) => K.stage(p) === REPLIED || K.stage(p) === "Interview";
-  const tickAll = (K: App) => new Set(K.P.filter(p => !contacted(K, p)).map(K.idx));
+  const tickAll = (K: App) => new Set(K.P.filter(p => !contacted(K, p) && data(K).canContact(p)).map(K.idx));
   function reset(K: App, st: string) {
     const D0 = doc(K);
     if (!D0) throw new Error("The sequences document is not loaded");
@@ -752,7 +752,7 @@ function model() {
     async addPeople(K: App) {
       if (notReady("messaging")) return;
       const s = openSeq(),
-        ps = [...Q.add].flatMap(i => K.P[i] ?? []);
+        ps = [...Q.add].flatMap(i => K.P[i] ?? []).filter(p => data(K).canContact(p));
       set(K, { asking: true });
       const go = await O01REASON.askSequence(K, O01X, ps, s.name);
       Q.asking = false;
@@ -766,9 +766,7 @@ function model() {
         people: ids.length,
         state: "active",
         real: true /* step 1 is the sequences job's to send and record */,
-        sent: Object.values(Q.D.runs[s.id] || {}).flatMap(r =>
-          Object.values(r.steps || {}).filter(x => x?.dry === false)
-        ).length
+        sent: Object.values(Q.D.runs[s.id] || {}).flatMap(r => Object.values(r.steps || {}).filter(left)).length
       });
       save();
       K.toast(`${s.people} people in the sequence. ${firstStep(s)}`);

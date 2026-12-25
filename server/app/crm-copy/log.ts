@@ -34,7 +34,14 @@ export const CODES = Object.freeze([
   "heartbeat-failed",
   "budget",
   "refused-all",
-  "rewound"
+  "rewound",
+  "changed",
+  "removals-held",
+  "former-left",
+  "sample-cleared",
+  "sample-kept",
+  "group-gone",
+  "busy"
 ]);
 const SET = new Set(CODES);
 

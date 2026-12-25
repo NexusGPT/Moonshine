@@ -5,12 +5,13 @@
      contacts  -> people    GET /crm/objects/<v>/contacts?limit=&after=&properties=      a page: { results, paging.next.after }
                             POST /crm/objects/<v>/contacts/search { query, limit, after, properties }   (listPeople with a query)
                             GET /crm/objects/<v>/contacts/<id>?properties=&associations=notes
+     lists     -> groups    lists.ts: the contact lists, and the contacts of one (listPeople with a group)
      notes     -> history   POST /crm/objects/<v>/notes/batch/read { properties, inputs: [{ id }] }
      companies -> clients   GET /crm/objects/<v>/companies?limit=&after=&properties=;  /crm/objects/<v>/companies/<id>
      deals     -> needs     GET /crm/objects/<v>/deals?limit=&after=&properties=&associations=companies;  /crm/objects/<v>/deals/<id>
      owners    -> a need's owner   GET /crm/owners/<v>/<ownerId>
      pipelines -> a need's state   GET /crm/pipelines/<v>/deals, then GET /crm/pipelines/<v>/deals/<pipelineId>/stages
-                                   (kept once read): a stage's metadata.probability 1.0 is won, 0.0 lost, else open
+                                   (kept ten minutes): a stage's metadata.probability 1.0 is won, 0.0 lost, else open
    Every object and property name of HubSpot is in the table NAMES below; connector_settings.crm.hubspot overrides each
    one by its setting name (for example person_job_title: my_title_property).
 
@@ -25,6 +26,7 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { ConnectorError, codeOf, messageOf } from "../../../server/connectors/errors.ts";
 import contract from "../../../server/connectors/contracts/crm.ts";
+import { hubspotLists } from "./lists.ts";
 import type { ConnectTestFailed, ConnectTestOutput } from "../../../server/connectors/contracts/_shapes.ts";
 
 /* the shape of its logo, from Simple Icons (CC0) */
@@ -48,6 +50,9 @@ const SCOPE = {
   owners: "crm.objects.owners.read"
 };
 const TIMEOUT_MS = 10000;
+/** How long the names of companies and owners and the stages of deals are kept. The connector lives as long as the server, and a
+    stage added since would tell a lost deal as open. */
+const KEEP_MS = 10 * 60 * 1000;
 
 /** What HubSpot answers: an object, a page of objects, an owner, a pipeline or a stage; each field is there only for some. */
 export type Hs = {
@@ -85,6 +90,7 @@ export const NAMES = {
   person_company: "company",
   person_city: "city",
   person_country: "country",
+  person_no_email: "hs_email_optout",
   person_skills: "" /* a multiple checkboxes property of skills (values joined by ;), none when empty */,
   client_name: "name",
   client_site: "domain",
@@ -315,6 +321,7 @@ export function createHubspot({
     N.person_company,
     N.person_city,
     N.person_country,
+    N.person_no_email,
     N.person_skills
   );
   const CLIENT_PROPS = props(N.client_name, N.client_site);
@@ -331,6 +338,8 @@ export function createHubspot({
   const next = (r: Hs) => r.paging?.next?.after ?? null;
   const text = (v: unknown) => (v == null || String(v).trim() === "" ? null : String(v).trim());
 
+  /** "Unsubscribed from all email": HubSpot leaves it empty for whoever never did. Absent from the answer, nothing is known */
+  const optedOut = (v: string | null | undefined) => (v === undefined ? null : v === "true");
   const person = (c: Hs, notes: Hs[] = []) => {
     const p = c.properties ?? {};
     const title = text(p[N.person_job_title]),
@@ -358,7 +367,8 @@ export function createHubspot({
           text: plainText(n.properties?.[N.note_body])
         }))
         .filter((h: Hist): h is Hist & { at: string } => h.at != null && h.at !== "")
-        .sort((a, b) => b.at.localeCompare(a.at))
+        .sort((a, b) => b.at.localeCompare(a.at)),
+      noEmail: optedOut(p[N.person_no_email])
     };
   };
   const client = (o: Hs) => ({
@@ -421,7 +431,7 @@ export function createHubspot({
     }
     return map;
   }
-  /* Kept once read; a read that failed is asked again at the next reading. HubSpot takes minutes to apply a permission and
+  /* Kept for the pages of one copy; a read that failed is asked again at the next reading. HubSpot takes minutes to apply a permission and
      may answer the deals while it refuses their stages: a won deal would then be told as open, so the refusal is the answer.
      After any other failure the reading goes on with null, the default stage ids. */
   let stagesRead: Promise<Map<string, number>> | null = null;
@@ -435,6 +445,15 @@ export function createHubspot({
       if (!(e instanceof ConnectorError) || e.code === "refused") throw e;
       return null;
     }
+  }
+  let keptSince = Date.now();
+  /** At the first page of a list, never between two: a copy keeps to its end what it began with. */
+  function forgetOld() {
+    if (Date.now() - keptSince < KEEP_MS) return;
+    keptSince = Date.now();
+    stagesRead = null;
+    companyNames.clear();
+    ownerNames.clear();
   }
   /* won or lost by the settings first, then by the stage's probability (1.0 won, 0.0 lost); with no pipelines read,
      by the default stage ids closedwon and closedlost. */
@@ -477,6 +496,13 @@ export function createHubspot({
     }
     return notes;
   }
+
+  const lists = hubspotLists({
+    call,
+    version: VERSION,
+    contacts: route(N.object_person),
+    contactsScope: SCOPE.contacts
+  });
 
   /* What the copy reads, one record of each with the copy's own fields, in the order the steps show the permissions. */
   const READS: { scope: string; route: string; query: { [name: string]: string | number } }[] = [
@@ -552,6 +578,7 @@ export function createHubspot({
 
     async listNeeds(args: unknown) {
       const { state = "open", after } = input("listNeeds", F.listNeeds.input, args);
+      if (!after) forgetOld();
       forgetUnansweredOwners();
       const r = await call("GET", route(N.object_need), {
         query: { limit: N.pageSize, after, properties: NEED_PROPS, associations: N.object_client },
@@ -579,7 +606,11 @@ export function createHubspot({
     },
 
     async listPeople(args: unknown) {
-      const { query, after } = input("listPeople", F.listPeople.input, args);
+      const { query, group, after } = input("listPeople", F.listPeople.input, args);
+      if (group) {
+        const page = await lists.people(group, { after, limit: N.pageSize, properties: PERSON_PROPS });
+        return { items: page.contacts.map(c => person(c)), next: page.next };
+      }
       const q = query?.trim();
       const r = q
         ? await call("POST", `${route(N.object_person)}/search`, {
@@ -594,6 +625,8 @@ export function createHubspot({
           });
       return { items: (r.results ?? []).map(c => person(c)), next: next(r) };
     },
+
+    groups: async () => lists.all(),
 
     async getPerson(args: unknown) {
       const { id } = input("getPerson", F.getPerson.input, args);
