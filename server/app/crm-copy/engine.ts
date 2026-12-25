@@ -11,6 +11,7 @@ import { currentConnectors } from "../../connectors/registry.ts";
 import { loadSettings } from "../../settings/load.ts";
 import { createContractCopy } from "./contract-copy.ts";
 import { BUILT_IN, copyStateOf } from "./copy-state.ts";
+import { holdOf } from "./hold.ts";
 import { createSyncEngine } from "./run.ts";
 import { type Database, ensureCrmCopy } from "./schema.ts";
 import { onceWhole } from "./whole-copy.ts";
@@ -99,7 +100,8 @@ export async function statusOf(db: Database, s: Wired) {
   /* housekeeping on a GET: create-if-not-exists of the copy's tables; no row, no sync, no call */
   await ensureCrmCopy(db);
   const { run, last, counts } = await engineFor(db, s).status();
-  return { copy: copyStateOf({ run, last }, s.crm?.name ?? BUILT_IN, new Date()), run, last, counts };
+  const copy = copyStateOf({ run, last }, s.crm?.name ?? BUILT_IN, new Date());
+  return { copy: s.crm ? { ...copy, ...(await holdOf(db, s.crm.name)) } : copy, run, last, counts };
 }
 /** How the copy of the CRM in use stands now, and whether it was whole once, for a route that answers it among other things; null
     when no CRM can be copied. */

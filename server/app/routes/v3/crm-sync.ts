@@ -11,6 +11,10 @@
             When the last run was stopped, or a restart left it behind, start resumes THAT run at its cursor (same id).
      POST /api/v3/crm-sync/stop   -> { stopped: true } (the run ends its current step and takes the state "stopped"), or
             { stopped: false, reason: "not-running" }. The night's copy is the agency's: only an administrator stops it (403)
+     GET  /api/v3/crm-sync/held   -> { people, clients, names, token }: who a much shorter list left on hold (crm-copy/hold.ts), the
+            names three at most. An administrator's, like the next one: 403 otherwise
+     POST /api/v3/crm-sync/held/remove  body { token } -> { removed: { people, clients } }; 409 with the answer of GET held when the
+            token stands for others than those on hold now, and nobody is removed
      POST /api/v3/crm-sync/tick   body { nightly?: true } -> { resumed: <run id>|null, started: <run id>|null }
             the scheduler's call: it resumes a run whose heartbeat is older than 60 s; with { nightly: true } it starts a nightly run when no run
             started in the last 20 hours. While the CRM waits for its key it does neither, and writes nothing. Guarded like routes/_tick-guard.ts (the app token + the tick secret; else the router's 404).
@@ -27,11 +31,14 @@
 
 import type { Ctx } from "../../router.ts";
 import { resolveCaller } from "../../identity/caller.ts";
+import { BUILT_IN } from "../../crm-copy/copy-state.ts";
 import { engineFor, source, statusOf } from "../../crm-copy/engine.ts";
+import { heldNames, removeHeld } from "../../crm-copy/hold.ts";
+import { ensureCrmCopy } from "../../crm-copy/schema.ts";
 import { tickAllowed } from "../_tick-guard.ts";
 import { z } from "zod";
 import { bodyOf, objectOf } from "../_body.ts";
-import { adminOf } from "./connections.ts";
+import { adminOf, writer } from "./connections.ts";
 
 /** The body of a copy started by hand: the first copy, or a manual one. */
 export const syncStartBodySchema = z.preprocess(
@@ -47,6 +54,12 @@ export const syncTickBodySchema = z.preprocess(
       .optional()
       .transform(n => n === true)
   })
+);
+
+/** The body of a removal: the token of the question that was read. */
+export const removeHeldBodySchema = z.preprocess(
+  objectOf,
+  z.strictObject({ token: z.string().length(32) }, { error: "send { token }, and nothing else" })
 );
 
 const BASE = "/api/v3/crm-sync";
@@ -103,6 +116,38 @@ export const routes = [
       if (run?.kind === "nightly" && c.via === "session" && !adminOf(c).admin)
         ctx.fail("forbidden", "only an administrator can stop the copy of the night");
       return engineFor(ctx.db, s).stop();
+    }
+  },
+  {
+    method: "GET",
+    path: `${BASE}/held`,
+    handler: async (ctx: Ctx) => {
+      await writer(ctx);
+      const s = await source();
+      if (s.stop) return s.stop;
+      await ensureCrmCopy(ctx.db);
+      return heldNames(ctx.db, s.crm?.name ?? BUILT_IN);
+    }
+  },
+  {
+    method: "POST",
+    path: `${BASE}/held/remove`,
+    handler: async (ctx: Ctx) => {
+      const who = await writer(ctx);
+      const s = await source();
+      if (s.stop) return s.stop;
+      const { token } = await bodyOf(ctx, removeHeldBodySchema);
+      await ensureCrmCopy(ctx.db);
+      const done = await removeHeld(ctx.db, s.crm?.name ?? BUILT_IN, token);
+      if ("now" in done) {
+        ctx.json(409, done.now);
+        return null;
+      }
+      const { people, clients } = done.removed;
+      console.log(
+        `[crm-copy] req=${ctx.requestId} user=${who} removed who was on hold: people=${people} clients=${clients}`
+      );
+      return done;
     }
   },
   {

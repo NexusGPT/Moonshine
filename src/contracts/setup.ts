@@ -10,7 +10,14 @@ export type CopyState = {
   people: number;
   /** when it ended, null while it has not */
   at: string | null;
+  /** how many the CRM no longer lists and nobody removed: a list was suddenly much shorter. An administrator decides */
+  hold?: { people: number; clients: number };
+  /** how many were kept of each list that the CRM answered empty. There is no hold then */
+  empty?: { people: number; clients: number; requests: number };
 };
+/** The question before those on hold are removed: GET /api/v3/crm-sync/held. The names are three at most; the token stands for
+    exactly these lines. */
+export type Held = { people: number; clients: number; names: string[]; token: string };
 
 /** Whether a part of the app may be used now (server/app/usecases/connections/service-states.ts), as the start answer says it
     in app.connectors[kind].state. ready: its service may be asked; waiting: a service was picked and its key is missing or
