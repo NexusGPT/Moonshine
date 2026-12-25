@@ -24,6 +24,7 @@ import {
   doWithout,
   followCopy,
   heldGone,
+  leading,
   openHome,
   type Row,
   setup
@@ -60,13 +61,14 @@ function Part({ K, r, next, main }: { K: App; r: Row; next?: Row; main: boolean 
     <ListItem
       data-setup-row={r.kind}
       data-nc=""
-      className={r.done ? "done" : ""}
-      startContent={<Icon name={r.done ? "check" : r.icon} size={18} />}
+      className={r.broken ? "broken" : r.done ? "done" : ""}
+      startContent={<Icon name={r.broken && said ? said.icon : r.done ? "check" : r.icon} size={18} />}
       label={r.name}
       description={
         said ? (
           <span className={`o01hm-said ${said.tone ?? ""}`}>
-            <Icon name={said.icon} size={13} className={said.icon === "loader" ? "nc-spin" : ""} /> {said.words}
+            {r.broken ? null : <Icon name={said.icon} size={13} className={said.icon === "loader" ? "nc-spin" : ""} />}{" "}
+            {said.words}
           </span>
         ) : r.done ? (
           (r.account ?? (r.kind === "crm" ? "Copied" : "Connected"))
@@ -114,7 +116,7 @@ export function Steps({ K, empty = false }: { K: App; empty?: boolean }) {
   useEffect(followCopy);
   if (!left) return null;
   const { rows, sample } = left,
-    main = SETUP.sure ? undefined : rows.find(r => r.act && !r.done);
+    main = SETUP.sure ? undefined : leading(rows);
   return (
     <Card className="o01hm-setup" data-setup="">
       <Title>{rows.length ? "Get set up" : "Ready for your own work"}</Title>

@@ -5,7 +5,17 @@ import { mock, test, type TestContext } from "node:test";
 import { JSDOM } from "jsdom";
 import type { CopyState, SetupAnswer, SetupPart } from "../../../src/contracts/setup.ts";
 import { readAnew, SETUP_URL } from "./read-ahead.ts";
-import { clearSample, copyLine, doWithout, followCopy, openHome, SETUP, type Seen, setup } from "./setup-card.ts";
+import {
+  clearSample,
+  copyLine,
+  doWithout,
+  followCopy,
+  leading,
+  openHome,
+  SETUP,
+  type Seen,
+  setup
+} from "./setup-card.ts";
 import * as store from "./store.ts";
 import { when } from "./when.ts";
 import { start as startWords } from "./words.ts";
@@ -99,6 +109,16 @@ test("a whole copy is done for good, whatever a later one did; a copy whole a mo
     assert.deepEqual([later.done, later.act, later.said], [true, null, null], state);
   }
   assert.equal(crm(copying("whole", 0)).done, true, "a CRM with nobody in it was copied whole");
+});
+
+test("a CRM that refused its key loses its check, though it was copied once, and its button is the one that leads", () => {
+  const was = { ...NOTHING.steps, crm: true };
+  const refused: Seen = { ...copying("refused", 9), steps: was };
+  const row = crm(refused);
+  assert.deepEqual([row.broken, row.said?.icon, row.act?.says], [true, "key-round", "Reconnect"]);
+  assert.equal(leading(card(refused)?.rows ?? [])?.kind, "crm");
+  const whole = card({ ...copying("whole", 9), steps: was })?.rows ?? [];
+  assert.deepEqual([whole[0].broken, leading(whole)?.kind], [false, "people-search"]);
 });
 
 test("who the copy kept is said once on Home: in the CRM's row while the card shows it, else in a line of its own", () => {

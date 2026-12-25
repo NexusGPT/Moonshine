@@ -51,6 +51,8 @@ export type Row = {
   icon: string;
   name: string;
   done: boolean;
+  /** it worked and does not any more, for a cause of theirs to mend: its icon says it, in place of the check of what is done */
+  broken: boolean;
   logos: SetupPart["logos"];
   account: string | null;
   /** where it stands, when there is more to say than its button does */
@@ -72,7 +74,16 @@ const isDone = ({ steps, copy: c }: Setup, step: keyof Setup["steps"]) =>
 function partRow(state: Setup, { kind, step, skip }: (typeof ORDER)[number]): Row {
   const { account, logo, logos } = state.parts[kind],
     network = APPSERVICE.networkHead,
-    row = { kind, icon: PARTS[kind][0], name: partName(kind, network), account, said: null, skip: null, act: null },
+    row = {
+      kind,
+      icon: PARTS[kind][0],
+      name: partName(kind, network),
+      account,
+      broken: false,
+      said: null,
+      skip: null,
+      act: null
+    },
     done = isDone(state, step),
     /* a CRM whose key works and that was never copied whole: how its first copy stands. Later: only what Home has to say of it */
     line =
@@ -87,6 +98,7 @@ function partRow(state: Setup, { kind, step, skip }: (typeof ORDER)[number]): Ro
     return {
       ...row,
       done,
+      broken: said.tone === "bad",
       logos: logo ? [logo] : [],
       said,
       act: act && !act.busy ? { ...act, name: act.name ?? `${act.says}: ${row.name}` } : null
@@ -107,6 +119,7 @@ const NEED: Row = {
   icon: "briefcase",
   name: "First need",
   done: false,
+  broken: false,
   logos: [],
   account: null,
   said: null,
@@ -127,6 +140,9 @@ export function setup({ empty = false }: { empty?: boolean } = {}, state: Seen =
   if (empty || !steps.need) rows.push(NEED);
   return rows.length || sample ? { rows, sample } : null;
 }
+
+/** The row whose button is the black one: what broke, then the next step. */
+export const leading = (rows: Row[]) => rows.find(r => r.broken && r.act) ?? rows.find(r => r.act && !r.done);
 
 /** The line of Home about the CRM's copy; null when there is nothing to say, or the card says it in the CRM's row. */
 export function copyLine(state: Seen = seen()): CopySaid | null {

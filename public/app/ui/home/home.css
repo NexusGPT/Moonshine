@@ -92,6 +92,9 @@
 :where(.o01hm-steps) .done .ic {
   color: var(--good);
 }
+:where(.o01hm-steps) .broken .ic {
+  color: var(--bad);
+}
 .o01hm-clear {
   display: flex;
   flex-wrap: wrap;
