@@ -141,6 +141,14 @@ const CASES: Case[] = [
     ]
   ),
   [
+    "the group it reads is gone",
+    {
+      run: null,
+      last: ended("failed", kept({}, { error: "group-gone", group: { id: "7", label: "Candidates" } }))
+    },
+    { state: "group-gone", people: 0, at: ENDED, group: "Candidates" }
+  ],
+  [
     "a list refused while the next one is read",
     { run: running(kept({ people: counts(0, 1) }, { lastCode: "refused" })), last: null },
     { state: "copying", people: 0, at: null }

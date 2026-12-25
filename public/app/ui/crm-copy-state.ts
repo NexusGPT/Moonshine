@@ -23,7 +23,7 @@ export type CopyView = {
   said: string;
   /** a copy runs: its button waits, and keeps the focus */
   busy: boolean;
-  act: "copy" | "reconnect" | "remove" | "read" | null;
+  act: "copy" | "reconnect" | "change" | "remove" | "read" | null;
   /** the act is an administrator's: a member reads the words, with no button */
   admins?: boolean;
   /** with remove: who would go */
@@ -33,7 +33,13 @@ export type CopyView = {
 };
 
 /** The words of the button of each act. */
-export const COPY_ACTS = { copy: "Copy now", reconnect: "Reconnect", remove: "Remove them", read: "Try again" };
+export const COPY_ACTS = {
+  copy: "Copy now",
+  reconnect: "Reconnect",
+  change: "Change",
+  remove: "Remove them",
+  read: "Try again"
+};
 const counted = (n: number, one: string, many: string) =>
   n ? `${n.toLocaleString("en")} ${n === 1 ? one : many}` : "";
 const peopleWords = (n: number) => counted(n, "person", "people");
@@ -42,12 +48,13 @@ export const holdWords = ({ people, clients }: Hold) =>
   [peopleWords(people), counted(clients, "client", "clients")].filter(Boolean).join(" and ");
 
 const QUIET: CopyView = { icon: "database", tone: "", words: "", said: "", busy: false, act: null, main: false };
+const sentence = (words: string) => words.slice(0, 1).toUpperCase() + words.slice(1);
 /** The words of a copy that is not whole, then when the last whole one was; without it when there never was one. */
 const sinceWhole = (words: string, { whole }: CopyState) =>
   whole ? `${words.replace(/\.$/, "")}. Last full copy ${when(whole)}.` : words;
 const at = (words: string, hour: string | null) => [words, when(hour)].filter(Boolean).join(" ");
-/** What to draw for a state of the copy. */
-export function copyView(copy: CopySeen, product: string): CopyView {
+/** What to draw for a state of the copy. service: the CRM, in the middle of a sentence. */
+export function copyView(copy: CopySeen, product: string, service = "the CRM"): CopyView {
   const wait = (icon: string, words: string, act: CopyView["act"]): CopyView => ({
     ...QUIET,
     icon,
@@ -73,6 +80,13 @@ export function copyView(copy: CopySeen, product: string): CopyView {
       return wait(copy.why === "rate-limited" ? "clock" : "cloud-off", sinceWhole("Trying again.", copy), "copy");
     case "refused":
       return { ...wait("key-round", sinceWhole("Key refused", copy), "reconnect"), tone: "bad", admins: true };
+    case "group-gone": {
+      /* a member is not told which one it was */
+      const words = copy.group
+        ? `The list ${copy.group} is no longer in ${service}.`
+        : `The list to copy is no longer in ${service}. An administrator chooses another one.`;
+      return { ...wait("circle-alert", sinceWhole(words, copy), "change"), tone: "bad", admins: true };
+    }
   }
 }
 
@@ -101,13 +115,17 @@ function keptView({ hold, empty }: CopyState): CopyView | null {
 }
 /** The one line about the copy, where it is drawn once: the first cause that is true. A list of people, clients or requests says
     only how its copy went (copyView). */
-export function lineView(copy: CopySeen, product: string): CopyView {
-  const ended = !!copy && copy !== "unread" && copy.state !== "copying" && copy.state !== "refused";
-  return (ended && keptView(copy)) || copyView(copy, product);
+export function lineView(copy: CopySeen, product: string, service?: string): CopyView {
+  const ended = !!copy && copy !== "unread" && !["copying", "refused", "group-gone"].includes(copy.state);
+  return (ended && keptView(copy)) || copyView(copy, product, service);
 }
 
 /** The same as one line to read, with the one act; an administrator's act is not offered to a member. */
-export function copySaid(v: CopyView, admin: boolean, does: { start: () => void; again: () => void }): CopySaid {
+export function copySaid(
+  v: CopyView,
+  admin: boolean,
+  does: { start: () => void; again: () => void; change?: () => void }
+): CopySaid {
   const words = v.busy ? ["Copying", v.words].filter(Boolean).join(" ") : v.words || v.said;
   const said: Said = { icon: v.icon, tone: v.tone, words };
   if (!v.act || (v.admins && !admin)) return said;
@@ -115,11 +133,14 @@ export function copySaid(v: CopyView, admin: boolean, does: { start: () => void;
   if (v.act === "remove") return { ...said, hold: v.hold, act: { says: COPY_ACTS.copy, press: does.start } };
   const says = COPY_ACTS[v.act];
   if (v.act === "reconnect") return { ...said, act: { says, name: "Reconnect CRM", connect: "crm" } };
+  /* the page that holds the CRM's card opens its window itself */
+  const to = does.change ? { press: does.change } : { connect: "crm" };
+  if (v.act === "change") return { ...said, act: { says, name: "Change your CRM", ...to } };
   return { ...said, act: { says, busy: v.busy, press: v.act === "read" ? does.again : does.start } };
 }
 
 /**
- * What Home says of the copy, or null: the first that is true of a refused key, who it kept, and a whole day with no whole copy.
+ * What Home says of the copy, or null: the first that is true of a refused key, a list that is gone, who it kept, and a whole day with no whole copy.
  * A night's copy that ran is no news there, and neither is an outage before that day is over.
  * @param mine this page started the copy: its progress is said where it was pressed, and what went wrong with it
  * @param service the name of the CRM
@@ -129,18 +150,19 @@ export function homeSaid(
   admin: boolean,
   does: { start: () => void; again: () => void },
   mine = false,
-  service = "The CRM"
+  service = "the CRM"
 ): CopySaid | null {
   if (!copy) return null;
   const now = copy === "unread" ? null : copy;
   if (now?.state === "refused") {
-    const words = sinceWhole(`${service} refused the key.`, now);
+    const words = sinceWhole(`${sentence(service)} refused the key.`, now);
     return copySaid(
       { ...copyView(now, service), words: admin ? words : `${words} An administrator connects it.` },
       admin,
       does
     );
   }
+  if (now?.state === "group-gone") return copySaid(copyView(now, service, service), admin, does);
   const kept = now && now.state !== "copying" ? keptView(now) : null;
   if (kept) {
     const said = copySaid(kept, admin, does);
@@ -171,7 +193,7 @@ type LastCopy = { at: string; how: string; lists: string };
 const HOW: { [state: string]: string } = { whole: "copied", partial: "copied in part", waiting: "the copy paused" };
 
 const COPY_URL = "/api/v3/crm-sync";
-const COPY_STATES = ["none", "copying", "whole", "partial", "stopped", "waiting", "refused"] as const;
+const COPY_STATES = ["none", "copying", "whole", "partial", "stopped", "waiting", "refused", "group-gone"] as const;
 /** The state in an answer; undefined when the answer is not one. */
 function stateIn(j: CopyAnswer): CopyState | null | undefined {
   if (j?.available === false) return null;

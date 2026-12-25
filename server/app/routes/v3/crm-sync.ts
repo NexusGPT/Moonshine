@@ -2,7 +2,7 @@
 
      GET  /api/v3/crm-sync        { mode, available, copy, run, last, counts }
             copy   how the copy stands, for a screen to draw: { state: "none" | "copying" | "whole" | "partial" | "stopped" | "waiting"
-                   | "refused", people, at, why?, whole?, late?, hold?, empty? } (src/contracts/setup.ts, CopyState). A run that ended "done" with a page not read is "partial", not "whole"
+                   | "refused" | "group-gone", people, at, why?, group?, whole?, late?, hold?, empty? } (src/contracts/setup.ts, CopyState). A run that ended "done" with a page not read is "partial", not "whole"
             run    the running run, or null: { id, kind, state, startedAt, endedAt, heartbeatAt, progress }
             last   the last run that ended (done, failed or stopped), same fields, or null
             counts the lines of the copy not marked removed: { company, contact, opportunity, candidate, resource, positioning, action }
@@ -31,7 +31,8 @@
 
 import type { Ctx } from "../../router.ts";
 import { resolveCaller } from "../../identity/caller.ts";
-import { BUILT_IN } from "../../crm-copy/copy-state.ts";
+import { isObject } from "../../crm-copy/common.ts";
+import { BUILT_IN, copyForMember } from "../../crm-copy/copy-state.ts";
 import { engineFor, source, statusOf } from "../../crm-copy/engine.ts";
 import { heldNames, removeHeld } from "../../crm-copy/hold.ts";
 import { ensureCrmCopy } from "../../crm-copy/schema.ts";
@@ -73,19 +74,28 @@ async function caller(ctx: Ctx) {
   return c;
 }
 
+type Status = Awaited<ReturnType<typeof statusOf>>;
+/** A member reads how the copy stands, without the name of the group the agency chose. */
+function statusForMember(status: Status) {
+  const unnamed = (run: Status["run"]) =>
+    isObject(run?.progress) && run.progress.group ? { ...run, progress: { ...run.progress, group: undefined } } : run;
+  return { ...status, copy: copyForMember(status.copy), run: unnamed(status.run), last: unnamed(status.last) };
+}
+
 export const routes = [
   {
     method: "GET",
     path: BASE,
     handler: async (ctx: Ctx) => {
-      await caller(ctx);
+      const { admin } = adminOf(await caller(ctx));
       const s = await source();
       if (s.stop) return s.stop;
+      const status = await statusOf(ctx.db, s);
       return {
         mode: s.mode,
         available: true,
         ...(s.crm ? { connector: s.crm.name } : {}),
-        ...(await statusOf(ctx.db, s))
+        ...(admin ? status : statusForMember(status))
       };
     }
   },

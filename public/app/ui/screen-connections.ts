@@ -345,8 +345,11 @@ function model() {
     if (APP && here()) APP.redraw();
   };
   const COPY = copyFollower({ redraw, here });
+  /** a label may say what the service does after its name: "Name: what it does" */
+  const serviceOf = (c: Card) => c.label?.split(":")[0];
   /** how the copy of this CRM stands; null for a connector that copies nothing */
-  const copyOf = (c: Card): CopyView | null => (canCopy(c) && !OFFLINE ? lineView(COPY.now(), APPBRAND.name) : null);
+  const copyOf = (c: Card): CopyView | null =>
+    canCopy(c) && !OFFLINE ? lineView(COPY.now(), APPBRAND.name, serviceOf(c)) : null;
   /** a refused key says it in the state of the row; when the last whole copy was goes under it */
   const lastFull = (c: Card) => {
     const copy = c.kind === "crm" && c.state === "failed" && COPY.now();

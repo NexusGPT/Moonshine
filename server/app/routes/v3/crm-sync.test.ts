@@ -375,6 +375,33 @@ test("T11 tick: only with the app token and the tick secret (else the router's 4
   assert.deepEqual([g.last.id, g.last.kind, g.last.state], [n.started, "nightly", "done"]);
 });
 
+test("the group a copy reads is named to an administrator, and to nobody else", async () => {
+  await scratch.empty();
+  const { CRM_MODE: mode, APP_ADMIN_USERS: admins } = process.env;
+  delete process.env.CRM_MODE;
+  process.env.APP_ADMIN_USERS = "u-invented-admin";
+  const { connector } = createFixtureCrm();
+  wireCrmSyncConnector(async () => ({ name: "fixture", connector: async () => connector }));
+  try {
+    const progress = { engine: "connector", connector: "fixture", error: "group-gone", objects: {} };
+    await db.query(
+      `insert into crm_sync_run (id, kind, state, ended_at, progress) values ('g1', 'manual', 'failed', now(), $1::jsonb)`,
+      [JSON.stringify({ ...progress, group: { id: "7", label: "Invented list" } })]
+    );
+    const read = async (headers: { [name: string]: string }) => {
+      const answer = await call("GET", BASE, { headers });
+      return [answer.copy.state, answer.copy.group, JSON.stringify(answer).includes("Invented list")];
+    };
+    assert.deepEqual(await read(ADMIN), ["group-gone", "Invented list", true]);
+    assert.deepEqual(await read(PERSON), ["group-gone", undefined, false]);
+  } finally {
+    wireCrmSyncConnector(async () => null);
+    if (mode !== undefined) process.env.CRM_MODE = mode;
+    if (admins === undefined) delete process.env.APP_ADMIN_USERS;
+    else process.env.APP_ADMIN_USERS = admins;
+  }
+});
+
 test("who is on hold is an administrator's to read and to remove; another token answers 409 with the new figures", async () => {
   await scratch.empty();
   const { CRM_MODE: mode, APP_ADMIN_USERS: admins } = process.env;

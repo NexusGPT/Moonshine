@@ -367,6 +367,82 @@ test("the CRM, or its key, changes during a copy: the copy ends, and no page of 
   await copy.idle();
 });
 
+/** A fixture CRM with two groups, "a" of the first two people and "b" of the last, one person a page. */
+function groupedCrm() {
+  const fx = createFixtureCrm({ people: PEOPLE, pageSize: 1 }),
+    asked: (string | undefined)[] = [],
+    groups = new Map([
+      ["a", PEOPLE.slice(0, 2)],
+      ["b", PEOPLE.slice(2)]
+    ]);
+  const chosen: { group: { id: string; label: string } | null } = { group: null };
+  const listPeople: typeof fx.connector.listPeople = async input => {
+    asked.push(input.group);
+    if (!input.group) return fx.connector.listPeople(input);
+    const people = groups.get(input.group);
+    return people ? createFixtureCrm({ people, pageSize: 1 }).connector.listPeople(input) : notFound();
+  };
+  const connector = { ...fx.connector, listPeople };
+  const copy = createContractCopy({ db, name: "fixture", connector, log: () => {}, group: async () => chosen.group });
+  return { copy, asked, chosen, groups, connector };
+}
+const GROUP_A = { id: "a", label: "Candidates" },
+  GROUP_B = { id: "b", label: "Newsletter" };
+
+test("a run reads the group it began with; a stopped or running one of another group gives way to the next start", async () => {
+  await emptied();
+  const { copy, asked, chosen } = groupedCrm();
+  chosen.group = GROUP_A;
+  const first = await copy.start({ kind: "manual", autorun: false });
+  assert.ok(first.started);
+  await copy.runLoop(first.id, { maxSteps: 1 });
+  chosen.group = GROUP_B;
+  await copy.runLoop(first.id, { maxSteps: 1 });
+  assert.deepEqual(asked, ["a", "a"]);
+
+  const second = await copy.start({ kind: "manual", autorun: false });
+  assert.ok(second.started);
+  assert.notEqual(second.id, first.id, "the one that still ran read other people");
+  assert.equal((await runOf(first.id)).state, "stopped");
+  await copy.stop();
+
+  chosen.group = null;
+  const third = await copy.start({ kind: "manual" });
+  assert.ok(third.started);
+  assert.notEqual(third.id, second.id, "a place in a group says nothing of everybody");
+  await copy.idle();
+  const { state, progress } = await runOf(third.id);
+  assert.deepEqual([state, progress.group, progress.objects.people.read], ["done", null, 3]);
+
+  chosen.group = GROUP_A;
+  const paused = await stoppedHalfWay(copy);
+  await db.query(
+    `update crm_sync_run set progress = progress || '{"retryAt":"2020-01-01T00:00:00Z"}'::jsonb where id = $1`,
+    [paused]
+  );
+  chosen.group = GROUP_B;
+  assert.equal((await copy.tick()).resumed, null, "nor does the schedule go on with it");
+  assert.equal((await runOf(paused)).progress.retryAt, undefined, "and the screens do not say that it will");
+});
+
+test("a group that is gone from the CRM ends the copy: nobody is removed, nothing else is asked", async () => {
+  await emptied();
+  const { copy, chosen, groups, connector } = groupedCrm();
+  chosen.group = GROUP_A;
+  await copy.start({ kind: "manual" });
+  await copy.idle();
+  const before = await people();
+  assert.equal(before.length, 2);
+
+  groups.delete("a");
+  connector.listClients = async () => assert.fail("the clients were asked");
+  await copy.start({ kind: "manual" });
+  await copy.idle();
+  const run = await lastRun();
+  assert.deepEqual([run.state, run.progress.error, run.progress.group], ["failed", "group-gone", GROUP_A]);
+  assert.deepEqual(await people(), before);
+});
+
 test("a copy that stopped 20 hours ago or more starts again from the first page; one stopped later goes on", async () => {
   await emptied();
   const fx = createFixtureCrm({ people: PEOPLE, pageSize: 1 });

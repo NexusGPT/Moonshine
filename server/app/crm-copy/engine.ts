@@ -11,7 +11,7 @@ import type { ConnectorError } from "../../connectors/errors.ts";
 import { currentConnectors } from "../../connectors/registry.ts";
 import { loadSettings } from "../../settings/load.ts";
 import { createContractCopy, type WholeRun } from "./contract-copy.ts";
-import { readDoc } from "../usecases/connections/connector-keys.ts";
+import { groupIn, readDoc } from "../usecases/connections/connector-keys.ts";
 import { now as serverNow } from "../test-hooks/hooks.ts";
 import { BUILT_IN, copyStateOf, sinceTest } from "./copy-state.ts";
 import { isLate } from "./due.ts";
@@ -109,6 +109,7 @@ export function engineFor(
         connector: s.crm.connector,
         now: () => serverNow().getTime(),
         onWhole: wholeCopyOf(s.crm.name),
+        group: async () => groupIn(await readDoc(db), "crm", s.crm.name),
         keyTypedAt: async () => (await readDoc(db))[`crm/${s.crm.name}`]?.at ?? null,
         ...syncClock
       });

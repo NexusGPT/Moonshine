@@ -21,6 +21,7 @@ import type { CopyState, SetupAnswer, SetupPart, Skippable } from "../../../../s
 import { currentConnectors, installed, tryConnector } from "../../../connectors/registry.ts";
 import { loadSettings, ROOT } from "../../../settings/load.ts";
 import type { Settings } from "../../../settings/schema.ts";
+import { copyForMember } from "../../crm-copy/copy-state.ts";
 import { copyNow } from "../../crm-copy/engine.ts";
 import { ensureState } from "../../crm-copy/schema.ts";
 import type { Ctx as RouterCtx } from "../../router.ts";
@@ -140,7 +141,10 @@ async function servicesNow(ctx: RouterCtx) {
 }
 
 /** What a member's Home says of the copy. */
-export const memberSetup = (copy: CopyState | null): Extract<SetupAnswer, { admin: false }> => ({ admin: false, copy });
+export const memberSetup = (copy: CopyState | null): Extract<SetupAnswer, { admin: false }> => ({
+  admin: false,
+  copy: copy && copyForMember(copy)
+});
 
 /** Everything the answer needs, read for an administrator. */
 async function setupNow(ctx: RouterCtx) {

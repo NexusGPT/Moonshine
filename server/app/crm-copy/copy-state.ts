@@ -5,7 +5,7 @@
 
 import { z } from "zod";
 import type { CopyState } from "../../../src/contracts/setup.ts";
-import { STALE_HEARTBEAT_SECONDS } from "./contract-copy.ts";
+import { GROUP_GONE, STALE_HEARTBEAT_SECONDS } from "./contract-copy.ts";
 import type { SyncRunRow } from "./schema.ts";
 
 export type Run = Pick<SyncRunRow, "state" | "endedAt" | "heartbeatAt" | "progress">;
@@ -23,7 +23,8 @@ const progressSchema = z.object({
   details: z.record(z.string(), z.object({ failed: figure })).default({}),
   lastCode: z.string().optional(),
   error: z.string().optional(),
-  retryAt: z.string().optional()
+  retryAt: z.string().optional(),
+  group: z.object({ label: z.string() }).nullish().catch(undefined)
 });
 type Kept = z.infer<typeof progressSchema>;
 
@@ -49,7 +50,7 @@ export function copyStateOf(
     if (!r || !kept.success || kept.data.connector !== connector) continue;
     const people = PEOPLE.reduce((n, list) => n + (kept.data.objects[list]?.read ?? 0), 0);
     const state = stateOf(r, kept.data, now);
-    return { state, people, at: r.endedAt, ...(state === "waiting" ? { why: whyOf(kept.data) } : {}) };
+    return { state, people, at: r.endedAt, ...factsOf(state, kept.data) };
   }
   return { state: "none", people: 0, at: null };
 }
@@ -61,11 +62,21 @@ export const sinceTest = (copy: CopyState, testedAt: string | null | undefined):
     ? { ...copy, state: "stopped" }
     : copy;
 
+/** The names of the CRM's groups are for who chooses one: a member reads the copy without them. */
+export const copyForMember = (copy: CopyState): CopyState => (copy.group ? { ...copy, group: undefined } : copy);
+
 /** A busy CRM asks to wait too. */
 const whyOf = ({ lastCode }: Kept) => (lastCode === "unavailable" ? "unavailable" : "rate-limited");
+/** What a state says beside its word. */
+function factsOf(state: CopyState["state"], kept: Kept): Partial<CopyState> {
+  if (state === "waiting") return { why: whyOf(kept) };
+  if (state === "group-gone" && kept.group) return { group: kept.group.label };
+  return {};
+}
 function stateOf(run: Run, kept: Kept, now: Date): CopyState["state"] {
   const alive = now.getTime() - Date.parse(run.heartbeatAt) <= STALE_HEARTBEAT_SECONDS * 1000;
   if (run.state === "running" && alive) return "copying";
+  if (kept.error === GROUP_GONE) return GROUP_GONE;
   if ((kept.lastCode ?? kept.error) === "refused") return "refused";
   if (run.state === "stopped" && kept.retryAt) return "waiting";
   if (run.state !== "done") return "stopped";

@@ -60,9 +60,10 @@ export type Row = {
   act: Act | null;
 };
 
-/** What Home has to say of the copy. A label may say what the service does after its name: "Name: what it does". */
-const saidOf = (now: CopySeen, admin: boolean) =>
-  homeSaid(now, admin, does, copy?.mine(), partState("crm")?.label.split(":")[0]);
+/** The CRM in use. A label may say what the service does after its name: "Name: what it does". */
+const crmName = () => partState("crm")?.label.split(":")[0];
+/** What Home has to say of the copy. */
+const saidOf = (now: CopySeen, admin: boolean) => homeSaid(now, admin, does, copy?.mine(), crmName());
 const does = { start: () => void copy?.start(), again: () => copy?.again() };
 
 const isDone = ({ steps, copy: c }: Setup, step: keyof Setup["steps"]) =>
@@ -79,7 +80,7 @@ function partRow(state: Setup, { kind, step, skip }: (typeof ORDER)[number]): Ro
         ? null
         : done
           ? saidOf(state.copy, true)
-          : (saidOf(state.copy, true) ?? copySaid(lineView(state.copy, APPBRAND.name), true, does));
+          : (saidOf(state.copy, true) ?? copySaid(lineView(state.copy, APPBRAND.name, crmName()), true, does));
   if (done && !line) return { ...row, done, logos: logo ? [logo] : [] };
   if (line) {
     const { act = null, ...said } = line;

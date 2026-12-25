@@ -169,7 +169,11 @@ export function Row({ c, quiet, said }: { c: Card; quiet?: boolean; said?: boole
           {copy ? (
             <div data-cx-copy="">
               <CopyLine
-                said={copySaid(copy, !!N.me?.admin, { start: COPY.start, again: COPY.again })}
+                said={copySaid(copy, !!N.me?.admin, {
+                  start: COPY.start,
+                  again: COPY.again,
+                  change: () => void connect(c)
+                })}
                 done={again}
                 place="[data-cx-copy]"
               />

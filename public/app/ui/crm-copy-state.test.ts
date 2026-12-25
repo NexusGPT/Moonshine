@@ -31,6 +31,28 @@ test("each state of a copy has its icon, its tone, its words and the one thing t
   assert.deepEqual(seen(null), ["database", "", "", null, false], "nothing known yet");
 });
 
+test("a list that is gone is named with its CRM, before anything else, and an administrator changes it", () => {
+  const gone = { ...copyIs("group-gone"), group: "Candidates", hold: { people: 12, clients: 0 } };
+  const said = copySaid(lineView(gone, "The app", "Folio"), true, does);
+  assert.deepEqual(
+    [said.words, said.tone, said.act?.says, said.act?.connect],
+    ["The list Candidates is no longer in Folio.", "bad", "Change", "crm"]
+  );
+  const change = () => {};
+  const act = copySaid(copyView(gone, "The app"), true, { ...does, change }).act;
+  assert.deepEqual([act?.press, act?.connect], [change, undefined], "the CRM's row opens its own window");
+  const home = homeSaid({ ...gone, whole: today(6) }, true, does, false, "Folio");
+  assert.deepEqual(
+    [home?.words, home?.act?.says],
+    ["The list Candidates is no longer in Folio. Last full copy 06:10.", "Change"]
+  );
+  const member = copySaid(lineView(copyIs("group-gone"), "The app"), false, does);
+  assert.deepEqual(
+    [member.words, member.act],
+    ["The list to copy is no longer in the CRM. An administrator chooses another one.", undefined]
+  );
+});
+
 test("who the copy kept is one line on the CRM's row, with an administrator's button; a list says only how its copy went", () => {
   const line = (more: Partial<CopyState>, admin = true, state: CopyState["state"] = "whole") => {
     const said = copySaid(lineView({ ...copyIs(state, 3), ...more }, "The app"), admin, does);

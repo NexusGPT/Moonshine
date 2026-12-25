@@ -38,6 +38,7 @@ export const CODES = Object.freeze([
   "changed",
   "removals-held",
   "former-left",
+  "group-gone",
   "busy"
 ]);
 const SET = new Set(CODES);
