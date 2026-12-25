@@ -141,6 +141,11 @@ const CASES: Case[] = [
     ]
   ),
   [
+    "a permission is missing: the key itself was not refused",
+    { run: null, last: ended("failed", kept(PEOPLE, { lastCode: "refused", missing: ["deals.read"] })) },
+    { state: "refused", people: 1240, at: ENDED, missing: ["deals.read"] }
+  ],
+  [
     "the group it reads is gone",
     {
       run: null,

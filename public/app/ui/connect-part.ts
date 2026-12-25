@@ -160,22 +160,23 @@ export function typing(root: ParentNode = document): boolean {
   });
 }
 
-/** The card of a CRM that refused its key during the copy, whatever its last test said: its window marks the box. */
-export const refusedCard = (c: Card): Card => ({
+/** The card of a CRM that refused its key during the copy, whatever its last test said: its window marks the box, or the
+    permission that was missing. */
+export const refusedCard = (c: Card, missing?: string[]): Card => ({
   ...c,
   state: "failed",
   code: "refused",
-  missing: undefined,
+  missing,
   read: undefined,
   mark: undefined
 });
-/** Whether the copy of the CRM was refused, as the server says it now. No answer: nobody knows. */
+/** The refusal that ended the copy of the CRM, as the server says it now; null without one. No answer: nobody knows. */
 const copyRefused = () =>
   fetch("/api/v3/crm-sync")
-    .then((r): Promise<{ copy?: { state?: string } | null }> | null => (r.ok ? r.json() : null))
+    .then((r): Promise<{ copy?: { state?: string; missing?: string[] } | null }> | null => (r.ok ? r.json() : null))
     .then(
-      j => j?.copy?.state === "refused",
-      () => false
+      j => (j?.copy?.state === "refused" ? j.copy : null),
+      () => null
     );
 
 const readConnections = () =>
@@ -194,10 +195,15 @@ const crmsNow = () =>
 async function readPart(kind: string, page: ConnectPage): Promise<ConnectPage["held"]> {
   const choices = connectorChoices({ reload() {}, say: page.say });
   const answer = readConnections();
-  const [j, refused] = await Promise.all([choices.with(answer), kind === "crm" && copyRefused()]);
+  const [j, refused] = await Promise.all([choices.with(answer), kind === "crm" ? copyRefused() : null]);
   const card = j.cards?.find(c => c.kind === kind);
   if (!card) throw new Error(`no card of ${kind}`);
-  return { card: refused ? refusedCard(card) : card, admin: j.me?.admin === true, choices, crms: j.leaves?.crms };
+  return {
+    card: refused ? refusedCard(card, refused.missing) : card,
+    admin: j.me?.admin === true,
+    choices,
+    crms: j.leaves?.crms
+  };
 }
 
 /** What the start answer says of the services, read again, with their names. */

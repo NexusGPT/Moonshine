@@ -5,9 +5,11 @@
 export type CopyState = {
   /** none: never copied; whole: every page of every list was read; partial: it ended and a page could not be read;
       stopped: it ended before its lists did, or a restart left it behind; waiting: it stopped at its place and goes on by
-      itself; refused: the CRM refused the key; group-gone: the group of people to
+      itself; refused: the CRM refused the key, or did not give a permission (missing); group-gone: the group of people to
       copy is no longer in the CRM */
   state: "none" | "copying" | "whole" | "partial" | "stopped" | "waiting" | "refused" | "group-gone";
+  /** with refused: the permissions the key does not have, in the CRM's own names. The key itself works */
+  missing?: string[];
   /** with group-gone: the name of that group. For an administrator only */
   group?: string;
   /** with waiting: the CRM did not answer, or asked to wait */

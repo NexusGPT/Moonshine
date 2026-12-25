@@ -273,7 +273,7 @@ function model() {
         downAt: a.downAt || null
       };
     const copy = canCopy(c) && COPY.now();
-    if (copy && copy !== "unread" && copy.state === "refused") return refusedCard(c);
+    if (copy && copy !== "unread" && copy.state === "refused") return refusedCard(c, copy.missing);
     return a && a.state === "off" && c.state === "connected" && c.kind === "messaging" && !meOn()
       ? { ...c, state: "not connected" }
       : c;

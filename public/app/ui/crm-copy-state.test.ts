@@ -121,6 +121,15 @@ test("Home says one line: a refused key, then who was kept, then a day with no w
     "Folio refused the key. Last full copy yesterday 06:10. An administrator connects it.",
     undefined
   ]);
+  assert.deepEqual(
+    home("refused", { missing: ["deals.read"] }),
+    ["lock", "bad", "Folio needs one more permission: deals.read.", "crm"],
+    "the key itself works"
+  );
+  assert.equal(
+    home("refused", { missing: ["a.read", "b.read"] })?.[2],
+    "Folio needs 2 more permissions: a.read, b.read."
+  );
   assert.equal(home("waiting", { ...old, hold })?.[3], "remove");
   for (const state of ["waiting", "partial", "stopped"] as const) {
     assert.deepEqual(

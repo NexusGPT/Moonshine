@@ -24,6 +24,7 @@ const progressSchema = z.object({
   lastCode: z.string().optional(),
   error: z.string().optional(),
   retryAt: z.string().optional(),
+  missing: z.array(z.string()).nonempty().optional().catch(undefined),
   group: z.object({ label: z.string() }).nullish().catch(undefined)
 });
 type Kept = z.infer<typeof progressSchema>;
@@ -59,7 +60,7 @@ export function copyStateOf(
     stopped. A run keeps what it was told, so nothing else would clear it before the next copy. */
 export const sinceTest = (copy: CopyState, testedAt: string | null | undefined): CopyState =>
   copy.state === "refused" && Date.parse(testedAt ?? "") > Date.parse(copy.at ?? "")
-    ? { ...copy, state: "stopped" }
+    ? { ...copy, state: "stopped", ...(copy.missing ? { missing: undefined } : {}) }
     : copy;
 
 /** The names of the CRM's groups are for who chooses one: a member reads the copy without them. */
@@ -70,6 +71,7 @@ const whyOf = ({ lastCode }: Kept) => (lastCode === "unavailable" ? "unavailable
 /** What a state says beside its word. */
 function factsOf(state: CopyState["state"], kept: Kept): Partial<CopyState> {
   if (state === "waiting") return { why: whyOf(kept) };
+  if (state === "refused" && kept.missing) return { missing: kept.missing };
   if (state === "group-gone" && kept.group) return { group: kept.group.label };
   return {};
 }

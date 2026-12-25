@@ -52,6 +52,11 @@ const sentence = (words: string) => words.slice(0, 1).toUpperCase() + words.slic
 /** The words of a copy that is not whole, then when the last whole one was; without it when there never was one. */
 const sinceWhole = (words: string, { whole }: CopyState) =>
   whole ? `${words.replace(/\.$/, "")}. Last full copy ${when(whole)}.` : words;
+/** What the CRM did not give; null when it refused the key itself. */
+const lacking = ({ missing = [] }: CopyState, service: string) =>
+  missing.length
+    ? `${sentence(service)} needs ${missing.length === 1 ? "one more permission" : `${missing.length} more permissions`}: ${missing.join(", ")}.`
+    : null;
 const at = (words: string, hour: string | null) => [words, when(hour)].filter(Boolean).join(" ");
 /** What to draw for a state of the copy. service: the CRM, in the middle of a sentence. */
 export function copyView(copy: CopySeen, product: string, service = "the CRM"): CopyView {
@@ -79,7 +84,15 @@ export function copyView(copy: CopySeen, product: string, service = "the CRM"): 
     case "waiting":
       return wait(copy.why === "rate-limited" ? "clock" : "cloud-off", sinceWhole("Trying again.", copy), "copy");
     case "refused":
-      return { ...wait("key-round", sinceWhole("Key refused", copy), "reconnect"), tone: "bad", admins: true };
+      return {
+        ...wait(
+          copy.missing ? "lock" : "key-round",
+          sinceWhole(lacking(copy, service) ?? "Key refused", copy),
+          "reconnect"
+        ),
+        tone: "bad",
+        admins: true
+      };
     case "group-gone": {
       /* a member is not told which one it was */
       const words = copy.group
@@ -155,7 +168,7 @@ export function homeSaid(
   if (!copy) return null;
   const now = copy === "unread" ? null : copy;
   if (now?.state === "refused") {
-    const words = sinceWhole(`${sentence(service)} refused the key.`, now);
+    const words = sinceWhole(lacking(now, service) ?? `${sentence(service)} refused the key.`, now);
     return copySaid(
       { ...copyView(now, service), words: admin ? words : `${words} An administrator connects it.` },
       admin,
