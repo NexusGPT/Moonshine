@@ -39,6 +39,7 @@ export const REVIEWED = new Map([
   ["GET /api/v3/copy/client/proposals", READ],
   ["GET /api/v3/copy/client/activity", READ],
   ["GET /api/v3/crm-sync", HOUSEKEEPING_DDL],
+  ["GET /api/v3/crm-sync/held", HOUSEKEEPING_DDL],
   ["GET /api/v3/people-search/run/:id", READ],
   ["GET /api/v3/people-search/runs/:id", READ],
   ["GET /api/v3/people-search/person/cost", READ],

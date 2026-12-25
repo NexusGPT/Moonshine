@@ -10,8 +10,6 @@ import type { Queryable, Rows } from "../db/database.ts";
 
 /** The sample CRM connector's name in the settings (connectors/crm/sample). */
 export const SAMPLE_CONNECTOR = "sample";
-/** What a line read from a file names in the place of a connector: no folder can be called that. */
-export const FILE_SOURCE = "@file";
 
 /** What a person of an imported file names in the connector's place (usecases/import/add.ts). No connector can have this name: a
     folder of connectors/ holds letters, digits, _ and - only. */
