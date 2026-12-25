@@ -8,7 +8,7 @@ import { test } from "node:test";
 import type { CopyState } from "../../../../src/contracts/setup.ts";
 import { installed, type Loaded, loadConnector } from "../../../connectors/registry.ts";
 import { loadSettings, ROOT } from "../../../settings/load.ts";
-import { logosOf, PARTS, setupOf, stepDone } from "./setup.ts";
+import { logosOf, memberSetup, PARTS, setupOf, stepDone } from "./setup.ts";
 
 test("a step is done with a real service that is connected", () => {
   assert.equal(stepDone({}, { state: "connected" }), true);
@@ -93,6 +93,16 @@ test("a key that passed a test since the copy was refused works: the copy only s
   for (const before of ["2026-03-02T08:55:00.000Z", at, null, undefined])
     assert.equal(now(before)?.state, "refused", String(before));
   assert.equal(now("2026-03-02T09:05:00.000Z", "partial")?.state, "partial", "a test says nothing about the pages");
+});
+
+test("a member is told how the copy stands, who it kept included, and nothing else", () => {
+  const at = "2026-03-02T09:00:00.000Z",
+    held: CopyState = { state: "whole", people: 3, at, hold: { people: 245, clients: 0 } };
+  assert.deepEqual(memberSetup({ cards: [CRM], copy: { now: held } }), { admin: false, copy: held });
+  assert.deepEqual(memberSetup({ cards: [], copy: null }), { admin: false, copy: null });
+  const refused: CopyState = { state: "refused", people: 3, at };
+  const tested = { ...CRM, testedAt: "2026-03-02T09:05:00.000Z" };
+  assert.equal(memberSetup({ cards: [tested], copy: { now: refused } }).copy?.state, "stopped");
 });
 
 test("AI is one step: the service picked is connected", () => {

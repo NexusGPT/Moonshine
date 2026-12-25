@@ -1,6 +1,6 @@
 /* What is left to set up on this installation, for "Get set up" on Home (public/app/ui/setup-card.ts).
    GET  /api/v3/setup               the administrator -> SetupAnswer (src/contracts/setup.ts), any other signed-in person ->
-          { admin: false } and nothing else.
+          { admin: false, copy }, for the one line of Home about the CRM: figures only, as GET /api/v3/crm-sync answers them too.
             steps         crm: a real CRM is connected and was copied whole once, whatever a later copy did
                           (crm-copy/whole-copy.ts); search, messaging, ai: a real service is connected; need: a need of
                           their own was made
@@ -127,24 +127,43 @@ export function setupOf(given: {
   };
 }
 
-/** Everything the answer needs, read for an administrator. */
-async function setupNow(ctx: RouterCtx) {
+/** The services, the cards of Connections, and the copy of the CRM when a real one is connected. */
+async function servicesNow(ctx: RouterCtx) {
   await ensureState(ctx.db);
   const settings = loadSettings();
   const connectors = await currentConnectors(settings);
   const cards = await readCards({ db: ctx.db, connectors });
+  const crm = cards.find(c => c.kind === "crm");
+  const copy = stepDone(connectors.crm.connector, crm) ? await copyNow(ctx.db) : null;
+  return { settings, connectors, cards, copy };
+}
+
+/** What a member's Home says of the copy. */
+export const memberSetup = ({
+  cards,
+  copy
+}: {
+  cards: Card[];
+  copy: { now: CopyState } | null;
+}): Extract<SetupAnswer, { admin: false }> => ({
+  admin: false,
+  copy: copy ? sinceTest(copy.now, cards.find(c => c.kind === "crm")?.testedAt) : null
+});
+
+/** Everything the answer needs, read for an administrator. */
+async function setupNow(ctx: RouterCtx) {
+  const { settings, connectors, cards, copy } = await servicesNow(ctx);
   const { rows } = await ctx.db.query(
     "select key, coalesce(value->'d', value) as doc from app_state where key = any($1::text[])",
     [["x.needs", "data"]]
   );
   const docs: Docs = Object.fromEntries(rows.map(r => [r.key, r.doc]));
-  const crm = cards.find(c => c.kind === "crm");
   return setupOf({
     connectors,
     cards,
     docs,
     skipped: await skippedParts(ctx.db),
-    copy: stepDone(connectors.crm.connector, crm) ? await copyNow(ctx.db) : null,
+    copy,
     logos: await logosOf(settings)
   });
 }
@@ -163,9 +182,9 @@ export const routes = [
     method: "GET",
     path: "/api/v3/setup",
     handler: async (ctx: RouterCtx): Promise<SetupAnswer> => {
-      if (!adminOf(await reader(ctx)).admin) return { admin: false };
+      const { admin } = adminOf(await reader(ctx));
       usable(ctx);
-      return setupNow(ctx);
+      return admin ? setupNow(ctx) : memberSetup(await servicesNow(ctx));
     }
   },
   {

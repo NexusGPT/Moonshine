@@ -15,7 +15,7 @@ import { openNeed } from "../needs-list.ts";
 import * as home from "../screen-home.ts";
 import { Funnel, Weeks } from "./charts.tsx";
 import { APPWORDS } from "../words.ts";
-import { First, Steps } from "./setup.tsx";
+import { AboutCopy, First, Steps } from "./setup.tsx";
 import { Tasks } from "./tasks.tsx";
 import "./home.css";
 
@@ -242,6 +242,7 @@ const Home: ScreenView = ({ K, state }) => {
       </Head>
       <div className="ms-page">
         <Steps K={K} />
+        <AboutCopy K={K} />
         <Four K={K} X={X} ns={ns} />
         <Weeks K={K} X={X} />
         <Funnel K={K} ns={ns} />

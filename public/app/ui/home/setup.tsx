@@ -14,8 +14,20 @@ import { O01MODE } from "../data.ts";
 import { DEMO_URL } from "../demo.ts";
 import { startFromText, startNeed } from "../needs-list.ts";
 import { copied, greeting, readCopied, recount } from "../screen-home.ts";
+import { CopyLine, RemoveHeld } from "../held.tsx";
 import { ServiceMark } from "../service-mark.tsx";
-import { SETUP, change, clearSample, doWithout, followCopy, openHome, type Row, setup } from "../setup-card.ts";
+import {
+  SETUP,
+  change,
+  clearSample,
+  copyLine,
+  doWithout,
+  followCopy,
+  heldGone,
+  openHome,
+  type Row,
+  setup
+} from "../setup-card.ts";
 import { APPBRAND } from "../words.ts";
 import "../missing.css";
 import "./home.css";
@@ -23,6 +35,18 @@ import "./home.css";
 /** Puts the focus on a row's button once the row it was on is gone or drawn again. */
 const focusRow = (kind: string) =>
   requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-setup-row="${kind}"] button`)?.focus());
+
+const afterHeld = (K: App) => ({ done: () => heldGone(K, () => recount(K)), place: ".o01hm h1" });
+
+/** The one line of Home about the CRM's copy, above the figures: who it kept although the CRM no longer lists them. */
+export function AboutCopy({ K }: { K: App }) {
+  const said = copyLine();
+  return said ? (
+    <section className="o01hm-copy" data-hm-copy="">
+      <CopyLine said={said} {...afterHeld(K)} />
+    </section>
+  ) : null;
+}
 
 function Part({ K, r, next, main }: { K: App; r: Row; next?: Row; main: boolean }) {
   const { act, said, skip } = r;
@@ -77,6 +101,7 @@ function Part({ K, r, next, main }: { K: App; r: Row; next?: Row; main: boolean 
               {act.says}
             </Button>
           ) : null}
+          {said?.hold ? <RemoveHeld hold={said.hold} {...afterHeld(K)} /> : null}
         </span>
       }
     />
@@ -89,7 +114,7 @@ export function Steps({ K, empty = false }: { K: App; empty?: boolean }) {
   useEffect(followCopy);
   if (!left) return null;
   const { rows, sample } = left,
-    main = SETUP.sure ? undefined : rows.find(r => r.act);
+    main = SETUP.sure ? undefined : rows.find(r => r.act && !r.done);
   return (
     <Card className="o01hm-setup" data-setup="">
       <Title>{rows.length ? "Get set up" : "Ready for your own work"}</Title>

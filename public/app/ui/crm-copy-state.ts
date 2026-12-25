@@ -110,6 +110,24 @@ export function copySaid(v: CopyView, admin: boolean, does: { start: () => void;
   return { ...said, act: { says, busy: v.busy, press: v.act === "read" ? does.again : does.start } };
 }
 
+/**
+ * What Home says of the copy, or null: who it kept, for a night's copy that ran is no news there.
+ * @param mine this page started the copy: its progress is said where it was pressed, and what went wrong with it
+ */
+export function homeSaid(
+  copy: CopySeen,
+  admin: boolean,
+  does: { start: () => void; again: () => void },
+  mine = false
+): CopySaid | null {
+  if (!copy) return null;
+  const kept = copy === "unread" || copy.state === "copying" ? null : keptView(copy);
+  if (kept) return copySaid(kept, admin, does);
+  return mine && (copy === "unread" || copy.state !== "whole")
+    ? copySaid(copyView(copy, APPBRAND?.name ?? "The app"), admin, does)
+    : null;
+}
+
 /** Whether a person sees "Stop" on a running copy: the server lets only an administrator stop the night's. */
 export const mayStop = (run: { kind?: string | null }, admin = APPBOOT?.app?.admin === true) =>
   admin || run.kind !== "nightly";
@@ -193,6 +211,7 @@ export function copyFollower(page: { redraw: () => void; here: () => boolean }) 
   let copy: CopySeen = null,
     last: LastCopy | null = null,
     following = false,
+    mine = false,
     /* the answer of an earlier turn is not listened to */
     turn = 0,
     next: ReturnType<typeof setTimeout> | undefined,
@@ -220,7 +239,7 @@ export function copyFollower(page: { redraw: () => void; here: () => boolean }) 
   }
   async function ask() {
     if (!page.here()) return leave();
-    const mine = turn;
+    const asked = turn;
     silence ??= setTimeout(() => {
       leave();
       following = true; /* it waits for "Try again" */
@@ -233,7 +252,7 @@ export function copyFollower(page: { redraw: () => void; here: () => boolean }) 
     } catch {
       /* no answer: asked again below */
     }
-    if (mine !== turn) return;
+    if (asked !== turn) return;
     let c = stateIn(j);
     if (c === undefined) {
       if (!isCopying(copy) || (copy && copy !== "unread" && copy.people)) show(spinning());
@@ -252,12 +271,15 @@ export function copyFollower(page: { redraw: () => void; here: () => boolean }) 
   return {
     now: () => copy,
     last: () => last,
+    /** whether the copy it follows was started by this page */
+    mine: () => mine,
     /** Copies now. A start that was refused reads as a copy that stopped. */
     async start() {
       if (isCopying(copy) || AppStore?.off) return;
       leave();
       following = true;
-      const mine = turn;
+      mine = true;
+      const asked = turn;
       tell("status", "Copying");
       show(spinning());
       let j: { started?: boolean; reason?: string } | null = null;
@@ -272,7 +294,7 @@ export function copyFollower(page: { redraw: () => void; here: () => boolean }) 
         /* no answer: it did not start */
       }
       startRefused = !j?.started && j?.reason !== "already-running";
-      if (mine !== turn) return;
+      if (asked !== turn) return;
       if (startRefused) show({ state: "stopped", people: 0, at: null });
       else ask();
     },

@@ -63,6 +63,19 @@
 :where(.o01hm-said.bad) .ic {
   color: var(--bad);
 }
+.o01hm-copy {
+  animation: o01hm-copy 180ms ease-out;
+}
+@keyframes o01hm-copy {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .o01hm-copy {
+    animation: none;
+  }
+}
 .o01hm-demo {
   margin-top: 8px;
   padding-top: 10px;

@@ -2,11 +2,13 @@
    where it stands and the one thing to do next; and the way to clear a sample agency that is on this installation. The order
    guides and locks nothing. A part is connected over Home (not-connected.ts) and the first copy is followed there
    (crm-copy-state.ts). What is set up is the server's answer (GET /api/v3/setup), read before the page is drawn (main.ts), so
-   Home never moves under a click. Gone once every part is done or done without. home/setup.tsx draws it. */
+   Home never moves under a click. Gone once every part is done or done without. home/setup.tsx draws it.
+   What the CRM's copy kept although the CRM no longer lists it is said once on Home, to everybody: in the CRM's row while the card
+   shows it, else in a line of its own (copyLine). */
 import type { SetupAnswer, SetupPart, Skippable } from "../../../src/contracts/setup.ts";
 import { actOn, PARTS, partName } from "./connector-row.ts";
-import { copyFollower, copySaid, type CopySeen, copyView } from "./crm-copy-state.ts";
-import type { Act, Said } from "./not-connected.ts";
+import { copyFollower, type CopySaid, copySaid, type CopySeen, homeSaid, lineView } from "./crm-copy-state.ts";
+import type { Act } from "./not-connected.ts";
 import { answerOf, readAnew, SETUP_URL } from "./read-ahead.ts";
 import { APPBOOT, AppStore } from "./store.ts";
 import { APPBRAND, APPSERVICE } from "./words.ts";
@@ -14,7 +16,7 @@ import { APPBRAND, APPSERVICE } from "./words.ts";
 type Page = { redraw(): void };
 /** The server's answer, with the copy as this page sees it. */
 type Setup = Omit<Extract<SetupAnswer, { admin: true }>, "copy"> & { copy: CopySeen };
-export type Seen = { admin: false } | Setup;
+export type Seen = { admin: false; copy: CopySeen } | Setup;
 
 /** The question before the sample goes, the wait for the server, and that it refused. */
 export const SETUP = { sure: false, busy: false, failed: false };
@@ -31,10 +33,9 @@ const gone = new Set<Skippable>();
 
 function seen(): Seen {
   const a = answerOf(SETUP_URL);
-  const state: SetupAnswer = a.status === 200 ? JSON.parse(a.responseText) : { admin: false };
-  return state.admin
-    ? { ...state, skipped: [...state.skipped, ...gone], copy: copy?.now() ?? state.copy }
-    : { admin: false };
+  const state: SetupAnswer = a.status === 200 ? JSON.parse(a.responseText) : { admin: false, copy: null };
+  const now = copy?.now() ?? state.copy ?? null;
+  return state.admin ? { ...state, skipped: [...state.skipped, ...gone], copy: now } : { admin: false, copy: now };
 }
 
 /** The parts in the order they help: the CRM's people come first, and everything after works better with them. */
@@ -53,11 +54,13 @@ export type Row = {
   logos: SetupPart["logos"];
   account: string | null;
   /** where it stands, when there is more to say than its button does */
-  said: Said | null;
+  said: CopySaid | null;
   /** the words that do without the part */
   skip: { part: Skippable; says: string } | null;
   act: Act | null;
 };
+
+const does = { start: () => void copy?.start(), again: () => copy?.again() };
 
 const isDone = ({ steps, copy: c }: Setup, step: keyof Setup["steps"]) =>
   steps[step] || (step === "crm" && !!c && c !== "unread" && c.state === "whole");
@@ -65,17 +68,21 @@ const isDone = ({ steps, copy: c }: Setup, step: keyof Setup["steps"]) =>
 function partRow(state: Setup, { kind, step, skip }: (typeof ORDER)[number]): Row {
   const { account, logo, logos } = state.parts[kind],
     network = APPSERVICE.networkHead,
-    row = { kind, icon: PARTS[kind][0], name: partName(kind, network), account, said: null, skip: null, act: null };
-  if (isDone(state, step)) return { ...row, done: true, logos: logo ? [logo] : [] };
-  /* a CRM whose key works and that was never copied whole: how its first copy stands */
-  if (kind === "crm" && state.copy) {
-    const { act = null, ...said } = copySaid(copyView(state.copy, APPBRAND.name), true, {
-      start: () => void copy?.start(),
-      again: () => copy?.again()
-    });
+    row = { kind, icon: PARTS[kind][0], name: partName(kind, network), account, said: null, skip: null, act: null },
+    done = isDone(state, step),
+    /* a CRM whose key works and that was never copied whole: how its first copy stands. Later: only what Home has to say of it */
+    line =
+      kind !== "crm" || !state.copy
+        ? null
+        : done
+          ? homeSaid(state.copy, true, does, copy?.mine())
+          : copySaid(lineView(state.copy, APPBRAND.name), true, does);
+  if (done && !line) return { ...row, done, logos: logo ? [logo] : [] };
+  if (line) {
+    const { act = null, ...said } = line;
     return {
       ...row,
-      done: false,
+      done,
       logos: logo ? [logo] : [],
       said,
       act: act && !act.busy ? { ...act, name: act.name ?? `${act.says}: ${row.name}` } : null
@@ -117,6 +124,12 @@ export function setup({ empty = false }: { empty?: boolean } = {}, state: Seen =
   return rows.length || sample ? { rows, sample } : null;
 }
 
+/** The line of Home about the CRM's copy; null when there is nothing to say, or the card says it in the CRM's row. */
+export function copyLine(state: Seen = seen()): CopySaid | null {
+  if (setup({}, state)?.rows.some(r => r.kind === "crm")) return null;
+  return homeSaid(state.copy, state.admin, does, copy?.mine());
+}
+
 const onHome = () => document.body.dataset.cur === "o01-home";
 /** Follows the copy from here on. What was followed before says nothing of a key or a CRM that was just connected. */
 function followAnew(K: Page, ended: () => void) {
@@ -135,6 +148,14 @@ function followAnew(K: Page, ended: () => void) {
   copy = follower;
 }
 
+let reread = async () => {};
+/** Who was on hold is removed: the server is asked again how the copy stands, and Home counts its people again. */
+export function heldGone(K: Page, ended: () => void) {
+  followAnew(K, ended);
+  ended();
+  void reread();
+}
+
 /**
  * Home is opened, not only drawn again: what is set up may have changed on another screen.
  * @param ended a copy ended, or may have: what Home counts of the CRM is not true any more. Answers what to do when Home is left.
@@ -143,13 +164,13 @@ export function openHome(K: Page, ended: () => void): () => void {
   const known = copy !== null,
     before = answerOf(SETUP_URL);
   followAnew(K, ended);
-  const reread = async () => {
+  reread = async () => {
     await readAnew(SETUP_URL);
     if (answerOf(SETUP_URL).responseText !== before.responseText) ended();
     if (onHome()) K.redraw();
   };
-  /* the first Home was drawn with what was read a moment ago; a member's answer never changes */
-  if (known && (before.status !== 200 || seen().admin)) void reread();
+  /* the first Home was drawn with what was read a moment ago */
+  if (known) void reread();
   const connected = (e: Event) => {
     if ("detail" in e && e.detail === "crm") followAnew(K, ended);
     if (onHome()) K.redraw();

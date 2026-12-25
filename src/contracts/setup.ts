@@ -41,7 +41,7 @@ export type SetupPart = {
 export type Skippable = "crm" | "ai-steps";
 /** The answer of GET /api/v3/setup. */
 export type SetupAnswer =
-  | { admin: false }
+  | { admin: false; copy: CopyState | null }
   | {
       admin: true;
       steps: { crm: boolean; search: boolean; messaging: boolean; ai: boolean; need: boolean };

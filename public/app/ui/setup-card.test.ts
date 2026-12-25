@@ -5,7 +5,7 @@ import { mock, test, type TestContext } from "node:test";
 import { JSDOM } from "jsdom";
 import type { CopyState, SetupAnswer, SetupPart } from "../../../src/contracts/setup.ts";
 import { readAnew, SETUP_URL } from "./read-ahead.ts";
-import { clearSample, doWithout, followCopy, openHome, SETUP, type Seen, setup } from "./setup-card.ts";
+import { clearSample, copyLine, doWithout, followCopy, openHome, SETUP, type Seen, setup } from "./setup-card.ts";
 import * as store from "./store.ts";
 import { start as startWords } from "./words.ts";
 
@@ -100,6 +100,36 @@ test("a whole copy is done for good, whatever a later one did; a copy whole a mo
   assert.equal(crm(copying("whole", 0)).done, true, "a CRM with nobody in it was copied whole");
 });
 
+test("who the copy kept is said once on Home: in the CRM's row while the card shows it, else in a line of its own", () => {
+  const hold = { people: 245, clients: 0 },
+    held = { state: "whole", people: 3, at: null, hold } as const,
+    WORDS = "The CRM lists 245 fewer people. Nobody was removed.";
+  const done: Seen = { ...copying("whole"), copy: held, steps: { ...ALL, crm: true } };
+  assert.deepEqual([copyLine(done)?.words, copyLine(done)?.hold], [WORDS, hold]);
+  const row = crm(done);
+  assert.deepEqual(
+    [row.done, row.said?.words, row.said?.hold, row.act],
+    [true, WORDS, hold, null],
+    "Home with no need"
+  );
+
+  const member = copyLine({ admin: false, copy: held });
+  assert.deepEqual([member?.words, member?.hold, member?.act], [WORDS, undefined, undefined]);
+
+  const partial: Seen = { ...copying("partial"), copy: { ...held, state: "partial" }, steps: { ...ALL, crm: false } };
+  assert.equal(copyLine(partial), null, "the card shows the CRM above the figures");
+  assert.equal(crm(partial).said?.words, WORDS);
+
+  const empty = { state: "whole", people: 0, at: null, empty: { people: 248, clients: 0, requests: 0 } } as const;
+  assert.deepEqual(
+    [copyLine({ ...done, copy: empty })?.words, copyLine({ ...done, copy: empty })?.act?.says],
+    ["The CRM lists no people. Your 248 were kept.", "Copy now"]
+  );
+  for (const state of ["copying", "whole", "partial", "stopped"] as const)
+    assert.equal(copyLine({ ...done, copy: { state, people: 3, at: null } }), null, `the night's copy, ${state}`);
+  for (const copy of [null, "unread"] as const) assert.equal(copyLine({ admin: false, copy }), null);
+});
+
 test("connected with invented data is not done", () => {
   const row = card(answer({ parts: { "people-search": part({ state: "connected" }) } }))?.rows[1];
   assert.deepEqual([row?.done, row?.act?.says], [false, "Connect"]);
@@ -114,7 +144,7 @@ test("a part an agency does without leaves the card; above the figures only what
 });
 
 test("a member, or an answer that could not be read: no card", () => {
-  assert.equal(card({ admin: false }), null);
+  assert.equal(card({ admin: false, copy: null }), null);
   assert.equal(setup({ empty: true }), null, "nothing read it here");
 });
 
@@ -199,6 +229,42 @@ test("Copy now on the row: the figure runs up, the row is done with the whole co
   const asks = h.asked.length;
   await h.wait(5000);
   assert.equal(h.asked.length, asks, "nothing more is asked");
+});
+
+test("an empty list, copied again from Home's line: its progress shows there, and the line goes with a whole copy", async t => {
+  const empty = { people: 248, clients: 0, requests: 0 };
+  const h = await home(t, {
+    ...copying("whole"),
+    steps: ALL,
+    copy: { state: "whole", people: 0, at: null, empty }
+  });
+  h.at.sync = ended("copying", 120);
+  copyLine()?.act?.press?.();
+  await tick();
+  assert.equal(h.asked[0], STARTED);
+  await h.wait(1000);
+  assert.deepEqual([copyLine()?.words, copyLine()?.act?.busy], ["Copying 120 people", true]);
+  h.at.sync = ended("partial", 200);
+  await h.wait(1000);
+  assert.deepEqual(
+    [copyLine()?.words, copyLine()?.act?.says],
+    ["Copied in part", "Copy now"],
+    "pressed here, told here"
+  );
+  h.at.sync = ended("whole", 248);
+  copyLine()?.act?.press?.();
+  await tick();
+  await h.wait(1000);
+  assert.deepEqual([copyLine(), h.at.ended], [null, 2]);
+});
+
+test("a member's Home asks again each time it opens, and draws the line that came", async t => {
+  const h = await home(t, { admin: false, copy: null });
+  assert.equal(copyLine(), null);
+  h.at.state = { admin: false, copy: { state: "whole", people: 3, at: null, hold: { people: 245, clients: 0 } } };
+  t.after(openHome(h.K, () => {}));
+  await tick();
+  assert.equal(copyLine()?.words, "The CRM lists 245 fewer people. Nobody was removed.");
 });
 
 test("a copy already running is followed as Home opens, and left alone once Home is left", async t => {

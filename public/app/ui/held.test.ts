@@ -71,6 +71,8 @@ async function line(t: import("node:test").TestContext, said = SAID) {
   return {
     place,
     button,
+    draw: (next: CopySaid) =>
+      act(async () => root.render(createElement(CopyLine, { said: next, done: () => done++, place: "body" }))),
     done: () => done,
     press: async (words: string) => {
       const b = button(words);
@@ -160,4 +162,15 @@ test("clients only: their own words; a member's line has no button", async t => 
   );
   const member = await line(t, { ...SAID, hold: undefined });
   assert.equal(member.place.querySelector("button"), null);
+});
+
+test("the focus stays on the line when its button becomes another one", async t => {
+  const copied: CopySaid = { icon: "check", tone: "good", words: "Copied", act: { says: "Copy now", press() {} } };
+  const l = await line(t, copied);
+  const focused = () => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent;
+  l.button("Copy now")?.focus();
+  await l.draw(SAID);
+  assert.equal(focused(), ASK);
+  await l.draw(copied);
+  assert.equal(focused(), "Copy now");
 });

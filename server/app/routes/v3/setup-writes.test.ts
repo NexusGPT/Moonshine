@@ -198,7 +198,7 @@ test("a member can do neither and reads nothing of the services; without a sessi
   assert.deepEqual(await rows(), []);
   assert.deepEqual(await call("GET", "/api/v3/setup", { as: "inv-recruiter" }), {
     status: 200,
-    body: { admin: false }
+    body: { admin: false, copy: null }
   });
 });
 
@@ -215,6 +215,10 @@ test("with another CRM in the settings, its step is done when its first copy is 
     assert.deepEqual(connected.skipped, [], "connected: the skip counts no more, and nobody undid it");
     assert.deepEqual([connected.steps.crm, connected.parts.crm.account], [false, "Invented Agency"]);
     assert.deepEqual(connected.copy, { state: "none", people: 0, at: null });
+    assert.deepEqual((await call("GET", "/api/v3/setup", { as: "inv-recruiter" })).body, {
+      admin: false,
+      copy: connected.copy
+    });
 
     const started = await call("POST", "/api/v3/crm-sync/start", { as: ADMIN, body: { kind: "first" } });
     assert.equal(started.body.started, true, JSON.stringify(started.body));

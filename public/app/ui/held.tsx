@@ -2,7 +2,7 @@
    asks. Nobody goes without it: the question names three of them, and its press removes exactly those it counted. When a copy
    changed the list meanwhile the server removes nobody, and the question shows the new figure. The words of the line are those of
    crm-copy-state.ts. */
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { AlertDialog } from "@astryxdesign/core/AlertDialog";
 import { Button } from "@astryxdesign/core/Button";
 import type { Held } from "../../../src/contracts/setup.ts";
@@ -47,25 +47,28 @@ async function ask(token?: string): Promise<{ removed: boolean; now: Held | null
   }
 }
 
+/** What goes with the focus in it leaves the focus at `place`, not at the top of the page. */
+function useFocusAfter(gone: string, place: string) {
+  useLayoutEffect(
+    () => () => {
+      if (!document.activeElement?.closest(gone)) return;
+      requestAnimationFrame(() => {
+        const to = document.querySelector(place);
+        if (to && document.activeElement === document.body) focusIn(to);
+      });
+    },
+    [gone, place]
+  );
+}
+
 /** "Remove them" and its question. */
 export function RemoveHeld({ hold, done, place }: { hold: Hold } & After) {
   const [asked, setAsked] = useState<Held | null>(null),
     [open, setOpen] = useState(false),
     [busy, setBusy] = useState(false),
-    [note, setNote] = useState<"" | "failed" | "changed">(""),
-    over = useRef(false);
-  useEffect(
-    () => () => {
-      if (over.current)
-        requestAnimationFrame(() => {
-          const to = document.querySelector(place);
-          if (to && document.activeElement === document.body) focusIn(to);
-        });
-    },
-    [place]
-  );
+    [note, setNote] = useState<"" | "failed" | "changed">("");
+  useFocusAfter("[data-held]", place);
   function end(words = "") {
-    over.current = true;
     setOpen(false);
     if (words) tell("status", words);
     O01COPY.forget();
@@ -117,8 +120,17 @@ export function RemoveHeld({ hold, done, place }: { hold: Hold } & After) {
 }
 
 /** The one line about the copy, where it is drawn once. */
-export const CopyLine = ({ said, ...after }: { said: CopySaid } & After): ReactNode => (
-  <div className="o01-held">
-    <SaidLine said={said}>{said.hold ? <RemoveHeld hold={said.hold} {...after} /> : null}</SaidLine>
-  </div>
-);
+export function CopyLine({ said, ...after }: { said: CopySaid } & After) {
+  const line = useRef<HTMLDivElement>(null),
+    /* read before the page changes: the button that had the focus may be another one in a moment */
+    focused = !!document.activeElement?.closest(".o01-held");
+  useLayoutEffect(() => {
+    if (focused && line.current && document.activeElement === document.body) focusIn(line.current);
+  });
+  useFocusAfter(".o01-held", after.place);
+  return (
+    <div className="o01-held" ref={line}>
+      <SaidLine said={said}>{said.hold ? <RemoveHeld hold={said.hold} {...after} /> : null}</SaidLine>
+    </div>
+  );
+}
