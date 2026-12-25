@@ -357,7 +357,7 @@ export function start() {
   shared.O01 = K => {
     if (O01X)
       return O01X; /* one copy for every screen: a field or a criterion changed on one screen shows on the others */
-    /* Kept in the database (store.ts): needs, weeks, tasks, searches, crm, groups, the weights (model) and the criteria texts (spec).
+    /* Kept in the database (store.ts): needs, tasks, searches, crm, groups, the weights (model) and the criteria texts (spec).
      A screen changes one of them in place, then calls X.save("<name>"), for example X.save("needs"). People live in K.D: X.save("data"). */
     const ST = AppStore,
       XV = "1." + (DATA_VERSION || 1),
@@ -660,15 +660,12 @@ export function start() {
       [AWS(4), sum("interview"), "video"],
       [AWS(5), sum("submitted"), "file-check-2"]
     ];
-    const weeks0 = {
+    const weeks = {
       labels: ["13 Oct", "20 Oct", "27 Oct", "3 Nov", "10 Nov", "17 Nov", "24 Nov", "1 Dec"],
       linkedin: [3, 4, 2, 5, 4, 6, 5, 6],
       app: [1, 2, 1, 2, 1, 2, 2, 3],
       recent: 4
     };
-    const weeks = REAL
-      ? { labels: weeks0.labels, linkedin: weeks0.labels.map(() => 0), app: weeks0.labels.map(() => 0), recent: 0 }
-      : weeks0;
     const P = K.P,
       by = (s: string) => P.filter(p => K.stage(p) === s);
     const N0 = needs[0] || {};
@@ -1379,17 +1376,6 @@ export function start() {
       !REAL || !HIDE_SAMPLE ? L : hideList(L, s => !!s && (HN.has(atPlace(s.need) ?? -1) || sampleSearch0(s)));
     const hideCrm = (L: Needs["crm"][number][]) =>
       !REAL || !HIDE_SAMPLE ? L : hideList(L, b => !!b && !b.id && SN.crm.has(SN.pk(b.t, b.c)));
-    const hideWeeks = (W: Needs["weeks"]) =>
-      !REAL ||
-      !HIDE_SAMPLE ||
-      !W ||
-      JSON.stringify(W.linkedin) !== JSON.stringify(weeks0.linkedin) ||
-      JSON.stringify(W.app) !== JSON.stringify(weeks0.app)
-        ? W
-        : new Proxy(W, {
-            get: (t, k, r) =>
-              k === "linkedin" || k === "app" ? t[k].map(() => 0) : k === "recent" ? 0 : Reflect.get(t, k, r)
-          });
     /* ---- CRM (docs/CRM-MAP.md sections 3 and 4): read-only routes; each helper resolves to the contract's answer or { available: false, reason },
      never an invented value. In sample mode and with nostore=1 no helper calls: it resolves { available: false, reason }. */
     const off = (why: string | null) => Promise.resolve({ available: false, reason: why });
@@ -1547,7 +1533,7 @@ export function start() {
       open: needs[UI.open] || needs[needs.findIndex(() => true)],
       ui: UI,
       funnel,
-      weeks: hideWeeks(keep("weeks", weeks)),
+      weeks,
       tasks: hideTasks(keep("tasks", tasks)),
       searches: hideSearches(keep("searches", searches)),
       crm: Object.assign(hideCrm(keep("crm", crm)), crmApi),

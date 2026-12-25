@@ -59,6 +59,13 @@ export function closesIn(days: number): string {
   return days < 0 ? `${span} late` : days === 0 ? "Closes today" : `Closes in ${span}`;
 }
 
+/** What a need's header says of its closing day: "closes 11 December 2026", or how late it is while the need stays open. */
+export function closingSaid(closes: string, open: boolean, now: Date = new Date()): string {
+  const day = dayFull(closes) || closes,
+    left = open ? daysLeft(closes, now) : null;
+  return left != null && left < 0 ? `was due ${day}, ${closesIn(left)}` : `closes ${day}`;
+}
+
 /** The day `n` days from today, at that time. */
 export function dayAhead(n: number, hour = 0, minute = 0): Date {
   const d = new Date();

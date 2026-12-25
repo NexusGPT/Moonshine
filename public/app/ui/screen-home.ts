@@ -4,13 +4,14 @@ import type { App, Counts, Member, Need, Needs, Screen } from "../../../src/scre
 import { O01COPY } from "./copy.ts";
 import { O01ME } from "./data.ts";
 import { dayAhead } from "./need-dates.ts";
-import { addedByWeek } from "./needs/angles.ts";
+import { byWeek } from "./needs/angles.ts";
 import { O01INBOX } from "./screen-inbox.ts";
 import { DASH, fourLayers, O01FIG } from "./screen-dash.ts";
-import { O01NEED } from "./screen-need.ts";
+import { O01NEED, O01NEEDPPL } from "./screen-need.ts";
 import { O01TEAM } from "./screen-team.ts";
 import { SETUP, change } from "./setup-card.ts";
 import { shared } from "./shared.ts";
+import { selectedOn } from "./step-days.ts";
 import { AppStore } from "./store.ts";
 
 /** what a person last chose on Home, kept in the database */
@@ -87,18 +88,27 @@ export const layers = (K: App, ns: Need[]) =>
     }))
   ).map((l, i) => ({ ...l, col: DASH.PAL[i] }));
 
-/** A signed-in agency has no stored weeks at first: they are counted from its needs, a person in the week they were added
-    and selected; the last eight weeks, the newest last. */
-function weeksOfNeeds(ns: Need[]): Needs["weeks"] {
-  const wk = 7 * 864e5,
-    now = Date.now(),
-    each = ns.map(n => addedByWeek(n, now, 8, 1)),
-    search = Array.from({ length: 8 }, (_, i) => sum(each.map(by => by[i])));
-  const day = (i: number) => new Date(now - (now % 864e5) - (7 - i) * wk);
+/** The people selected in the needs of a signed-in agency, each in the week it happened; the last eight weeks, the newest last. */
+function weeksOfNeeds(X: Needs, ns: Need[]): Needs["weeks"] {
+  const picked = ns.flatMap(n =>
+      O01NEEDPPL.of(n)
+        .all.filter(p => O01NEEDPPL.step(n, p) >= 1)
+        .map(p => {
+          const add = n.added?.find(a => typeof a === "object" && (a.who === O01NEEDPPL.who(p) || a.id === p.id));
+          return {
+            on: selectedOn(p, String(n.id ?? X.needs.indexOf(n)), typeof add === "object" ? add : undefined),
+            crm: p.src === "crm" || !!p.bo
+          };
+        })
+    ),
+    weeks = (crm: boolean) => byWeek(picked.filter(x => x.crm === crm).map(x => x.on)),
+    search = weeks(false);
+  /* a week is named by its first day: the newest one holds today and the six days before */
+  const day = (i: number) => dayAhead((i - 7) * 7 - 6);
   return {
     labels: search.map((_, i) => `${day(i).getDate()} ${MON[day(i).getMonth()]}`),
     linkedin: search,
-    app: search.map(() => 0),
+    app: weeks(true),
     recent: 4
   };
 }
@@ -115,7 +125,7 @@ function sampleWeeks(X: Needs): Needs["weeks"] {
 /** The people selected in each of the last weeks and in the period chosen; null while nobody was. */
 export function weeks(X: Needs) {
   const any = (w: Needs["weeks"]) => w.linkedin.some((v, i) => v + (w.app[i] || 0) > 0),
-    w = !X.real ? sampleWeeks(X) : any(X.weeks) && !filtered() ? X.weeks : weeksOfNeeds(chosen(X));
+    w = X.real ? weeksOfNeeds(X, chosen(X)) : sampleWeeks(X);
   if (!any(w)) return null;
   const days = view().days === 7 ? 7 : 30,
     span = days === 7 ? 1 : w.recent,

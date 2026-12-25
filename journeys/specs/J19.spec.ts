@@ -150,6 +150,8 @@ test("J19: Read the team dashboard", async ({ page, app, ids, plant }) => {
   const r1 = { n: "Ilse Marvent", i: "IM", ind: [], rev: 0, rep: 0, int: 0 },
     r2 = { n: "Jodie Varn", i: "JV", ind: [], rev: 0, rep: 0, int: 0 };
   const D = plantedData(roster).d;
+  /* P02 was found three weeks ago and selected yesterday: Home counts the day of the choice */
+  D.people[1].o01on = { "0": { 1: new Date(Date.now() - 864e5).toISOString() } };
   await plant.data({ invented: true, people: D.people });
   /* stages over N1 (Selected P01, P02), N2 (Selected P05), N3 (none selected); this week: P01 from the people search, P05 from the CRM.
      The people of a need are its added entries { id, s } (s: the step, 1 Selected), as People and the person page store them (screen-need.ts addedOf). */
@@ -303,5 +305,19 @@ test("J19: Read the team dashboard", async ({ page, app, ids, plant }) => {
     await page.reload();
     await expect(at(page, "needRows"), MSG).toHaveCount(1);
     await expect.poll(figures, { message: MSG }).toEqual([0, 0, 0, 0, 0, 0]);
+  });
+
+  await step("J19#8", async () => {
+    MSG = "J19: expected: Home counts the people in the week they were selected, and a late need says so";
+    await page.goto("/app/ui/index.html?view=o01-home");
+    const weeks = page.locator(".o01hm-bars > span");
+    await expect(weeks, MSG).toHaveCount(8);
+    await expect(weeks.last().locator("b"), `${MSG} (P01, P02 and P05)`).toHaveText("3");
+    await expect(weeks.last(), `${MSG} (P05 is from the CRM)`).toHaveAttribute(
+      "data-tip",
+      /: 2 from .*, 1 from the CRM$/
+    );
+    await go(page.locator("[data-hm-recent] tr[data-s-open]", { hasText: "Product analyst" }));
+    await expect(page.locator("#view"), MSG).toContainText("was due 1 December 2026");
   });
 });
