@@ -516,7 +516,7 @@ test("a CRM that names the kind in its ids (candidate:12, company:5, opportunity
           id: "opportunity:7",
           title: "Planner",
           client: { id: "company:5", name: "Brivane" },
-          state: "open",
+          state: "open" as const,
           openedOn: null,
           owner: null,
           description: null
