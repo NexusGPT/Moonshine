@@ -6,7 +6,7 @@ import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
 import type { App, Criterion, Person } from "../../../../src/screen-types.ts";
 import { Face, Html, Icon, Press } from "../../_kit/react/kit.tsx";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
-import { NoContact, None, Pill, Profile, StepPill, Text, Tokens, Two } from "../table/cells.tsx";
+import { NoContact, NoLongerInCrm, None, Pill, Profile, StepPill, Text, Tokens, Two } from "../table/cells.tsx";
 import type { Col } from "../table/model.ts";
 import type { Draw } from "../table/table.tsx";
 import { saidOf } from "../verdicts.ts";
@@ -294,6 +294,7 @@ const Who = ({ K, p, rank }: { K: App; p: Person; rank: number }) => (
       </small>
     </span>
     {P.noContact(p) ? <NoContact /> : null}
+    <NoLongerInCrm p={p} />
     {P.inCrm(p) ? (
       <span className="ms-tdb" role="img" aria-label="In the CRM" data-tip="In the CRM">
         <Icon name="database" />

@@ -1,7 +1,9 @@
 /* The small cells the big tables share: a step, a mark, a text, two lines, a few tokens. */
 import { Badge } from "@astryxdesign/core/Badge";
+import type { Person } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
 import { webLink } from "../dom.ts";
+import { useGone } from "../gone.ts";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
 import { APPSERVICE } from "../words.ts";
 
@@ -25,6 +27,15 @@ export const NoContact = () => (
     <Pill tone="bad" icon="ban" label="Do not contact" />
   </span>
 );
+/** a client or a person the CRM no longer lists: a plain word, nothing is wrong and nothing is to do */
+export const LeftCrm = () => (
+  <small className="ms-ic">
+    <Icon name="unplug" size={12} />
+    <span>No longer in the CRM</span>
+  </small>
+);
+/** the same beside someone a need or a conversation still holds; nothing for anybody else */
+export const NoLongerInCrm = ({ p }: { p: Pick<Person, "bo"> }) => (useGone(p.bo?.id) ? <LeftCrm /> : null);
 
 export const None = ({ said = "Not stated" }: { said?: string }) => <span className="z">{said}</span>;
 export const Text = ({ children }: { children: string }) =>

@@ -89,6 +89,8 @@ export type CopyStatus = {
   syncedAt?: string;
   lastFailed?: { endedAt: string };
   counts?: { candidate?: number; resource?: number; fullPeople?: number; removedPeople?: number };
+  /** those of the removed a need or a conversation still holds */
+  goneInUse?: string[];
 };
 /** a person of the copy as the person route gives them: the line and what the full record adds */
 export type CopyPerson = NonNullable<

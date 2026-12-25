@@ -72,7 +72,7 @@ export function openSheet(sheet: Sheet | null) {
   Object.assign(Q.dup, { i: 0, pick: {} });
   if (sheet === "dup") openPairs(APP);
   if (sheet === "removed" && mode.copy)
-    O01COPY.people({ removed: "only", limit: 50 }, "pp-g").then((r: typeof CP.gone) => {
+    O01COPY.people({ removed: "only", limit: 200 }, "pp-g").then((r: typeof CP.gone) => {
       if (r && r.available !== false) CP.gone = r;
       again();
     });

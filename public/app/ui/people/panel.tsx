@@ -11,7 +11,7 @@ import { Edge, Side, Walk } from "../../_kit/react/side.tsx";
 import { Logo } from "../need-parts.tsx";
 import { Clip, CvShort, Files, GetFull, Jobs, Part } from "../person/parts.tsx";
 import { between, list, newest, plainText } from "../person/text.ts";
-import { NoContact, Pill, Profile, StepPill } from "../table/cells.tsx";
+import { LeftCrm, NoContact, Pill, Profile, StepPill } from "../table/cells.tsx";
 import { APPBRAND, plural } from "../words.ts";
 import { NOWRITE, addToCrm, addToSequence, openAdd, personOf } from "./actions.ts";
 import { Photo, Points } from "./cells.tsx";
@@ -292,6 +292,7 @@ export function PersonPanel({ K, r, way }: { K: App; r: Row; way?: Way }) {
           ) : p && ms(K, p).length ? (
             <StepPill v={steps()[furthest(K, p)]} />
           ) : null}
+          {line?.removedAt ? <LeftCrm /> : null}
           <Profile of={name} href={line ? (full?.linkedin ?? line.linkedin) : p?.linkedin} />
           <Walk
             at={way ? ids.indexOf(r.id) : at(ids)}

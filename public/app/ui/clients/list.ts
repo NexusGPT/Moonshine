@@ -27,7 +27,6 @@ export type ClientLine = {
   owner?: { name?: string } | null;
   lastContact?: string | null;
   lastContactType?: { label?: string } | string | null;
-  removedAt?: string | null;
   sent?: number;
   accepted?: number;
   placedNow?: number;

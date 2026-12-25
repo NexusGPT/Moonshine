@@ -13,6 +13,7 @@ import { Beside, Side, Walk } from "../../_kit/react/side.tsx";
 import { CP, byRecord } from "../people/copy.ts";
 import { PersonPanel } from "../people/panel.tsx";
 import { beside } from "../people/state.ts";
+import { LeftCrm } from "../table/cells.tsx";
 import { Activity } from "./activity.tsx";
 import { Candidates } from "./candidates.tsx";
 import { Contacts } from "./contacts.tsx";
@@ -174,7 +175,7 @@ function Header({ K, v }: { K: App; v: Visit | null }) {
       said={said.filter(Boolean).join(" · ") || null}
     >
       {c?.state?.label ? <Badge label={c.state.label} /> : null}
-      {c?.removedAt ? <Badge label="Gone from the CRM" icon={<Icon name="archive" size={12} />} /> : null}
+      {c?.removedAt ? <LeftCrm /> : null}
       <Button
         size="sm"
         variant="secondary"

@@ -137,6 +137,8 @@ export interface SearchFit {
 /** A line of the CRM copy: what X.crm.toPerson reads (server/app/crm-copy/read/person-line.ts); a list line also carries the stamp of the kept photo (read/people.ts). */
 export type CrmLine = ReturnType<typeof import("../server/app/crm-copy/read/person-line.ts").personLine> & {
   photo?: string | null;
+  /** on a list: the days before someone the CRM no longer lists is erased; null for one who is not */
+  daysLeft?: number | null;
 };
 
 /** The token of one run of a search, only ever compared by identity. */

@@ -5,7 +5,7 @@ import { agoDays, short } from "../client/days.ts";
 import { Level, Mark } from "../client/parts.tsx";
 import { Logo } from "../need-parts.tsx";
 import { O01NEED } from "../screen-need.ts";
-import { None, Pill, Text, Two } from "../table/cells.tsx";
+import { None, Text, Two } from "../table/cells.tsx";
 import type { Col } from "../table/model.ts";
 import type { Draw } from "../table/table.tsx";
 import { APPBRAND } from "../words.ts";
@@ -19,11 +19,6 @@ export const Name = ({ K, r }: { K: App; r: ClientLine }) => (
       <Press label={r.name} className="ms-open" data-tip={r.name} onClick={() => open(r.id)} />
       <small>{about(r)}</small>
     </span>
-    {r.removedAt ? (
-      <span data-tip={`Removed from the CRM on ${short(r.removedAt)}`}>
-        <Pill tone="mute" icon="archive" label="Gone from the CRM" />
-      </span>
-    ) : null}
   </span>
 );
 

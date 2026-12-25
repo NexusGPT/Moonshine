@@ -30,6 +30,12 @@ export const freeOn = (a: string | null | undefined) => {
   const t = /^\d{4}-\d\d-\d\d/.test(a ?? "") ? read(a) : null;
   return t ? `${+t > Date.now() ? "Free on" : "Free since"} ${day(t)}` : (a ?? "");
 };
+/** what becomes of someone the CRM no longer lists; `held`: a need or a conversation holds them, so they are not erased */
+export const leftSaid = ({ daysLeft: days }: { daysLeft?: number | null }, held: boolean) => {
+  if (held) return "In a need or a conversation";
+  if (days == null) return "";
+  return days ? `${days} ${days === 1 ? "day" : "days"} left` : "Erased today";
+};
 export const stateTone = (state: string) =>
   /hired|mission/i.test(state) ? "good" : /not retained|sourced|declined/i.test(state) ? "mute" : "info";
 export const initials = (name: string | null | undefined) =>

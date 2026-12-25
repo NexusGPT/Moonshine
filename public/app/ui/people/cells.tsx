@@ -5,7 +5,7 @@ import { Face, Html, Icon, Press } from "../../_kit/react/kit.tsx";
 import { Logo } from "../need-parts.tsx";
 import { O01NEEDPAGE } from "../screen-need.ts";
 import { CopyPhoto } from "../person/parts.tsx";
-import { NoContact, None, Pill, Profile, StepPill, Text, Tokens, Two } from "../table/cells.tsx";
+import { LeftCrm, NoContact, None, Pill, Profile, StepPill, Text, Tokens, Two } from "../table/cells.tsx";
 import type { Col } from "../table/model.ts";
 import type { Draw } from "../table/table.tsx";
 import { HERE, about, crmSaid } from "./columns.ts";
@@ -28,7 +28,7 @@ import {
   sources,
   steps
 } from "./members.ts";
-import { cuts, dayOf, freeOn, initials, stateTone } from "./said.ts";
+import { cuts, freeOn, initials, stateTone } from "./said.ts";
 import type { Place, Row } from "./types.ts";
 
 /** a text with the letters the search found marked */
@@ -66,7 +66,7 @@ export const Points = ({ of: { sc, nc }, size = 28 }: { of: Pick<Place, "sc" | "
   );
 
 export function State({ K, r }: { K: App; r: Row }) {
-  if (r.line?.removedAt) return <span className="z">Gone since {dayOf(r.line.removedAt)}</span>;
+  if (r.line?.removedAt) return <LeftCrm />;
   if (about.blocked(K, r)) return <NoContact />;
   const state = about.state(r);
   if (state) return <Pill tone={stateTone(state)} icon="circle-dot" label={state} />;
