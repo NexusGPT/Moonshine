@@ -353,7 +353,8 @@ test("the recorded replies have the fields Salesforce answered on a test account
     assert.equal(LIVE[name].status, status, name);
     assert.deepEqual(LIVE[name].body.map(fieldsOf), [["errorCode", "message"]], name);
   }
-  for (const [asked, { body }] of Object.entries<{ body: { done: boolean } }>(RECORDED))
+  const queries = Object.entries<{ body: { done: boolean } }>(RECORDED).filter(([asked]) => asked.includes("/query"));
+  for (const [asked, { body }] of queries)
     assert.deepEqual(fieldsOf(body), ["done", ...(body.done ? [] : ["nextRecordsUrl"]), "records", "totalSize"], asked);
 });
 
@@ -541,6 +542,8 @@ test("the live check prints shapes, never a value: no name, address, key, token 
   assert.match(good, /^GET \/services\/data\/v68\.0\/query \(query on Contact\) -> 200 .*Title: empty/m);
   assert.match(good, /^account: readable; edition written "Developer Edition": yes$/m);
   assert.match(good, /^Contact: fields of the copy its description does not show: none$/m);
+  assert.match(good, /^Contact: HasOptedOutOfEmail can be read: no$/m);
+  assert.match(good, /^a page of people: read$/m);
   assert.match(good, /^the test: connected; test account: yes$/m);
 
   const noUser = await run({ token: tokenSays("invalid_grant", "no client credentials user enabled") });

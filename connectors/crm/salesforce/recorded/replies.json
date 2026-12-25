@@ -1,7 +1,7 @@
 {
   "_invented": "Invented recorded replies shaped as the Salesforce REST API's: every person, company, address, id, token and text here is invented. replies: each key is one request (method, path, the SOQL query decoded), each value the status and body answered. live: invented answers of the token address and error bodies, used by the tests; the token, its refusals, objectUnread and notFound have the fields a test account answered.",
   "replies": {
-    "GET /services/data/v68.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact": {
+    "GET /services/data/v68.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry, HasOptedOutOfEmail, DoNotCall FROM Contact": {
       "status": 200,
       "body": {
         "totalSize": 5,
@@ -25,7 +25,9 @@
               "Name": "Brivane Group"
             },
             "MailingCity": "Antwerp",
-            "MailingCountry": "Belgium"
+            "MailingCountry": "Belgium",
+            "HasOptedOutOfEmail": false,
+            "DoNotCall": false
           },
           {
             "attributes": {
@@ -44,7 +46,9 @@
               "Name": "Sorrelune Systems"
             },
             "MailingCity": "Lyon",
-            "MailingCountry": "France"
+            "MailingCountry": "France",
+            "HasOptedOutOfEmail": true,
+            "DoNotCall": false
           },
           {
             "attributes": {
@@ -57,7 +61,9 @@
             "Email": "neliah.brustor@example.test",
             "Account": null,
             "MailingCity": null,
-            "MailingCountry": null
+            "MailingCountry": null,
+            "HasOptedOutOfEmail": false,
+            "DoNotCall": false
           }
         ]
       }
@@ -85,7 +91,9 @@
               "Name": "Quessmoor Labs"
             },
             "MailingCity": "Leuven",
-            "MailingCountry": null
+            "MailingCountry": null,
+            "HasOptedOutOfEmail": true,
+            "DoNotCall": true
           },
           {
             "attributes": {
@@ -104,12 +112,14 @@
               "Name": "Talmerei Systems"
             },
             "MailingCity": null,
-            "MailingCountry": "Netherlands"
+            "MailingCountry": "Netherlands",
+            "HasOptedOutOfEmail": false,
+            "DoNotCall": false
           }
         ]
       }
     },
-    "GET /services/data/v68.0/query?q=SELECT Id, Name, Title, Email, Company, City, Country FROM Lead": {
+    "GET /services/data/v68.0/query?q=SELECT Id, Name, Title, Email, Company, City, Country, HasOptedOutOfEmail, DoNotCall FROM Lead": {
       "status": 200,
       "body": {
         "totalSize": 1,
@@ -126,12 +136,14 @@
             "Email": "elric.mavendor@example.test",
             "Company": "Lumenhal",
             "City": "Ghent",
-            "Country": "Belgium"
+            "Country": "Belgium",
+            "HasOptedOutOfEmail": false,
+            "DoNotCall": false
           }
         ]
       }
     },
-    "GET /services/data/v68.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact WHERE Id = '003INVENTED0000001' LIMIT 1": {
+    "GET /services/data/v68.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry, HasOptedOutOfEmail, DoNotCall FROM Contact WHERE Id = '003INVENTED0000001' LIMIT 1": {
       "status": 200,
       "body": {
         "totalSize": 1,
@@ -154,12 +166,14 @@
               "Name": "Brivane Group"
             },
             "MailingCity": "Antwerp",
-            "MailingCountry": "Belgium"
+            "MailingCountry": "Belgium",
+            "HasOptedOutOfEmail": false,
+            "DoNotCall": false
           }
         ]
       }
     },
-    "GET /services/data/v68.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact WHERE Id = '003INVENTED0000002' LIMIT 1": {
+    "GET /services/data/v68.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry, HasOptedOutOfEmail, DoNotCall FROM Contact WHERE Id = '003INVENTED0000002' LIMIT 1": {
       "status": 200,
       "body": {
         "totalSize": 1,
@@ -182,12 +196,14 @@
               "Name": "Sorrelune Systems"
             },
             "MailingCity": "Lyon",
-            "MailingCountry": "France"
+            "MailingCountry": "France",
+            "HasOptedOutOfEmail": true,
+            "DoNotCall": false
           }
         ]
       }
     },
-    "GET /services/data/v68.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact WHERE Id = '003INVENTED0000003' LIMIT 1": {
+    "GET /services/data/v68.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry, HasOptedOutOfEmail, DoNotCall FROM Contact WHERE Id = '003INVENTED0000003' LIMIT 1": {
       "status": 200,
       "body": {
         "totalSize": 1,
@@ -204,12 +220,14 @@
             "Email": "neliah.brustor@example.test",
             "Account": null,
             "MailingCity": null,
-            "MailingCountry": null
+            "MailingCountry": null,
+            "HasOptedOutOfEmail": false,
+            "DoNotCall": false
           }
         ]
       }
     },
-    "GET /services/data/v68.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact WHERE Id = '003INVENTED0000004' LIMIT 1": {
+    "GET /services/data/v68.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry, HasOptedOutOfEmail, DoNotCall FROM Contact WHERE Id = '003INVENTED0000004' LIMIT 1": {
       "status": 200,
       "body": {
         "totalSize": 1,
@@ -232,12 +250,14 @@
               "Name": "Quessmoor Labs"
             },
             "MailingCity": "Leuven",
-            "MailingCountry": null
+            "MailingCountry": null,
+            "HasOptedOutOfEmail": true,
+            "DoNotCall": true
           }
         ]
       }
     },
-    "GET /services/data/v68.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact WHERE Id = '003INVENTED0000005' LIMIT 1": {
+    "GET /services/data/v68.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry, HasOptedOutOfEmail, DoNotCall FROM Contact WHERE Id = '003INVENTED0000005' LIMIT 1": {
       "status": 200,
       "body": {
         "totalSize": 1,
@@ -260,12 +280,14 @@
               "Name": "Talmerei Systems"
             },
             "MailingCity": null,
-            "MailingCountry": "Netherlands"
+            "MailingCountry": "Netherlands",
+            "HasOptedOutOfEmail": false,
+            "DoNotCall": false
           }
         ]
       }
     },
-    "GET /services/data/v68.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact WHERE Id = '00QINVENTED0000001' LIMIT 1": {
+    "GET /services/data/v68.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry, HasOptedOutOfEmail, DoNotCall FROM Contact WHERE Id = '00QINVENTED0000001' LIMIT 1": {
       "status": 200,
       "body": {
         "totalSize": 0,
@@ -273,7 +295,7 @@
         "records": []
       }
     },
-    "GET /services/data/v68.0/query?q=SELECT Id, Name, Title, Email, Company, City, Country FROM Lead WHERE Id = '00QINVENTED0000001' LIMIT 1": {
+    "GET /services/data/v68.0/query?q=SELECT Id, Name, Title, Email, Company, City, Country, HasOptedOutOfEmail, DoNotCall FROM Lead WHERE Id = '00QINVENTED0000001' LIMIT 1": {
       "status": 200,
       "body": {
         "totalSize": 1,
@@ -290,7 +312,9 @@
             "Email": "elric.mavendor@example.test",
             "Company": "Lumenhal",
             "City": "Ghent",
-            "Country": "Belgium"
+            "Country": "Belgium",
+            "HasOptedOutOfEmail": false,
+            "DoNotCall": false
           }
         ]
       }
@@ -908,6 +932,38 @@
             "City": "Ghent",
             "Country": "Belgium"
           }
+        ]
+      }
+    },
+    "GET /services/data/v68.0/sobjects/Contact/describe": {
+      "status": 200,
+      "body": {
+        "fields": [
+          { "name": "Id" },
+          { "name": "AccountId" },
+          { "name": "Name" },
+          { "name": "Title" },
+          { "name": "Email" },
+          { "name": "MailingCity" },
+          { "name": "MailingCountry" },
+          { "name": "HasOptedOutOfEmail" },
+          { "name": "DoNotCall" }
+        ]
+      }
+    },
+    "GET /services/data/v68.0/sobjects/Lead/describe": {
+      "status": 200,
+      "body": {
+        "fields": [
+          { "name": "Id" },
+          { "name": "Name" },
+          { "name": "Title" },
+          { "name": "Email" },
+          { "name": "Company" },
+          { "name": "City" },
+          { "name": "Country" },
+          { "name": "HasOptedOutOfEmail" },
+          { "name": "DoNotCall" }
         ]
       }
     }

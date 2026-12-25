@@ -21,7 +21,14 @@ const ADDRESS = "https://agency.my.salesforce.com";
 const CLIENT_ID = "invented-client-id-3MVG";
 const SECRET = "invented-client-secret-77AB";
 const TYPED = { address: ADDRESS, id: CLIENT_ID, secret: SECRET };
-const RIGHTS = ["API Enabled", "Contact: Read", "Account: Read", "Opportunity: Read", "Access Activities"];
+const RIGHTS = [
+  "API Enabled",
+  "Contact: Read",
+  "Account: Read",
+  "Opportunity: Read",
+  "Access Activities",
+  "Email Opt Out: visible"
+];
 const FLOW = "Enable Client Credentials Flow";
 const settle = () => new Promise(r => setTimeout(r, 20));
 

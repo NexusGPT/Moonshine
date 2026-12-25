@@ -8,7 +8,7 @@ Reads an agency's own Salesforce instance for Moonshine: its people, its clients
   - `POST <address>/services/oauth2/token`: the OAuth 2.0 client credentials flow of an external client app. The consumer key and the consumer secret give a short access token. The token is kept in memory only and asked again once when Salesforce answers 401.
   - `GET <address>/services/data/<version>/query?q=<SOQL>`: one page of records, `{ totalSize, done, nextRecordsUrl, records }`.
   - `GET <address>/services/data/<version>/query/<locator>`: the next page. The locator at the end of `nextRecordsUrl` is the cursor the connector answers as `next`. For people it is prefixed `contact:` or `lead:`.
-  - `GET <address>/services/data/<version>/sobjects/<object>/describe`: the fields this user sees. Only the test asks it, when Salesforce refuses a field.
+  - `GET <address>/services/data/<version>/sobjects/<object>/describe`: the fields this user sees. A list of people asks it once for its object, for the two fields below that many organisations hide; the test asks it when Salesforce refuses a field.
 - No redirect is followed: it could carry the secret to another host.
 - With no key at all, it answers from `recorded/replies.json` (invented replies) and calls nothing. A key that is there and does not hold (cut short, no address, an address that is not Salesforce's) is refused at every call, and never brings an invented person.
 
@@ -60,6 +60,7 @@ Every call has the rights of the Run As user. An administrator can name their ow
 - Opportunity: Read
 - Lead: Read, only with `lead_people`
 - Access Activities, for a person's history
+- Email Opt Out: visible (field-level security of Contact, and of Lead with `lead_people`), so that Moonshine shows who opted out of e-mail. The same for Do Not Call. Both are optional: hidden, the copy goes on, and a mark brought by an earlier copy stays
 
 Records that sharing rules hide from this user are missing without any error.
 
@@ -97,6 +98,8 @@ Every object and field is in one table, `OBJECTS` at the top of `index.ts`. The 
 | Moonshine | Salesforce |
 |---|---|
 | person `id`, `name`, `headline`, `email` | Contact `Id`, `Name`, `Title`, `Email` |
+| person `noEmail` | Contact or Lead `HasOptedOutOfEmail` ("Email Opt Out"), setting `person_no_email` or `lead_no_email`; null when this user does not see it |
+| person `noCalls` | Contact or Lead `DoNotCall` ("Do Not Call"), setting `person_no_calls` or `lead_no_calls`; the same |
 | person `location` | Contact `MailingCity`, `MailingCountry` (joined by a comma) |
 | person `positions[0]` | Contact `Title` at `Account.Name` (no dates) |
 | person `history` | Task (`Subject`, `CreatedDate`) and Event (`Subject`, `StartDateTime`) whose `WhoId` is the person, newest first, at most 50 of each |
@@ -146,6 +149,7 @@ Checked on 24 December 2026:
 
 - From Salesforce's own guides, version 68.0: v68.0 is the current version, making a connected app is off by default, `REQUEST_LIMIT_EXCEEDED` and `API_DISABLED_FOR_ORG` (REST API guide), the fields `Name`, `IsSandbox` and `OrganizationType` of `Organization` (Object Reference), and the host names of a sandbox and a Developer Edition (Identity guide, Enhanced Domains, read through search results only).
 - From other people's guides only, because Salesforce's help pages gave no text: the order of the six steps, followed since (above) ([AWS](https://docs.aws.amazon.com/connect/latest/adminguide/real-time-data-integration-credentials.html), [AWS Bedrock](https://docs.aws.amazon.com/bedrock/latest/userguide/kb-managed-salesforce-oauth2-setup.html) and [an independent guide](https://www.samarthahuja.org/blogs?post=external-client-apps-in-salesforce)), and the token errors and their two sentences (the same independent guide). Of these, "request not supported on this domain" alone was not met since.
+- `HasOptedOutOfEmail` and `DoNotCall`, added on 25 December 2026: standard true or false fields of Lead and Contact (Object Reference, read through search results only). Not tried on an account.
 - Assumed, with no page to cite: that `describe` lists only the fields the user may see, and that the Setup host shares the name of the `my.salesforce.com` one. The Lightning host does.
 
 The first check, of 10 December, was made for v62.0 and read these sources:
