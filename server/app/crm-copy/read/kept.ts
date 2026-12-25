@@ -7,8 +7,9 @@
      - a run is running        -> nothing is kept: the numbers move with each step, they are counted as before;
      - no run is running       -> the newest heartbeat changes with every run that started, wrote or ended since the kept answer;
      - no run was ever made    -> nothing is kept (the copy is empty or was filled by hand, as in some tests: counting is cheap there).
-   Three writers are not the import engine: clearing the sample (usecases/setup/clear-sample.ts), removing who is on hold
-   (crm-copy/hold.ts) and adding the people of a file (usecases/import/add.ts). No heartbeat moves with them, so each calls forgetKept.
+   Four writers are not the import engine: clearing the sample (usecases/setup/clear-sample.ts), removing who is on hold
+   (crm-copy/hold.ts), adding the people of a file (usecases/import/add.ts) and erasing who left 30 days ago (crm-copy/erase.ts). No
+   heartbeat moves with them, so each calls forgetKept.
    (A decision on a pair of doubles writes only app_state, never the copy's tables: it changes none of these numbers.)
    Its cost: ONE small statement over crm_sync_run (a few rows a run), read BEFORE the counts, so a kept number is never older than the
    copy: a write between the version and the count only makes the kept number newer than its version, and the next ask counts again.

@@ -2,6 +2,8 @@
    The counts come from the kept counts (kept.ts): counted once per version of the copy. The version is read in the same statement as the
    running run, so a kept answer costs three small statements and no count. */
 
+import { inUse } from "../in-use.ts";
+import { emptied } from "../removed.ts";
 import { syncedAtOf } from "./common.ts";
 import { countsOf } from "../schema.ts";
 import { VERSION_SQL, keptValue } from "./kept.ts";
@@ -30,8 +32,25 @@ const counted = (db: import("../schema.ts").Queryable) =>
       union all select kind, count(*) from crm_person where removed_at is null group by kind
       union all select 'positioning', count(*) from crm_positioning where removed_at is null
       union all select 'action', count(*) from crm_action where removed_at is null
-      union all select 'removedPeople', count(*) from crm_person where removed_at is not null`
+      union all select 'removedPeople', count(*) from crm_person where removed_at is not null and not ${emptied()}`
   );
+
+/** Who the CRM no longer lists and is still in a need, a conversation or a sequence: the screens mark them. Nobody while it cannot
+    be told. */
+async function goneInUse(
+  db: import("../schema.ts").Queryable,
+  version: import("./kept.ts").Version
+): Promise<string[]> {
+  const gone = await keptValue(db, version, "gone-ids", async () => {
+    const { rows }: Rows<{ id: string }> = await db.query(
+      `select id from crm_person where removed_at is not null and not ${emptied()} order by id`
+    );
+    return rows.map(r => r.id);
+  });
+  if (!gone.length) return [];
+  const used = await inUse(db).catch(() => null);
+  return used ? gone.filter(id => used.people.has(id)) : [];
+}
 
 export async function readStatus(db: import("../schema.ts").Queryable) {
   /* one row always: the copy's version, and the running run's columns (all null when none runs) */
@@ -57,9 +76,11 @@ export async function readStatus(db: import("../schema.ts").Queryable) {
     }
   ] = await Promise.all([runNow, filled, lastEnded]);
   const running = run.id !== null && run.id !== undefined;
-  const counts = {
-    ...(await keptValue(db, { version: run.copyVersion ?? null, running }, "status-counts", () => counted(db)))
-  };
+  const version = { version: run.copyVersion ?? null, running };
+  const [kept, stillHere] = await Promise.all([
+    keptValue(db, version, "status-counts", () => counted(db)),
+    goneInUse(db, version)
+  ]);
   const lastFailed =
     ended && ended.state === "failed" && (syncedAt === null || ended.endedAt > syncedAt)
       ? { endedAt: ended.endedAt, state: ended.state }
@@ -77,6 +98,7 @@ export async function readStatus(db: import("../schema.ts").Queryable) {
         }
       : null,
     lastFailed,
-    counts
+    counts: { ...kept },
+    goneInUse: stillHere
   };
 }

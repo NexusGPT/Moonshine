@@ -43,6 +43,10 @@ test("1 every count equals the direct count of the lines not marked removed, and
   assert.equal(a.counts.company, 1624, "1,624 + the planted big client - the removed client");
 });
 
+test("1 goneInUse is empty while nobody of the removed is in a need or a conversation, or it cannot be told", async () => {
+  assert.deepEqual((await call(db, "GET", BASE)).goneInUse, []);
+});
+
 test("1 syncedAt is the end of the newest run that is done; run is the running one; lastFailed is a failure after syncedAt", async () => {
   const a = await call(db, "GET", BASE);
   const {

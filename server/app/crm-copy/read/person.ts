@@ -10,6 +10,7 @@ import { withFileLink } from "../person-linkedin.ts"; /* lane person-linkedin: t
 import { stateIsMade } from "../schema.ts";
 
 import type { Rows } from "../../db/database.ts";
+import { emptied } from "../removed.ts";
 import { crmNumberOf } from "../sources.ts";
 import type { PersonRow, Queryable } from "../schema.ts";
 /** One line of the history as the statement answers it: an action (its type and body) or a proposal (its need and state). */
@@ -204,7 +205,7 @@ export async function readPerson(db: Queryable, id: string) {
     withFileLink(
       `select ${LINE_COLUMNS}, p.crm_id, p.emails, p.phones, p.summary, p.training, p.diplomas, p.expertise_areas, p.mobility_areas, p.source,
     p.hr_manager_id, p.detail_synced_at, p.raw_technical #> '{attributes,references}' as full_references, p.raw_list #> '{attributes,references}' as list_references,
-    p.raw_list #> '{attributes,numberOfResumes}' as number_of_resumes from crm_person p where p.id = $1`,
+    p.raw_list #> '{attributes,numberOfResumes}' as number_of_resumes from crm_person p where p.id = $1 and not ${emptied("p")}`,
       stateIsMade(db)
     ),
     [id]

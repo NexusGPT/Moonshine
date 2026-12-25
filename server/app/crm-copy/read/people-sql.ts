@@ -10,6 +10,7 @@ const AVAIL = "coalesce(p.real_availability, p.availability)";
 const SKILL_KEYS = `(select lower(unaccent(btrim(x))) as k from regexp_split_to_table(coalesce(p.skills, ''), '[,;\\r\\n]+') x
   union all select lower(unaccent(btrim(case jsonb_typeof(t) when 'string' then t #>> '{}' when 'object' then t ->> 'tool' end))) from jsonb_array_elements(p.tools) t)`;
 
+import { emptied } from "../removed.ts";
 import type { Params } from "./common.ts";
 import type { PeopleBody } from "./requests.ts";
 
@@ -40,6 +41,8 @@ export function whereOf(
   const removed = forceLive ? "without" : req.removed;
   if (removed === "without") c.push("p.removed_at is null");
   if (removed === "only") c.push("p.removed_at is not null");
+  /* of someone emptied only the marks are left, for the checks before a message: they are in no list */
+  if (removed !== "without") c.push(`not ${emptied("p")}`);
   if (req.kind) c.push(`p.kind = ${P.add(req.kind === "consultant" ? "resource" : "candidate")}`);
   if (!skipView) {
     if (req.view === "consultants") c.push("p.kind = 'resource'");

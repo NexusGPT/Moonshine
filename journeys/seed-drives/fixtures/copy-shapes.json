@@ -1,7 +1,7 @@
 {
   "note": "Invented data only: no person, no company. The key lists of every answer of the read contract of the CRM copy. One source for both sides: the server tests and the browser's sample provider are checked against this file. A key ending with ? may be absent. On a client line and on a client record: lastContactType ({ code, label } or null), sent (proposals whose state is in POSITIONING_SENT), accepted (proposals of class go), placedNow (accepted proposals whose end date is today or later) and relationship (the keys of 'relationship'); the rule is in 'relationshipRule'.",
   "notAvailable": ["mode?", "available", "reason", "empty?"],
-  "status": ["mode", "available", "crm", "syncedAt", "run", "lastFailed", "counts", "logos"],
+  "status": ["mode", "available", "crm", "syncedAt", "run", "lastFailed", "counts", "goneInUse", "logos"],
   "status.counts": [
     "candidate",
     "resource",
@@ -34,7 +34,8 @@
     "owner",
     "updatedAt",
     "removedAt",
-    "photo?"
+    "photo?",
+    "daysLeft?"
   ],
   "personLine.forbidden": [
     "emails",
