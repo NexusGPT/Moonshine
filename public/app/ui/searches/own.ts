@@ -1,6 +1,7 @@
 /* A search of the firm's own database inside a need has two ways: "Best matches", ranked by the measured model (POST /api/v3/copy/match),
    and "Words", the text search of crm.ts. A search on availability goes by words. No paid call. */
 import type { App, CrmLine, Need, Person, Search, SearchRec } from "../../../../src/screen-types.ts";
+import { isClientId, isRequestId } from "../copy-ids.ts";
 import { again, clock, data, shown, str } from "./base.ts";
 import { put } from "./keep.ts";
 import { peopleOf, readAll } from "./crm.ts";
@@ -63,8 +64,10 @@ function body(K: App, S: SearchRec, except: string[]) {
     /* the bench is the firm's own consultants */
     kind: S.bkind === "bench" ? "consultant" : "candidate",
     limit: PAGE,
-    ...(clientId != null && /^(company:)?\d+$/.test(String(clientId)) ? { companyId: String(clientId) } : {}),
-    ...(typeof boId === "string" && /^opportunity:\d+$/.test(boId) ? { needId: boId } : {}),
+    ...(clientId != null && (/^\d+$/.test(String(clientId)) || isClientId(String(clientId)))
+      ? { companyId: String(clientId) }
+      : {}),
+    ...(typeof boId === "string" && isRequestId(boId) ? { needId: boId } : {}),
     ...(except.length ? { exceptIds: except } : {})
   };
 }

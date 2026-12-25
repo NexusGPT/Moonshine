@@ -17,6 +17,7 @@
 import { createHash } from "node:crypto";
 import { faultOf } from "../db/database.ts";
 import { statementCount } from "../db/sql-log.ts";
+import { CRM_ID, PERSON } from "./read/requests.ts";
 import { ensureState, stateIsMade } from "./schema.ts";
 
 export const PREFIX = "@server/person-photo.";
@@ -25,7 +26,6 @@ export const STAMPS_MS = 60000;
 export const CACHE = "private, max-age=86400";
 export type PhotoType = "jpeg" | "png";
 export const TYPES = Object.freeze({ jpeg: "image/jpeg", png: "image/png" });
-const PERSON = /^(candidate|resource):[0-9]{1,18}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const FROM = /^[0-9a-f]{16}$/;
 const NO_TABLE = "42P01";
@@ -120,10 +120,10 @@ export async function savePersonPhoto(
 
 const noTable = (e: unknown) => faultOf(e).pgCode === NO_TABLE || faultOf(e).code === NO_TABLE;
 
-/* ONE statement over the small records only: the WHERE reads the key alone (a person key ends with digits, a ".d" key never does), so a
+/* ONE statement over the small records only: the WHERE reads the key alone (a CRM's number holds no dot, a ".d" key does), so a
    picture's value is never opened; `value` is read in the select list for the rows kept. */
 export const STAMPS_SQL = `select substr(key, ${PREFIX.length + 1}) as person, left(value->>'sha', 8) as photo from app_state
-  where left(key, ${PREFIX.length}) = '${PREFIX}' and key ~ '^@server/person-photo\\.(candidate|resource):[0-9]+$'`;
+  where left(key, ${PREFIX.length}) = '${PREFIX}' and key ~ '^@server/person-photo\\.(candidate|resource):${CRM_ID}$'`;
 
 /**
  * Map "<kind>:<crmId>" -> 8 characters of the sha, for every person with a picture. Kept STAMPS_MS.

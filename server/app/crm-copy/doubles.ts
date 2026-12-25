@@ -33,6 +33,7 @@ import { positionsOf } from "../../../src/contracts/crm-connector.ts";
 import { z } from "zod";
 import { Invalid, namesOf, parseWith } from "./read/common.ts";
 import { personLine, LINE_COLUMNS } from "./read/person-line.ts";
+import { CRM_ID } from "./read/requests.ts";
 import {
   withFileLink,
   keptLinksSql
@@ -196,7 +197,7 @@ export type ListBody = z.infer<typeof listBodySchema>;
 /** The body of the list route, read (Invalid on a fault). */
 export const parseList = (body: unknown) => parseWith(listBodySchema, body);
 
-const PAIR = /^((?:candidate|resource):[0-9]{1,18})~([0-9a-f]{24})$/;
+const PAIR = new RegExp(`^((?:candidate|resource):${CRM_ID})~([0-9a-f]{24})$`);
 /** The body of the decide route: { pair, decision: "same" | "two" } -> { pair, copyId, hash, decision }. */
 export const decideBodySchema = bodyWith({
   pair: z

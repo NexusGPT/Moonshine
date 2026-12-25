@@ -16,6 +16,7 @@
 import type { Ctx } from "../router.ts";
 import type { Database, Queryable, Rows } from "../db/database.ts";
 import { statementCount } from "../db/sql-log.ts";
+import { CLIENT, CRM_ID } from "../crm-copy/read/requests.ts";
 
 export const PREFIX = "client-logo.";
 export const MAX_BYTES = 60000;
@@ -41,7 +42,7 @@ export const REASONS = Object.freeze([
   "too-narrow",
   "no-client"
 ]);
-const ID = /^[0-9]{1,18}$/;
+const ID = new RegExp(`^${CRM_ID}$`);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const VIA: Set<unknown> = new Set(["page", "site", "renidly"]);
 const NO_TABLE = "42P01";
@@ -195,9 +196,9 @@ const noTable = (e: unknown) =>
   e !== null &&
   (("pgCode" in e && e.pgCode === NO_TABLE) || ("code" in e && e.code === NO_TABLE));
 
-/** `company:<n>` (the id of a client line of the clients list) -> "<n>" (crm_company.crm_id), or null. */
+/** `company:<CRM id>` (the id of a client line of the clients list) -> "<CRM id>" (crm_company.crm_id), or null. */
 export function parseClientId(v: unknown) {
-  const m = typeof v === "string" ? /^company:([0-9]{1,18})$/.exec(v) : null;
+  const m = typeof v === "string" ? CLIENT.exec(v) : null;
   return m ? m[1] : null;
 }
 

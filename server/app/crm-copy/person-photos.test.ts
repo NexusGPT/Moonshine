@@ -202,7 +202,7 @@ test("A1 a saved picture comes back byte for byte through the route, with its ty
   assert.deepEqual([again.status, again.body.length, again.headers.get("etag")], [304, 0, `"${sha(RED)}"`]);
   const none = await get(`${BASE}/person/photo?person=candidate:8102`);
   assert.deepEqual([none.status, none.json.error.code, none.json.error.field], [404, "not-found", "person"]);
-  for (const bad of ["", "8101", "company:1", "candidate:", "candidate:x", "candidate:1.d"]) {
+  for (const bad of ["", "8101", "company:1", "candidate:", "candidate:x y", "candidate:1.d"]) {
     const r = await get(`${BASE}/person/photo?person=${encodeURIComponent(bad)}`);
     assert.deepEqual(
       [r.status, r.json.error.code, r.json.error.field],
@@ -329,6 +329,12 @@ test("A3 refusals: a person not in the copy, a removed person, a PDF, 200,001 by
 });
 
 /* ---------------- A4 ---------------- */
+test("A4 a person whose number holds letters shows their picture too", async () => {
+  const id = "candidate:003Ab00000InvAAA";
+  await db.query("insert into crm_person (id, kind, crm_id) values ($1, 'candidate', $2)", [id, id.split(":")[1]]);
+  assert.deepEqual(await PP.savePersonPhoto(db, { person: id, bytes: RED, at: DAY }), { ok: true, stored: true });
+  assert.equal((await PP.photoStamps(db)).get(id), sha(RED).slice(0, 8));
+});
 test("A4 the People rows and the person detail answer `photo` (8 characters of the sha, or null); the set is ONE statement kept a minute and read again after a save", async () => {
   await PP.savePersonPhoto(db, { person: "candidate:8101", bytes: RED, at: DAY });
   await PP.savePersonPhoto(db, { person: "resource:8103", bytes: BLUE, at: DAY });
@@ -377,7 +383,7 @@ test("A4 the People rows and the person detail answer `photo` (8 characters of t
   /* the statement never opens a ".d" record: its WHERE reads the key alone, and a ".d" key cannot match its shape */
   const where = PP.STAMPS_SQL.slice(PP.STAMPS_SQL.indexOf(" where ") + 7);
   assert.ok(!/value/.test(where), `the WHERE reads only the key: ${where}`);
-  assert.match(where, /\[0-9\]\+\$'/, "the key must end with the digits of a person id");
+  assert.match(where, /\[A-Za-z0-9_-\]\{1,40\}\$'/, "the key must end with the id of a person, which holds no dot");
   const plan = (await db.query(`explain (verbose, costs off) ${PP.STAMPS_SQL}`)).rows
     .map(r => Object.values(r)[0])
     .join("\n");

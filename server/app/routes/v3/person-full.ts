@@ -48,11 +48,11 @@ import { MANAGED } from "../../found/people-connector.ts";
 import { loadSettings } from "../../../settings/load.ts";
 import { crmMode } from "../../../../src/contracts/crm-connector.ts";
 import { copyReady } from "../../crm-copy/read/common.ts";
+import { PERSON as COPY_ID } from "../../crm-copy/read/requests.ts";
 
 export const PATH = "/api/v3/person/full";
 const LOG = "[app:v3-person-full]";
 const POLL_MS = 200;
-const COPY_ID = /^(candidate|resource):[0-9]{1,18}$/;
 /** The plain sentences of G5 and G1 (the screen shows the same words). */
 export const SAY = Object.freeze({
   noAddress: "No LinkedIn address on this person.",

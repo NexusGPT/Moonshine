@@ -9,13 +9,13 @@
    doubles.ts through withFileLink, and read/person-line.ts through linkedinOf): the link answered is CRM's own when CRM has one, else the
    stored file link, with `linkedinFrom` "crm" | "file" | null. CRM's link wins when both exist and differ. A log line holds a route, a code and counts: never a name or a link. This file reaches no network. */
 
+import { PERSON } from "./read/requests.ts";
 import { ensureState, stateIsMade } from "./schema.ts";
 
 export const PREFIX = "@server/person-linkedin.";
 export const URL_RULE = /^https:\/\/www\.linkedin\.com\/(in|pub)\/[^/?#\s]{3,100}$/;
 /** The longest file name kept with a link. */
 export const MAX_NAME = 300;
-const PERSON = /^(candidate|resource):[0-9]{1,18}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const FROM = /^[0-9a-f]{16}$/;
 

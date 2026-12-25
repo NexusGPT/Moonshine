@@ -320,9 +320,9 @@ test("P2 none kept: 404 { error: { code: not-found } } in ONE statement; a malfo
   assert.equal(none.sql, "1");
   for (const q of [
     "client=7700123",
-    "client=company:x",
+    "client=company:x.y",
     "client=company:",
-    "client=company:1234567890123456789",
+    `client=company:${"1".repeat(41)}`,
     "client=",
     "",
     "client=candidate:7700123"
@@ -603,11 +603,11 @@ test("N2 no log line holds a client's name, an id or picture bytes; the route li
     assert.ok(!text.includes(bad), `"${bad}" is in a log line`);
 });
 
-test("N3 client-logos.ts reaches no network: its one import is the statement counter", () => {
+test("N3 client-logos.ts reaches no network: it imports the statement counter and the ids of the copy", () => {
   const src = fs.readFileSync(path.join(here, "client-logos.ts"), "utf8");
   assert.deepEqual(
     [...src.matchAll(/^\s*import\b(?! type\b)[^;]*?from\s+["']([^"']+)["']/gm)].map(m => m[1]),
-    ["../db/sql-log.ts"]
+    ["../db/sql-log.ts", "../crm-copy/read/requests.ts"]
   );
   assert.ok(!/\bfetch\s*\(|node:https?|node:net|node:dns|XMLHttpRequest|WebSocket/.test(src));
   const loader = fs.readFileSync(LOADER, "utf8");

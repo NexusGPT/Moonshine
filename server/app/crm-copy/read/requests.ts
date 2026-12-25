@@ -3,9 +3,12 @@
 import { z } from "zod";
 import { Invalid, parseWith, wordsOf } from "./common.ts";
 
-// Same bounded identifiers as needKey and personKey in the CRM contract.
-const NEED = /^opportunity:([A-Za-z0-9_-]{1,40})$/;
-const PERSON = /^(candidate|resource):[A-Za-z0-9_-]{1,40}$/;
+/** The number a CRM gives a record, as every key of the copy holds it: digits in one CRM, letters too in another. The same bounded
+    identifiers as needKey and personKey in the CRM contract; a screen keeps its own in public/app/ui/copy-ids.ts. */
+export const CRM_ID = "[A-Za-z0-9_-]{1,40}";
+const NEED = new RegExp(`^opportunity:(${CRM_ID})$`);
+export const PERSON = new RegExp(`^(candidate|resource):${CRM_ID}$`);
+export const CLIENT = new RegExp(`^company:(${CRM_ID})$`);
 /* The fields of a request, as zod schemas: none (undefined or null) is the field's default. */
 const text = (field: string, max: number) =>
   z
@@ -152,8 +155,8 @@ export const REQUEST_SORTS: ("received" | "title" | "client" | "answerDue")[] = 
 export const openRequestsBodySchema = bodyWith({
   q: text("q", 200),
   client: z
-    .string({ error: "client is company:<number>" })
-    .regex(/^company:[0-9]{1,18}$/, { error: "client is company:<number>" })
+    .string({ error: "client is company:<CRM id>" })
+    .regex(CLIENT, { error: "client is company:<CRM id>" })
     .transform(c => c.slice("company:".length))
     .nullish()
     .transform(c => c ?? null),

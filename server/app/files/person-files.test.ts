@@ -321,7 +321,7 @@ test("A2 the list route answers a person's files newest first, in ONE statement;
     const r = await get(`${BASE}/person/files?person=${p}`);
     assert.deepEqual([r.status, r.json, r.sql], [200, { files: [] }, "1"], p);
   }
-  for (const bad of ["", "7101", "company:1", "candidate:", "candidate:x", "candidate:1;drop"]) {
+  for (const bad of ["", "7101", "company:1", "candidate:", "candidate:x y", "candidate:1;drop"]) {
     const r = await get(`${BASE}/person/files?person=${encodeURIComponent(bad)}`);
     assert.deepEqual(
       [r.status, r.json.error.code, r.json.error.field],

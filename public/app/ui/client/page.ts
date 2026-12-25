@@ -4,6 +4,7 @@ import { useState } from "react";
 import { APP } from "../../_kit/app.ts";
 import type { App, Need } from "../../../../src/screen-types.ts";
 import { O01COPY } from "../copy.ts";
+import { isClientId } from "../copy-ids.ts";
 import { readRecord } from "../people/state.ts";
 import { O01NEED } from "../screen-need.ts";
 import { shared } from "../shared.ts";
@@ -47,11 +48,9 @@ export const again = () => {
 
 const address = () => new URLSearchParams(location.search);
 const named = () => (address().get("client") ?? "").trim();
-const asKey = (key: string) => (/^company:\d+$/.test(key) ? { id: key } : { name: key });
+const asKey = (key: string) => (isClientId(key) ? { id: key } : { name: key });
 export const nameSaid = () =>
-  Q.rec?.client.name ??
-  Q.gone?.matches?.[0]?.name ??
-  (/^company:\d+$/.test(Q.key ?? "") ? "This client" : Q.key || "Client");
+  Q.rec?.client.name ?? Q.gone?.matches?.[0]?.name ?? (isClientId(Q.key ?? "") ? "This client" : Q.key || "Client");
 
 function take(a: ClientAnswer) {
   Q.at = Date.now();

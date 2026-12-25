@@ -1,6 +1,7 @@
 /* What the card of the client says of a need: each value from the need itself, from its CRM request, or as a person typed it here.
    A typed value stays in Moonshine (n.edits) and wins over the CRM's; emptied, the CRM's shows again. Nothing is written to the CRM. */
 import type { BoRef, Need, Needs } from "../../../../src/screen-types.ts";
+import { isRequestId } from "../copy-ids.ts";
 import { copyAsk, NOTEAM } from "../crm-copy.ts";
 import { O01X } from "../data.ts";
 import { dayFull, dayWords, nearYear } from "../need-dates.ts";
@@ -96,7 +97,7 @@ function closingDate(words: string | null) {
 /* the one read of the CRM copy for each request, for a need that holds no values of it yet */
 const reads = new Map<string, "wait" | "ok" | "fail">();
 export const markRead = (id: string, st: "wait" | "ok" | "fail") => void reads.set(id, st);
-const readable = (n: Need) => isReal() && !crmOf(n) && /^opportunity:\d+$/.test(String(n.boId || ""));
+const readable = (n: Need) => isReal() && !crmOf(n) && isRequestId(String(n.boId || ""));
 const waiting = (n: Need) => readable(n) && reads.get(String(n.boId)) !== "fail";
 
 export async function readCrm(X: Needs, n: Need, done: () => void) {

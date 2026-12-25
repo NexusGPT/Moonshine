@@ -36,6 +36,7 @@ import {
   MAX_BYTES,
   PDF_PAGES
 } from "../server/app/files/person-files.ts";
+import { PERSON } from "../server/app/crm-copy/read/requests.ts";
 import { ensureState } from "../server/app/crm-copy/schema.ts";
 
 const LOG = "[load-person-files]";
@@ -43,7 +44,6 @@ const USAGE = `${LOG} usage: node scripts/load-person-files.ts <folder> [--dry] 
 /** Files read at the same time (each read may start a system tool). */
 const WORKERS = 4;
 const TOOL_MS = 30000;
-const PERSON = /^(candidate|resource):[0-9]{1,18}$/;
 
 export type Counts = { [counter: string]: number };
 /** The counts of a run, in the order they are printed. */

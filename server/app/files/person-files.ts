@@ -29,6 +29,7 @@ export type Keyed = Map<string, Set<string>>;
 import { createHash } from "node:crypto";
 import { statementCount } from "../db/sql-log.ts";
 import { faultOf } from "../db/database.ts";
+import { PERSON } from "../crm-copy/read/requests.ts";
 
 export const PREFIX = "@server/person-file.";
 /** Base64 characters a piece: the need document's own piece size (public/app/ui/need-doc.ts CHUNK), a stored row stays under 1 MB. */
@@ -49,7 +50,6 @@ export const MIN_NAME_LETTERS = 7;
 const MAX_NAME_WORDS = 8;
 const MAX_PIECES = Math.ceil((Math.ceil(MAX_BYTES / 3) * 4) / PIECE_CHARS);
 const FILE_ID = /^[0-9a-f]{16}$/;
-const PERSON = /^(candidate|resource):[0-9]{1,18}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const NO_TABLE = "42P01";
 const LOG = "[person-files]";
