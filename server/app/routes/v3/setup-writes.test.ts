@@ -19,7 +19,7 @@ import { useSignIn } from "../../identity/signin.ts";
 import { up as applyDatabaseSteps } from "../../migrations/runner.ts";
 import { createAppRouter } from "../../router.ts";
 import { KEYS_DOC } from "../../usecases/connections/connector-keys.ts";
-import { MARK, SETUP_KEY } from "../../usecases/setup/start.ts";
+import { CLEARED_BY, MARK, SETUP_KEY } from "../../usecases/setup/start.ts";
 
 const NAME = `ms_scratch_setup_writes_t${process.pid}_${randomBytes(3).toString("hex")}`;
 const admin = new pg.Client({ connectionString: testDatabaseUrl("postgres") });
@@ -174,7 +174,9 @@ test("the sample cleared: the next read finds an empty installation, and its ser
 
   const r = await call("POST", CLEAR, { as: ADMIN });
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.deepEqual(await rows(), [SETUP_KEY], "what was skipped is theirs");
+  const { rows: emptied } = await raw.query("select key from app_state where updated_by = $1", [CLEARED_BY]);
+  const left = (await rows()).filter(key => !emptied.some(r => r.key === key));
+  assert.deepEqual(left, [SETUP_KEY], "what was skipped is theirs, and the sample's documents are empty");
   await assert.rejects(crm.connector.listPeople({}), { code: "not-connected" });
   const asked = await reasons();
   assert.deepEqual([asked.available, asked.sample], [false, false], "the answer to the same question was not kept");

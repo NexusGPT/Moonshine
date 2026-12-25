@@ -17,6 +17,8 @@ import type { Database, Queryable, Rows } from "../../db/database.ts";
 
 /** The key of the row that says the sample agency was written here, and not cleared since. */
 export const MARK = "@server/sample-seeded";
+/** Who last wrote a document that the clearing of the sample left empty. It holds nothing, so the sample may be written over it. */
+export const CLEARED_BY = "clear-sample";
 
 /** Whether the sample agency is on this installation: written, and not cleared since. A table that is not there yet: no. */
 export async function sampleChosen(db: Pick<Database, "query">): Promise<boolean> {
@@ -40,7 +42,7 @@ const COPIED = [
 const SAMPLE = "sample";
 
 /** Whether the sample may be written: it is not there (never written, or cleared since), and nothing of the installation's own is there. A document
-    that is there but empty counts: the sample leaves every document it finds as it is, so its own would be missing. */
+    that a person emptied counts: the sample leaves every document it finds as it is, so its own would be missing. */
 export async function mayAddSample(db: Pick<Database, "query">): Promise<boolean> {
   const { rows: there } = await db.query<{ name: string }>(
     "select t as name from unnest($1::text[]) t where to_regclass(t) is not null",
@@ -49,8 +51,9 @@ export async function mayAddSample(db: Pick<Database, "query">): Promise<boolean
   const made = new Set(there.map(t => t.name));
   if (made.has("app_state")) {
     const { rows } = await db.query(
-      "select 1 as held from app_state where key = $1 or key = any($2::text[]) or key ~ '^x\\.found\\.[0-9]+$' limit 1",
-      [MARK, RECORDS]
+      `select 1 as held from app_state where key = $1
+         or ((key = any($2::text[]) or key ~ '^x\\.found\\.[0-9]+$') and updated_by is distinct from $3) limit 1`,
+      [MARK, RECORDS, CLEARED_BY]
     );
     if (rows.length) return false;
   }

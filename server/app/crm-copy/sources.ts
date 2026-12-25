@@ -17,6 +17,9 @@ export const FILE_SOURCE = "@file";
 /** The lines of crm_person that are not of a file: a copy of the CRM reads, counts and removes these only. */
 export const NOT_OF_A_FILE = `raw_list ->> 'connector' is distinct from '${FILE_SOURCE}'`;
 
+/** The people "Removed people" may list: no CRM stopped listing the sample's, whose lines another CRM's copy only hides. */
+export const NOT_OF_THE_SAMPLE = `raw_list ->> 'connector' is distinct from '${SAMPLE_CONNECTOR}'`;
+
 /** The tables that hold lines of a CRM, each with the column that says where a line came from. */
 export const LINES: readonly { table: string; raw: string }[] = [
   { table: "crm_person", raw: "raw_list" },

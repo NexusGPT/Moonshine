@@ -20,7 +20,7 @@ import { testDatabaseUrl } from "../../../db/test-server.ts";
 import { heldIndexes, indexFor } from "../../../match/store.ts";
 import { up as applyDatabaseSteps } from "../../../migrations/runner.ts";
 import { clearSample } from "../clear-sample.ts";
-import { MARK, mayAddSample, sampleChosen } from "../start.ts";
+import { CLEARED_BY, MARK, mayAddSample, sampleChosen } from "../start.ts";
 
 const NAME = `ms_scratch_clear_copy_t${process.pid}_${randomBytes(3).toString("hex")}`;
 const admin = new pg.Client({ connectionString: testDatabaseUrl("postgres") });
@@ -55,7 +55,18 @@ async function everything() {
 }
 const counted = async () =>
   Object.fromEntries(Object.entries(await everything()).map(([table, lines]) => [table, lines.length]));
+/** The documents that hold something: those the clearing left empty say so. */
+const held = async () =>
+  (
+    await raw.query("select key from app_state where updated_by is distinct from $1 order by key", [CLEARED_BY])
+  ).rows.map(r => r.key);
 const NOTHING = Object.fromEntries(COPY_TABLES.map(t => [t, 0]));
+
+async function nothingLeft() {
+  assert.deepEqual(await held(), []);
+  const { app_state, ...copy } = await counted();
+  assert.deepEqual(copy, NOTHING);
+}
 
 const run = (id: string, connector: string) =>
   raw.query(
@@ -84,7 +95,7 @@ test("the sample alone: no line is left in any table of the copy, nor the mark, 
   for (const [table, n] of Object.entries(await counted())) assert.ok(n > 0, `${table} holds the sample`);
 
   await clearSample(db, "u-inv");
-  assert.deepEqual(await counted(), { ...NOTHING, app_state: 0 });
+  await nothingLeft();
   assert.equal(await sampleChosen(db), false);
   await assert.rejects(crm.connector.listPeople({}), { code: "not-connected" });
 
@@ -98,14 +109,14 @@ test("a sample whose people were hidden by another CRM's copy goes too", async (
   for (const table of ["crm_person", "crm_company", "crm_contact", "crm_opportunity"])
     await raw.query(`update ${table} set removed_at = now()`);
   await clearSample(db, "u-inv");
-  assert.deepEqual(await counted(), { ...NOTHING, app_state: 0 });
+  await nothingLeft();
 });
 
 test("only the mark and the copied lines left, its documents emptied by hand before: they go", async () => {
   await sampleEverywhere();
   await raw.query("delete from app_state where key <> $1", [MARK]);
   assert.deepEqual(await clearSample(db, "u-inv"), { cleared: 0 });
-  assert.deepEqual(await counted(), { ...NOTHING, app_state: 0 });
+  await nothingLeft();
 });
 
 const PERSON = { headline: null, email: null, location: null, skills: [], positions: [], history: [] };
@@ -188,7 +199,9 @@ test("the sample beside a need of their own and lines of other CRMs: those stay 
     );
     assert.ok(left[table].length > 0, `${table} holds a line of theirs`);
   }
-  const { rows } = await raw.query("select key, value from app_state order by key");
+  const { rows } = await raw.query("select key, value from app_state where updated_by <> $1 order by key", [
+    CLEARED_BY
+  ]);
   const docs = new Map(rows.map(r => [r.key, r.value]));
   assert.deepEqual(
     [...docs.keys()].sort(),
@@ -216,11 +229,7 @@ test("a pair or a link of a searched person with a sample person goes with that 
       JSON.stringify({ copy: rows[0].id })
     ]);
   await clearSample(db, "u-inv");
-  const left = await raw.query("select key from app_state");
-  assert.deepEqual(
-    left.rows.map(r => r.key),
-    [`@server/crm-doubles.d.${at}`]
-  );
+  assert.deepEqual(await held(), [`@server/crm-doubles.d.${at}`]);
 });
 
 test("a failure half-way: every table is as it was, and the sample's services still answer", async () => {
@@ -266,7 +275,7 @@ test("a copy of the sample under way: it ends, and writes no line back", async (
   await copy.runLoop(started.id, { maxSteps: 1 });
   await clearSample(db, "u-inv");
   assert.equal((await copy.runLoop(started.id)).ended, true);
-  assert.deepEqual(await counted(), { ...NOTHING, app_state: 0 });
+  await nothingLeft();
 });
 
 test("what the server keeps in memory of the copy is counted again, without a new copy", async () => {

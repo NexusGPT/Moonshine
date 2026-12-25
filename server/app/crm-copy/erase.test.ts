@@ -295,9 +295,9 @@ test("the people of a file, the sample's lines and whoever the CRM lists are nev
     people.map(p => [p.id, "daysLeft" in p ? p.daysLeft : undefined]),
     [
       ["candidate:4", 0],
-      ["candidate:file-0a1b2c3d-2", null],
-      ["candidate:sample-1", null]
-    ]
+      ["candidate:file-0a1b2c3d-2", null]
+    ],
+    "nobody of the sample was removed by a CRM"
   );
   assert.deepEqual(await eraseGone(db(), NOW), { people: 1, clients: 0 }, "the built-in copy names no connector");
   assert.deepEqual(await ids(), ["candidate:3", "candidate:file-0a1b2c3d-2", "candidate:sample-1"]);
