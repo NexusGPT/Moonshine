@@ -383,7 +383,11 @@ test("L9 display only: the store is imported only by the copy's read modules and
       "crm-copy/read/person.ts",
       "routes/v3/copy-match.ts",
       "routes/v3/crm-copy.ts",
-      "routes/v3/similar.ts"
+      "routes/v3/import.ts",
+      "routes/v3/similar.ts",
+      /* the import compares names as the finder of duplicates does, and reads no address of the store */
+      "usecases/import/add.ts",
+      "usecases/import/check.ts"
     ],
     "only the copy's read modules and the copy's routes import the store, directly or through another module"
   );
