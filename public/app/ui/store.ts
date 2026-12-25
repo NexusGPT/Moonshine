@@ -17,7 +17,7 @@
    AppStore.scope                    with ?store=<name> in the address (a to z, 0 to 9, dash, 1 to 20 characters): every document is read and
                                        written in that separate test scope, never in the normal documents. A badly formed name turns the store off.
 
-   A key is 1 to 80 characters: a to z, 0 to 9, dot, dash, underscore. A document is plain JSON, under 1 MB.
+   A key is 1 to 80 characters: a to z, 0 to 9, dot, dash, underscore. A document is plain JSON, under 16 MB (state.ts DOC_LIMIT).
    Shared documents: "data" (DATA: people, need, criteria, home) and "x.<name>" (see data.ts). A screen keeps its own under "ui.<screen>".
 
    Two pages saving the same document: each save sends the version this page read. When another page saved in between,

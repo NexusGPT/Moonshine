@@ -541,7 +541,10 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
       await stepHome(worked),
       m + " (status home: the people document holds the person at the sixth step, 5)"
     ).toContain(5);
-    expect(JSON.stringify(await doc("ui.table")), m + " (ui.table holds the picked view)").toContain("best");
+    expect(
+      JSON.stringify((await plant.sql("select value from app_state where key like 'own/%/ui.table'"))[0]?.value),
+      m + " (ui.table holds the picked view)"
+    ).toContain("best");
   });
 
   await step("J21#8", async () => {

@@ -5,6 +5,7 @@
    In-process: the start's request handler (gate.ts), the router, the local sign-in connector, a scratch database
    ms_scratch_coreid_w<pid>_<hex> made from DATABASE_URL and dropped at the end. Invented names, e-mails at example.com. */
 
+import { NOTIFY_PATH, STATUS_PATH } from "../../usecases/connections/constants.ts";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
@@ -202,6 +203,8 @@ test("every route that changes something refuses a foreign Origin, with the lead
       headers: { cookie: lead, origin: "https://evil.example.com", "content-type": "application/json" },
       body: {}
     });
+    /* called by Unipile's server, which has no page: their own token check is tested in routes-closed.test.ts */
+    if (r.path === NOTIFY_PATH || r.path === STATUS_PATH) continue;
     if (res.status !== 403) accepted.push(`${r.method} ${r.path}: ${res.status}`);
   }
   console.log(

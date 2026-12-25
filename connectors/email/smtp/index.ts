@@ -1,5 +1,5 @@
 /* The "smtp" e-mail connector: sends through a mail server, over TLS (port 465) or STARTTLS (any other port), signed in
-   with a user and a password (lib/smtp.ts, node:net and node:tls only).
+   with a user and a password (lib/smtp.ts, nodemailer).
 
    create({ own, key }) answers the connector:
      send({ to, subject, text })  -> { id }   one e-mail of plain text from the settings' from address
@@ -21,7 +21,7 @@
 import contract from "../../../server/connectors/contracts/email.ts";
 import { ConnectorError } from "../../../server/connectors/errors.ts";
 import { unpack } from "../../_lib/packed-key.ts";
-import { sendMail, session } from "./lib/smtp.ts";
+import { sendMail, signIn } from "./lib/smtp.ts";
 
 import type { Given, Own } from "../../../server/connectors/contracts/_shapes.ts";
 export type Connection = { host: string; port: number; from: string; user: string; security: string; password: string };
@@ -61,7 +61,7 @@ export default function create({ own = {}, key = null, ca = null }: Given & { ca
         const c = conn(typed);
         if ("reason" in c) return { state: "failed", reason: c.reason };
         try {
-          await session({ ...c, ca }, async () => {});
+          await signIn({ ...c, ca });
           return { state: "connected", account: c.from };
         } catch (e) {
           return {

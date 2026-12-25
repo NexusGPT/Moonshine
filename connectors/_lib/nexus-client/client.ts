@@ -49,6 +49,7 @@ export async function callNexusWith(
     res = await fetch(`${base}/api/public/v1${path}`, {
       method,
       signal: ctrl.signal,
+      redirect: "error", // a redirect would carry the key to another address
       headers: { "api-key": key, "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body)
     });

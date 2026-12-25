@@ -222,7 +222,13 @@ test("J24: Find anyone of the CRM on the People page", async ({ page, app, ids, 
     await expect(L("chip"), m).toHaveCount(0);
     // the page writes its documents 0.4 s after the last change (store.ts save): the reload waits for the stored view
     await expect
-      .poll(async () => JSON.stringify((await stored("ui.table")) ?? null), { message: m })
+      .poll(
+        async () =>
+          JSON.stringify(
+            (await plant.sql("select value from app_state where key like 'own/%/ui.table'"))[0]?.value ?? null
+          ),
+        { message: m }
+      )
       .toMatch(/"view":"bench"/);
     await page.reload();
     await L("sideMenuPeople").click();

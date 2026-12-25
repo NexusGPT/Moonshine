@@ -24,11 +24,8 @@ test("every extension shipped under public/ has a type", () => {
   assert.deepEqual(missing, [], "extensions shipped with no type: " + missing.join(", "));
 });
 
-test("a script module (.mjs) is served as a script, and so is every file of the PDF reader", () => {
-  assert.equal(typeOf("/x/pdf.min.mjs"), "text/javascript");
-  const pdf = files.filter(f => /_vendor\/pdfjs\/.*\.mjs$/.test(f));
-  assert.ok(pdf.length >= 2, "the PDF reader ships its library and its worker");
-  for (const f of pdf) assert.equal(typeOf(f), "text/javascript", path.relative(ROOT, f));
+test("a script module (.mjs), such as the worker of the PDF reader, is served as a script", () => {
+  assert.equal(typeOf("/assets/pdf.worker.min-x.mjs"), "text/javascript");
 });
 
 test("the types the page already relied on are unchanged, and an unknown extension falls back", () => {

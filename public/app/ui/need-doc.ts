@@ -157,21 +157,10 @@ export type Viewer = {
   slides?: { go: (n: number, smooth: boolean) => void; setZ: (z: number, fit: boolean) => void; count: () => number };
   docx?: { go: (n: number, smooth: boolean) => void; setZ: (z: number, fit: boolean) => void; pages: () => number };
 };
-export type PdfViewport = { width: number; height: number; transform: number[] };
-export type PdfRender = { promise: Promise<unknown>; cancel(): void };
-export type PdfTextItem = { str: string; transform: number[]; width: number; height: number };
-export type PdfPage = {
-  getViewport(o: { scale: number }): PdfViewport;
-  render(o: { canvasContext: CanvasRenderingContext2D | null; viewport: PdfViewport }): PdfRender;
-  getTextContent(): Promise<{ items: PdfTextItem[] }>;
-};
-export type PdfDoc = { numPages: number; getPage(n: number): Promise<PdfPage>; destroy(): void };
-/** the PDF reader of _vendor/pdfjs, the part used here */
-export type PdfLib = {
-  GlobalWorkerOptions: { workerSrc: string };
-  getDocument(o: { data: Uint8Array }): { promise: Promise<PdfDoc> };
-  Util: { transform(a: number[], b: number[]): number[] };
-};
+type PdfLib = typeof import("./pdf-lib.ts");
+type PdfDoc = Awaited<ReturnType<PdfLib["openPdf"]>>;
+type PdfPage = Awaited<ReturnType<PdfDoc["getPage"]>>;
+type PdfRender = ReturnType<PdfPage["render"]>;
 export type PptxZip = { [key: string]: unknown };
 export type PptxPres = { slides: { [key: string]: unknown }[]; width: number; height: number };
 export type Disposable = { dispose(): void };
@@ -329,7 +318,6 @@ export let O01NEEDDOC: NeedDoc;
 export function start() {
   (() => {
     const SRC = (document.currentScript instanceof HTMLScriptElement && document.currentScript.src) || location.href;
-    const VENDOR = new URL("../_vendor/pdfjs/", SRC).href;
     const ST = AppStore || null;
     const MAXB = 5 * 1024 * 1024,
       CHUNK = 600000,
@@ -1013,23 +1001,15 @@ export function start() {
         return url;
       };
     })();
-    /* ---------- the PDF library (vendored, loaded the first time a PDF is near) ---------- */
+    /* ---------- the PDF library, loaded the first time a PDF is near ---------- */
     let pdfP: Promise<PdfLib> | null = null;
     const pdfLib = () =>
       pdfP ||
-      (pdfP = import(/* @vite-ignore */ VENDOR + "pdf.min.mjs").then(m => {
-        m.GlobalWorkerOptions.workerSrc = VENDOR + "pdf.worker.min.mjs";
-        return m;
-      }));
-    const warmPdf = () => {
-      try {
-        pdfLib().catch(() => {
-          pdfP = null;
-        });
-      } catch (e) {
+      (pdfP = import("./pdf-lib.ts").catch(e => {
         pdfP = null;
-      }
-    };
+        throw e;
+      }));
+    const warmPdf = () => void pdfLib().catch(() => {});
     /*
      The old binary forms (.ppt, .doc) keep Download with one line that says why. */
     const VROOT = new URL("../_vendor/", SRC).href;
@@ -4252,7 +4232,7 @@ export function start() {
         try {
           lib = await pdfLib();
           if (dead()) return;
-          doc = await lib.getDocument({ data: new Uint8Array(bytesOf(id, f) || []) }).promise;
+          doc = await lib.openPdf(new Uint8Array(bytesOf(id, f) || []));
         } catch (e) {
           if (!dead())
             (body.innerHTML = `<div class="ned-vm"><b>This PDF could not be opened</b><small>Download it to read it elsewhere.</small><button class="ned-btn pri" data-vd>${ic("download")}Download</button></div>`),
@@ -4260,7 +4240,7 @@ export function start() {
           return;
         }
         if (dead()) {
-          doc.destroy();
+          doc.loadingTask.destroy();
           return;
         }
         const N = doc.numPages,
@@ -4340,7 +4320,7 @@ export function start() {
             const nc = document.createElement("canvas");
             nc.width = Math.round(vp.width);
             nc.height = Math.round(vp.height);
-            p.task = pg.render({ canvasContext: nc.getContext("2d"), viewport: vp });
+            p.task = pg.render({ canvas: nc, viewport: vp });
             await p.task.promise;
             p.task = null;
             if (dead() || z !== zoom) return;
@@ -4428,7 +4408,7 @@ export function start() {
             cv.width = Math.round(vp.width);
             cv.height = Math.round(vp.height);
             cv.style.aspectRatio = vp1.width + "/" + vp1.height;
-            await pg.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise;
+            await pg.render({ canvas: cv, viewport: vp }).promise;
             if (!dead()) {
               hold(t, ".ph").replaceWith(cv);
             }
@@ -4469,18 +4449,17 @@ export function start() {
           const pg = await doc.getPage(p.n),
             tc = await pg.getTextContent(),
             vp = pg.getViewport({ scale: 1 });
-          p.text = tc.items
-            .filter(it => it.str)
-            .map(it => {
-              const t = lib.Util.transform(vp.transform, it.transform);
-              return {
-                s: it.str,
-                l: t[4] / vp.width,
-                t: (t[5] - it.height) / vp.height,
-                w: it.width / vp.width,
-                h: it.height / vp.height
-              };
-            });
+          p.text = tc.items.flatMap(it => {
+            if (!("str" in it) || !it.str) return [];
+            const t = lib.transform(vp.transform, it.transform);
+            return {
+              s: it.str,
+              l: t[4] / vp.width,
+              t: (t[5] - it.height) / vp.height,
+              w: it.width / vp.width,
+              h: it.height / vp.height
+            };
+          });
           return p.text;
         };
         const clearHits = () =>
@@ -4547,7 +4526,7 @@ export function start() {
           thIO.disconnect();
           ro2.disconnect();
           try {
-            doc.destroy();
+            doc.loadingTask.destroy();
           } catch (e) {
             /* gone */
           }

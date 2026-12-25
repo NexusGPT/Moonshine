@@ -24,6 +24,7 @@ import { useSignIn } from "../signin.ts";
 import { createRequestHandler } from "../gate.ts";
 import fixture from "../../../connectors/fixtures/sign-in/index.mjs";
 import { portOf } from "../../../port-of.ts";
+import { NOTIFY_PATH, NOTIFY_SECRET_VAR, STATUS_PATH } from "../../usecases/connections/constants.ts";
 const pg = createRequire(import.meta.url)("pg");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATE = path.resolve(HERE, "../../migrations/run.ts");
@@ -38,6 +39,14 @@ const ALLOWED = new Map([
   [
     "GET /api/welcome",
     "what the Welcome screen needs before a sign-in: the sign-in way and whether the first account is still open"
+  ],
+  [
+    `POST ${NOTIFY_PATH}`,
+    "Unipile's report of a member's sign-in: the token the app signed into the address is checked"
+  ],
+  [
+    `POST ${STATUS_PATH}`,
+    "Unipile's report of an account's state: the token the app signed into the address is checked"
   ]
 ]);
 
@@ -149,6 +158,25 @@ test("every route the server registers answers 401 with no session, except the a
   }
   console.log(`routes listed ${routes.length}; allowed ${allowedSeen.size}: ${[...allowedSeen].join(", ")}`);
   assert.deepEqual(open, [], `${open.length} of ${routes.length} routes answer without a session`);
+});
+
+test("Unipile's two calls, from its server (no session, no page), meet the route's own token check", async () => {
+  const kept = process.env[NOTIFY_SECRET_VAR];
+  process.env[NOTIFY_SECRET_VAR] = "invented-callback-secret";
+  try {
+    for (const at of [`${NOTIFY_PATH}?c=conn-invented&t=forged`, `${STATUS_PATH}?t=forged`]) {
+      const res = await fetch(base + at, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}"
+      });
+      assert.equal(res.status, 403, at);
+      assert.match((await res.json()).error.message, /^This callback address was not signed by /, at);
+    }
+  } finally {
+    if (kept === undefined) delete process.env[NOTIFY_SECRET_VAR];
+    else process.env[NOTIFY_SECRET_VAR] = kept;
+  }
 });
 
 test("the start's request handler holding no sign-in connector answers 401 on a closed route, whatever headers come", async () => {

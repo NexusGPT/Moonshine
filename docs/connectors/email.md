@@ -9,7 +9,7 @@ The kind is off by default. `email: off` (also what a settings file without the 
 ## The connectors in this repository
 
 - `off`: sends no e-mail. send() throws `not-connected`; connect.test() answers connected. No key.
-- `smtp`: sends through a mail server, over TLS at once (port 465) or STARTTLS (any other port), signed in with a user and a password. It is written with `node:net` and `node:tls` only, and checks the server's certificate. Its Connect window asks who the email is with, then only what is needed:
+- `smtp`: sends through a mail server, over TLS at once (port 465) or STARTTLS (any other port), signed in with a user and a password. It sends with `nodemailer`, and checks the server's certificate. Its Connect window asks who the email is with, then only what is needed:
 
   ![The three steps: pick the provider, type the address and the app password, send a test email](../assets/connectors/email-window.png)
 

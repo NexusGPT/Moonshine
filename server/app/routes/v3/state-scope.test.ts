@@ -161,10 +161,10 @@ test("a read in the test scope returns only that scope, under the bare keys", as
 
 test("a write without a scope still writes the normal document (unchanged behaviour)", async () => {
   const db = fakeDb(NORMAL);
-  await PUT.handler(ctxOf(db, { key: "ui.home", body: { value: { v: 1, d: { a: 1 } } } }));
-  assert.equal(db.table.get("ui.home"), JSON.stringify({ v: 1, d: { a: 1 } }));
+  await PUT.handler(ctxOf(db, { key: "ui.dash", body: { value: { v: 1, d: { a: 1 } } } }));
+  assert.equal(db.table.get("ui.dash"), JSON.stringify({ v: 1, d: { a: 1 } }));
   const r = await GET.handler(ctxOf(db));
-  assert.deepEqual(Object.keys(r.docs).sort(), ["data", "ui.home", "x.needs"]);
+  assert.deepEqual(Object.keys(r.docs).sort(), ["data", "ui.dash", "x.needs"]);
 });
 
 test("a scope outside a to z, 0 to 9 and dash, or over 20 characters, is refused and writes nothing", async () => {
@@ -744,14 +744,14 @@ test("R3 the scope server is refused (400 invalid, field scope) on the list read
   }
   assert.deepEqual(new Map(db.table), before, "nothing was written");
   for (const scope of ["servers", "server-1", "test", "t9"]) {
-    await PUT.handler(ctxOf(db, { scope, key: "ui.home", body: { value: { v: 1, d: { scope } } } }));
+    await PUT.handler(ctxOf(db, { scope, key: "ui.dash", body: { value: { v: 1, d: { scope } } } }));
     const r = await GET.handler(ctxOf(db, { scope }));
-    assert.deepEqual(Object.keys(r.docs), ["ui.home"], scope);
-    assert.equal(r.docs["ui.home"].d.scope, scope);
+    assert.deepEqual(Object.keys(r.docs), ["ui.dash"], scope);
+    assert.equal(r.docs["ui.dash"].d.scope, scope);
     assert.equal(
       (
         await ONE.handler({
-          ...ctxOf(db, { scope, key: "ui.home" }),
+          ...ctxOf(db, { scope, key: "ui.dash" }),
           req: { method: "GET", headers: ctxOf(db).req.headers }
         })
       ).value.d.scope,

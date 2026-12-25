@@ -1,4 +1,5 @@
-/* The needs list (POST /api/v3/crm/needs). state "all": one searchOpportunities call. Sorted by creation date, newest first. */
+/* The needs list (POST /api/v3/crm/needs). state "all": one searchOpportunities call; "open": one per open state, so a
+   page holds up to MAX_ROWS of each. Every row read is answered: the next page starts after them. Sorted by creation date, newest first. */
 
 import { callCrm } from "../call.ts";
 import { MAX_ROWS } from "../constants.ts";
@@ -22,5 +23,5 @@ export async function readNeeds(
     for (const r of rows) needs.push(toNeedLine(r, a.included));
   }
   needs.sort((x, y) => (y.received ?? "").localeCompare(x.received ?? "") || y.id.localeCompare(x.id));
-  return { total, needs: needs.slice(0, MAX_ROWS) };
+  return { total, needs };
 }
