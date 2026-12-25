@@ -42,6 +42,7 @@ function Top({ K, p }: { K: App; p: Person }) {
               id={String(id)}
               photo={copy?.photo || p.photo}
               letters={p.initials || initials(p.name)}
+              name={p.name}
               size={48}
             />
           ) : (

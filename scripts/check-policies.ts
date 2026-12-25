@@ -68,6 +68,7 @@ function renderKit({
     "public/app/_kit/brand.ts",
     "public/app/_kit/team.ts",
     "public/app/_kit/tip.ts",
+    "public/app/_kit/mark.ts",
     "public/app/_kit/app.ts"
   ])
     w.eval(moduleAsScript(read(f)));

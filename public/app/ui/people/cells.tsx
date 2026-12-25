@@ -45,6 +45,7 @@ export const Photo = ({ K, r, size, lazy }: { K: App; r: Row; size: number; lazy
       id={String(r.line?.id ?? r.id)}
       photo={r.line?.photo}
       letters={initials(about.name(r))}
+      name={about.name(r)}
       size={size}
       lazy={lazy}
     />

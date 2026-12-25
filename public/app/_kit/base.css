@@ -198,6 +198,31 @@ select {
   text-underline-offset: 2px;
 }
 
+/* the colours of a company with no logo and a person with no photo (mark.ts): the coats, dusk, embers and moss of the paintings */
+[data-hue="0"] {
+  --hue: #35605e;
+}
+[data-hue="1"] {
+  --hue: #5d5680;
+}
+[data-hue="2"] {
+  --hue: #80506f;
+}
+[data-hue="3"] {
+  --hue: #9c4f2c;
+}
+[data-hue="4"] {
+  --hue: #7d5d1b;
+}
+[data-hue="5"] {
+  --hue: #56653a;
+}
+[data-hue="6"] {
+  --hue: #6f4f3c;
+}
+[data-hue="7"] {
+  --hue: #3d5a80;
+}
 .av.self {
   background: var(--ink);
   color: #fff;
@@ -461,6 +486,16 @@ kbd {
   width: 14px;
   height: 14px;
 }
+.tile[data-hue],
+.o01ct[data-hue] {
+  background: var(--hue);
+  border-color: var(--hue);
+  color: #fbf4e6;
+}
+.mk {
+  width: 82%;
+  height: 82%;
+}
 .tile.t-ink {
   background: var(--ink);
   color: #fff;
@@ -501,6 +536,12 @@ kbd {
   flex: none;
   overflow: hidden;
   box-shadow: 0 0 0 1px rgba(16, 24, 40, 0.07);
+}
+.av[data-hue],
+[data-hue] > .astryx-avatar-fallback,
+[data-hue].astryx-avatar .astryx-avatar-fallback {
+  background: color-mix(in srgb, var(--hue) 20%, #fff);
+  color: color-mix(in srgb, var(--hue) 88%, #000);
 }
 .av img {
   position: absolute;
