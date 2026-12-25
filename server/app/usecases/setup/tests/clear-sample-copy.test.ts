@@ -10,16 +10,10 @@ import { createSample } from "../../../../../connectors/crm/sample/index.ts";
 import { seedSample } from "../../../../../scripts/seed-sample.ts";
 import { loadConnector } from "../../../../connectors/registry.ts";
 import { loadSettings } from "../../../../settings/load.ts";
-import {
-  clientRow,
-  createContractCopy,
-  needRow,
-  personRow,
-  SAMPLE_CONNECTOR,
-  upsertSql
-} from "../../../crm-copy/contract-copy.ts";
+import { clientRow, createContractCopy, needRow, personRow, upsertSql } from "../../../crm-copy/contract-copy.ts";
 import { readStatus } from "../../../crm-copy/read/status.ts";
 import { COPY_TABLES } from "../../../crm-copy/schema.ts";
+import { SAMPLE_CONNECTOR } from "../../../crm-copy/sources.ts";
 import type { Database } from "../../../db/database.ts";
 import { createDatabase } from "../../../db/index.ts";
 import { testDatabaseUrl } from "../../../db/test-server.ts";

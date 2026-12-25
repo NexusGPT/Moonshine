@@ -30,6 +30,7 @@ export type CompanyRow = {
   syncedAt: string;
   detailSyncedAt: string | null;
   removedAt: string | null;
+  missingSince: string | null;
 };
 export type ContactRow = {
   crmId: string;
@@ -120,6 +121,8 @@ export type PersonRow = {
   syncedAt: string;
   detailSyncedAt: string | null;
   removedAt: string | null;
+  missingSince: string | null;
+  erasedAt: string | null;
 };
 export type PositioningRow = {
   crmId: string;
@@ -203,8 +206,10 @@ create table if not exists crm_company (
   synced_at         timestamptz not null default now(),
   detail_synced_at  timestamptz,
   removed_at        timestamptz,
+  missing_since     timestamptz,                     -- on hold: a list much shorter than before no longer names it
   constraint crm_company_id_filled check (crm_id <> '')
 );
+alter table crm_company add column if not exists missing_since timestamptz;
 create index if not exists crm_company_name_trgm on crm_company using gin (name_search gin_trgm_ops);
 create index if not exists crm_company_manager on crm_company (main_manager_id);
 
@@ -306,8 +311,12 @@ create table if not exists crm_person (
   synced_at        timestamptz not null default now(),
   detail_synced_at timestamptz,
   removed_at       timestamptz,
+  missing_since    timestamptz,                      -- on hold: a list much shorter than before no longer names them
+  erased_at        timestamptz,                      -- what was copied about them was emptied, the marks kept
   constraint crm_person_id_shape check (id = kind || ':' || crm_id and crm_id <> '')
 );
+alter table crm_person add column if not exists missing_since timestamptz;
+alter table crm_person add column if not exists erased_at timestamptz;
 create index if not exists crm_person_search on crm_person using gin (search);
 create index if not exists crm_person_name_trgm on crm_person using gin (name_search gin_trgm_ops);
 create index if not exists crm_person_kind_state on crm_person (kind, state);

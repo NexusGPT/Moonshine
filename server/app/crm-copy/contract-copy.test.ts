@@ -99,7 +99,7 @@ test("two pages of people are copied, a second run doubles nothing, a line gone 
   assert.equal(run.state, "done");
   assert.deepEqual(
     run.progress.objects.people,
-    { read: 4, written: 4, failed: 0, pagesFailed: 0, removed: 0 },
+    { read: 4, written: 4, failed: 0, pagesFailed: 0, removed: 0, before: 0, whole: true },
     "two pages of people"
   );
   assert.equal(run.progress.objects.clients.written, 2);

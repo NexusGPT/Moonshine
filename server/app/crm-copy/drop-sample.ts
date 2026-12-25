@@ -10,18 +10,7 @@
    of a sample copy under way is either there before and goes too, or finds its run gone and writes nothing. */
 
 import type { Queryable } from "../db/database.ts";
-import { LISTS, SAMPLE_CONNECTOR } from "./contract-copy.ts";
-
-const { people, clients, needs } = LISTS;
-/** The tables that hold lines of a CRM, each with the column that says where a line came from. */
-const LINES: { table: string; raw: string }[] = [
-  people,
-  clients,
-  { table: "crm_contact", raw: "raw" },
-  needs,
-  { table: "crm_positioning", raw: "raw" },
-  { table: "crm_action", raw: "raw" }
-];
+import { LINES, SAMPLE_CONNECTOR } from "./sources.ts";
 
 export async function dropSample(tx: Queryable): Promise<void> {
   /* the tables are made together: a database that never had a copy holds none of them */
@@ -34,7 +23,7 @@ export async function dropSample(tx: Queryable): Promise<void> {
      recruiter answered about one stays */
   await tx.query(
     `delete from app_state where left(key, 22) in ('@server/crm-doubles.l.', '@server/crm-doubles.p.')
-       and value ->> 'copy' in (select id from ${people.table} where ${people.raw} ->> 'connector' = $1)`,
+       and value ->> 'copy' in (select id from crm_person where raw_list ->> 'connector' = $1)`,
     [SAMPLE_CONNECTOR]
   );
   for (const { table, raw } of LINES)
