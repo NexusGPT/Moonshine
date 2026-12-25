@@ -1,5 +1,6 @@
 /* GET /api/v3/copy/person?id=: one person for the panel, with the history of notes and proposals. */
 
+import { z } from "zod";
 import { coded, ACTION_TYPE } from "../../../../src/contracts/crm-connector.ts";
 import { positionsOf, languageLevel } from "../../../../src/contracts/crm-connector.ts";
 import { text } from "../../../../src/contracts/crm-connector.ts";
@@ -140,6 +141,19 @@ const textsOf = (v: unknown) =>
     )
     .filter(Boolean);
 
+const said = z
+  .string()
+  .nullish()
+  .transform(v => text(v));
+/** The jobs of a person as a connector gives them (server/connectors/contracts/crm.ts), and as the import of a file writes them. */
+const jobs = z
+  .array(
+    z
+      .object({ title: said, company: said, from: said, to: said })
+      .transform(job => ({ ...job, location: null, description: null }))
+  )
+  .catch([]);
+
 async function historyOf(db: Queryable, r: Pick<PersonRow, "id" | "kind" | "crmId" | "crmCreatedAt">) {
   const { rows }: Rows<HistoryRow> = await db.query(
     `
@@ -200,11 +214,12 @@ export async function readPerson(db: Queryable, id: string) {
         | "hrManagerId"
         | "detailSyncedAt"
       > &
-      Record<"fullReferences" | "listReferences" | "numberOfResumes", unknown>
+      Record<"fullReferences" | "listReferences" | "listPositions" | "numberOfResumes", unknown>
   > = await db.query(
     withFileLink(
       `select ${LINE_COLUMNS}, p.crm_id, p.emails, p.phones, p.summary, p.training, p.diplomas, p.expertise_areas, p.mobility_areas, p.source,
     p.hr_manager_id, p.detail_synced_at, p.raw_technical #> '{attributes,references}' as full_references, p.raw_list #> '{attributes,references}' as list_references,
+    p.raw_list -> 'positions' as list_positions,
     p.raw_list #> '{attributes,numberOfResumes}' as number_of_resumes from crm_person p where p.id = $1 and not ${emptied("p")}`,
       stateIsMade(db)
     ),
@@ -214,6 +229,9 @@ export async function readPerson(db: Queryable, id: string) {
   const items = await historyOf(db, r);
   const names = await namesOf(db, [r.mainManagerId, r.hrManagerId, ...items.map(i => i.h?.createdBy)]);
   const line = personLine(r, names);
+  const past = positionsOf({
+    references: Array.isArray(r.fullReferences) && r.fullReferences.length ? r.fullReferences : r.listReferences
+  });
   const person = {
     ...line,
     crmNumber: crmNumberOf(r.crmId),
@@ -225,10 +243,9 @@ export async function readPerson(db: Queryable, id: string) {
     languageLevels: (Array.isArray(r.languages) ? r.languages : [])
       .filter(l => text(at(l, "language")))
       .map(l => ({ name: text(at(l, "language")), level: languageLevel(at(l, "level")) })),
-    /* the full record's past jobs when it holds one, else the list line's (CRM gives them there for many more people) */
-    positions: positionsOf({
-      references: Array.isArray(r.fullReferences) && r.fullReferences.length ? r.fullReferences : r.listReferences
-    }),
+    /* the full record's past jobs when it holds one, else the list line's (CRM gives them there for many more people): the built-in
+       copy keeps them as references, a connector's copy and an import as positions */
+    positions: past.length ? past : jobs.parse(r.listPositions),
     cvs: cvsOf(r.numberOfResumes),
     sectors: textsOf(r.expertiseAreas),
     mobility: textsOf(r.mobilityAreas),
