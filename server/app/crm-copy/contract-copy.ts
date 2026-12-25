@@ -20,6 +20,11 @@
      failed    a page that throws, or answers outside the contract's shape, counts 1 failed for its object and ends that list (its next
                cursor is unknown); a line outside the person, client or need shape counts 1 failed. The run goes on with the next
                object. A run that read nothing and had a failed page ends "failed" with a plain reason; it never loops on a page.
+     wait      a page the CRM is too busy for (rate-limited, unavailable, busy) is asked again, after the wait it named or WAITS. When it
+               still says rate-limited, the run ends "stopped" at that page, and the next tick or start goes on from there; any other
+               code counts as a failed page.
+     nightly   tick({ nightly: true }) goes on with a run a rate limit stopped, and copies again a CRM whose last run started more than
+               20 hours ago. It never starts a CRM's first copy: a person does.
      no key    a page that answers not-connected ends the run "stopped" before anything is counted: no other list is asked, no line is
                marked removed, and the cursor stays where it is for the next start.
      progress  crm_sync_run.progress = { engine: "connector", connector, objects: { people, clients, needs: { read, written, failed,
@@ -31,8 +36,10 @@
 
 import { randomUUID } from "node:crypto";
 import { person as personShape, client as clientShape, need as needShape } from "../../connectors/contracts/crm.ts";
+import { ConnectorError } from "../../connectors/errors.ts";
 import { faultOf } from "../db/database.ts";
 import { loadRun } from "./run-state.ts";
+import { NIGHTLY_GAP_HOURS } from "./run.ts";
 import { ensureCrmCopy, countsOf } from "./schema.ts";
 import { makeLog, consoleLog } from "./log.ts";
 import { isObject, plain } from "./common.ts";
@@ -67,7 +74,7 @@ export type ReadList = (input: {
 }) => Promise<{ items: unknown[]; next?: unknown }>;
 export type CrmLists = { listPeople: ReadList; listClients: ReadList; listNeeds: ReadList };
 /** Where a run is and its counters, as it saves them. */
-export type Cursor = { object: CopyObject | "end"; after: string | null; pages: number };
+export type Cursor = { object: CopyObject | "end"; after: string | null; pages: number; tries?: number };
 export type Counts = { read: number; written: number; failed: number; pagesFailed: number; removed: number };
 export type Progress = {
   engine: "connector";
@@ -103,7 +110,20 @@ export function personRow(p: output<typeof personShape>, connector: string) {
     emails: p.email ? [p.email] : [],
     skills: p.skills.length ? p.skills.join(", ") : null,
     tools: [],
-    raw_list: { connector, name: p.name, positions: p.positions, history: p.history },
+    raw_list: {
+      connector,
+      name: p.name,
+      /* the past jobs, where and as the built-in copy keeps them: one reader for both (positionsOf) */
+      attributes: {
+        references: p.positions.map(j => ({
+          title: j.title,
+          company: j.company,
+          startDate: j.from,
+          endDate: j.to ?? ""
+        }))
+      },
+      history: p.history
+    },
     name_search: plain(p.name)
   };
 }
@@ -232,19 +252,27 @@ const REASON: Record<string, string> = {
   unavailable: "the CRM did not answer",
   invalid: "the CRM's answer was not in the contract's shape",
   internal: "the CRM connector failed",
+  "rate-limited": "the CRM asks to wait before the next call",
   "not-wired": "no CRM connector is loaded"
 };
+
+/** How long a page waits before it is asked again when the CRM names no time, one a try; a longer wait than MAX_WAIT is not sat out. */
+const WAITS = [2_000, 10_000, 30_000];
+const MAX_WAIT = 30_000; /* well under STALE_HEARTBEAT_SECONDS: a run that waits is not taken for a dead one */
+const BUSY = new Set(["rate-limited", "unavailable", "busy"]);
 
 export function createContractCopy({
   db,
   connector,
   name,
-  log: sink = consoleLog
+  log: sink = consoleLog,
+  sleep = ms => new Promise(done => setTimeout(done, ms))
 }: {
   db: Database;
   connector: Partial<CrmLists> | null | (() => Partial<CrmLists> | null | Promise<Partial<CrmLists> | null>);
   name: string;
   log?: import("./log.ts").Sink;
+  sleep?: (ms: number) => Promise<unknown>;
 }) {
   const lg = makeLog(sink);
   const getConnector = typeof connector === "function" ? connector : async () => connector;
@@ -276,14 +304,17 @@ export function createContractCopy({
     read: ReadList,
     object: CopyObject,
     after: string | null
-  ): Promise<{ items: unknown[]; next: string | null; code?: undefined } | { code: string }> {
+  ): Promise<{ items: unknown[]; next: string | null; code?: undefined } | { code: string; retryAfter?: number }> {
     try {
       const answer = await read({ ...LISTS[object].args, ...(after ? { after } : {}) });
       const page = answer && typeof answer === "object" && Array.isArray(answer.items) ? answer : null;
       if (!page) return { code: "invalid" };
       return { items: page.items, next: typeof page.next === "string" && page.next ? page.next : null };
     } catch (e) {
-      return { code: codeOfError(e) };
+      return {
+        code: codeOfError(e),
+        ...(e instanceof ConnectorError && e.retryAfter ? { retryAfter: e.retryAfter } : {})
+      };
     }
   }
 
@@ -317,7 +348,7 @@ export function createContractCopy({
   }
 
   /** One step: one page of the cursor's object, or the end. Answers { ended, state }. */
-  async function step(id: string): Promise<StepEnd> {
+  async function step(id: string): Promise<StepEnd & { wait?: number }> {
     const run = await loadRun(db, id);
     if (!run) throw new Error("no such run");
     if (run.state !== "running") return { ended: true, state: run.state };
@@ -349,6 +380,17 @@ export function createContractCopy({
         ? await readPage(input => read.call(c, input), object, cursor.after)
         : { code: "not-wired" };
     if (got.code === "not-connected") {
+      await finish(id, "stopped", { ...progress, lastCode: got.code, reason: REASON[got.code] });
+      return { ended: true, state: "stopped" };
+    }
+    const tries = cursor.tries ?? 0,
+      wait = got.retryAfter ? got.retryAfter * 1000 : WAITS[tries];
+    if (got.code && BUSY.has(got.code) && tries < WAITS.length && wait <= MAX_WAIT) {
+      await db.transaction(tx => save(tx, id, { ...cursor, tries: tries + 1 }, progress));
+      return { ended: false, state: "running", wait };
+    }
+    if (got.code === "rate-limited") {
+      await db.transaction(tx => save(tx, id, { ...cursor, tries: 0 }, progress));
       await finish(id, "stopped", { ...progress, lastCode: got.code, reason: REASON[got.code] });
       return { ended: true, state: "stopped" };
     }
@@ -441,6 +483,8 @@ export function createContractCopy({
         }
         steps++;
         if (r.ended) return { ended: true, state: r.state, steps };
+        /* a second at a time, so that a stop does not wait for the whole of it */
+        for (let left = r.wait ?? 0; left > 0 && !rec.stop; left -= 1000) await sleep(Math.min(left, 1000));
       }
     } finally {
       active.delete(id);
@@ -547,10 +591,27 @@ export function createContractCopy({
     return { stopped: true };
   }
 
-  async function tick({ autorun = true }: { autorun?: boolean } = {}) {
+  /** Whether the timer has a copy to make: the CRM's last run was stopped by a rate limit, or started too long ago. */
+  async function due() {
+    const {
+      rows: [last]
+    }: Rows<{ limited: boolean; old: boolean }> = await db.query(
+      `select state = 'stopped' and coalesce(progress ->> 'lastCode', '') = 'rate-limited' as limited, started_at < now() - make_interval(hours => ${NIGHTLY_GAP_HOURS}) as old
+      from crm_sync_run where progress ->> 'connector' = $1 order by started_at desc limit 1`,
+      [name]
+    );
+    return Boolean(last && (last.limited || last.old));
+  }
+
+  async function tick({ nightly = false, autorun = true }: { nightly?: boolean; autorun?: boolean } = {}) {
     await ensureCrmCopy(db);
     const run = await liveRun();
-    if (!run || !(await takeUp(run)) || !isOwn(run.progress)) return { resumed: null, started: null };
+    if (!run) {
+      if (!nightly || !(await due())) return { resumed: null, started: null };
+      const s = await start({ kind: "nightly", by: "tick", autorun });
+      return { resumed: null, started: s.started ? s.id : null };
+    }
+    if (!(await takeUp(run)) || !isOwn(run.progress)) return { resumed: null, started: null };
     if (autorun) lastLaunch = launch(run.id);
     return { resumed: run.id, started: null };
   }

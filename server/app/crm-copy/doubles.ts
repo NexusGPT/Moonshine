@@ -253,6 +253,9 @@ function employerKey(s: string) {
   while (w.length > 1 && LEGAL_FORMS.has(w[w.length - 1])) w.pop();
   return w.length ? w.join(" ") : null;
 }
+/** The past jobs of a person p: the full record's, else the list line's. */
+const JOBS =
+  "coalesce(nullif(p.raw_technical #> '{attributes,references}', '[]'), p.raw_list #> '{attributes,references}')";
 /** The employer of a person of the copy today: the newest job with no end. */
 const currentEmployer = (refs: unknown): string | null =>
   positionsOf({ references: Array.isArray(refs) ? refs : [] }).find(
@@ -347,7 +350,7 @@ async function sameName(db: Queryable, wanted: { i: number; a: string; b: string
   if (!wanted.length) return [];
   const { rows }: Rows<Pick<PersonRow, "id" | "kind" | "crmId" | "nameSearch"> & { i: number; refs: unknown }> =
     await db.query(
-      `select c.i, p.id, p.kind, p.crm_id, p.name_search, p.raw_technical #> '{attributes,references}' as refs
+      `select c.i, p.id, p.kind, p.crm_id, p.name_search, ${JOBS} as refs
     from unnest($1::int[], $2::text[], $3::text[]) as c(i, a, b)
     cross join lateral (select * from crm_person p where p.removed_at is null and p.name_search like '%' || c.a || '%' and p.name_search like '%' || c.b || '%' limit ${MAX_CANDIDATES}) p`,
       [wanted.map(w => w.i), wanted.map(w => w.a), wanted.map(w => w.b)]
@@ -510,7 +513,7 @@ export async function listPairs(db: Queryable, { offset, limit, refs }: ListBody
   const counted = countOf(db, `select count(*) as n ${from}`, [refs]);
   const page: Promise<Rows<StoredRow & import("./read/person-line.ts").LineRow & { refs: unknown }>> = db.query(
     withFileLink(
-      `select s.key, s.value, ${LINE_COLUMNS}, p.raw_technical #> '{attributes,references}' as refs ${from} order by array_position($1::text[], s.value->>'ref'), s.value->>'at', s.key offset $2 limit $3`,
+      `select s.key, s.value, ${LINE_COLUMNS}, ${JOBS} as refs ${from} order by array_position($1::text[], s.value->>'ref'), s.value->>'at', s.key offset $2 limit $3`,
       true
     ),
     [refs, offset, limit]

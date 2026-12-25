@@ -18,7 +18,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const { wireCrmExecute } = await import(
   pathToFileURL(path.join(here, "../../../../src/contracts/crm-connector.ts")).href
 );
-const { REASONS } = await import(pathToFileURL(path.join(here, "crm-sync.ts")).href);
+const { REASONS } = await import(pathToFileURL(path.join(here, "../../crm-copy/engine.ts")).href);
 const logos = await import(pathToFileURL(path.join(here, "../../logos/logos.ts")).href);
 const cap = captureConsole();
 const saved = process.env.CRM_MODE;

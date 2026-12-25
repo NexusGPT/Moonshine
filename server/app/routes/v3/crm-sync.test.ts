@@ -16,6 +16,9 @@ const { ApiError } = await import(pathToFileURL(path.join(here, "../../router.ts
 const { wireCrmExecute } = await import(
   pathToFileURL(path.join(here, "../../../../src/contracts/crm-connector.ts")).href
 );
+const { setSyncClockForTests, wireCrmSyncConnector } = await import(
+  pathToFileURL(path.join(here, "../../crm-copy/engine.ts")).href
+);
 let M: typeof import("./crm-sync.ts") | null = null,
   loadErr: Error | null = null;
 try {
@@ -25,8 +28,8 @@ try {
 }
 const clock = virtualClock(); /* the pace of the engine and the quota of the fake run on this clock: no real waiting */
 if (M) {
-  M.setSyncClockForTests(clock);
-  M.wireCrmSyncConnector(async () => null);
+  setSyncClockForTests(clock);
+  wireCrmSyncConnector(async () => null);
 } /* no CRM connector of the settings: the built-in wiring only */
 const need = () => {
   if (!M) throw new Error("routes/v3/crm-sync.ts is missing: " + (loadErr && loadErr.message));

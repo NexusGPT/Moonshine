@@ -7,6 +7,13 @@ import assert from "node:assert/strict";
 import pg from "pg";
 import { createDatabase } from "../db/index.ts";
 import { createContractCopy } from "./contract-copy.ts";
+import { ConnectorError } from "../../connectors/errors.ts";
+import { readOneRequest } from "./read/one-request.ts";
+import { readOpenRequests } from "./read/open-requests.ts";
+import { readPerson } from "./read/person.ts";
+import { parseOpenRequests } from "./read/requests.ts";
+import { runCrmCopy } from "../schedule/crm-copy.ts";
+import { engineFor, wireCrmSyncConnector } from "./engine.ts";
 import { createFixtureCrm } from "../../connectors/fixtures/crm/index.mjs";
 import { createSample } from "../../../connectors/crm/sample/index.ts";
 import { seedSample, SAMPLE_CRM } from "../../../scripts/seed-sample.ts";
@@ -62,6 +69,7 @@ const PEOPLE = [
   }
 ];
 const lines: string[] = [];
+const atOnce = async () => {}; /* no test waits */
 let db: import("./schema.ts").Database;
 
 before(async () => {
@@ -90,7 +98,13 @@ test("two pages of people are copied, a second run doubles nothing, a line gone 
     ],
     pageSize: 2
   });
-  const copy = createContractCopy({ db, name: "fixture", connector: fx.connector, log: l => lines.push(l) });
+  const copy = createContractCopy({
+    db,
+    name: "fixture",
+    connector: fx.connector,
+    log: l => lines.push(l),
+    sleep: atOnce
+  });
 
   assert.deepEqual(await copy.start({ kind: "manual", by: "noor@example.com" }).then(r => r.started), true);
   await copy.idle();
@@ -145,7 +159,13 @@ test("two pages of people are copied, a second run doubles nothing, a line gone 
     throw Object.assign(new Error("x"), { code: "unavailable" });
   };
   const brokenConnector = { ...broken.connector, listClients: unavailable, listNeeds: unavailable };
-  const none = createContractCopy({ db, name: "fixture", connector: brokenConnector, log: l => lines.push(l) });
+  const none = createContractCopy({
+    db,
+    name: "fixture",
+    connector: brokenConnector,
+    log: l => lines.push(l),
+    sleep: atOnce
+  });
   await none.start({ kind: "manual" });
   await none.idle();
   run = await lastRun();
@@ -303,4 +323,131 @@ test("a run a restart left behind is taken up at its place by the next start; on
   assert.equal((await runOf(foreign)).state, "stopped");
   assert.deepEqual((await runOf(own.id)).cursor, { object: "people", after: null, pages: 0 });
   await other.stop();
+});
+
+const emptied = async () => {
+  await db.query("truncate crm_sync_run, crm_person, crm_company, crm_opportunity cascade");
+};
+/** A CRM of three people, a page each, that refuses the calls numbered in `no` (1, 2...) for pace. */
+const limitedCrm = (no: (call: number) => boolean, retryAfter?: number) => {
+  const fx = createFixtureCrm({ people: PEOPLE, pageSize: 1 });
+  let calls = 0;
+  const connector = {
+    ...fx.connector,
+    listPeople: async (input: { after?: string }) => {
+      calls += 1;
+      if (no(calls))
+        throw Object.assign(new ConnectorError("rate-limited"), retryAfter === undefined ? {} : { retryAfter });
+      return fx.connector.listPeople(input);
+    }
+  };
+  return { connector, calls: () => calls };
+};
+
+test("a page the CRM is too busy for is asked again after the wait the CRM named, and nobody is missed", async () => {
+  await emptied();
+  const crm = limitedCrm(n => n === 2, 7);
+  let waited = 0;
+  const sleep = async (ms: number) => {
+    waited += ms;
+  };
+  const copy = createContractCopy({ db, name: "fixture", connector: crm.connector, log: () => {}, sleep });
+  await copy.start({ kind: "first" });
+  await copy.idle();
+  const run = await lastRun();
+  assert.equal(run.state, "done");
+  assert.deepEqual(run.progress.objects.people, { read: 3, written: 3, failed: 0, pagesFailed: 0, removed: 0 });
+  assert.equal(waited, 7000);
+});
+
+test("a CRM that keeps refusing for pace stops the run at its page, and the timer goes on from there", async () => {
+  await emptied();
+  let limited = true;
+  const crm = limitedCrm(n => limited && n >= 2);
+  const copy = createContractCopy({ db, name: "fixture", connector: crm.connector, log: () => {}, sleep: atOnce });
+  const s = await copy.start({ kind: "first" });
+  assert.ok(s.started);
+  await copy.idle();
+  const stopped = await runOf(s.id);
+  assert.deepEqual([stopped.state, stopped.progress.lastCode], ["stopped", "rate-limited"]);
+  assert.deepEqual(stopped.cursor, { object: "people", after: "1", pages: 1, tries: 0 }, "its place is kept");
+  assert.equal(stopped.progress.objects.clients.read, 0, "no other list is asked");
+  assert.equal(crm.calls(), 5, "one page read, the next asked four times");
+
+  limited = false;
+  assert.deepEqual(await copy.tick({ nightly: true }), { resumed: null, started: s.id });
+  await copy.idle();
+  const done = await runOf(s.id);
+  assert.deepEqual([done.state, done.progress.objects.people.read], ["done", 3]);
+});
+
+test("the timer copies a CRM again after 20 hours, not before, and never starts its first copy", async () => {
+  await emptied();
+  const fx = createFixtureCrm({ people: PEOPLE });
+  const copy = createContractCopy({ db, name: "fixture", connector: fx.connector, log: () => {}, sleep: atOnce });
+  const nothing = { resumed: null, started: null };
+  assert.deepEqual(await copy.tick({ nightly: true }), nothing, "nobody copied this CRM yet");
+  const first = await copy.start({ kind: "first" });
+  await copy.idle();
+  assert.deepEqual(await copy.tick({ nightly: true }), nothing, "copied a moment ago");
+  await db.query("update crm_sync_run set started_at = now() - interval '21 hours'");
+  assert.deepEqual(await copy.tick(), nothing, "only the nightly tick copies again");
+  const night = await copy.tick({ nightly: true });
+  assert.ok(night.started && first.started && night.started !== first.id);
+  await copy.idle();
+  assert.equal((await runOf(night.started)).state, "done");
+});
+
+test("a person's past jobs, and a request with no client and its owner, are on the pages that read the copy", async () => {
+  await emptied();
+  const jobs = [
+    { title: "Site lead", company: "Ostrelle", from: "2022-03-01", to: null },
+    { title: "Planner", company: "Brivane", from: "2018-01-01", to: "2022-02-01" }
+  ];
+  const fx = createFixtureCrm({ people: [{ ...PEOPLE[0], positions: jobs }] });
+  const { items } = await fx.connector.listNeeds({ state: "open" });
+  const connector = {
+    ...fx.connector,
+    listNeeds: async () => ({ items: [items[0], { ...items[0], id: "need-9", client: null }], next: null })
+  };
+  const copy = createContractCopy({ db, name: "fixture", connector, log: () => {}, sleep: atOnce });
+  await copy.start({ kind: "first" });
+  await copy.idle();
+
+  const read = await readPerson(db, "candidate:f1");
+  assert.deepEqual(
+    read?.person.positions.map(p => [p.title, p.company, p.from, p.to]),
+    jobs.map(j => [j.title, j.company, j.from, j.to])
+  );
+  const { requests, total } = await readOpenRequests(db, parseOpenRequests({ open: true }));
+  assert.equal(total, 2);
+  assert.deepEqual(requests.map(r => [r.id, r.client?.name ?? null, r.manager?.name]).sort(), [
+    ["opportunity:need-1", "Brivane", "Ysolde Vantreck"],
+    ["opportunity:need-9", null, "Ysolde Vantreck"]
+  ]);
+  assert.equal((await readOneRequest(db, "need-9"))?.request.client, null);
+});
+
+test("the timer's job copies the CRM the settings name, and leaves the sample one and one with no key alone", async () => {
+  await emptied();
+  const fx = createFixtureCrm({ people: PEOPLE });
+  const crm = { name: "fixture", connector: async () => fx.connector };
+  try {
+    wireCrmSyncConnector(async () => crm);
+    const engine = engineFor(db, { crm });
+    await engine.start({ kind: "first" });
+    await engine.idle();
+    await db.query("update crm_sync_run set started_at = now() - interval '21 hours'");
+
+    wireCrmSyncConnector(async () => ({ ...crm, refused: async () => new ConnectorError("not-connected") }));
+    assert.match((await runCrmCopy({ db })).note, /waits for its key/);
+    wireCrmSyncConnector(async () => ({ ...crm, name: "sample" }));
+    assert.match((await runCrmCopy({ db })).note, /sample mode/);
+    wireCrmSyncConnector(async () => crm);
+    assert.match((await runCrmCopy({ db })).note, /^nightly run .+ started$/);
+    await engine.idle();
+    assert.equal((await db.query("select count(*)::int as n from crm_sync_run")).rows[0].n, 2);
+  } finally {
+    wireCrmSyncConnector(null);
+  }
 });

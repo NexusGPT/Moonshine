@@ -72,7 +72,7 @@ export function createRunner({
   connectors?: JobConnectors | null;
   settings?: Settings | null;
   now?: () => Date;
-  crm?: Parameters<typeof runCrmCopy>[0]["crm"];
+  crm?: Parameters<typeof runOptOuts>[0]["crm"];
   log?: (line: string) => void;
 }) {
   const periodMinutes = settings?.timer?.every_minutes ?? 5;
@@ -81,7 +81,7 @@ export function createRunner({
     (await connectors?.[kind]?.refused?.()) ? { ok: true, note } : null;
   const unsent = () => idle("messaging", "messaging is not connected: nothing sent");
   const JOBS: { [name: string]: () => Promise<{ ok: boolean; note?: string }> } = {
-    "crm-copy": () => runCrmCopy({ db, crm }),
+    "crm-copy": () => runCrmCopy({ db }),
     searches: async () => {
       const no = await idle("people-search", "no people search is connected: nothing searched");
       if (no) return no;

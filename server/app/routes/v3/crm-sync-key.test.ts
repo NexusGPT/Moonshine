@@ -11,7 +11,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { loadConnector } from "../../../connectors/registry.ts";
 import { loadSettings } from "../../../settings/load.ts";
 import type { Ctx } from "../../router.ts";
-import { routes, wireCrmSyncConnector } from "./crm-sync.ts";
+import { wireCrmSyncConnector } from "../../crm-copy/engine.ts";
+import { routes } from "./crm-sync.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { fakeDb } = await import(pathToFileURL(path.join(here, "../../adapters/providers/fixtures/fakes.ts")).href);

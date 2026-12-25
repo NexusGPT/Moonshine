@@ -26,26 +26,11 @@
    Log lines: the object, counts and a code (crm-copy/log.ts). Never a name, a mail, a phone or a text of CRM. */
 
 import type { Ctx } from "../../router.ts";
-/** The CRM connector the copy reads, with its name. */
-export type CrmSource = {
-  name: string;
-  connector: () => Promise<CrmConnector>;
-  /** why the connector may not answer now, or null (server/connectors/gate.ts) */
-  refused?: () => Promise<ConnectorError | null>;
-};
-import type { CrmConnector } from "../../../connectors/contracts/crm.ts";
-import type { ConnectorError } from "../../../connectors/errors.ts";
-/** The engine's clock, as a test gives it. */
-export type Clock = { now: () => number; sleep: (ms: number) => Promise<unknown> };
 import { resolveCaller } from "../../identity/caller.ts";
-import { crmMode, wiredCrmExecute } from "../../../../src/contracts/crm-connector.ts";
-import { createSyncEngine } from "../../crm-copy/run.ts";
-import { createContractCopy } from "../../crm-copy/contract-copy.ts";
 import { BUILT_IN, copyStateOf } from "../../crm-copy/copy-state.ts";
+import { copySource, engineFor, type Wired } from "../../crm-copy/engine.ts";
 import { ensureCrmCopy } from "../../crm-copy/schema.ts";
 import { onceWhole } from "../../crm-copy/whole-copy.ts";
-import { currentConnectors } from "../../../connectors/registry.ts";
-import { loadSettings } from "../../../settings/load.ts";
 import { tickAllowed } from "../_tick-guard.ts";
 import { z } from "zod";
 import { bodyOf, objectOf } from "../_body.ts";
@@ -67,16 +52,6 @@ export const syncTickBodySchema = z.preprocess(
 );
 
 const BASE = "/api/v3/crm-sync";
-export const REASONS = Object.freeze({
-  noCrm: "no CRM is connected"
-});
-const engines = new WeakMap(); /* database -> { execute, engine } */
-/** The clock of the import engines: null in the server (the real clock); a test gives a virtualClock so the pace waits no real time. */
-let syncClock: Clock | null = null;
-export const setSyncClockForTests = (clock: Clock | null) => {
-  syncClock = clock;
-};
-
 async function caller(ctx: Ctx) {
   const c = await resolveCaller(ctx);
   const person = c.via === "session" && Boolean(c.userId);
@@ -86,72 +61,18 @@ async function caller(ctx: Ctx) {
   return c;
 }
 
-/** The CRM connector the settings name, as the registry loaded it (a key typed on Connections reaches it there): { name, connector, refused }. */
-const fromSettings = async () => {
-  const now = async () => (await currentConnectors(loadSettings())).crm;
-  return {
-    name: (await now()).name,
-    connector: async () => (await now()).connector,
-    refused: async () => (await (await now()).refused?.()) ?? null
-  };
-};
-let settingsCrm: () => Promise<CrmSource | null> = fromSettings;
-/** Tests: the CRM connector of the copy (a function answering { name, connector } or null); no argument puts back the settings'. */
-export const wireCrmSyncConnector = (fn: (() => Promise<CrmSource | null>) | null | undefined) => {
-  settingsCrm = typeof fn === "function" ? fn : fromSettings;
-};
-
-/** The engine to use: the older built-in wiring when CRM_MODE is "real" and a CRM call is wired ({ mode: "real", execute }); else the
-    CRM connector the settings name, read through the contract ({ mode: "connector", crm }); else { stop: the not-available answer }. */
-async function source() {
-  const mode = crmMode();
-  const execute = mode === "real" ? wiredCrmExecute() : null;
-  if (execute) return { mode, execute };
-  let crm = null;
-  try {
-    crm = await settingsCrm();
-  } catch (e) {
-    console.log(`[crm-copy] run: not-wired`);
-  }
-  if (crm && crm.name) return { mode: "connector", crm };
-  return { stop: { available: false, reason: REASONS.noCrm } };
-}
-
-/** The engine of this server's database (one a process; made again only if the wired CRM call or the connector's name changed). */
-function engineFor(
-  ctx: Ctx,
-  s:
-    | { execute: NonNullable<Parameters<typeof createSyncEngine>[0]["execute"]>; crm?: undefined }
-    | { execute?: undefined; crm: CrmSource }
-) {
-  const held = engines.get(ctx.db),
-    with_ = s.execute ?? `connector:${s.crm.name}`;
-  if (held && held.with === with_) return held.engine;
-  const engine = s.execute
-    ? createSyncEngine({
-        db: ctx.db,
-        execute: s.execute,
-        env: process.env,
-        ...(syncClock ? { now: syncClock.now, sleep: syncClock.sleep } : {})
-      })
-    : createContractCopy({ db: ctx.db, name: s.crm.name, connector: s.crm.connector });
-  engines.set(ctx.db, { with: with_, engine });
-  return engine;
-}
-
-type Wired = Parameters<typeof engineFor>[1];
 /** What the engine says of its runs, and how the copy stands. */
 async function statusOf(ctx: Ctx, s: Wired) {
   await ensureCrmCopy(
     ctx.db
   ); /* housekeeping on a GET: create-if-not-exists of the copy's tables; no row, no sync, no call */
-  const { run, last, counts } = await engineFor(ctx, s).status();
+  const { run, last, counts } = await engineFor(ctx.db, s).status();
   return { copy: copyStateOf({ run, last }, s.crm?.name ?? BUILT_IN, new Date()), run, last, counts };
 }
 /** How the copy of the CRM in use stands now, and whether it was whole once, for a route that answers it among other things; null
     when no CRM can be copied. */
 export async function copyNow(ctx: Ctx) {
-  const s = await source();
+  const s = await copySource();
   if (s.stop) return null;
   const { copy } = await statusOf(ctx, s);
   return { now: copy, onceWhole: copy.state === "whole" || (await onceWhole(ctx.db, s.crm?.name ?? BUILT_IN)) };
@@ -163,7 +84,7 @@ export const routes = [
     path: BASE,
     handler: async (ctx: Ctx) => {
       await caller(ctx);
-      const s = await source();
+      const s = await copySource();
       if (s.stop) return s.stop;
       return {
         mode: s.mode,
@@ -178,12 +99,12 @@ export const routes = [
     path: `${BASE}/start`,
     handler: async (ctx: Ctx) => {
       const c = await caller(ctx);
-      const s = await source();
+      const s = await copySource();
       if (s.stop) return s.stop;
       const body = await bodyOf(ctx, syncStartBodySchema);
       if (await s.crm?.refused?.()) return { started: false, reason: "not-connected" };
       /* a copy through the connector names who started it by the session's e-mail */
-      return engineFor(ctx, s).start({
+      return engineFor(ctx.db, s).start({
         kind: body.kind,
         by: (s.crm ? (c.email ?? c.userId) : (c.userId ?? c.email)) ?? "app"
       });
@@ -194,9 +115,9 @@ export const routes = [
     path: `${BASE}/stop`,
     handler: async (ctx: Ctx) => {
       await caller(ctx);
-      const s = await source();
+      const s = await copySource();
       if (s.stop) return s.stop;
-      return engineFor(ctx, s).stop();
+      return engineFor(ctx.db, s).stop();
     }
   },
   {
@@ -204,11 +125,11 @@ export const routes = [
     path: `${BASE}/tick`,
     handler: async (ctx: Ctx) => {
       if (!tickAllowed(ctx.req)) ctx.fail("not-found", `no route for ${ctx.req.method} ${ctx.url.pathname}`);
-      const s = await source();
+      const s = await copySource();
       if (s.stop) return s.stop;
       const { nightly } = await bodyOf(ctx, syncTickBodySchema);
       if (await s.crm?.refused?.()) return { resumed: null, started: null };
-      return engineFor(ctx, s).tick({ nightly });
+      return engineFor(ctx.db, s).tick({ nightly });
     }
   }
 ];

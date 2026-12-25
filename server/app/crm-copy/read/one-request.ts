@@ -20,7 +20,7 @@ const textsOf = (v: unknown, key: string | null) => [
 export async function readOneRequest(db: import("../schema.ts").Queryable, number: string) {
   const P = params();
   const sql = `select ${lineColumns(P)}, o.description, o.raw #>> '{information,attributes,criteria}' as criteria, o.expertise_area, o.activity_areas, o.tools
-    ${LINE_FROM} where o.removed_at is null and o.crm_id = ${P.add(number)}`;
+    ${LINE_FROM} and o.crm_id = ${P.add(number)}`;
   const {
     rows
   }: import("../../db/database.ts").Rows<
