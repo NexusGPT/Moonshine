@@ -652,6 +652,7 @@
 }
 .ck-account {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: 12px;
   padding: 16px 0 12px;
@@ -721,6 +722,8 @@
 /* which people to copy: the only part of the panel that is read from the left */
 .ck-choice {
   display: grid;
+  /* a long name is cut in the closed box, and never widens the panel */
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   justify-self: stretch;
   min-width: 0;
@@ -764,7 +767,8 @@
 .ck-one .ck-list {
   flex: 1;
   min-width: 0;
-  background: #fff;
+  padding-right: 28px;
+  background-color: #fff;
   text-overflow: ellipsis;
 }
 .ck-choice .ck-hint {
@@ -782,6 +786,9 @@
 .ck-choice .ck-failed:empty,
 .ck-narrower:empty {
   display: none;
+}
+.ck-choice [role="alert"] {
+  align-items: center;
 }
 .ck-choice .ck-copy {
   margin: -3px 0 -3px 4px;
