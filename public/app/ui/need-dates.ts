@@ -52,11 +52,11 @@ export function daysLeft(s: string | null | undefined, now: Date = new Date()): 
   return Math.round((Date.UTC(year, month, day) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
 }
 
-/** "Closes in 10 days", "Closes today", "Closed 3 days ago". */
+/** "Closes in 10 days", "Closes today", "3 days late": a need stays open after its day. */
 export function closesIn(days: number): string {
   const n = Math.abs(days),
     span = `${n} day${n === 1 ? "" : "s"}`;
-  return days < 0 ? `Closed ${span} ago` : days === 0 ? "Closes today" : `Closes in ${span}`;
+  return days < 0 ? `${span} late` : days === 0 ? "Closes today" : `Closes in ${span}`;
 }
 
 /** The day `n` days from today, at that time. */

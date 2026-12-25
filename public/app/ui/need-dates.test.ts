@@ -40,7 +40,7 @@ test("a day that has passed says so", () => {
   assert.equal(closesIn(10), "Closes in 10 days");
   assert.equal(closesIn(1), "Closes in 1 day");
   assert.equal(closesIn(0), "Closes today");
-  assert.equal(closesIn(-3), "Closed 3 days ago");
+  assert.equal(closesIn(-3), "3 days late");
 });
 
 test("the last run of a need is the latest time its searches stored", () => {
