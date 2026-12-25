@@ -296,3 +296,20 @@ test("a document not in the shape of x.sequences ({ v, d: { list, enrolled, runs
   }
   assert.deepEqual(db.doc("x.sequences").d.runs, { "s-a": { "p-1": { steps: { 0: { dry: false } } } } });
 });
+
+test("a save on another version answers the document without the e-mail address a step went to, which stays on the server", async () => {
+  const step = { ch: "out", on: "2026-12-09T11:03:00.000Z", dry: false, to: "ada@example.com" },
+    msg = { ...step, ch: "msg", to: "https://www.linkedin.com/in/ada-invented" };
+  const db = dbOf({
+    "x.sequences": { v: 1, d: { list: [], enrolled: {}, runs: { s1: { ada: { steps: { 0: step, 1: msg } } } } } }
+  });
+  const body = { value: { v: 1, d: { list: [], enrolled: {}, runs: {} } }, base: "another", gen: M.MIN_GEN };
+  await assert.rejects(PUT.handler(ctxOf(db, "user-1", body)), (e: { sent?: { status: number; body: unknown } }) => {
+    assert.equal(e.sent?.status, 409);
+    const said = JSON.stringify(e.sent?.body);
+    assert.match(said, /ada-invented/);
+    assert.doesNotMatch(said, /@/);
+    return true;
+  });
+  assert.equal(db.doc("x.sequences").d.runs.s1.ada.steps[0].to, "ada@example.com");
+});

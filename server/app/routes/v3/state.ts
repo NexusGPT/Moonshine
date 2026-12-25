@@ -21,7 +21,8 @@
 
    x.sequences is kept here (keepSequences, putSequences): the owner of each sequence is set by the server, never taken from the
    page (the sequences job sends a sequence's steps from its owner's own accounts, under the owner's name), and its runs are the
-   sequences job's: a page can only stop a person, never write, take away or change a record.
+   sequences job's: a page can only stop a person, never write, take away or change a record, and is not given the e-mail address a
+   step went to (forPage).
 
    The clients' logo pictures (crm-copy/client-logos.ts): the rows "client-logo.<id>" are written by the
    logo loader only and read through /api/v3/copy/logo. GET never answers one, in any scope and whatever ?skip says (the statement
@@ -134,7 +135,7 @@ export function listDocs(rows: StateRow[], pre: string, skip: string[], own: Own
   for (const r of rows) {
     const k = r.key.slice(pre.length);
     if (k.startsWith(OWN) || PERSONAL.includes(k) || skip.some(x => k.startsWith(x))) continue;
-    docs[k] = r.value;
+    docs[k] = forPage(k, r.value);
     at[k] = r.at;
   }
   for (const [k, d] of Object.entries(own)) {
@@ -246,6 +247,17 @@ export function keepSequences(value: unknown, stored: unknown, writer: string | 
   return value;
 }
 
+/** A document as a page is given it: the e-mail address a step went to stays on the server, as the CRM's addresses do. */
+export function forPage(key: string, value: unknown) {
+  if (key !== OWNED_KEY) return value;
+  const runs = own(isObj(value) && isObj(value.d) ? value.d : value, "runs") ?? {};
+  for (const people of Object.values(runs))
+    for (const run of Object.values(isObj(people) ? people : {}))
+      for (const step of Object.values(own(run, "steps") ?? {}))
+        if (isObj(step) && typeof step.to === "string" && step.to.includes("@")) delete step.to;
+  return value;
+}
+
 /* The save of x.sequences: the stored version is read under a row lock and the new one written in the same transaction, so the
    runs the sequences job writes meanwhile are never overwritten, whatever version the save names; the version check (base) holds
    as for any key: a save on another version writes nothing and answers 409 with the current document. */
@@ -287,7 +299,7 @@ async function putSequences(ctx: StateCtx, k: string, key: string, body: StateBo
   if (out.at !== undefined) return { ok: true, key, at: out.at };
   ctx.json(409, {
     error: { code: "conflict", message: "the document changed since this page read it", field: "base" },
-    current: { value: out.current ? out.current.value : null, at: out.current ? out.current.at : null }
+    current: { value: out.current ? forPage(key, out.current.value) : null, at: out.current ? out.current.at : null }
   });
   return undefined;
 }
@@ -322,7 +334,7 @@ export const routes = [
         await ctx.db.query("select value, updated_at::text as at from app_state where key = $1", [rowKey(pre, key, me)])
       ).rows[0];
       if (!cur) ctx.fail("not-found", "no document under this key");
-      return { key, value: cur.value, at: cur.at };
+      return { key, value: forPage(key, cur.value), at: cur.at };
     }
   },
   {
