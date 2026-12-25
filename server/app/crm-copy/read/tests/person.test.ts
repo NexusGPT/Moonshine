@@ -80,24 +80,26 @@ test("the company of someone of a connector's copy, or of a file, shows: their j
     ["file-0a1b2c3d-2", { connector: "@file", positions: [{ title: "", company: "Orvane SA", from: null, to: null }] }],
     ["990902", { connector: "invented", positions: "not a list" }]
   ];
-  for (const [id, raw] of lines)
-    await db.query(
-      `insert into crm_person (id, kind, crm_id, first_name, raw_list) values ('candidate:' || $1, 'candidate', $1, 'Ann', $2::jsonb)`,
-      [id, JSON.stringify(raw)]
-    );
-  try {
-    const jobs = async (id: string) => (await person(`candidate:${id}`)).person.positions;
-    const none = { location: null, description: null };
-    assert.deepEqual(await jobs("990901"), [
-      { title: "Buyer", company: "Orvane", from: "2021-03-01", to: null, ...none }
-    ]);
-    assert.deepEqual(await jobs("file-0a1b2c3d-2"), [
-      { title: null, company: "Orvane SA", from: null, to: null, ...none }
-    ]);
-    assert.deepEqual(await jobs("990902"), []);
-  } finally {
-    await db.query("delete from crm_person where crm_id = any($1::text[])", [lines.map(([id]) => id)]);
-  }
+  const seen: unknown[] = [];
+  const back = new Error("the tests beside this one count the same people: nothing is kept");
+  await db
+    .transaction(async tx => {
+      for (const [id, raw] of lines) {
+        await tx.query(
+          `insert into crm_person (id, kind, crm_id, first_name, raw_list) values ('candidate:' || $1, 'candidate', $1, 'Ann', $2::jsonb)`,
+          [id, JSON.stringify(raw)]
+        );
+        seen.push((await personRead.readPerson(tx, `candidate:${id}`))?.person.positions);
+      }
+      throw back;
+    })
+    .catch(e => assert.equal(e, back));
+  const none = { location: null, description: null };
+  assert.deepEqual(seen, [
+    [{ title: "Buyer", company: "Orvane", from: "2021-03-01", to: null, ...none }],
+    [{ title: null, company: "Orvane SA", from: null, to: null, ...none }],
+    []
+  ]);
 });
 
 test("5 a planted date of birth, civility or picture is in no field of the answer, at any depth", async () => {
