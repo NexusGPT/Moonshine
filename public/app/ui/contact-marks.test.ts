@@ -1,17 +1,18 @@
 /* How a person may be reached (contact-marks.ts), as the copy of the CRM says it. Invented data only.
    Run: node --test public/app/ui/contact-marks.test.ts */
 import assert from "node:assert/strict";
-import { beforeEach, test } from "node:test";
-import { act, createElement } from "react";
+import { type TestContext, beforeEach, test } from "node:test";
+import { type FunctionComponent, act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { emptyPage } from "../../../scripts/lib/load-tsx.ts";
 import { O01COPY, O01COPYMAKE, start } from "./copy.ts";
 import { shared } from "./shared.ts";
+import { start as startStore } from "./store.ts";
 import { start as startWords } from "./words.ts";
 
 emptyPage();
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-Object.assign(shared, { O01: () => ({ real: true, needs: [] }) });
+Object.assign(shared, { O01: () => ({ real: true, needs: [], open: { i: 0 }, openNeeds: () => [] }) });
 /** what a test needs of a person, or of the app */
 const part = v => v;
 const said = (doNotContact: boolean, noEmail: boolean, noCalls: boolean) => ({ doNotContact, noEmail, noCalls });
@@ -44,6 +45,7 @@ Object.assign(
 );
 Object.assign(globalThis, {
   fetch: async (url: string, init: RequestInit) => {
+    if (url === "/api/screens/inbox") return answer({ data: { items: [] } });
     assert.equal(url, "/api/v3/copy/doubles/check");
     server.compared++;
     const { people } = JSON.parse(String(init.body));
@@ -53,6 +55,22 @@ Object.assign(globalThis, {
 });
 const { canEmail, marksOf } = await import("./contact-marks.ts");
 const { PersonMarks } = await import("./table/cells.tsx");
+const { Contact } = await import("./searches/contact.tsx");
+const inbox = await import("./screen-inbox.ts");
+/* jsdom opens no window */
+HTMLDialogElement.prototype.showModal = function () {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close = function () {
+  this.open = false;
+};
+/* nothing is saved */
+history.replaceState(null, "", "/?nostore=1");
+startStore();
+inbox.start();
+const { INBOX } = inbox;
+const { NewThread } = await import("./inbox/windows.tsx");
+const { Composer } = await import("./inbox/composer.tsx");
 const settled = () => new Promise(res => setTimeout(res, 20));
 /** the marks once the server answered */
 const known = async (K, p) => {
@@ -157,4 +175,91 @@ test("on screen: none, one or two marks, and Do not contact alone; in a list the
   assert.deepEqual(icons, [[], ["No e-mail"], ["No e-mail", "No calls"], [], ["No calls"]]);
   assert.equal(words()[3], "Do not contact");
   await act(async () => root.unmount());
+});
+
+/** draws a part until what the server says is there, and answers its element */
+const drawn = async (t: TestContext, view: FunctionComponent) => {
+  const page = document.body.appendChild(document.createElement("div")),
+    root = createRoot(page);
+  t.after(async () => {
+    await act(async () => root.unmount());
+    page.remove();
+  });
+  await act(async () => {
+    root.render(createElement(view));
+    await settled();
+  });
+  return page;
+};
+/** three people of the CRM, whose marks are known: opted out of e-mail, "Do not contact", and one with none */
+const three = async () => {
+  server.marks = { "candidate:21": said(false, true, false), "candidate:22": said(true, false, false) };
+  const P = ["Ada", "Bea", "Cleo"].map((name, i) => ({
+    id: `p${i}`,
+    name,
+    short: name,
+    contact: { workEmail: `${name}@example.com`, mobilePhone: "+44 7700 900123" },
+    bo: { id: `candidate:2${i + 1}` }
+  }));
+  const K = part({ P, T: { members: [] }, idx: p => P.indexOf(p), first: p => p.short, redraw() {}, toast() {} });
+  for (const p of P) await known(K, p);
+  /* the Inbox reads its conversations once */
+  inbox.O01INBOX.threads(K);
+  await settled();
+  return K;
+};
+
+test("a new conversation starts on a channel that is allowed, and the e-mail choice is off with its reason", async t => {
+  const K = await three();
+  for (const [at, starts, off] of [
+    [0, "li", { li: false, rec: false, ol: true }],
+    [1, "li", { li: true, rec: true, ol: true }],
+    [2, "ol", { li: false, rec: false, ol: false }]
+  ] as const) {
+    INBOX.newThread(K, at);
+    const nt = INBOX.Q.nt;
+    assert.ok(nt);
+    assert.equal(nt.ch, starts, K.P[at].name);
+    const page = await drawn(t, () => createElement(NewThread, { K, nt }));
+    const box = (ch: string) =>
+      [...(page.ownerDocument.querySelectorAll<HTMLElement>(`[data-s-ntch="${ch}"]`) ?? [])].at(-1);
+    for (const [ch, no] of Object.entries(off)) {
+      const input = box(ch)?.querySelector("input");
+      assert.equal(!!input?.disabled, no, `${K.P[at].name} on ${ch}`);
+    }
+    if (at === 0) assert.match(box("ol")?.textContent ?? "", /Opted out of e-mail in the CRM\./);
+    if (at === 1) assert.match(box("li")?.textContent ?? "", /Marked Do not contact in the CRM\./);
+  }
+});
+
+test("an e-mail to someone who opted out cannot be sent, and what was typed stays; on LinkedIn it can", async t => {
+  const K = await three();
+  for (const [at, ch, off, words] of [
+    [0, "ol", true, /Opted out of e-mail in the CRM\./],
+    [0, "li", false, /dry run/i],
+    [1, "li", true, /Marked Do not contact in the CRM\./],
+    [2, "ol", false, /dry run/i]
+  ] as const) {
+    INBOX.Q.nt = { p: at, ch, need: 0 };
+    INBOX.startThread(K);
+    const talk = INBOX.thread(INBOX.Q.sel);
+    assert.ok(talk);
+    INBOX.write(talk.id, "Invented answer.");
+    const page = await drawn(t, () => createElement(Composer, { K, t: talk }));
+    const button = page.querySelector("[data-s-send]");
+    assert.equal(button?.getAttribute("aria-disabled") === "true", off, `${K.P[at].name} on ${ch}`);
+    assert.match(page.textContent ?? "", words);
+    assert.equal(INBOX.send(K, talk), !off, "nor with the keys");
+    if (off) assert.equal(page.querySelector("textarea")?.value, "Invented answer.");
+  }
+});
+
+test("an e-mail address of someone who opted out is text, no link opens a mail program; their phone stays a link", async t => {
+  const K = await three(),
+    of = p => drawn(t, () => createElement(Contact, { K, S: part({ runId: "" }), p }));
+  const ada = await of(K.P[0]),
+    cleo = await of(K.P[2]);
+  assert.match(ada.textContent ?? "", /Ada@example\.com/);
+  assert.deepEqual([ada.querySelectorAll("[href^=mailto]").length, ada.querySelectorAll("[href^=tel]").length], [0, 1]);
+  assert.equal(cleo.querySelectorAll("[href^=mailto]").length, 1);
 });

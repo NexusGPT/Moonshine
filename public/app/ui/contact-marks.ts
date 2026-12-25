@@ -72,12 +72,17 @@ export function marksOf(K: App, p: Person): ContactMarks {
     noCalls: m?.noCalls === true
   };
 }
-/** An e-mail may be written to them. True while nothing is known: the server asks again before one leaves. */
-export function canEmail(K: App, p: Person) {
-  const { doNotContact, noEmail } = marksOf(K, p);
-  return !doNotContact && !noEmail;
-}
-const listen = (tell: () => void) => {
+/** why nothing may be written to them on this channel, by e-mail or not; "" when it may */
+const stopIn = ({ doNotContact, noEmail }: ContactMarks, mail: boolean) => {
+  if (doNotContact) return "Marked Do not contact in the CRM.";
+  return mail && noEmail ? "Opted out of e-mail in the CRM." : "";
+};
+/** The same, from what is known now. "" while nothing is known: the server asks again before anything leaves. */
+export const stopOf = (K: App, p: Person, mail: boolean) => stopIn(marksOf(K, p), mail);
+/** An e-mail may be written to them. */
+export const canEmail = (K: App, p: Person) => !stopOf(K, p, true);
+/** tells when an answer changed the marks; answers how to stop hearing it */
+export const listen = (tell: () => void) => {
   heard.add(tell);
   return () => {
     heard.delete(tell);
@@ -92,3 +97,5 @@ export function useMarks(K: App, p: Person) {
   );
   return marksOf(K, p);
 }
+/** stopOf, drawn again when an answer changes it */
+export const useStop = (K: App, p: Person, mail: boolean) => stopIn(useMarks(K, p), mail);

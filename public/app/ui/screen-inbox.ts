@@ -7,9 +7,10 @@ import type { App, Needs, Person, Screen } from "../../../src/screen-types.ts";
 import type { Team, Who } from "./inbox-team.ts";
 import type { Entry, Fit, InboxDoc, InboxLine, Made, Reply, ServerThread, State, Thread } from "./inbox/types.ts";
 import { colleagues, firstName, nameIn } from "./inbox-team.ts";
+import { canEmail, stopOf } from "./contact-marks.ts";
 import { askNeed, askReply } from "./inbox/ask.ts";
 import { sampleThreads } from "./inbox/sample.ts";
-import { dayOf, sayings } from "./inbox/said.ts";
+import { byMail, dayOf, sayings } from "./inbox/said.ts";
 import { postReply, readThreads } from "./inbox/server.ts";
 import { joinPeople, madeAt, placesOf, storedThreads, whoOf, entryOf, newest } from "./inbox/stored.ts";
 import { tab } from "./inbox/tab.ts";
@@ -62,8 +63,6 @@ function model() {
       ["ol", APPSERVICE.emailHead, "mail"],
       ["web", "Website", "globe"]
     ];
-  /** the kinds a new conversation can start on */
-  const STARTS = ["li", "rec", "ol"];
 
   /* ---------- who reads, and the team ---------- */
   let XX: Needs;
@@ -591,7 +590,7 @@ function model() {
   const send = (K: App, t: Thread) => {
     const v = textOf(t).trim();
     /* asked again here: Ctrl Enter sends without the button */
-    if (notReady("messaging")) return false;
+    if (notReady("messaging") || stopOf(K, K.P[t.p], byMail(t.ch))) return false;
     if (!v) K.toast("Write a message first");
     else if (liveReply(t)) sendLive(K, t, v);
     else keepDry(K, t, v);
@@ -668,7 +667,9 @@ function model() {
     const cur = tOf(Q.sel),
       base = cur?.p === p && isMe(holder(cur)) ? cur : threadsOf(p).find(t => isMe(holder(t))),
       need = (base && needOf(base)?.i) ?? data(K).open.i;
-    set(K, { nt: { p, ch: ["ol", "rec", "li"].find(ch => !taken(p, ch, need)) || "ol", need } });
+    /* a new one starts by e-mail when it may, and on a channel that is allowed when it may not */
+    const kinds = canEmail(K, K.P[p]) ? ["ol", "rec", "li"] : ["li", "rec"];
+    set(K, { nt: { p, ch: kinds.find(ch => !taken(p, ch, need)) ?? kinds[0], need } });
   };
   const startThread = (K: App) => {
     const n = Q.nt;
@@ -786,7 +787,6 @@ function model() {
   return {
     Q,
     CH,
-    STARTS,
     LANGS,
     tab,
     open,
