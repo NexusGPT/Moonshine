@@ -191,7 +191,7 @@ function Columns() {
       {away.length ? (
         <Collapsible
           trigger={left ? `${plural(left, "column", "columns")} not imported` : "Other columns"}
-          defaultIsOpen={!I.named()}
+          defaultIsOpen={!I.named() || I.unsure()}
           onOpenChange={open => open || I.folded()}
           className="im-away"
         >

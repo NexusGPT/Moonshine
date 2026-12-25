@@ -100,10 +100,12 @@ const HEADINGS: [ImportField, string[]][] = [
   [
     "noEmail",
     words(`emailoptout optedoutofemail unsubscribed unsubscribedfromallemail donotemail
-      desabonne desinscrit nepasenvoyerdemail
-      uitgeschreven geenemail
-      abgemeldet keineemail
-      nocorreo dadodebaja`)
+      noemail noemails optout optedout stopemail stopemails stopmail emailoptedout optoutemail
+      desabonne desinscrit nepasenvoyerdemail nepasenvoyerdemails
+      pasdemail pasdemails pasdecourriel pasdecourriels refusemail refusemails refusdemail refusdemails refuselesemails
+      uitgeschreven geenemail geenemails geenmail geenmails geenmailing afgemeld
+      abgemeldet keineemail keineemails keinemail keinemails
+      nocorreo dadodebaja sinemail sinemails sincorreo sincorreos noenviaremail noenviarcorreo`)
   ]
 ];
 const FIELD_OF = new Map(HEADINGS.flatMap(([field, keys]) => keys.map(key => [key, field] as const)));
@@ -133,6 +135,19 @@ export const mailsOf = (cell: string) =>
 
 /** The name a LinkedIn address ends with. A word alone is none: a column can say "yes" or "-". */
 export const handleIn = (cell: string) => (/linkedin\.com\/in\//i.test(cell) ? handleOfValue(cell) : null);
+
+/** How the five languages, and the spreadsheets that speak them, write yes and no. */
+export const YES = new Set(words("true yes y 1 x oui o vrai ja j waar wahr si s verdadero"));
+const NO = new Set(words("false no n 0 non faux nee onwaar nein falsch falso"));
+/** Whether a column says yes or no of each person, about their mail: it may be an opt-out under a heading nobody listed. */
+export function saysOfMail(heading: string, cells: string[]) {
+  const values = cells.map(plain).filter(Boolean);
+  return (
+    /mail|courriel|correo|newsletter|opt(ed)?(out|in)|subscri|abonn|abgemeldet|contact/.test(keyOf(heading)) &&
+    values.length > 0 &&
+    values.every(value => YES.has(value) || NO.has(value))
+  );
+}
 
 const LOOKS: [ImportField, (cell: string) => boolean][] = [
   ["email", cell => mailsOf(cell).length > 0],

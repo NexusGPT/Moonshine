@@ -2,7 +2,7 @@
    Run: node --test server/app/usecases/import/tests/columns.test.ts */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isProtectedHeading, mailsOf, matchColumns } from "../columns.ts";
+import { isProtectedHeading, mailsOf, matchColumns, saysOfMail } from "../columns.ts";
 
 const to = (headings: string[], lines: string[][] = []) => matchColumns(headings, lines);
 
@@ -17,6 +17,35 @@ test("the headings of an export in five languages", () => {
   ])
     assert.deepEqual(to(headings.split(",")), all, headings);
   assert.deepEqual(to(["Vollständiger Name", "LinkedIn-Profil"]), ["name", "linkedin"]);
+});
+
+test("an opt-out as people write it goes to No e-mail; one that says the reverse does not", () => {
+  for (const heading of [
+    "No email",
+    "Opt-out",
+    "Opted out of email",
+    "Pas d'e-mail",
+    "Pas d’e-mails",
+    "Stop e-mail",
+    "Refus e-mail",
+    "Refuse les e-mails",
+    "Geen mail",
+    "Geen e-mails",
+    "Keine E-Mails",
+    "Sin correo",
+    "Sin e-mail"
+  ])
+    assert.deepEqual(to([heading], [["oui"], ["non"]]), ["noEmail"], heading);
+  assert.deepEqual(to(["Newsletter", "E-mail OK", "Opt-in"], [["oui", "oui", "oui"]]), [null, null, null]);
+});
+
+test("a column of yes and no whose heading speaks of mail is told apart", () => {
+  const cells = ["oui", "", "Non", "VRAI"];
+  for (const heading of ["Newsletter", "E-mail OK", "Reçoit nos courriels", "Correo permitido", "Opt-in"])
+    assert.equal(saysOfMail(heading, cells), true, heading);
+  assert.equal(saysOfMail("Permis de conduire", cells), false, "it speaks of something else");
+  assert.equal(saysOfMail("E-mail OK", ["oui", "ask first"]), false, "it holds something else");
+  assert.equal(saysOfMail("E-mail OK", ["", " "]), false, "it holds nothing");
 });
 
 test('"Nom", "Name", "Naam" and "Nombre" are read beside the other columns', () => {

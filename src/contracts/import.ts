@@ -51,6 +51,8 @@ export type ImportColumn = {
   to: ImportField | null;
   /** a protected part of a person (a birth date, a gender): it cannot be imported, and its value is not shown */
   protected?: true;
+  /** it goes nowhere, and says yes or no of each person under a heading that speaks of mail: it may be an opt-out */
+  aboutMail?: true;
 };
 /** Why a line is not added: it names nobody, its cells do not hold, or an earlier line is the same person. */
 export type Unread = "no-name" | "broken" | "twice";

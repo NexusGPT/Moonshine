@@ -63,8 +63,10 @@ export const end = () => start({ draw: () => {}, added: () => {} });
 const NAMES: ImportField[] = ["name", "firstName", "lastName"];
 /** Whether a column holds the name: nobody can be added without one. */
 export const named = () => S.to.some(field => field !== null && NAMES.includes(field));
+/** A column that goes nowhere may be an opt-out: the person has to see it, or it is lost without a word. */
+export const unsure = () => (S.check?.columns ?? []).some(c => c.aboutMail && !S.to[c.at]);
 /** Everybody the file names is known: there is nothing to add. */
-export const allHere = () => !!S.check && named() && !S.check.add && S.check.here.n > 0;
+export const allHere = () => !!S.check && named() && !S.check.add && S.check.here.n > 0 && !unsure();
 export const canAdd = () =>
   S.view === "check" && !!S.check?.add && named() && !S.asking && !S.adding && !S.problem?.retry;
 

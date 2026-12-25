@@ -24,7 +24,7 @@ import { FILE_SOURCE } from "../../crm-copy/sources.ts";
 import type { Rows } from "../../db/database.ts";
 import { handleSql } from "../../found/identity.ts";
 import { peopleOf } from "../../schedule/sequences.ts";
-import { handleIn, isProtectedHeading, mailsOf, matchColumns } from "./columns.ts";
+import { handleIn, isProtectedHeading, mailsOf, matchColumns, saysOfMail, YES } from "./columns.ts";
 import { readCsv } from "./csv.ts";
 
 /** A file that cannot be imported at all. The message is what the person reads. */
@@ -70,8 +70,8 @@ function clean(value: string | undefined, longest = LONGEST): string | null {
   return said || null;
 }
 
-const YES = new Set(["true", "1", "x", "yes", "y", "oui", "ja", "si", "unsubscribed", "opted out"]);
-const yes = (value: string | null) => (value === null ? null : YES.has(plain(value)));
+const OUT = new Set(["unsubscribed", "opted out"]);
+const yes = (value: string | null) => (value === null ? null : YES.has(plain(value)) || OUT.has(plain(value)));
 
 /** "Last, First", else the last word is the last name. */
 function split(full: string): [string | null, string | null] {
@@ -251,7 +251,14 @@ export async function checkFile(
       const sample = clean(good.find(cells => cells[i]?.trim())?.[i]) ?? "",
         heading = clean(h) ?? "";
       if (!heading && !sample) return [];
-      return [{ at: i, heading, ...(kept[i] ? { sample: "", to: null, protected: true } : { sample, to: to[i] }) }];
+      if (kept[i]) return [{ at: i, heading, sample: "", to: null, protected: true }];
+      const aboutMail =
+        !to[i] &&
+        saysOfMail(
+          h,
+          good.map(cells => cells[i] ?? "")
+        );
+      return [{ at: i, heading, sample, to: to[i], ...(aboutMail ? { aboutMail } : {}) }];
     }),
     add: people.length,
     here: { n: here.length, first: here.slice(0, SHOWN) },

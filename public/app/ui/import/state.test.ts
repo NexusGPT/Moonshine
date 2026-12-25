@@ -153,3 +153,13 @@ test("everybody is known: there is nothing to add", async () => {
   await dropped({ add: 0, here: { n: 2, first: [] }, unread: { n: 1, first: [{ line: 4, why: "no-name" }] } });
   assert.deepEqual([I.allHere(), I.canAdd()], [true, false]);
 });
+
+test("a column that may be an opt-out is shown, also when everybody is known, until it goes somewhere", async () => {
+  const columns = checked().columns.map(c =>
+    c.at === 3 ? { ...c, heading: "Newsletter", aboutMail: true as const } : c
+  );
+  await dropped({ columns, add: 0, here: { n: 2, first: [] } });
+  assert.deepEqual([I.unsure(), I.allHere()], [true, false]);
+  I.send(3, "noEmail");
+  assert.equal(I.unsure(), false);
+});

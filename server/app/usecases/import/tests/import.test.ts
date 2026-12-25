@@ -131,6 +131,21 @@ test("a French file: every value goes to its place, and a birth date nowhere", a
   );
 });
 
+test("an opt-out is read as each language and its spreadsheet write it, and a column that may be one is told", async () => {
+  await add(
+    `Nom,Pas d'e-mail\n${["oui", "VRAI", "WAHR", "Sí", "x", "non", "FAUX", ""].map((v, i) => `Person ${i},${v}`).join("\n")}\n`
+  );
+  const said = (await lines()).map(p => p.noEmail);
+  assert.deepEqual(said, [true, true, true, true, true, false, false, null]);
+  const { columns } = await check("Name,Mailing,Mailing 2,Car,Email\nAnn Oru,oui,maybe,oui,ann@example.com\n");
+  assert.deepEqual(
+    columns.map(c => c.aboutMail),
+    [undefined, true, undefined, undefined, undefined]
+  );
+  const [, mailing] = (await check("Name,Mailing\nBo Lim,oui\n", ["name", "noEmail"])).columns;
+  assert.equal(mailing.aboutMail, undefined, "it goes somewhere");
+});
+
 test("the same file twice adds nobody, whatever its lines hold", async () => {
   const file = `Name,Email,LinkedIn,Company
 Ann Oru,ann@example.com,,
