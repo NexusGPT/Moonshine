@@ -8,6 +8,7 @@ import { CONN, type Card } from "../screen-connections.ts";
 import { copySaid } from "../crm-copy-state.ts";
 import { SaidLine } from "../missing.tsx";
 import { ServiceMark } from "../service-mark.tsx";
+import { Sending } from "./sending.tsx";
 import { connect, leave, stopUsing, tryAgain } from "./run.ts";
 
 const { N, COPY } = CONN;
@@ -69,6 +70,7 @@ export function Row({ c, quiet }: { c: Card; quiet?: boolean }) {
     k = CONN.keyOf(c),
     says = [r.why, N.says[k]].filter(Boolean),
     copy = CONN.copyOf(c),
+    sends = c.kind === "messaging" && !!N.sending,
     press = () => (r.tries ? tryAgain(c) : connect(c));
   return (
     // biome-ignore lint/a11y/useSemanticElements: a connector and its controls are one group, not a set of form fields
@@ -109,7 +111,7 @@ export function Row({ c, quiet }: { c: Card; quiet?: boolean }) {
           ) : null}
         </span>
       </div>
-      {says.length || r.broken || copy ? (
+      {says.length || r.broken || copy || sends ? (
         <div className="o01cx-body">
           {says.map(t => (
             <p key={t} role="status">
@@ -117,6 +119,7 @@ export function Row({ c, quiet }: { c: Card; quiet?: boolean }) {
             </p>
           ))}
           {r.broken ? <Leave c={c} /> : null}
+          {sends ? <Sending /> : null}
           {/* how its copy stands: the row above keeps its own state, for the key works */}
           {copy ? (
             <div data-cx-copy="">

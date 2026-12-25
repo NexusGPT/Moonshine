@@ -35,7 +35,7 @@ export function leaveTo({ current, file, options }: Choices): string | null {
 const STOPS: { [kind: string]: string } = {
   "people-search": "Searches stop until a service is connected again.",
   "crm": "Nothing more is copied until a CRM is connected again.",
-  "messaging": "No message goes out until a service is connected again.",
+  "messaging": "Running sequences are paused. No message goes out until a service is connected again.",
   "email": "The app sends no email until a service is connected again.",
   "ai-steps": "Nothing is drafted or scored until an AI is connected again.",
   "typing-suggestions": "Nothing is suggested while you type."
@@ -45,6 +45,10 @@ const COMES_BACK: { [kind: string]: string } = {
   "crm": "You'll see invented clients and contacts again.",
   "ai-steps": "Job descriptions and CVs get sample answers again."
 };
+/** Said when a service that runs sequences by itself did not take the pause: it is asked again at each run of the sequences job. */
+export const stillSending = (n: number) =>
+  `${n === 1 ? "1 sequence" : `${n} sequences`} could not be paused at the service and may still be sending. It is tried again every few minutes.`;
+
 /** What follows once the service they stop using is replaced by this one. */
 export const leaveWords = (kind: string, to: Option) =>
   (to.sample && COMES_BACK[kind]) || (to.idle && STOPS[kind]) || `${to.label} is used again.`;
@@ -96,7 +100,9 @@ export function connectorChoices({
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ kind, name: to.name })
         });
-        if (!r.ok) return say((await r.json())?.error?.message, fallback);
+        const j = await r.json();
+        if (!r.ok) return say(j?.error?.message, fallback);
+        if (j.sending) return stillSending(j.sending);
       } catch (e) {
         console.info(`[app connections] choice: ${e}`);
         return fallback;

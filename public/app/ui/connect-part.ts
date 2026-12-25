@@ -257,7 +257,8 @@ export async function connectPart(kind: string, page: ConnectPage): Promise<void
         const connected = a.result === "connected";
         /* another service took the place of the card, which may be a sample with no account of its own */
         if (connected) await keepOwn(a.changed ? { ...card, noAccount: false } : card, true, "connect");
-        if (connected && kind === "messaging") signInNext();
+        /* one key may have connected messages with the people search: the offer says nothing where it did not */
+        if (connected && (kind === "messaging" || (kind === "people-search" && a.changed))) signInNext();
         await page.answered?.(a);
         if (connected && !page.held) await settled(card, a, page);
       }

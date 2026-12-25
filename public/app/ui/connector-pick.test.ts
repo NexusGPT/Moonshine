@@ -30,7 +30,7 @@ test("a default that does not load is passed over; with nothing to go back to, o
 });
 
 const SAME = {
-  "messaging": "No message goes out until a service is connected again.",
+  "messaging": "Running sequences are paused. No message goes out until a service is connected again.",
   "email": "The app sends no email until a service is connected again.",
   "typing-suggestions": "Nothing is suggested while you type."
 };

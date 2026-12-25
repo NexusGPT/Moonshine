@@ -24,7 +24,8 @@
 
    The run document: app_state key RUN_PREFIX + runId (a key starting "@" never reaches the screens' state, state.ts), value
    { v: 3, source, userId, startedAt, at, criteria, query, exclude, next, status: running|done|stopped|failed, taken, total, found, max,
-   pages, docs, ids, error, idle, budgetStop?, reason?, by?, notSearched?, filtered?, leftOutBy?, waits?, retryAt? }. Each page is asked
+   pages, docs, ids, error, idle, budgetStop?, reason?, by?, notSearched?, filtered?, leftOutBy?, waits?, retryAt?,
+   searches? (which of the service's searches found whom) }. Each page is asked
    with the key "page-<runId>-<pages read>" (RUN_PARTS key): the same until that page is read, so a page whose answer was lost, or
    whose search was still running when its reading failed, is asked again with the same key and paid once. A page that waits keeps its
    size (pageSize) for its retries, so the same key always goes with the same body; it is let go once the page is read. by "criteria": the run started on a connector with
@@ -67,6 +68,8 @@ export type Run = {
   pages?: number;
   docs?: { k: number; n: number }[];
   ids?: string[];
+  /** the service's own id of each search that found people, and whom: feedback names it (people-service.ts) */
+  searches?: { id: string; ids: string[] }[];
   error?: string | null;
   ranked?: boolean;
   by?: string;
@@ -569,6 +572,7 @@ async function advance(ctx: Ctx, pc: PeopleDoor, run: Run, pages: number, id: st
       fresh.push({ ...personOf(p, pc.name), id: p.id });
     }
     got.push(...fresh);
+    if (r.search && fresh.length) run.searches = [...(run.searches ?? []), { id: r.search, ids: fresh.map(p => p.id) }];
     run.taken += fresh.length;
     if (!fresh.length) run.idle = (run.idle || 0) + 1;
     run.next = Number.isInteger(r.next) || (typeof r.next === "string" && r.next) ? r.next : null;

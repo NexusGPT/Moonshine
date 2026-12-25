@@ -39,6 +39,11 @@ export type Body = {
   live?: boolean;
   cap?: number | string;
   cards?: Card[];
+  /** real sending (GET /api/v3/connections/live-sends) */
+  on?: boolean;
+  by?: string;
+  /** GET /api/v3/people-search/balance */
+  credits?: number | null;
   me?: { admin?: boolean; reason?: string } | null;
   data?: { members?: TeamLine[]; viewer?: { memberId?: string } | null } & MeData;
   members?: { [id: string]: MemberAccounts };
@@ -285,6 +290,12 @@ function model() {
     says: { [key: string]: string };
     /** "Stop using it" was pressed on this kind: its words show, with the problem when it did not work */
     leaving: { kind: string; problem: string } | null;
+    /** whether messages really leave, and who decides it; null while it says nothing (no service sends) */
+    sending: { on: boolean; by: string } | null;
+    /** "Turn on real sending" was pressed and waits for its second click */
+    turning: boolean;
+    /** what the people search's account has left; null when it does not say */
+    credits: number | null;
     /** another service is in use: the page is read again once no window is open */
     stale: boolean;
     /** the opened line of the history, the part of the page shown */
@@ -298,6 +309,9 @@ function model() {
     busy: {},
     says: {},
     leaving: null,
+    sending: null,
+    turning: false,
+    credits: null,
     stale: false,
     event: null,
     tab: "connectors",
@@ -336,6 +350,27 @@ function model() {
   const copyOf = (c: Card): CopyView | null => (canCopy(c) && !OFFLINE ? copyView(copyNow(c), APPBRAND.name) : null);
   const readChoices = () => connectorChoices({ reload: () => location.reload(), say: safeMsg });
   let CHOICES = readChoices();
+  /** a service is in use, though a member may still have to sign in to it */
+  const real = (kind: string) => cards().some(c => c.kind === kind && !!rowOf(c).by);
+  /* neither holds back the rows: without an answer their line is not drawn */
+  const quiet = (url: string): Promise<Body | null> =>
+    getJson(url).catch(e => {
+      console.info(`[app connections] ${url}: ${e}`);
+      return null;
+    });
+  async function readSending() {
+    const j = real("messaging") ? await quiet(`${API}/live-sends`) : null;
+    N.sending = j && typeof j.on === "boolean" ? { on: j.on, by: j.by ?? "" } : null;
+  }
+  /* asked beside the page, for the service itself answers it */
+  function readCredits() {
+    N.credits = null;
+    if (!real("people-search")) return;
+    quiet("/api/v3/people-search/balance").then(j => {
+      N.credits = j?.credits ?? null;
+      redraw();
+    });
+  }
   function load() {
     if (OFFLINE) {
       N.cards = N.cards || SAMPLE();
@@ -348,6 +383,8 @@ function model() {
         N.cards = Array.isArray(j.cards) ? j.cards : [];
         N.me = j.me || null;
         N.err = "";
+        readCredits();
+        return readSending();
       })
       .catch(e => {
         N.err = safeMsg(e && e.message, "The connections could not be read. Try again in a moment.");
@@ -445,9 +482,17 @@ function model() {
     redraw();
   }
   /** the signed-in person's own account in words; null while there is nothing to do about it */
-  const own = () => (ME.d ? accountSaid(ME.d, { admin: N.me?.admin !== false, cards: cards(), when }) : null);
-  const rowOf = (c: Card) =>
-    connectorRow(c, { admin: !!N.me?.admin, network: APPSERVICE.networkHead, reason: safeMsg, when });
+  const own = () =>
+    ME.d
+      ? accountSaid(ME.d, { admin: N.me?.admin !== false, cards: cards(), when, sends: N.sending?.on !== false })
+      : null;
+  const rowOf = (c: Card) => {
+    const r = connectorRow(c, { admin: !!N.me?.admin, network: APPSERVICE.networkHead, reason: safeMsg, when });
+    const left = c.kind === "people-search" && r.by ? N.credits : null;
+    return left == null
+      ? r
+      : { ...r, who: `${left.toLocaleString("en-US")} ${left === 1 ? "credit" : "credits"} left` };
+  };
   const when = (v: string | null | undefined) => {
     const d = v ? new Date(v) : null;
     if (!d || Number.isNaN(d.getTime())) return "";
@@ -499,6 +544,7 @@ function model() {
       }
       if (N.event != null) N.event = null;
       else if (N.leaving) N.leaving = null;
+      else if (N.turning) N.turning = false;
       else return;
       redraw();
       return true;

@@ -75,6 +75,7 @@ export type CopyBody = {
 };
 import { must, near, one, qsa } from "./dom.ts";
 import { AppStore } from "./store.ts";
+import { tellFits } from "./found-feedback.ts";
 import { APPSERVICE, APPWORDS } from "./words.ts";
 import { O01CLOCK, O01ME, O01NEEDSHUT, O01SNAME, O01X } from "./data.ts";
 import { CW } from "./search/crit.ts";
@@ -776,6 +777,7 @@ function build() {
     const at = Date.now();
     list.forEach(x => pput(K, [x.i], "o01skip", { reason: reasonText(K, x.reason), at }));
     Q.skipUndo = { ids: list.map(x => x.i), at };
+    tellFits(K, Q.skipUndo.ids, false);
     if (!quiet)
       skipToast(
         K,
@@ -802,6 +804,7 @@ function build() {
   }
   function unskip(K: App, ids: number[]) {
     pput(K, ids, "o01skip", null);
+    tellFits(K, ids, null);
   }
   document.addEventListener(
     "click",
@@ -978,20 +981,15 @@ function build() {
   O01NEEDPPL = {
     who: whoOf,
     of: (n: Need) => needPeople(APP, n),
-    step: (n: Need, p: Person) => {
-      const K = APP;
-      return K ? stepN(K, n, p) : 0;
-    },
-    isNew: (n: Need, p: Person) => {
-      const K = APP;
-      return !!K && newIn(K, n, p);
-    },
+    step: (n: Need, p: Person) => (APP ? stepN(APP, n, p) : 0),
+    isNew: (n: Need, p: Person) => !!APP && newIn(APP, n, p),
     out: (n: Need, p: Person) => !!skipN(APP, n, p, keyN(n)),
     set: (p: Person, s: number, reason?: Partial<ReasonValue>) => {
       const K = APP,
         ids = [K.idx(p)];
       pput(K, ids, "o01skip", s < 0 ? { reason: reasonText(K, reason), at: Date.now() } : null);
       if (s >= 0) setStat(K, ids, s);
+      tellFits(K, ids, s < 0 ? false : s > 0 ? true : null);
     }
   };
   const mine = (K: App) => {

@@ -14,10 +14,10 @@ What a connector may keep of a raw record is the shape below and nothing else: n
 
 ### search()
 
-people for the chosen values of the seven sections and the keywords; next: the next page (a number, or the connector's own cursor text) or null; exclude and size: what a run tells each page (optional).
+people for the chosen values of the seven sections and the keywords; next: the next page (a number, or the connector's own cursor text) or null; exclude and size: what a run tells each page (optional); search: the service's own id of the search that found them, which feedback() names (optional).
 
 - input: `{ sections: { ind: array of text (optional), func: array of text (optional), level: array of text (optional), csize: array of text (optional), ctype: array of text (optional), loc: array of text (optional), lang: array of text (optional) }, keywords: text (optional), page: whole number or text (optional), exclude: array of text (optional), size: whole number (optional) }`
-- answer: `{ people: array of { id: text, name: text, headline: text or null, location: text or null, url: text or null, positions: array of { … }, education: array of { … }, skills: array of text, languages: array of { … }, picture: text (optional), summary: text or null (optional), totalYears: number or null (optional), fit: { … } (optional) }, total: whole number or null, next: whole number or text or null }`
+- answer: `{ people: array of { id: text, name: text, headline: text or null, location: text or null, url: text or null, positions: array of { … }, education: array of { … }, skills: array of text, languages: array of { … }, picture: text (optional), summary: text or null (optional), totalYears: number or null (optional), fit: { … } (optional) }, total: whole number or null, next: whole number or text or null, search: text (optional) }`
 
 ### getProfile()
 
@@ -42,6 +42,20 @@ optional: the e-mail and the phone of one person found by search(), each null wh
 - input: `{ id: text }`
 - answer: `{ email: text or null, phone: text or null }`
 
+### balance() (optional)
+
+optional: the credits the account has left; the asking is free. The people search's row on Connections shows it.
+
+- input: `{}`
+- answer: `{ credits: number }`
+
+### feedback() (optional)
+
+optional: whether a person a search returned fits what was looked for (null: taken back), so the pages after it look for more like the ones who do; the asking is free. The core calls it when a recruiter adds, skips or takes back a person a search found (`POST /api/v3/people-search/feedback`). It gives the verdict only, never the reason typed.
+
+- input: `{ search: text, id: text, fits: yes or no or null }`: search, the one the page named
+- answer: `{ ok: true }`
+
 ### similar() (optional)
 
 optional: people similar to one profile.
@@ -56,7 +70,7 @@ A similar run (`server/app/routes/v3/similar.ts`) gives each call three optional
 optional: people for a need's criteria themselves, by page, as search() answers them; notSearched: the criteria the connector could not use, with why (approximate: true for one it asks only loosely, as words of its text or a nearby value); filtered: the rows of this page its own checks left out; leftOutBy: of these, the people each check left out, as not met (the profile says otherwise) and not shown (the profile does not say), in the recruiter's words (a person who missed two checks counts on both).
 
 - input: `{ criteria: { titles: array of text, skills: array of text, locations: array of text, companies: array of text, languages: array of text, industries: array of text, keywords: array of text, yearsMin: whole number or null, fields: { <field id>: { inc: array of text, exc: array of text, range: [number or null, number or null] or null, when: text (optional), employer: { concept: text } (optional), groups: array of array of text (optional) } } (optional) }, page: whole number or text (optional), exclude: array of text (optional), size: whole number (optional) }`
-- answer: `{ people: array of { … }, total: whole number or null, next: whole number or text or null, notSearched: array of { id: text, label: text, values: array of text (optional), reason: text, approximate: yes or no (optional) } (optional), filtered: whole number (optional), leftOutBy: array of { label: text, notMet: whole number, notShown: whole number } (optional) }`
+- answer: `{ people: array of { … }, total: whole number or null, next: whole number or text or null, notSearched: array of { id: text, label: text, values: array of text (optional), reason: text, approximate: yes or no (optional) } (optional), filtered: whole number (optional), leftOutBy: array of { label: text, notMet: whole number, notShown: whole number } (optional), search: text (optional) }`
 
 A page is a whole number, or a cursor: a text the connector names as next and gets back as page. The core keeps a cursor on the server, in a run's document or a scheduled search's chain, and never takes one from a caller; it must hold all the connector needs to go on, after a restart too. A page text the connector never named is refused with `invalid`, never read as page 1 (the contract test `page-text`). A run gives each page three optional parts a connector may use or ignore: `exclude`, the ids of the people the run holds or was given to leave out (the run leaves them out after the page in any case), `size`, the most people the run still takes, and `key`, the run's own key of that page, made of its id and the pages it has read: the same each time that page is asked until it is read, so a connector that pays a page pays it once even when its answer was lost. A scheduled search gives `exclude` too: the last 1,000 people it bought.
 

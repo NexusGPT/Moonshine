@@ -57,7 +57,7 @@ import { isRecord, maybe, raw, str } from "../../_lib/outside.ts";
 import { ConnectorError } from "../../../server/connectors/errors.ts";
 import { keyFor } from "../../../server/connectors/keys.ts";
 import { prismCall } from "../../_lib/prism-client/call.ts";
-import { BASE, BASE_VAR, KEY_FILE_VAR, KEY_VAR, settingKey } from "../../_lib/prism-client/config.ts";
+import { BASE, BASE_VAR, KEY_FILE_VAR, KEY_VAR, LOGO, settingKey } from "../../_lib/prism-client/config.ts";
 import { toPerson } from "./lib/person.ts";
 import { bodyOf, criteriaBody, leftOutOf, langOf, FIELD_MAX } from "./lib/query.ts";
 import { replayFetch } from "./recorded/replay.ts";
@@ -102,6 +102,7 @@ export type Given = import("../../../server/connectors/contracts/_shapes.ts").Gi
 const Search = z.object({ id: str, status: str, results: maybe(z.array(z.unknown())), removed: raw }).catch({});
 export type SearchRead = z.infer<typeof Search>;
 const Refreshed = z.object({ person: raw }).catch({});
+const Balance = z.object({ available_credits: z.number().min(0) });
 const Contact = z.object({ email: str, phone: str }).catch({});
 
 export default async function create({ settings = null, env = process.env, db = null, typedKey = null }: Given = {}) {
@@ -227,11 +228,16 @@ export default async function create({ settings = null, env = process.env, db = 
     const people = peopleOf(r);
     empty = r.results?.length ? 0 : empty + 1;
     const id = r.id !== undefined && CURSOR.test(r.id) && empty < EMPTY_END ? r.id : null;
-    return { r, out: { people, total: null, next: id && empty ? `${id}.${empty}` : id } };
+    return {
+      r,
+      out: { people, total: null, next: id && empty ? `${id}.${empty}` : id, ...(r.id ? { search: r.id } : {}) }
+    };
   }
 
   const connector = {
     label: "Prism",
+    logo: LOGO,
+    alsoConnects: ["messaging"],
     connect: {
       /* the card waits only while none of the keys keyNow reads is there: the server's setting counts (no request) */
       needsKey: async () => !(await keyNow()),
@@ -260,6 +266,20 @@ export default async function create({ settings = null, env = process.env, db = 
       const { body, notSearched } = criteriaBody(criteria);
       const { r, out } = await pageOf(body, { page, exclude, size, key });
       return { ...out, notSearched, ...leftOutOf(r) };
+    },
+    async balance() {
+      return { credits: Balance.parse(await call("GET", "/balance", undefined, { paid: false })).available_credits };
+    },
+    /* the verdict only: why a person does not fit is the agency's own words about them, and stays here */
+    async feedback({ search, id, fits }) {
+      if (!CURSOR.test(search) || !PERSON_ID.test(id)) throw new ConnectorError("not-found");
+      await call(
+        fits === null ? "DELETE" : "POST",
+        `/searches/${search}/people/${id}/feedback`,
+        fits === null ? undefined : { verdict: fits ? "accepted" : "rejected" },
+        { paid: false }
+      );
+      return { ok: true };
     },
     async getProfile({ id }) {
       const pid = typeof id === "string" ? id.trim() : "";

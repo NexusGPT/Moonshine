@@ -11,6 +11,20 @@ export const KEY_VAR = "APP_PRISM_API_KEY";
 export const KEY_FILE_VAR = "APP_PRISM_KEY_FILE";
 export const BASE_VAR = "APP_PRISM_BASE";
 export const BASE = "https://tryprism.com/api/v1";
+/** The service's mark, in the colour of the text. */
+export const LOGO = {
+  box: "0 0 2207 2075",
+  paths: [
+    [
+      "currentColor",
+      "M499.5 1139L0 2074.5L2206.5 2073.5C2142.5 1899.5 1979.5 1768 1906 1724C1599.67 1563.33 945.1 1219.9 777.5 1131.5C609.9 1043.1 522.333 1099.67 499.5 1139Z"
+    ],
+    [
+      "currentColor",
+      "M667.5 815L1102 0C1261.83 299.167 1593.8 921.8 1643 1019C1692.2 1116.2 1611.83 1116.17 1565.5 1104C1309.5 1042.67 776.34 932.243 717.5 904C667.5 880 667.5 845.5 667.5 815Z"
+    ]
+  ]
+};
 const ENV_KEY_VAR = "MOONSHINE_KEY_PEOPLE_SEARCH_PRISM";
 
 /** The server's setting of the key: the file named by APP_PRISM_KEY_FILE, else APP_PRISM_API_KEY; "" when neither. Never logged. */

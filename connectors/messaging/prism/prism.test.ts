@@ -6,7 +6,7 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { runContract } from "../../../server/connectors/contract-tests/run.ts";
 import contract from "../../../server/connectors/contracts/messaging.ts";
-import create, { LIVE_VAR } from "./index.ts";
+import create from "./index.ts";
 import { cardOf, STATE_WORDS } from "../../../server/app/usecases/connections/connector-keys.ts";
 
 /* an invented key, made here so no key-shaped text sits in a file */
@@ -18,7 +18,7 @@ const env = (extra: Record<string, string> = {}): Record<string, string> => ({
   APP_PRISM_KEY_FILE: NO_FILE,
   ...extra
 });
-const live = (extra = {}) => create({ settings: {}, env: env({ [LIVE_VAR]: "on", ...extra }) });
+const live = (extra = {}) => create({ settings: {}, env: env({ APP_LIVE_SENDS: "on", ...extra }) });
 const TO = "https://www.linkedin.com/in/ines-vandaal-invented";
 const ACC = (id: string, status = "active") => ({
   id,
@@ -79,9 +79,9 @@ test("the kind's contract tests pass, and with no settings nothing is asked", as
 test('a dry run makes no request: the live switch is on only for exactly "on"', async () => {
   for (const v of [undefined, "", "1", "true", "ON", "yes"]) {
     const e = env();
-    if (v !== undefined) e[LIVE_VAR] = v;
+    if (v !== undefined) e.APP_LIVE_SENDS = v;
     const out = await create({ settings: {}, env: e }).send({ channel: "network", to: TO, text: "Invented hello." });
-    assert.equal(out.state, "dry-run", `${LIVE_VAR}=${JSON.stringify(v)}`);
+    assert.equal(out.state, "dry-run", `APP_LIVE_SENDS=${JSON.stringify(v)}`);
     assert.match(out.id, /^dry-run-/);
   }
   assert.equal(calls.length, 0);
@@ -243,7 +243,7 @@ test("errors: the service's refusals become the contract's words, naming the mes
     "POST /messages": () => [202, { id: "msg_9", status: "failed", error: { code: "recipient_opted_out" } }]
   });
   await assert.rejects(live().send(hello), { code: "refused", message: /recipient_opted_out/ });
-  const off = create({ settings: {}, env: { APP_PRISM_KEY_FILE: NO_FILE, [LIVE_VAR]: "on" } });
+  const off = create({ settings: {}, env: { APP_PRISM_KEY_FILE: NO_FILE, APP_LIVE_SENDS: "on" } });
   await assert.rejects(off.send(hello), { code: "not-connected" });
   assert.deepEqual(await off.listThreads({}), { threads: [] });
 });
@@ -634,7 +634,7 @@ test("campaigns obey the live switch: off, a start, a fill and a resume ask noth
   const steps: Steps = [{ type: "message", text: "Invented hello.", delayHours: 0 }];
   for (const v of [undefined, "", "1", "true"]) {
     const e = env();
-    if (v !== undefined) e[LIVE_VAR] = v;
+    if (v !== undefined) e.APP_LIVE_SENDS = v;
     const off = create({ settings: {}, env: e });
     for (const out of [
       await off.startCampaign(fromOutside({ roleId: "rol_1", accountId: "acc_1", name: "Invented campaign", steps })),

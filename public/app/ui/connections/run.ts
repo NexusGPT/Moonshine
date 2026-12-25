@@ -5,6 +5,7 @@ import type { App } from "../../../../src/screen-types.ts";
 import { APP } from "../../_kit/app.ts";
 import { connectPart, keepOwn } from "../connect-part.ts";
 import { canTest } from "../connector-row.ts";
+import { stillSending } from "../connector-pick.ts";
 import { windowKit } from "../connector-window.ts";
 import { keepRefusedStart } from "../crm-copy-state.ts";
 import { messagingService, offerSignIn } from "../own-account.ts";
@@ -109,6 +110,27 @@ export function connect(c: Card) {
 export function leave(kind: string | null) {
   N.leaving = kind ? { kind, problem: "" } : null;
   redraw();
+}
+/** Real sending, on or off. Off pauses what the service still sends by itself. */
+export async function turnSending(on: boolean) {
+  const fallback = "Real sending could not be changed. Try again.";
+  try {
+    const r = await fetch(`${API}/live-sends`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ on })
+    });
+    const j = await r.json();
+    if (!r.ok) return APP.toast(safeMsg(j?.error?.message, fallback));
+    N.sending = { on: j.on, by: j.by };
+    APPSERVICE.live = j.on;
+    APP.toast(j.sending ? stillSending(j.sending) : `Real sending is ${j.on ? "on" : "off"}`);
+  } catch {
+    APP.toast(fallback);
+  } finally {
+    N.turning = false;
+    redraw();
+  }
 }
 export async function stopUsing(kind: string) {
   const problem = await choices().stop(kind);

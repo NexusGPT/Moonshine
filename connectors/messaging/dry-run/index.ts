@@ -2,7 +2,7 @@
    nothing, ever: a network message, an invitation, a paid message and an e-mail each answer state "dry-run" and write a dry-run record
    of what would have been sent. No request leaves this machine; no switch turns real sending on here (a connector for
    an outside service does that behind its own switch). Contract: server/connectors/contracts/messaging.ts; guide:
-   docs/connectors/messaging.md. From the seed's send gate (connectors/messaging/unipile/lib/send-gate.ts, gateSend):
+   docs/connectors/messaging.md. From the seed's send gate (server/connectors/live-sends.ts, gateSend):
    its "dry run" branch only, which answers what would be sent and makes no request.
 
    create({ settings, env, db }) answers the connector:

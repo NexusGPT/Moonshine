@@ -47,7 +47,7 @@ export type BootApp = {
   admin?: boolean;
   crm?: { views?: { id: string; label: string }[] };
   messaging?: { channels?: BootChannel[]; live?: boolean; campaigns?: boolean; replies?: boolean };
-  search?: { defaultPlace?: string; contact?: boolean };
+  search?: { defaultPlace?: string; contact?: boolean; feedback?: boolean };
   sending?: { start?: string; end?: string; zone?: string; place?: string };
 };
 export type Boot = {
