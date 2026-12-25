@@ -83,7 +83,7 @@ export type SequencesDoc = {
 /* ---------- the people and the needs ---------- */
 /** A person as the jobs read one. twice, removed: marks of peopleOf (sequences.ts), never stored. */
 export type JobPerson = Partial<
-  Pick<Person, "name" | "short" | "firstName" | "linkedin" | "email" | "contact" | "stage" | "xf">
+  Pick<Person, "name" | "short" | "firstName" | "linkedin" | "email" | "contact" | "stage" | "xf" | "bo">
 > & {
   id?: string | number | null;
   positions?: Partial<Position>[];

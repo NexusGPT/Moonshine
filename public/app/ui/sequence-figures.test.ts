@@ -22,6 +22,16 @@ test("the screen's limits a day are the job's", () => {
   assert.deepEqual({ ...LIMITS }, JOB_LIMITS);
 });
 
+test("a skipped step counts nowhere, and the next one falls due as usual", () => {
+  const skipped = step("2026-12-22", "out", { dry: false, skipped: "opted out of e-mail in the CRM" }),
+    s1 = { id: "s1", steps: [{ d: 0 }, { d: 2 }] },
+    runs = { p1: { steps: { 0: skipped } }, p2: { steps: { 0: { ...skipped, on: "2026-12-20T08:00:00.000Z" } } } };
+  const f = figuresOf({ list: [s1], enrolled: { s1: ["p1", "p2"] }, runs: { s1: runs } }, ZONE, NOW);
+  assert.deepEqual([f.sent30, f.dry30, f.used.mail, f.sent.every(n => n === 0)], [0, 0, 0, true]);
+  assert.deepEqual(f.due.slice(7), [1, 0, 1, 0, 0, 0, 0]);
+  assert.deepEqual(stepCounts(s1, { p1: { ...runs.p1, stopped: "replied" } })[0], { sent: 0, replied: 0 });
+});
+
 test("a day is a day of the zone given", () => {
   assert.equal(dayIn(ZONE)("2026-12-21T23:30:00Z"), "2026-12-22");
   assert.equal(dayIn("America/New_York")("2026-12-22T04:30:00Z"), "2026-12-21");

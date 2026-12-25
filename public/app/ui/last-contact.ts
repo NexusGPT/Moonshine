@@ -30,7 +30,7 @@ function contactsOf(runs: { steps?: Record<string, StepRecord>; stopped?: unknow
     out: Contact[] = [
       ...runs.flatMap(r =>
         Object.values(r.steps || {})
-          .filter(x => x.on && !x.failed && !x.already)
+          .filter(x => x.on && !x.failed && !x.already && !x.skipped)
           .map(x => ({
             what: ours(KIND[x.ch || ""] || "Message", x.dry !== false),
             at: Date.parse(x.on || ""),

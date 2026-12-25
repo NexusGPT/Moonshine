@@ -38,7 +38,15 @@ export function sendTime({ start, end, zone }: { start: string; end: string; zon
   return { day, t, l: `${day} ${t}` };
 }
 
-export type StepRecord = { ch?: string; on?: string; dry?: boolean; failed?: unknown; already?: unknown; by?: string };
+export type StepRecord = {
+  ch?: string;
+  on?: string;
+  dry?: boolean;
+  failed?: unknown;
+  already?: unknown;
+  skipped?: string;
+  by?: string;
+};
 export type Run = { steps?: Record<string, StepRecord>; stopped?: unknown; accepted?: boolean };
 export type Sequence = { id: string; state?: string; rules?: boolean[]; steps: Array<{ d?: number; cond?: unknown }> };
 
@@ -62,12 +70,12 @@ export function nextStep(s: Sequence, r: Run | undefined, zone: string, now: Dat
   return { step, day: sendDay(s, at < first ? first : at) };
 }
 
-/** A step that left for real: a dry run, a failure and a step that was already sent elsewhere did not. */
-const left = (x: StepRecord | undefined) => x?.dry === false && !x.failed && !x.already;
+/** A step that left for real: a dry run, a failure, a step that was already sent elsewhere and a skipped one did not. */
+export const left = (x: StepRecord | undefined) => x?.dry === false && !x.failed && !x.already && !x.skipped;
 /** For each step: the people it was sent to, and the people who replied after it (their last step). */
 export function stepCounts(s: Sequence, runs: Record<string, Run>): { sent: number; replied: number }[] {
   const all = Object.values(runs),
-    went = (r: Run, i: number) => !!r.steps?.[i] && !r.steps[i].failed;
+    went = (r: Run, i: number) => !!r.steps?.[i] && !r.steps[i].failed && !r.steps[i].skipped;
   return s.steps.map((_, i) => ({
     sent: all.filter(r => left(r.steps?.[i])).length,
     replied: all.filter(r => r.stopped === "replied" && went(r, i) && !s.steps.some((_, k) => k > i && went(r, k)))

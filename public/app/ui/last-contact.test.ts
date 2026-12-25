@@ -16,6 +16,11 @@ test("nothing sent and nothing received is no contact, whatever the person's sta
     null,
     "no invitation was needed"
   );
+  assert.equal(
+    lastContact([{ steps: { 0: { ...step, ch: "out", skipped: "opted out of e-mail in the CRM" } } }], []),
+    null,
+    "a skipped e-mail"
+  );
 });
 
 test("the last contact is the latest of the steps and the messages, and a dry run says it did not leave", () => {
