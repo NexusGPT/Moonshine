@@ -1,12 +1,10 @@
 /* The searches of the need: what they found together, then a line for each with its plan and its last run. */
-import type { ReactNode } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { List as Lines, ListItem } from "@astryxdesign/core/List";
 import type { App, SearchRec } from "../../../../src/screen-types.ts";
 import { Html, Icon, Press } from "../../_kit/react/kit.tsx";
-import { Figure, Figures, Head, Title, plus } from "../../_kit/react/page.tsx";
+import { Blank, Figure, Figures, Head, plus, Title } from "../../_kit/react/page.tsx";
 import { timeWords } from "../need-dates.ts";
 import { Pill } from "../table/cells.tsx";
 import { APPSERVICE } from "../words.ts";
@@ -236,10 +234,38 @@ export function SearchList({ K }: { K: App }) {
     f = figures(K),
     others = ofOthers(K),
     gone = M.L.filter(S => S.archived).length;
-  let note: ReactNode = null;
-  if (others)
-    note = `${others} ${others === 1 ? "search belongs" : "searches belong"} to other needs: each is named in this list.`;
-  else if (n) note = "A search with a schedule runs by itself and marks the new people.";
+  const note = others
+    ? `${others} ${others === 1 ? "search belongs" : "searches belong"} to other needs: each is named in this list.`
+    : "A search with a schedule runs by itself and marks the new people.";
+  if (!n)
+    return (
+      <Blank
+        data-empty=""
+        title={X.open ? "No search yet" : "No need yet"}
+        said={
+          X.open
+            ? `Start one for ${X.open.need}: from a sentence, a job description, Boolean, the ${APPSERVICE.searchName} fields or the CRM.`
+            : "Create a need, then start a search."
+        }
+        does={
+          <>
+            {X.open ? (
+              <Button label="New search" icon={<Icon name="search" />} data-go="o01-search" />
+            ) : (
+              <Button label="Create a need" icon={<Icon name="plus" />} data-go="o01-newneed" />
+            )}
+            {gone ? (
+              <Button
+                label={`Restore ${gone} archived`}
+                icon={<Icon name="archive-restore" />}
+                data-sr-unarch=""
+                onClick={() => restoreAll(K)}
+              />
+            ) : null}
+          </>
+        }
+      />
+    );
   return (
     <>
       <Head
@@ -247,70 +273,41 @@ export function SearchList({ K }: { K: App }) {
         said={X.open ? [X.open.need, X.open.client].filter(Boolean).join(", ") : null}
       />
       <div className="ms-page" data-real={M.real ? "" : undefined}>
-        {n ? (
-          <>
-            <Figures>
-              <Figure name="People found" value={f.people} quiet={!f.people}>
-                <small>{f.crm} also in the CRM</small>
-              </Figure>
-              <Figure name="New today" value={f.fresh} quiet={!f.fresh}>
-                <small>Marked with a blue dot</small>
-              </Figure>
-              <Figure name="Put in the need" value={f.put} quiet={!f.put} />
-              <Figure name="Next run" value={f.next} quiet={f.next === "None"}>
-                <small className="srs-cut" title={f.of}>
-                  {f.of}
-                </small>
-              </Figure>
-            </Figures>
-            <section>
-              <Title
-                said={<span data-sr-others={others ? "" : undefined}>{note}</span>}
-                end={
-                  gone ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      label={`Restore ${gone} archived`}
-                      icon={<Icon name="archive-restore" />}
-                      data-sr-unarch=""
-                      onClick={() => restoreAll(K)}
-                    />
-                  ) : null
-                }
-              >
-                {plus(n, "search", "searches")}
-              </Title>
-              <Table K={K} />
-            </section>
-            {M.real ? null : <Lately K={K} />}
-          </>
-        ) : (
-          <EmptyState
-            data-empty=""
-            headingLevel={2}
-            icon={<Icon name="search" size={22} />}
-            title={X.open ? "No search yet." : "No need yet."}
-            description={
-              X.open
-                ? `Start one from New search: a sentence, a job description, Boolean, the ${APPSERVICE.searchName} fields or the CRM.`
-                : "Create a need, then start a search."
+        <Figures>
+          <Figure name="People found" value={f.people} quiet={!f.people}>
+            <small>{f.crm} also in the CRM</small>
+          </Figure>
+          <Figure name="New today" value={f.fresh} quiet={!f.fresh}>
+            <small>Marked with a blue dot</small>
+          </Figure>
+          <Figure name="Put in the need" value={f.put} quiet={!f.put} />
+          <Figure name="Next run" value={f.next} quiet={f.next === "None"}>
+            <small className="srs-cut" title={f.of}>
+              {f.of}
+            </small>
+          </Figure>
+        </Figures>
+        <section>
+          <Title
+            said={<span data-sr-others={others ? "" : undefined}>{note}</span>}
+            end={
+              gone ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  label={`Restore ${gone} archived`}
+                  icon={<Icon name="archive-restore" />}
+                  data-sr-unarch=""
+                  onClick={() => restoreAll(K)}
+                />
+              ) : null
             }
-            actions={
-              <>
-                {X.open ? null : <Button label="New need" icon={<Icon name="plus" />} data-go="o01-newneed" />}
-                {gone ? (
-                  <Button
-                    label={`Restore ${gone} archived`}
-                    icon={<Icon name="archive-restore" />}
-                    data-sr-unarch=""
-                    onClick={() => restoreAll(K)}
-                  />
-                ) : null}
-              </>
-            }
-          />
-        )}
+          >
+            {plus(n, "search", "searches")}
+          </Title>
+          <Table K={K} />
+        </section>
+        {M.real ? null : <Lately K={K} />}
       </div>
     </>
   );

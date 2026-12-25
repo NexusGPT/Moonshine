@@ -23,7 +23,7 @@ export function start() {
       return `<a data-go="o01-needs">Needs</a>${K.ic("chevron-right")}<a data-go="o01-need">${K.esc(n?.need ?? "No need yet")}</a>${K.ic("chevron-right")}<b>Criteria</b>`;
     },
     acts: (K: App) =>
-      `<button class="btn" data-go="o01-need">${K.ic("users")}<span class="lbl">People</span></button><button class="btn${C.calib || !enter(K).critOK() ? "" : " pri"}" data-go="o01-search" data-cr-newsearch>${K.ic("plus")}<span class="lbl">New search</span></button>`,
+      `${enter(K).open ? `<button class="btn" data-go="o01-need">${K.ic("users")}<span class="lbl">People</span></button>` : ""}<button class="btn${C.calib || !enter(K).critOK() ? "" : " pri"}" data-go="o01-search" data-cr-newsearch>${K.ic("plus")}<span class="lbl">New search</span></button>`,
     view: () => import("./criteria/criteria.tsx"),
     esc() {
       if (!W.on) return false;

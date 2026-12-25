@@ -203,6 +203,11 @@
 }
 
 /* the team */
+.o01cx-net {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
 :where(.o01cx-team) small {
   display: block;
 }

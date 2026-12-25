@@ -4,12 +4,10 @@ import { AlertDialog } from "@astryxdesign/core/AlertDialog";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
-import { Heading } from "@astryxdesign/core/Heading";
 import { List, ListItem } from "@astryxdesign/core/List";
 import type { App } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
-import { Title, plus } from "../../_kit/react/page.tsx";
-import { Sky } from "../../_kit/react/sky.tsx";
+import { Blank, plus, Title } from "../../_kit/react/page.tsx";
 import { O01MODE } from "../data.ts";
 import { DEMO_URL } from "../demo.ts";
 import { startFromText, startNeed } from "../needs-list.ts";
@@ -186,24 +184,24 @@ export function First({ K }: { K: App }) {
     here = already(),
     card = setup({ empty: true });
   return (
-    <div className="ms-screen o01hm" data-o01hf="">
-      <Sky className="first">
-        <Heading level={1}>{greeting(K)}</Heading>
-        <p>
-          {[
-            `${APPBRAND.name} is ready.`,
-            here,
-            card
-              ? ""
-              : crm
-                ? `Start your first need: pick a request from the CRM and ${APPBRAND.name} writes the search from its job description.`
-                : `Start your first need: paste or upload a job description and ${APPBRAND.name} writes the search from it.`
-          ]
-            .filter(Boolean)
-            .join(" ")}
-        </p>
-        {card ? null : (
-          <div className="o01hm-ways">
+    <Blank
+      className="o01hm"
+      data-o01hf=""
+      title={greeting(K)}
+      said={[
+        `${APPBRAND.name} is ready.`,
+        here,
+        card
+          ? ""
+          : crm
+            ? `Start your first need: pick a request from the CRM and ${APPBRAND.name} writes the search from its job description.`
+            : `Start your first need: paste or upload a job description and ${APPBRAND.name} writes the search from it.`
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      does={
+        card ? null : (
+          <>
             {crm ? (
               <Button
                 label="Start from a CRM request"
@@ -218,10 +216,11 @@ export function First({ K }: { K: App }) {
               data-e29-jd=""
               onClick={() => startFromText(K)}
             />
-          </div>
-        )}
-        <Steps K={K} empty />
-      </Sky>
-    </div>
+          </>
+        )
+      }
+    >
+      <Steps K={K} empty />
+    </Blank>
   );
 }

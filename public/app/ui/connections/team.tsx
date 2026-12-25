@@ -8,6 +8,7 @@ import type { App } from "../../../../src/screen-types.ts";
 import { Face, Icon } from "../../_kit/react/kit.tsx";
 import { Figure, Figures, Title } from "../../_kit/react/page.tsx";
 import { CONN, type TeamLine } from "../screen-connections.ts";
+import { ServiceMark } from "../service-mark.tsx";
 import { APPSERVICE } from "../words.ts";
 import * as team from "./accounts.ts";
 import { Failed } from "./card.tsx";
@@ -107,7 +108,12 @@ export function Team({ K }: { K: App }) {
           <thead>
             <tr>
               <th>Member</th>
-              <th>{APPSERVICE.networkHead}</th>
+              <th>
+                <span className="o01cx-net">
+                  {APPSERVICE.networkLogo ? <ServiceMark {...APPSERVICE.networkLogo} size={14} /> : null}
+                  {APPSERVICE.networkHead}
+                </span>
+              </th>
               <th>{APPSERVICE.emailHead}</th>
               <th>Sign-in</th>
               <th aria-label="What to do" />

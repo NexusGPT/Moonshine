@@ -2,13 +2,13 @@
 import { useEffect, useState } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Card } from "@astryxdesign/core/Card";
 import { List, ListItem } from "@astryxdesign/core/List";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Tab, TabList } from "@astryxdesign/core/TabList";
 import type { App, ScreenView } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
-import { Head } from "../../_kit/react/page.tsx";
+import { Blank, Head } from "../../_kit/react/page.tsx";
 import { Beside, Side, Walk } from "../../_kit/react/side.tsx";
 import { CP, byRecord } from "../people/copy.ts";
 import { PersonPanel } from "../people/panel.tsx";
@@ -97,7 +97,7 @@ const Wait = ({ lines }: { lines: number }) => (
   </div>
 );
 
-/** no record of the client: two clients of the name, none, or a copy that did not answer */
+/** no record of the client: two clients of the name to pick from, or the whole page says why there is none */
 function Gone({ K, a }: { K: App; a: ClientMissing }) {
   const X = data(K),
     here = needsOf(X, nameSaid()),
@@ -123,52 +123,49 @@ function Gone({ K, a }: { K: App; a: ClientMissing }) {
       </section>
     );
   return (
-    <>
-      <EmptyState
-        data-cl2-state={a.empty ? "empty" : "missing"}
-        headingLevel={2}
-        icon={<Icon name={failed || a.empty ? "cloud-off" : "search-x"} size={22} />}
-        title={
-          a.empty ? "The CRM copy is empty" : failed ? "This client could not be read" : "This client was not found"
-        }
-        description={
-          a.unnamed
-            ? "Pick a client from the Clients list."
-            : a.empty
-              ? "Clients come with the first copy of the CRM."
-              : failed
-                ? a.reason
-                : `There is no client named ${nameSaid()} in the CRM.`
-        }
-        actions={
-          <>
-            {failed ? <Button label="Try again" onClick={reload} /> : null}
-            <Button
-              variant="secondary"
-              label="Back to Clients"
-              data-cl2-toclients=""
-              onClick={() => K.go("o01-clients")}
-            />
-          </>
-        }
-      />
+    <Blank
+      data-cl2-state={a.empty ? "empty" : "missing"}
+      title={a.empty ? "The CRM copy is empty" : failed ? "This client could not be read" : "This client was not found"}
+      said={
+        a.unnamed
+          ? "Pick a client from the Clients list."
+          : a.empty
+            ? "Clients come with the first copy of the CRM."
+            : failed
+              ? a.reason
+              : `There is no client named ${nameSaid()} in the CRM.`
+      }
+      does={
+        <>
+          {failed ? <Button label="Try again" onClick={reload} /> : null}
+          <Button
+            label="Back to Clients"
+            icon={<Icon name="building-2" />}
+            data-cl2-toclients=""
+            onClick={() => K.go("o01-clients")}
+          />
+        </>
+      }
+    >
       {here.length ? (
-        <List header="Its needs here" hasDividers>
-          {here.map(n => {
-            const i = X.needs.indexOf(n);
-            return (
-              <ListItem
-                key={i}
-                label={n.need}
-                description={n.clientTeam || undefined}
-                endContent={<LineState l={{ key: "", title: n.need, team: "", said: "", open: true, need: n }} />}
-                onClick={() => K.go("o01-need", `need=${i}`)}
-              />
-            );
-          })}
-        </List>
+        <Card>
+          <List header="Its needs here" hasDividers>
+            {here.map(n => {
+              const i = X.needs.indexOf(n);
+              return (
+                <ListItem
+                  key={i}
+                  label={n.need}
+                  description={n.clientTeam || undefined}
+                  endContent={<LineState l={{ key: "", title: n.need, team: "", said: "", open: true, need: n }} />}
+                  onClick={() => K.go("o01-need", `need=${i}`)}
+                />
+              );
+            })}
+          </List>
+        </Card>
       ) : null}
-    </>
+    </Blank>
   );
 }
 
@@ -207,6 +204,7 @@ const ClientPage: ScreenView = ({ K }) => {
     tab = tabNow(),
     View = VIEWS[tab],
     counts = v && countsOf(v);
+  if (!v && Q.gone && !Q.gone.matches?.length) return <Gone K={K} a={Q.gone} />;
   return (
     <Beside className="cl-page" side={Q.person ? <Person key={Q.person} K={K} id={Q.person} /> : null}>
       <Header K={K} v={v} />

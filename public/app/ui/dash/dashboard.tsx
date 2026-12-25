@@ -8,6 +8,7 @@ import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/Segme
 import { Selector } from "@astryxdesign/core/Selector";
 import type { App, Needs, ScreenView } from "../../../../src/screen-types.ts";
 import { Face, Faces, Icon } from "../../_kit/react/kit.tsx";
+import { Blank } from "../../_kit/react/page.tsx";
 import { Sky } from "../../_kit/react/sky.tsx";
 import { O01ME, O01MODE } from "../data.ts";
 import { closesIn, daysLeft } from "../need-dates.ts";
@@ -193,14 +194,13 @@ const Dashboard: ScreenView = ({ K, state }) => {
   /* no page of zeros is drawn while nothing exists */
   if (!X)
     return (
-      <div className="ms-screen o01ds" data-e29-empty="dash">
-        <Sky className="first">
-          <Heading level={1}>Your first need starts it all</Heading>
-          <p>
-            {crm ? "Create one from a CRM request." : "Create one from a job description."} This page then counts the
-            people found, contacted, replied and interviewed.
-          </p>
-          {crm ? (
+      <Blank
+        className="o01ds"
+        data-e29-empty="dash"
+        title="Your first need starts it all"
+        said={`${crm ? "Create one from a CRM request." : "Create one from a job description."} This page then counts the people found, contacted, replied and interviewed.`}
+        does={
+          crm ? (
             <Button
               label="Start from a CRM request"
               icon={<Icon name="database" />}
@@ -209,9 +209,9 @@ const Dashboard: ScreenView = ({ K, state }) => {
             />
           ) : (
             <Button label="Create your first need" icon={<Icon name="plus" />} data-go="o01-newneed" />
-          )}
-        </Sky>
-      </div>
+          )
+        }
+      />
     );
   return (
     // biome-ignore lint/a11y: on a small screen the panel lies over the page: a tap beside it closes it, as Escape and its Close button do

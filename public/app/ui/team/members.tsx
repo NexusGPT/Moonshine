@@ -13,8 +13,8 @@ import { Logo } from "../need-parts.tsx";
 import { CREW, type MemberRow } from "../screen-team.ts";
 import { O01TLIST } from "../team-list.ts";
 import { APPWORDS } from "../words.ts";
-import { drop, failed, forgetCode, join } from "./edits.ts";
-import { Sample, Week } from "./parts.tsx";
+import { accountsOf, drop, failed, forgetCode, join } from "./edits.ts";
+import { AccountMark, Sample, Week } from "./parts.tsx";
 
 function Totals({ K, ms }: { K: App; ms: MemberRow[] }) {
   const f = CREW.figures(K, ms);
@@ -75,19 +75,33 @@ function NeedCell({ K, m }: { K: App; m: MemberRow }) {
   );
 }
 
+/** the accounts a member can have, each by its name; under them, what is wrong with which */
 function AccountsCell({ m }: { m: MemberRow }) {
-  const wrong = m.acc.find(a => a[0] === "bad" || a[0] === "warn");
+  const mine = accountsOf(m).filter(a => a.state !== "none"),
+    out = mine.find(a => a.state === "bad"),
+    missing = mine.filter(a => a.state === "warn");
+  if (mine.length && missing.length === mine.length)
+    return (
+      <small className="w" data-tm-accounts="">
+        None connected yet
+      </small>
+    );
   return (
     <span className="o01cw-acc" data-tm-accounts="">
       <span>
-        {m.acc.map(([state, detail], j) => (
-          <span key={CREW.ACC[j][0]} data-state={state} data-tip={`${CREW.ACC[j][0]}: ${detail}`}>
-            <Icon name={CREW.ACC[j][1]} size={15} />
+        {mine.map(a => (
+          <span key={a.name} data-state={a.state} data-tip={`${a.name}: ${a.detail}`}>
+            <AccountMark of={a} size={16} />
+            {a.name}
           </span>
         ))}
       </span>
-      {wrong ? (
-        <small className={wrong[0] === "bad" ? "bad" : "w"}>{wrong[1]}</small>
+      {out ? (
+        <small className="bad">
+          {out.name}: {out.detail}
+        </small>
+      ) : missing.length ? (
+        <small className="w">{missing.map(a => a.name).join(", ")} not connected yet</small>
       ) : (
         <small>{CREW.seats(m)} connected</small>
       )}

@@ -56,6 +56,9 @@
   grid-template-rows: minmax(0, 1fr) auto;
   gap: 5px;
 }
+:where(.o01cw-week.days) small {
+  white-space: nowrap;
+}
 /* the figures: five beside each other, the week's bars beside its number */
 :where(.o01cw-figs) .ms-figs {
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -120,19 +123,20 @@
   width: 19%;
 }
 :where(.o01cw-list) th:nth-child(2) {
-  width: 9%;
+  width: 107px;
 }
+/* the names of two accounts, and one line under them */
 :where(.o01cw-list) th:nth-child(4) {
-  width: 11%;
+  width: 184px;
 }
 :where(.o01cw-list) th:nth-child(5) {
-  width: 13%;
+  width: 12%;
 }
 :where(.o01cw-list) th:nth-child(6) {
   width: 5%;
 }
 :where(.o01cw-list) th:nth-child(7) {
-  width: 12%;
+  width: 11%;
 }
 :where(.o01cw-list) th:nth-child(8) {
   width: 11%;
@@ -151,18 +155,24 @@
 }
 :where(.o01cw-acc) > span {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 2px 12px;
 }
-:where(.o01cw-acc) [data-state="ok"] .ic {
-  color: var(--good);
+:where(.o01cw-acc) [data-state] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
 }
-:where(.o01cw-acc) [data-state="none"] .ic {
-  color: var(--faint);
+/* an account that does not work is there, without its colour */
+:where(.o01cw-acc) [data-state]:not([data-state="ok"]) {
+  color: var(--sub);
 }
-:where(.o01cw-acc) [data-state="warn"] .ic {
-  color: var(--warn);
+:where(.o01cw-acc) [data-state]:not([data-state="ok"]) svg {
+  filter: grayscale(1);
+  opacity: 0.55;
 }
-:where(.o01cw-acc) :is([data-state="bad"] .ic, .bad) {
+:where(.o01cw-acc) .bad {
   color: var(--bad);
 }
 .o01cw-sends {
