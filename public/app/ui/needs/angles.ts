@@ -16,8 +16,8 @@ export function addedByWeek(n: Pick<Need, "added">, now = Date.now(), weeks = 8,
 }
 
 const more = (v: number) => (v ? `+${v}` : "0");
-/** Which way it goes, in words; null when nobody was added in these weeks. */
-export function pace(by: number[]): { icon: string; now: number; said: string } | null {
+/** Which way it goes, in words; null when there was nothing in these weeks. */
+export function pace(by: number[], none = "Nobody added"): { icon: string; now: number; said: string } | null {
   const last = by.findLastIndex(v => v > 0);
   if (last < 0) return null;
   const now = by[by.length - 1],
@@ -26,8 +26,30 @@ export function pace(by: number[]): { icon: string; now: number; said: string } 
   return {
     now,
     icon: now > before ? "trending-up" : now < before || quiet > 1 ? "trending-down" : "arrow-right",
-    said: quiet > 1 ? `Nobody added for ${quiet} weeks` : `${more(now)} this week, ${more(before)} last`
+    said: quiet > 1 ? `${none} for ${quiet} weeks` : `${more(now)} this week, ${more(before)} last`
   };
+}
+
+/* SAMPLE: a sample need or sequence holds figures and no days, so they are spread over the weeks by an invented rhythm */
+const RHYTHM = [
+  [0, 0, 1, 2, 1, 1, 2, 3],
+  [0, 1, 3, 4, 3, 2, 2, 1],
+  [0, 0, 0, 2, 3, 1, 3, 3],
+  [3, 4, 2, 1, 1, 0, 0, 0]
+];
+export function spread(total: number, i: number) {
+  const by = RHYTHM[i % RHYTHM.length],
+    all = by.reduce((a, v) => a + v, 0);
+  return by.map(v => Math.round((v * total) / all));
+}
+
+/* SAMPLE: a week's invented figure over its days ("YYYY-MM-DD"), nothing on a weekend */
+export function weekdays(total: number, days: string[]) {
+  const work = days.filter(d => new Date(d).getUTCDay() % 6);
+  return days.map(d => {
+    const at = work.indexOf(d);
+    return at < 0 ? 0 : Math.floor((total + at) / work.length);
+  });
 }
 
 /** The place of a figure between nothing and the biggest one, by its order of magnitude: 1, 10 and 1,000 stay apart. */
