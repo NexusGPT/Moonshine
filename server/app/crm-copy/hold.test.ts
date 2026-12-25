@@ -249,7 +249,11 @@ test("a copy brings one back while the removal waits for the same lines: nobody 
     const removing = removeHeld(db, CRM, token);
     const waiting =
       "select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock' and state = 'active'";
-    while (!(await page.query(waiting)).rows.length) await new Promise(r => setTimeout(r, 10));
+    while (!(await page.query(waiting)).rows.length) {
+      await new Promise(r => setTimeout(r, 10));
+      /* a transaction reads who waits once, and keeps that answer */
+      await page.query("select pg_stat_clear_snapshot()");
+    }
     await page.query("commit");
     const done = await removing;
     assert.equal("now" in done && done.now.people, 26);
