@@ -57,7 +57,7 @@
  * @typedef {{ answers?: (tools: Tools) => Answers, open(windowModule: { default(api: object, ctx: object): unknown }, ctx: OpenCtx): unknown }} Kit
  */
 (function (
-  /** @type {Pick<Window & typeof globalThis, "document" | "fetch" | "navigator" | "setTimeout" | "clearTimeout"> & { ConnectKit?: Kit }} */ root
+  /** @type {Pick<Window & typeof globalThis, "document" | "fetch" | "navigator" | "HTMLInputElement" | "setTimeout" | "clearTimeout"> & { ConnectKit?: Kit }} */ root
 ) {
   "use strict";
   const doc = () => root.document;
@@ -367,7 +367,9 @@
         if (e.key === "Escape") return close();
         if (e.key !== "Tab") return;
         const stops = [
-          ...card.querySelectorAll("button, input, textarea, summary, .ck-first a, .ck-steps a, details[open] a")
+          ...card.querySelectorAll(
+            "button, input, select, textarea, summary, .ck-first a, .ck-steps a, details[open] a"
+          )
         ].filter(n => !n.hasAttribute("disabled"));
         const at = doc().activeElement,
           end = stops.at(e.shiftKey ? 0 : -1),
@@ -387,7 +389,9 @@
       inside = side;
       body.addEventListener("keydown", e => {
         const from = e.target;
-        if (e.key === "Enter" && from && "tagName" in from && from.tagName === "INPUT") press();
+        /* a box that is typed in; on a choice, Enter would test the key again */
+        if (e.key === "Enter" && from instanceof root.HTMLInputElement && !/^(radio|checkbox)$/.test(from.type))
+          press();
       });
       list = services();
       const card = el(
@@ -936,7 +940,7 @@
       wrong ??
       empty ??
       doc().querySelector(
-        "[data-ck-veil] input, [data-ck-veil] [data-ck-pick], [data-ck-veil] .ck-test, [data-ck-veil] .ck-account button"
+        "[data-ck-veil] input:not([type='radio']), [data-ck-veil] [data-ck-pick], [data-ck-veil] .ck-test, [data-ck-veil] .ck-account button"
       ) ??
       doc().querySelector('[data-ck-veil] .ck-service[aria-pressed="false"]:not([disabled])') ??
       doc().querySelector("[data-ck-veil] .ck-close");
