@@ -113,13 +113,14 @@ export function Composer({ K, t }: Of) {
         data-s-text=""
       />
       {Q.ai === "none" ? <SaidLine said={noAiLine()} /> : null}
-      {notReady("messaging") ? (
-        <SaidLine said={nothingConnected("messaging")} />
-      ) : stop ? (
+      {stop ? (
         <small className="o01ib-dry" id="o01ib-stop" data-ib-stop="">
           <Icon name={byMail(t.ch) ? "mail-x" : "ban"} size={12} /> {stop}
         </small>
-      ) : INBOX.liveReply(t) ? (
+      ) : null}
+      {notReady("messaging") ? (
+        <SaidLine said={nothingConnected("messaging")} />
+      ) : stop ? null : INBOX.liveReply(t) ? (
         <small className="o01ib-dry" data-s-live="">
           <Icon name="send" size={12} /> Send writes from your {APPSERVICE.networkName} now. Answering them yourself
           takes them out of any sequence they are in.
