@@ -159,3 +159,27 @@ test("another CRM's lines are neither counted nor removed", async () => {
   await copied({ people: upTo(1, person) });
   assert.deepEqual(await lines("people"), [112, 11, 0]);
 });
+
+test("a person whose record could not be read is still listed; when even its number could not be, nobody is judged", async () => {
+  const all = upTo(12, person);
+  await copied({ people: all, clients: upTo(2, client), needs: upTo(2, need) });
+  const wrong = <T extends object>(line: T) => ({ ...line, name: 7, title: 7 });
+  await copied({
+    people: [...all.slice(0, 10), wrong(person(11))],
+    clients: [client(1), wrong(client(2))],
+    needs: [need(1), wrong(need(2))]
+  });
+  assert.deepEqual(
+    [await lines("people"), await lines("clients"), await lines("needs")],
+    [
+      [11, 0, 1],
+      [2, 0, 0],
+      [2, 0, 0]
+    ],
+    "only who was not listed at all goes"
+  );
+  await copied({ people: [wrong(person(12)), ...all.slice(0, 11)] });
+  assert.deepEqual(await lines("people"), [12, 0, 0], "one that is listed again comes back, read or not");
+  await copied({ people: [...all.slice(0, 10), { ...person(11), id: 11 }] });
+  assert.deepEqual(await lines("people"), [12, 0, 0]);
+});

@@ -35,6 +35,8 @@
      logs      the object, counts and a code (log.ts). Never a name, an e-mail, a phone or a text of the CRM. */
 
 import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import { id as idShape } from "../../connectors/contracts/_shapes.ts";
 import { person as personShape, client as clientShape, need as needShape } from "../../connectors/contracts/crm.ts";
 import { faultOf } from "../db/database.ts";
 import { loadRun } from "./run-state.ts";
@@ -88,6 +90,8 @@ export type Counts = {
   before?: number;
   /** the list was read to its end, with no failed page */
   whole?: true;
+  /** a record had no number that could be read: who is not listed is not known */
+  unnamed?: true;
 };
 export type Progress = {
   engine: "connector";
@@ -188,6 +192,13 @@ export async function linesOf(c: CrmLists, object: CopyObject, name: string) {
   } while (after);
   return rows;
 }
+
+const numbered = z.object({ id: idShape });
+/** The key of a line whose record does not hold, when its number still does: the CRM lists it. */
+const keyOf = (object: CopyObject, item: unknown) => {
+  const { data } = numbered.safeParse(item);
+  return data ? (object === "people" ? `candidate:${data.id}` : data.id) : null;
+};
 
 /** The columns each object writes (beside its key, synced_at and removed_at). */
 const COLS = {
@@ -318,6 +329,7 @@ export function createContractCopy({
     const { table } = LISTS[object];
     p.whole = true;
     if (!p.read) return lg(object, "list-empty", { before: p.before });
+    if (p.unnamed) return;
     const gone = `${live(object)} and synced_at < (select started_at from crm_sync_run where id = $2)`;
     if (object !== "needs") {
       const n = await countOf(tx, `select count(*) as n from ${table} where ${gone}`, [name, runId]);
@@ -412,10 +424,14 @@ export function createContractCopy({
       return { ended: false, state: "running" };
     }
     /* by key: a page may name a record twice, and one statement cannot write a line twice. What it said last stays */
-    const byKey: Map<unknown, CopyRow> = new Map();
+    const byKey: Map<unknown, CopyRow> = new Map(),
+      listed: string[] = [];
     for (const item of got.items) {
       const row = ROW[object](item, name);
       if (!row) {
+        const key = keyOf(object, item);
+        if (key) listed.push(key);
+        else p.unnamed = true;
         p.failed += 1;
         lg(object, "row-refused", {});
         continue;
@@ -435,6 +451,12 @@ export function createContractCopy({
           await tx.query(upsertSql(object), [JSON.stringify(rows)]);
           p.written += rows.length;
         }
+        if (listed.length)
+          await tx.query(
+            `update ${LISTS[object].table} set synced_at = now(), removed_at = null${object === "needs" ? "" : ", missing_since = null"}
+             where ${LISTS[object].raw} ->> 'connector' = $1 and ${LISTS[object].key} = any($2::text[])`,
+            [name, listed]
+          );
         if (listDone) {
           if (p.pagesFailed === 0) {
             await closeList(tx, object, id, p);
