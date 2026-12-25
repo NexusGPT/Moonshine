@@ -7,6 +7,7 @@
    the key is the one typed in Connections, else the environment's; connect.test({ key }) tries it on GET /skills/tasks?limit=1.
    A step folder is never read here. */
 
+import { NEXUS_LOGO } from "../../_lib/logos.ts";
 import { isDeepStrictEqual } from "node:util";
 import { ConnectorError, codeOf } from "../../../server/connectors/errors.ts";
 import { keyFor } from "../../../server/connectors/keys.ts";
@@ -69,6 +70,7 @@ export default function create({ settings, own = {}, env = process.env, key = nu
   };
   return {
     label: "Nexus AI tasks",
+    logo: NEXUS_LOGO,
     connect: {
       test: async ({ key: tried }: { key?: string } = {}) => {
         const k = keyFor({ typed: tried ?? key, env: env?.[KEY_VAR] }).key;

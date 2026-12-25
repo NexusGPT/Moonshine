@@ -17,6 +17,7 @@
    With no answer at all (the server is not reached), the words of the product itself: Moonshine, Recruiter,
    Team lead and the six stage names below. */
 import { APPBOOT } from "./store.ts";
+import type { WindowLogo } from "../../../server/connectors/contracts/_shapes.ts";
 import { answerOf } from "./read-ahead.ts";
 
 export type Brand = { name: string; logo: string | null; colour: string; accent: string; chart: string };
@@ -30,6 +31,7 @@ export type Service = {
   networkName: string;
   networkCap: string;
   networkHead: string;
+  networkLogo?: WindowLogo;
   email: string;
   emailName: string;
   emailCap: string;
@@ -247,6 +249,9 @@ export function start() {
       });
     }
     APPSERVICE.live = live;
+    APPSERVICE.networkLogo = chans.find(
+      (x: { id?: string } | null) => x?.id === "network" || x?.id === "linkedin"
+    )?.logo;
     /* whether the messaging connection runs each sequence as its own campaign (boot.ts app.messaging.campaigns) */
     APPSERVICE.campaigns = !!(app.messaging && app.messaging.campaigns === true);
     /* whether the messaging connection answers a conversation of the Inbox itself (boot.ts app.messaging.replies) */

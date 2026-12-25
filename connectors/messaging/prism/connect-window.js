@@ -17,8 +17,7 @@ export default function mount(kit, ctx) {
     label: "Prism key",
     last4: ctx.state.last4,
     help: {
-      words:
-        "Prism sends you your first key by email. One key finds people and sends messages: connecting sets up both.",
+      words: "Prism sends you your first key by email.",
       url: "https://tryprism.com/developers",
       action: "See how to get a key"
     }

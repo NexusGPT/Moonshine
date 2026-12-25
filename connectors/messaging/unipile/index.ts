@@ -37,6 +37,7 @@
    with APP_UNIPILE_API_KEY or the key file (lib/client.ts unipileSettingKey).
    Errors: ConnectorError with the words of server/connectors/errors.ts; no message carries the key or the link. */
 
+import { LINKEDIN_LOGO } from "../../_lib/logos.ts";
 import { randomUUID } from "node:crypto";
 import { ConnectorError } from "../../../server/connectors/errors.ts";
 import { liveSends } from "../../../server/connectors/live-sends.ts";
@@ -75,7 +76,7 @@ export const CHANNELS = Object.freeze(
     ["email", "E-mail"],
     ["linkedin", "LinkedIn"],
     ["invitation", "Invitations"]
-  ].map(([id, label]) => Object.freeze({ id, label }))
+  ].map(([id, label]) => Object.freeze({ id, label, ...(id === "linkedin" && { logo: LINKEDIN_LOGO }) }))
 );
 const MAIL_TYPES = new Set(["OUTLOOK", "GOOGLE_OAUTH", "GOOGLE", "MAIL", "IMAP"]);
 export type Channel = "email" | "linkedin" | "invitation";

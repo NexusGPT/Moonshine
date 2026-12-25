@@ -99,6 +99,30 @@ test("the choices name every connector of the installation, the one in use and t
   assert.ok(c["people-search"].options.some((o: { name: string }) => o.name === "pdl"));
 });
 
+test("the preferred service comes first and says why, one at most a kind; every service a firm may use has its logo", async () => {
+  type Listed = { name: string; label: string; idle: boolean; example: boolean; preferred?: string[]; logo?: object };
+  const c = await choicesOf(fresh());
+  for (const kind of PICKABLE) {
+    const real: Listed[] = c[kind].options.filter((o: Listed) => !o.idle);
+    assert.ok(real.filter(o => o.preferred).length <= 1, kind);
+    assert.ok(
+      real.slice(1).every(o => !o.preferred),
+      `${kind}: listed first`
+    );
+    if (["crm", "people-search", "messaging", "ai-steps"].includes(kind))
+      assert.deepEqual(
+        real.filter(o => !o.example && !o.logo).map(o => o.label),
+        [],
+        `${kind}: no letter in place of a logo`
+      );
+  }
+  for (const kind of ["people-search", "messaging"]) {
+    const [, { name, preferred }] = c[kind].options;
+    assert.equal(name, "prism", kind);
+    assert.ok(preferred.length > 1, "with its reasons");
+  }
+});
+
 test("the sample services bring the sample agency back only where it was chosen, whatever is in use now", {
   skip
 }, async () => {

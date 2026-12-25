@@ -328,13 +328,25 @@ test("J38: the first day of an agency with its own data", async ({
 
   await step("J38#4", async () => {
     const msg =
-      "J38: expected: every part that is not connected asks which service first, and offers none that is invented";
+      "J38: expected: every part that is not connected asks which service first, or opens on the preferred one, and offers none that is invented";
     await page.goto(at("o01-connections"));
-    for (const kind of ["crm", "people-search", "messaging", "ai-steps"]) {
+    for (const kind of ["crm", "ai-steps"]) {
       const opener = page.locator(`[data-cx-open^="${kind}/"]`);
       await opener.click();
       await expect(tiles(page).nth(1), `${msg} (${kind})`).toBeVisible();
       await expect(win(page).locator("input"), `${msg} (${kind})`).toHaveCount(0);
+      await ownOnly(page, `the window of ${kind}`);
+      await closeWindow(page, opener);
+    }
+    /* a preferred service is opened at once, with its reasons, and the others beside it */
+    for (const kind of ["people-search", "messaging"]) {
+      const opener = page.locator(`[data-cx-open^="${kind}/"]`);
+      await opener.click();
+      const services = win(page).locator("[data-ck-service]");
+      await expect(services.first(), `${msg} (${kind})`).toHaveAttribute("aria-pressed", "true");
+      await expect(services.first(), `${msg} (${kind})`).toContainText("Preferred");
+      await expect(services.nth(1), `${msg} (${kind})`).toBeEnabled();
+      await expect(win(page).locator(".ck-why-this li").first(), `${msg} (${kind})`).toBeVisible();
       await ownOnly(page, `the window of ${kind}`);
       await closeWindow(page, opener);
     }
@@ -572,7 +584,7 @@ test("J38: the first day of an agency with its own data", async ({
     /* Escape closes the window that opened over the conversation, and the conversation stays */
     const connect = page.locator('[data-nc-connect="messaging"]');
     await connect.click();
-    await expect(tiles(page).first(), msg).toBeVisible();
+    await expect(win(page).locator("[data-ck-service]").first(), msg).toBeVisible();
     await closeWindow(page, connect);
     await expect(box, `${msg} (the conversation stays open)`).toHaveValue(WORDS);
     await ownOnly(page, "a conversation");

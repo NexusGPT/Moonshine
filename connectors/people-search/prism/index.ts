@@ -57,7 +57,7 @@ import { isRecord, maybe, raw, str } from "../../_lib/outside.ts";
 import { ConnectorError } from "../../../server/connectors/errors.ts";
 import { keyFor } from "../../../server/connectors/keys.ts";
 import { prismCall } from "../../_lib/prism-client/call.ts";
-import { BASE, BASE_VAR, KEY_FILE_VAR, KEY_VAR, LOGO, settingKey } from "../../_lib/prism-client/config.ts";
+import { BASE, BASE_VAR, KEY_FILE_VAR, KEY_VAR, LOGO, REASONS, settingKey } from "../../_lib/prism-client/config.ts";
 import { toPerson } from "./lib/person.ts";
 import { bodyOf, criteriaBody, leftOutOf, langOf, FIELD_MAX } from "./lib/query.ts";
 import { replayFetch } from "./recorded/replay.ts";
@@ -237,6 +237,7 @@ export default async function create({ settings = null, env = process.env, db = 
   const connector = {
     label: "Prism",
     logo: LOGO,
+    preferred: [...REASONS, "Every person is checked against what you ask for before you see them."],
     alsoConnects: ["messaging"],
     connect: {
       /* the card waits only while none of the keys keyNow reads is there: the server's setting counts (no request) */

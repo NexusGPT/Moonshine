@@ -46,7 +46,7 @@ function Own() {
       <div className="o01cx-top">
         <Item
           className="o01cx-item"
-          startContent={<Mark icon="share-2" />}
+          startContent={<Mark logo={APPSERVICE.networkLogo} icon="share-2" />}
           label={<b>{title}</b>}
           description={own.line}
           endContent={own.does ? null : <Badge variant={own.tone} label={own.state} />}

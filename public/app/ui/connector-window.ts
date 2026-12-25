@@ -72,13 +72,14 @@ const offered = (kind: string, choices: Choices | null) =>
     ? { ...choices, options: choices.options.filter(o => !o.example || o.keyed || o.name === choices.current) }
     : choices;
 
-/** The service to open on: the one in use, or the only real one when nothing real is in use yet. None when the person has to
+/** The service to open on: the one in use, or, when nothing real is in use yet, the preferred one or the only one. None when the person has to
     say which one is theirs first. */
 function first(card: Card, choices: Choices | null): { name: string } | { which: Option[] } {
   const mine = choices?.options.find(o => o.name === card.name);
   const real = choices?.options.filter(o => !o.idle && o.loads) ?? [];
   if (!mine?.idle) return card;
-  if (real.length === 1) return real[0];
+  const start = real.length === 1 ? real[0] : real.find(o => o.preferred);
+  if (start) return start;
   /* with own data nothing is in use: the sample's window would speak of invented answers nobody gets */
   return (card.kind === "crm" || card.state === "not connected") && real.length ? { which: real } : card;
 }

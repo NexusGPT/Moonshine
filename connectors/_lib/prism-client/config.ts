@@ -25,6 +25,11 @@ export const LOGO = {
     ]
   ]
 };
+/** Why Prism is the service to start with, whichever part it is connected for; each connector adds its own. */
+export const REASONS = [
+  "Entirely managed: Prism hosts and runs it, so there is nothing to install or maintain.",
+  "One key for both: it finds people and sends your LinkedIn messages. Connecting sets up both."
+];
 const ENV_KEY_VAR = "MOONSHINE_KEY_PEOPLE_SEARCH_PRISM";
 
 /** The server's setting of the key: the file named by APP_PRISM_KEY_FILE, else APP_PRISM_API_KEY; "" when neither. Never logged. */
