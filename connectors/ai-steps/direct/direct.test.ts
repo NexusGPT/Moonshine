@@ -13,7 +13,7 @@ import { readStep } from "../../../server/ai/step.ts";
 import { loadConnector } from "../../../server/connectors/registry.ts";
 import { runContract } from "../../../server/connectors/contract-tests/run.ts";
 import { runOutput } from "../../../server/connectors/contracts/ai-steps.ts";
-import create, { createDirectRunner, ENV } from "./index.ts";
+import create, { createDirectRunner, ENV, readAnswer } from "./index.ts";
 import { startChatStandIn } from "./tests/chat-stand-in.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -103,6 +103,19 @@ test("an answer outside the output format is asked again once, then refused with
     await codeOf(createDirectRunner({ chat: notJson, model: "m" }).run(req({ text: "invented" }))),
     "invalid"
   );
+});
+
+test("words around the JSON object cost no second ask; a list is no object", async () => {
+  for (const said of [
+    'Here is the answer:\n{"echo":"invented"}',
+    'Sure.\n```json\n{"echo":"invented"}\n```\nTell me if you need more.'
+  ]) {
+    const chat = scripted(said);
+    const out = await createDirectRunner({ chat, model: "invented-model" }).run(req({ text: "invented" }));
+    assert.deepEqual([out.output, chat.asked.length], [{ echo: "invented" }, 1], said);
+  }
+  assert.equal(readAnswer('[{"echo":"invented"}]'), undefined);
+  assert.equal(readAnswer("no object here"), undefined);
 });
 
 test("an answer in a fenced code block is read", async () => {
