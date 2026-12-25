@@ -22,7 +22,12 @@ const helpersOf = (source: string) =>
 
 export function moduleAsScript(typed: string) {
   const source = stripTypeScriptTypes(typed);
-  if (!/^export function start\(\)/m.test(source)) return source; // a classic script (lists.ts, a copied library) runs as it is
+  if (!/^export function start\(\)/m.test(source)) {
+    /* a classic script (lists.ts, a copied library) runs as it is; a module of plain functions puts what it exports on the window */
+    const names = [...source.matchAll(/^export (?:const|function) (\w+)/gm)].map(m => m[1]);
+    if (!names.length) return source;
+    return `(() => {\n${source.replace(/^export (?=const|function)/gm, "")}\nObject.assign(window, { ${names.join(", ")} });\n})();`;
+  }
   const exported: string[] = [];
   const renamed: [string, string][] = [];
   const imported: string[] = [];

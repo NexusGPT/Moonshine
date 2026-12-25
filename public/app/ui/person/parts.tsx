@@ -1,5 +1,6 @@
 /* The parts of a person that more than one screen shows: the picture, a text cut at a few lines, the jobs, the files, the CV and "Get full
    info". Each draws itself again when its answer comes (live.ts), so a screen only places it. Every value is outside data, drawn as text. */
+import { hueOf } from "../../_kit/mark.ts";
 import "../table/table.css";
 import "./parts.css";
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -46,6 +47,7 @@ export function CopyPhoto(props: {
   id: string;
   photo: string | null | undefined;
   letters: string;
+  name: string;
   size: number;
   lazy?: boolean;
 }) {
@@ -65,7 +67,7 @@ export function CopyPhoto(props: {
     return () => seen.disconnect();
   }, [url, wait]);
   return (
-    <span className="av pe-photo" style={{ "--s": `${props.size}px` }}>
+    <span className="av pe-photo" data-hue={hueOf(props.name)} style={{ "--s": `${props.size}px` }}>
       {props.letters}
       {url ? (
         <img

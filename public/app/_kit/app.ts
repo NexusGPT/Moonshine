@@ -1,5 +1,6 @@
 /* The frame of the app: the side bar, the top bar, the search box (mod K), the keyboard shortcuts, the message at the foot, and the
    moves between the screens of shared.SCREENS. K is what each screen is handed. */
+import { hueOf } from "./mark.ts";
 import { drawIcons } from "./icons.ts";
 import type { App, AppData, AppState, Person, Screen } from "../../../src/screen-types.ts";
 import { liveScreen } from "../ui/live-screen.ts";
@@ -69,7 +70,7 @@ export function start() {
               .pop() ?? ""
           );
     const av = (p: Person, s = 32) =>
-      `<span class="av" style="--s:${s}px">${esc(p.initials)}${p.picture ? `<img src="${esc(img(p))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}</span>`;
+      `<span class="av" data-hue="${hueOf(p.name)}" style="--s:${s}px">${esc(p.initials)}${p.picture ? `<img src="${esc(img(p))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}</span>`;
     /* a person's stage is kept under a fixed key (KW.KEY); a screen draws KW.stageOf(key) */
     const KW = APPWORDS;
     const stage = (p: Person) =>

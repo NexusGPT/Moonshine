@@ -167,7 +167,10 @@ function columns(): Col<ClientLine>[] {
     },
     num("req12", "Relationship", "Requests in 12 months", 150, r => r.relationship?.requests12),
     num("fil12", "Relationship", "Filled in 12 months", 144, r => r.relationship?.filled12),
-    num("openreq", "Work", "Open needs", 220, r => r.openNeeds, { dir: ["Most open needs first", "Fewest first"] }),
+    num("openreq", "Work", "Open needs", 220, r => r.openNeeds, {
+      dir: ["Most open needs first", "Fewest first"],
+      grow: true
+    }),
     {
       id: "needs",
       g: "Work",
@@ -178,10 +181,14 @@ function columns(): Col<ClientLine>[] {
       opts: [...new Set([...byClient.values()].flat().map(n => n.need)), "CRM only", "No open need"],
       v: needNames
     },
-    num("placed", "Work", "Placed now", 96, r => r.placedNow),
-    num("acc", "Work", "Accepted", 120, r => (r.sent == null ? null : (share(r) ?? 0)), { u: "%" }),
+    num("placed", "Work", "Placed now", 96, r => r.placedNow, { full: r => !!r.placedNow }),
+    num("acc", "Work", "Accepted", 120, r => (r.sent == null ? null : (share(r) ?? 0)), {
+      u: "%",
+      full: r => !!r.sent
+    }),
     num("last", "Contact", "Last contact", 164, r => r.lastContact, {
-      dir: ["Most recent first", "Longest ago first"]
+      dir: ["Most recent first", "Longest ago first"],
+      full: r => !!r.lastContact
     }),
     num("lastdays", "Contact", "Days since last contact", 168, since, { u: "days" }),
     {
@@ -193,7 +200,8 @@ function columns(): Col<ClientLine>[] {
       quick: true,
       group: true,
       opts: [...values(r => r.owner?.name), "Not assigned"],
-      v: r => r.owner?.name || "Not assigned"
+      v: r => r.owner?.name || "Not assigned",
+      full: r => !!r.owner?.name
     },
     {
       id: "mine",

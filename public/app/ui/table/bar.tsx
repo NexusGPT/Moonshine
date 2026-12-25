@@ -645,7 +645,8 @@ export function Tools<R>({ value, ...of }: Of<R> & Shown<R>) {
     <>
       <div className="ms-tbar">
         <Search {...of} />
-        {now.C.filter(c => c.quick).map(c => {
+        {/* every line is here: a column with nothing in it has nothing to pick; a remote table may hold more than was read */}
+        {now.C.filter(c => c.quick && (T.spec.remote || !now.bare.has(c.id))).map(c => {
           const Pick = T.spec.remote ? RemoteQuick : Quick;
           return <Pick key={c.id} {...of} c={c} value={value} />;
         })}

@@ -1,4 +1,5 @@
 /* What the parts of the Inbox share: who holds a conversation, its channel and need, its messages. */
+import { hueOf } from "../../_kit/mark.ts";
 import { Avatar } from "@astryxdesign/core/Avatar";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
@@ -16,6 +17,7 @@ const Mate = ({ K, who, size }: { K: App; who: Who | undefined; size: 20 | 28 })
     size={size}
     tooltip={false}
     className={INBOX.isMe(who) ? "ms-me" : ""}
+    data-hue={INBOX.isMe(who) ? undefined : hueOf(INBOX.nameOf(K, who))}
   />
 );
 /** who of the team holds it */

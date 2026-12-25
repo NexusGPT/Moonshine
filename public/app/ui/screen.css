@@ -497,7 +497,7 @@ html.still .o01 * {
   overflow: visible;
 }
 /* client logos */
-/* The letter shows first; the picture fades in once it has loaded. */
+/* The mark shows first; the picture fades in once it has loaded. */
 .tile.o01lg {
   position: relative;
   overflow: hidden;
