@@ -364,7 +364,7 @@ export function PersonPanel({ K, r, way }: { K: App; r: Row; way?: Way }) {
         {full ? <Past full={full} more={whole} /> : null}
         {copyId ? (
           <>
-            <History record={record} />
+            {isFromFile(copyId) ? null : <History record={record} />}
             <Record id={copyId} r={r} record={record} more={whole} list={way?.list ?? LIST} />
           </>
         ) : p ? (

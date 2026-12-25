@@ -89,16 +89,17 @@ test("the company of someone of a connector's copy, or of a file, shows: their j
           `insert into crm_person (id, kind, crm_id, first_name, raw_list) values ('candidate:' || $1, 'candidate', $1, 'Ann', $2::jsonb)`,
           [id, JSON.stringify(raw)]
         );
-        seen.push((await personRead.readPerson(tx, `candidate:${id}`))?.person.positions);
+        const read = await personRead.readPerson(tx, `candidate:${id}`);
+        seen.push([read?.person.positions, read?.history.map(h => h.kind)]);
       }
       throw back;
     })
     .catch(e => assert.equal(e, back));
   const none = { location: null, description: null };
   assert.deepEqual(seen, [
-    [{ title: "Buyer", company: "Orvane", from: "2021-03-01", to: null, ...none }],
-    [{ title: null, company: "Orvane SA", from: null, to: null, ...none }],
-    []
+    [[{ title: "Buyer", company: "Orvane", from: "2021-03-01", to: null, ...none }], ["entered"]],
+    [[{ title: null, company: "Orvane SA", from: null, to: null, ...none }], []],
+    [[], ["entered"]]
   ]);
 });
 

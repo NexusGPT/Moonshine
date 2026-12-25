@@ -5,6 +5,7 @@ import { Tab, TabList } from "@astryxdesign/core/TabList";
 import type { App, Person, ScreenView } from "../../../../src/screen-types.ts";
 import { Html, Icon } from "../../_kit/react/kit.tsx";
 import { Blank, Head } from "../../_kit/react/page.tsx";
+import { isFromFile } from "../copy-ids.ts";
 import { Q, idx, isReal } from "../people/members.ts";
 import { AddToNeed } from "../people/windows.tsx";
 import { initials } from "../people/said.ts";
@@ -26,6 +27,8 @@ const FROM: { [from: string]: string } = { crm: "From the CRM", file: "From thei
 
 function Top({ K, p }: { K: App; p: Person }) {
   const id = p.bo?.id,
+    ofFile = isFromFile(id),
+    record = id && !ofFile,
     copy = copyOf(id),
     name = decode(p.name),
     link = webLink(copy?.linkedin || p.linkedin),
@@ -61,7 +64,12 @@ function Top({ K, p }: { K: App; p: Person }) {
         {link ? (
           <>
             {" · "}
-            <a href={link} target="_blank" rel="noopener" data-tip={FROM[from ?? ""]}>
+            <a
+              href={link}
+              target="_blank"
+              rel="noopener"
+              data-tip={ofFile && from === "crm" ? "From the imported file" : FROM[from ?? ""]}
+            >
               {APPSERVICE.searchHead} profile <Icon name="external-link" size={12} />
             </a>
           </>
@@ -72,9 +80,9 @@ function Top({ K, p }: { K: App; p: Person }) {
         <Button
           size="sm"
           variant="secondary"
-          label={id ? "Note in the CRM" : "Add to the CRM"}
-          icon={<Icon name={id ? "sticky-note" : "database"} />}
-          data-crm-write={id ? "note" : "candidate"}
+          label={record ? "Note in the CRM" : "Add to the CRM"}
+          icon={<Icon name={record ? "sticky-note" : "database"} />}
+          data-crm-write={record ? "note" : "candidate"}
           data-crm-person={idx(K, p)}
         />
       </span>

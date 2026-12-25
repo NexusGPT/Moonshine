@@ -154,7 +154,10 @@ const jobs = z
   )
   .catch([]);
 
-async function historyOf(db: Queryable, r: Pick<PersonRow, "id" | "kind" | "crmId" | "crmCreatedAt">) {
+async function historyOf(
+  db: Queryable,
+  r: Pick<PersonRow, "id" | "kind" | "crmId" | "crmCreatedAt"> & { fromFile: boolean }
+) {
   const { rows }: Rows<HistoryRow> = await db.query(
     `
     (select 'action' as kind, a.crm_id as id, coalesce(a.action_date, a.crm_created_at) as at, a.type_of, left(a.body, ${MAX_BODY}) as body, a.created_by,
@@ -167,7 +170,8 @@ async function historyOf(db: Queryable, r: Pick<PersonRow, "id" | "kind" | "crmI
     [r.kind, r.crmId, r.id]
   );
   const items: HistoryItem[] = rows.map(h => ({ kind: h.kind, at: h.at, h }));
-  items.push({ kind: "entered", at: r.crmCreatedAt, h: null });
+  /* someone of a file entered no CRM */
+  if (!r.fromFile) items.push({ kind: "entered", at: r.crmCreatedAt, h: null });
   items.sort((a, b) => (a.at === b.at ? 0 : a.at === null ? 1 : b.at === null ? -1 : a.at < b.at ? 1 : -1));
   return items.slice(0, MAX_HISTORY);
 }

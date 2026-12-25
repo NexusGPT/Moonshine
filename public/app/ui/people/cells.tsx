@@ -81,7 +81,7 @@ export function State({ K, r }: { K: App; r: Row }) {
   if (about.blocked(K, r)) return <NoContact />;
   const state = about.state(r);
   if (state) return <Pill tone={stateTone(state)} icon="circle-dot" label={state} />;
-  return r.line ? <None /> : <None said="Not in the CRM" />;
+  return r.line && !r.line.fromFile ? <None /> : <None said="Not in the CRM" />;
 }
 
 /** the need a line stands in, the newest first, and how many more */
