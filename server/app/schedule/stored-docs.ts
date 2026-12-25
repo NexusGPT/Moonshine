@@ -81,7 +81,8 @@ export type SequencesDoc = {
 };
 
 /* ---------- the people and the needs ---------- */
-/** A person as the jobs read one. twice, removed: marks of peopleOf (sequences.ts), never stored. */
+/** A person as the jobs read one. twice, removed, crmMails (the addresses the CRM holds of them now): added by peopleOf (sequences.ts),
+    never stored. */
 export type JobPerson = Partial<
   Pick<Person, "name" | "short" | "firstName" | "linkedin" | "email" | "contact" | "stage" | "xf" | "bo">
 > & {
@@ -93,6 +94,7 @@ export type JobPerson = Partial<
   url?: string | null;
   twice?: boolean;
   removed?: boolean;
+  crmMails?: string[];
 };
 export type FoundDoc = { [person: string]: { person?: JobPerson } };
 export type PeoplePageDoc = { added?: JobPerson[]; removed?: { [person: string]: unknown } };

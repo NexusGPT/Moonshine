@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, it } from "node:test";
 import type { Queryable, Rows } from "../../db/database.ts";
+import { routes } from "../../routes/v3/state.ts";
 import { sendsByAccount } from "../../usecases/connections/team-accounts.ts";
 import { runSequences, sentOf, usedOn } from "../sequences.ts";
 import type { JobPerson, PersonRun, Sequence, SequencesDoc } from "../stored-docs.ts";
@@ -220,5 +221,60 @@ describe("an e-mail step for someone who opted out", () => {
     down = false;
     await run(m);
     assert.deepEqual(m.sent, ["email ada@example.com", "email bea@example.com"]);
+  });
+});
+
+describe("an e-mail step for someone of the CRM, whom the app keeps with no address", () => {
+  const ada = person("ada", { email: undefined, bo: { id: "candidate:1" } });
+
+  it("goes to the first valid address the CRM holds; their own address wins", async () => {
+    await line("1", ["not an address", "ada@example.com", "ada.home@example.com"], { noEmail: null });
+    await line("2", ["bea.crm@example.com"], { noEmail: false });
+    await enrol([ada, person("bea", { bo: { id: "candidate:2" } })]);
+    const m = service();
+    await run(m);
+    assert.deepEqual(m.sent, ["email ada@example.com", "email bea@example.com"]);
+  });
+
+  it("one who opted out is skipped, one the CRM no longer lists gets no address from it", async () => {
+    await line("1", ["ada@example.com"]);
+    await line("2", ["bea@example.com"], { noEmail: null, removed: "2026-12-01" });
+    await enrol([ada, person("bea", { email: undefined, bo: { id: "candidate:2" } })]);
+    const m = service();
+    await run(m);
+    assert.deepEqual([m.sent, (await runOf("ada")).steps[0].skipped], [[], SKIPPED]);
+    assert.equal((await runOf("bea")).held, "no e-mail address");
+  });
+
+  it("no page is given the address: not in the sequence's records, nor in the words of a send that failed", async () => {
+    await line("1", ["ada@example.com"], { noEmail: null });
+    await enrol([ada]);
+    const m = service({
+      onSend: () => Promise.reject(new Error("550 <ada@example.com>: mailbox ada@example.com is full\nmore"))
+    });
+    const { note } = await run(m);
+    assert.deepEqual(m.sent, ["email ada@example.com"]);
+    assert.equal((await runOf("ada")).steps[0].to, "ada@example.com", "a later step asks there whether they replied");
+    assert.equal((await runOf("ada")).steps[0].failed, "550 <their address>: mailbox their address is full");
+    assert.doesNotMatch(note, /@/);
+    const get = (path: string, params: { [name: string]: string } = {}) =>
+      routes
+        .find(r => r.method === "GET" && r.path === path)
+        ?.handler({
+          requestId: "test",
+          twin: false,
+          db: s.db,
+          query: new URLSearchParams(),
+          params,
+          req: { headers: { "x-vibe-auth-via": "session", "x-vibe-user-id": "user-1" } },
+          readJson: async () => ({}),
+          json: () => undefined,
+          fail: (code, message) => assert.fail(`${code}: ${message}`)
+        });
+    for (const answer of [await get("/api/v3/state"), await get("/api/v3/state/:key", { key: "x.sequences" })]) {
+      const said = JSON.stringify(answer);
+      assert.match(said, /their address/);
+      assert.doesNotMatch(said, /@example/);
+    }
   });
 });

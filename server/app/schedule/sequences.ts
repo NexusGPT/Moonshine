@@ -138,7 +138,7 @@ export type Going = {
 export type PlanOf = DueStep & { from: string };
 export type GoingPlan = PlanOf & Going;
 export type Plan = (PlanOf & Held) | GoingPlan;
-import { addressOf, crmIdOf, everyMail, ruleOf, str } from "./person.ts";
+import { addCrmMails, addressOf, crmIdOf, everyMail, noMail, ruleOf, str } from "./person.ts";
 import { stepDue, awaitsAcceptance, inHours, zonePlace } from "./when.ts";
 import { readDoc, updateDoc } from "./docs.ts";
 import { faultOf } from "../db/database.ts";
@@ -359,6 +359,7 @@ export async function peopleOf(db: Queryable) {
       ? Object.keys(page.removed)
       : [];
   for (const id of removed) if (people.has(id)) people.set(id, { ...people.get(id), removed: true });
+  await addCrmMails(db, people);
   return people;
 }
 
@@ -537,7 +538,7 @@ async function replyOf(
       if ((await messaging.repliedSince({ channel, to: r.to, since, account: r.account }))?.replied === true)
         return { why: "the person replied", stop: true };
     } catch (e) {
-      return { why: `could not check for a reply: ${String(e instanceof Error ? e.message : e).split("\n")[0]}` };
+      return { why: `could not check for a reply: ${noMail(e instanceof Error ? e.message : String(e))}` };
     }
   }
   return null;
@@ -956,9 +957,8 @@ export async function runSequences({
         : dryRuns
       ).push(p);
     } catch (e) {
-      if (faultOf(e).code === "not-yet") waiting.push({ ...p, why: String(faultOf(e).message).split("\n")[0] });
-      else
-        failed.push({ ...p, failed: String(e instanceof Error ? e.message : e).split("\n")[0] || "the send failed" });
+      if (faultOf(e).code === "not-yet") waiting.push({ ...p, why: noMail(String(faultOf(e).message)) });
+      else failed.push({ ...p, failed: noMail(e instanceof Error ? e.message : String(e)) || "the send failed" });
     }
   }
   for (const p of waiting)
