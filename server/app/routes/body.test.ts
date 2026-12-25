@@ -211,7 +211,7 @@ describe("the CRM copy's bodies (parseWith)", () => {
     [listBodySchema, { limit: 0 }, "limit is a whole number from 1 to 200", "limit"],
     [decideBodySchema, {}, "pair is the text of a pair of the list", "pair"],
     [peopleBodySchema, { kind: "x" }, 'kind is "candidate", "consultant"', "kind"],
-    [openRequestsBodySchema, { client: "x" }, "client is company:<number>", "client"],
+    [openRequestsBodySchema, { client: "x" }, "client is company:<CRM id>", "client"],
     [matchBodySchema, {}, "title is required", "title"]
   ];
   for (const [schema, body, message, field] of rows)

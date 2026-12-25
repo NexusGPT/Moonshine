@@ -40,6 +40,7 @@ import {
 
 import type { Rows } from "../db/database.ts";
 import type { Database, PersonRow, Queryable } from "./schema.ts";
+import { PAIR } from "./record-ids.ts";
 export type Decision = "same" | "two";
 export type RowType = "l" | "d" | "p";
 /** What a row of app_state of this file holds, by its type (the header): each field is there on the types that name it. */
@@ -196,7 +197,6 @@ export type ListBody = z.infer<typeof listBodySchema>;
 /** The body of the list route, read (Invalid on a fault). */
 export const parseList = (body: unknown) => parseWith(listBodySchema, body);
 
-const PAIR = /^((?:candidate|resource):[0-9]{1,18})~([0-9a-f]{24})$/;
 /** The body of the decide route: { pair, decision: "same" | "two" } -> { pair, copyId, hash, decision }. */
 export const decideBodySchema = bodyWith({
   pair: z

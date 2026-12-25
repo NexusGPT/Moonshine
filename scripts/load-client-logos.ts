@@ -22,9 +22,9 @@ import pg from "pg";
 import { saveClientLogo, REASONS } from "../server/app/logos/client-logos.ts";
 import { ensureState } from "../server/app/crm-copy/schema.ts";
 import { saveNoneMark } from "../server/app/logos/logo-find.ts";
+import { RECORD } from "../server/app/crm-copy/record-ids.ts";
 
 const LOG = "[load-client-logos]";
-const ID = /^[0-9]{1,18}$/;
 const EXT = /^[a-z]{2,5}$/;
 const FOUND = new Set(["page", "site", "renidly"]);
 
@@ -80,7 +80,7 @@ export async function loadClientLogos({
     }
     const id = typeof line.id === "number" && Number.isSafeInteger(line.id) && line.id >= 0 ? String(line.id) : line.id;
     if (line.via === "none") {
-      if (typeof id !== "string" || !ID.test(id)) {
+      if (typeof id !== "string" || !RECORD.test(id)) {
         counts["bad-line"]++;
         continue;
       }
@@ -94,7 +94,7 @@ export async function loadClientLogos({
       continue;
     }
     const ext = typeof line.ext === "string" ? line.ext.toLowerCase() : null;
-    if (typeof id !== "string" || !ID.test(id) || !ext || !EXT.test(ext)) {
+    if (typeof id !== "string" || !RECORD.test(id) || !ext || !EXT.test(ext)) {
       counts["bad-line"]++;
       continue;
     }
