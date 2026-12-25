@@ -1,8 +1,8 @@
 /* The CRM copy: start, stop, follow and resume the import of CRM into Moonshine's own tables (server/app/crm-copy/).
 
      GET  /api/v3/crm-sync        { mode, available, copy, run, last, counts }
-            copy   how the copy stands, for a screen to draw: { state: "none" | "copying" | "whole" | "partial" | "stopped" | "refused",
-                   people, at } (crm-copy/copy-state.ts). A run that ended "done" with a page not read is "partial", not "whole"
+            copy   how the copy stands, for a screen to draw: { state: "none" | "copying" | "whole" | "partial" | "stopped" | "waiting"
+                   | "refused", people, at, why?, whole?, late?, hold?, empty? } (src/contracts/setup.ts, CopyState). A run that ended "done" with a page not read is "partial", not "whole"
             run    the running run, or null: { id, kind, state, startedAt, endedAt, heartbeatAt, progress }
             last   the last run that ended (done, failed or stopped), same fields, or null
             counts the lines of the copy not marked removed: { company, contact, opportunity, candidate, resource, positioning, action }
@@ -16,8 +16,8 @@
      POST /api/v3/crm-sync/held/remove  body { token } -> { removed: { people, clients } }; 409 with the answer of GET held when the
             token stands for others than those on hold now, and nobody is removed
      POST /api/v3/crm-sync/tick   body { nightly?: true } -> { resumed: <run id>|null, started: <run id>|null }
-            the scheduler's call: it resumes a run whose heartbeat is older than 60 s; with { nightly: true } it starts a nightly run when no run
-            started in the last 20 hours. While the CRM waits for its key it does neither, and writes nothing. Guarded like routes/_tick-guard.ts (the app token + the tick secret; else the router's 404).
+            the scheduler's call: it resumes a run whose heartbeat is older than 60 s, and a paused one whose time came; with
+            { nightly: true } the built-in copy starts a nightly run when none started in the last 20 hours. While the CRM waits for its key it does neither, and writes nothing. Guarded like routes/_tick-guard.ts (the app token + the tick secret; else the router's 404).
 
    Every route but tick needs a signed-in person or the app's own token (401 otherwise, like routes/v3/crm.ts).
    The engine is chosen in crm-copy/engine.ts. Mode "real": the built-in copy. Mode "connector": the copy through the contract of the
