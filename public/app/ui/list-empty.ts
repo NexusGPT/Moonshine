@@ -4,6 +4,7 @@
    them: the rows stay. Both lists start and follow the copy with listCopy. */
 import type { CopyState } from "../../../src/contracts/setup.ts";
 import { type CopySeen, copyFollower, copySaid, type CopyView, copyView } from "./crm-copy-state.ts";
+import { openImport } from "./import/open.ts";
 import { focusIn, nothingConnected, type PartState, partState, type Said } from "./not-connected.ts";
 import { APPBOOT } from "./store.ts";
 import { APPBRAND } from "./words.ts";
@@ -29,12 +30,18 @@ const NOBODY: { [list in List]: Said } = {
   clients: { icon: "building-2", words: "No client yet", act: { says: "New need", icon: "plus", go: "o01-newneed" } }
 };
 
+/** An agency that does without a CRM brings its people itself. */
+const BRING: Said = {
+  ...NOBODY.people,
+  act: { says: "Import a file", icon: "file-up", press: () => void openImport() }
+};
+
 /** What the list says of itself, and where: in the place of its rows, or in a line above them; null when it says nothing. */
 export function emptyList(list: List, given: EmptyGiven, does: Does): { where: "body" | "above"; said: Said } | null {
   const { crm, copy, rows } = given;
   if (!crm || (given.filtered && !rows)) return null;
   if (crm.state !== "ready") {
-    const said = given.skipped ? NOBODY[list] : nothingConnected("crm", { state: crm });
+    const said = given.skipped ? (list === "people" ? BRING : NOBODY.clients) : nothingConnected("crm", { state: crm });
     return rows || !said ? null : { where: "body", said };
   }
   if (!copy) return null;

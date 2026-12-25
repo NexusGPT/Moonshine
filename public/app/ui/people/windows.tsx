@@ -10,6 +10,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import type { App } from "../../../../src/screen-types.ts";
 import { Html, Icon } from "../../_kit/react/kit.tsx";
 import { Window } from "../../_kit/react/window.tsx";
+import { openImport } from "../import/open.ts";
 import { Logo } from "../need-parts.tsx";
 import { APPBRAND, APPSERVICE, plural } from "../words.ts";
 import { SAMPLES, addPerson, addToNeed, inIt, remove, restore } from "./actions.ts";
@@ -153,16 +154,28 @@ function NewPersonForm({ K }: { K: App }) {
       width={520}
       onClose={shut}
       footer={
-        <End>
-          <Cancel />
+        <>
           <Button
-            variant="primary"
-            label="Add the person"
-            isDisabled={!F.name.trim()}
-            data-pp-newok=""
-            onClick={() => addPerson(K)}
+            variant="secondary"
+            label="Import a file"
+            icon={<Icon name="file-up" />}
+            data-pp-import=""
+            onClick={() => {
+              shut();
+              void openImport();
+            }}
           />
-        </End>
+          <End>
+            <Cancel />
+            <Button
+              variant="primary"
+              label="Add the person"
+              isDisabled={!F.name.trim()}
+              data-pp-newok=""
+              onClick={() => addPerson(K)}
+            />
+          </End>
+        </>
       }
     >
       <div className="pp-form">

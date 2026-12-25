@@ -1,7 +1,7 @@
 /* The window of a connector on Connections (screen-connections.ts), opened from its row: the connector's own
    connect-window.js in the frame of the kit (public/app/_kit/connect-kit.js). An administrator sees the other services of
    the part beside it; picking one opens its window in place of this one. With no CRM in use, the CRMs are asked for first, as
-   tiles, and no connector's window is loaded before one is pressed. The server tests a service before it switches:
+   tiles, and no connector's window is loaded before one is pressed; the last tile imports a file, for a CRM that is not listed. The server tests a service before it switches:
    a window closed before a test leaves the one in use as it was, and one closed during a test says when it did connect. */
 import type { TestFacts, WindowCtx, WindowKit } from "../../../server/connectors/contracts/_shapes.ts";
 import { actOn, type Card } from "./connector-row.ts";
@@ -34,6 +34,20 @@ export type WindowDeps = {
   /** connected, failed (the window stays open) or closed; changed: another service is in use now; copy: "Copy now" was
       pressed, so whoever opened the window starts the copy, and says so when it does not start */
   answered: (answer: { result: string; changed: boolean; copy: boolean }) => void;
+  /** opens the import of a file, for an agency whose CRM is not listed */
+  importFile?: () => void;
+};
+
+/** The last service to offer for the CRM: a file. No connector can have its name. */
+const FILE: Option = {
+  name: "@file",
+  label: "My CRM isn't listed",
+  loads: true,
+  idle: false,
+  logo: {
+    box: "0 0 24 24",
+    line: "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z M14 2v4a2 2 0 0 0 2 2h4 M12 12v6 M15 15l-3-3-3 3"
+  }
 };
 
 let coming: Promise<ConnectKitApi> | null = null;
@@ -102,6 +116,11 @@ async function draw(card: Card, d: WindowDeps): Promise<void> {
   const choices = offered(card.kind, d.choices);
   /* the service in use, which a window that stays open may have changed */
   let current = card.name;
+  const file = card.kind === "crm" && d.admin && choices && d.importFile ? [FILE] : [];
+  const toFile = () => {
+    d.answered({ result: "closed", changed: false, copy: false });
+    d.importFile?.();
+  };
   /* one window gives way to another: until it is there, a press on the page opens nothing more */
   const next = (name: string) => {
     opening = true;
@@ -133,13 +152,13 @@ async function draw(card: Card, d: WindowDeps): Promise<void> {
           }
         : { state: "not-connected", last4: null },
       brand: d.brand,
-      services: choices?.options.map(o => ({
-        ...o,
-        current: o.name === (current === card.name ? choices.current : current)
-      })),
+      services: choices?.options
+        .map(o => ({ ...o, current: o.name === (current === card.name ? choices.current : current) }))
+        .concat(file.map(o => ({ ...o, current: false }))),
       pick: other => {
         frame.close?.();
-        next(other);
+        if (other === FILE.name) toFile();
+        else next(other);
       },
       leave: inUse ? d.leave : null,
       mayType: d.admin,
@@ -161,9 +180,10 @@ async function draw(card: Card, d: WindowDeps): Promise<void> {
       brand: ctx.brand,
       onClose: () => ctx.done({ result: "closed" })
     });
-    const tiles = k.pick("", start.which, o => {
+    const tiles = k.pick("", [...start.which, ...file], o => {
       frame.close();
-      next(o.name);
+      if (o === FILE) toFile();
+      else next(o.name);
     });
     frame.body.append(tiles.el);
     return frame;

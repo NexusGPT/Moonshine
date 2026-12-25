@@ -379,6 +379,53 @@ test("with no CRM in use the window asks which one first: one tile each, never t
   }
 });
 
+test("a CRM that is not listed: the last tile, and the last service of an open window, import a file", async () => {
+  let files = 0;
+  const importFile = () => void files++;
+  const { asked, load } = windows(copies);
+  const w = await opened(SAMPLE, { choices: NO_CRM, leave: null, load, importFile });
+  try {
+    const last = [...w.doc.querySelectorAll("[data-ck-pick]")].at(-1);
+    assert.equal(last?.querySelector("span")?.textContent, "My CRM isn't listed");
+    assert.ok(last?.querySelector("svg"));
+    await w.press("[data-ck-pick]:last-child");
+    assert.deepEqual([files, w.veils(), asked], [1, 0, []], "its window takes the place of this one");
+    assert.deepEqual(w.answers, [{ result: "closed", changed: false, copy: false }]);
+  } finally {
+    w.restore();
+  }
+  const beside = await opened({}, { importFile });
+  try {
+    const services = [...beside.doc.querySelectorAll("[data-ck-service]")];
+    assert.equal(services.at(-1)?.getAttribute("data-ck-service"), "@file");
+    await beside.press('[data-ck-service="@file"]');
+    assert.deepEqual([files, beside.veils()], [2, 0]);
+  } finally {
+    beside.restore();
+  }
+});
+
+test("a member, and another part of the app, are offered no file", async () => {
+  const importFile = () => assert.fail("no file here");
+  const pdl = { current: "pdl", file: "pdl", options: [option("pdl"), option("prism")] };
+  const cases: [Partial<Card>, Partial<WindowDeps>][] = [
+    [{}, { admin: false, choices: null, leave: null }],
+    [
+      { kind: "people-search", name: "pdl" },
+      { choices: pdl, load: windows(copies).load }
+    ]
+  ];
+  for (const [card, more] of cases) {
+    const w = await opened(card, { ...more, importFile });
+    try {
+      assert.equal(w.doc.querySelector('[data-ck-service="@file"]'), null);
+      assert.equal(w.veils(), 1);
+    } finally {
+      w.restore();
+    }
+  }
+});
+
 test("a part that is not connected asks which service first too; with the sample agency its sample window opens, as before", async () => {
   const choices = {
     current: "canned",

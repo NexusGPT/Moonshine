@@ -11,6 +11,7 @@ import { partName } from "./connector-row.ts";
 import { openConnector, windowKit } from "./connector-window.ts";
 import { inDemo } from "./demo.ts";
 import { copyFollower, keepRefusedStart } from "./crm-copy-state.ts";
+import { openImport } from "./import/open.ts";
 import { messagingService, offerSignIn, signInNext } from "./own-account.ts";
 import { readAnew, SETUP_URL } from "./read-ahead.ts";
 import { APPBOOT, AppStore, type BootApp } from "./store.ts";
@@ -271,6 +272,7 @@ export async function connectPart(kind: string, page: ConnectPage): Promise<void
       choices: choices.of(kind),
       leave: words ? { words, go: () => choices.stop(kind) } : null,
       say: page.say,
+      importFile: () => void openImport(true),
       answered: async a => {
         const connected = a.result === "connected";
         /* another service took the place of the card, which may be a sample with no account of its own */

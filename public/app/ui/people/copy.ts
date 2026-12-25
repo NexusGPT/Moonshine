@@ -464,9 +464,19 @@ const off = () => /[?&]copy=0(&|$)/.test(location.search);
 const holds = (s: CopyStatus | null) =>
   !!s && s.available !== false && (s.counts?.candidate || 0) + (s.counts?.resource || 0) > 0;
 let held: boolean | null = null,
-  asking = false;
+  asking = false,
+  heard = false;
+/** people came from a file: a page that listed the app's own may have a copy to list now */
+function imported() {
+  held = null;
+  refresh();
+  page.T?.ask(true);
+  again();
+}
 /** the first drawing is of the copy; its status comes beside it and can give the app's own people back. `turn` makes the other table. */
 export async function decide(turn: (copy: boolean) => void) {
+  if (!heard) document.addEventListener("app:imported", imported);
+  heard = true;
   if (off()) return turn(false);
   if (O01COPY.mode !== "real") return turn(true);
   if (held) return;

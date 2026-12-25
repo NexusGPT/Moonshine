@@ -87,8 +87,11 @@ test("a copy that did not end well stands above the rows it brought, and in the 
 
 test("a whole copy that brought nobody, and an agency without a CRM: no one here yet, never a missing CRM", () => {
   const none = { ...ready, state: "none" } satisfies PartState;
-  for (const given of [{ copy: copyIs("whole") }, { crm: none, skipped: true }]) {
-    assert.deepEqual(said("people", given), ["body", "No one here yet", "New search"]);
+  for (const [given, act] of [
+    [{ copy: copyIs("whole") }, "New search"],
+    [{ crm: none, skipped: true }, "Import a file"]
+  ] as const) {
+    assert.deepEqual(said("people", given), ["body", "No one here yet", act]);
     assert.deepEqual(said("clients", given), ["body", "No client yet", "New need"]);
   }
 });
