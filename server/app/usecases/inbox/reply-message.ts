@@ -44,7 +44,7 @@ import { whyNoEmail } from "../outreach/no-email.ts";
 import { SAY, SAID_NO_MONTHS, monthsBefore } from "../outreach/constants.ts";
 import { isSampleText } from "../outreach/sample-text.ts";
 import { handleOf, handleOfValue, handleSql } from "../../found/identity.ts";
-import { PERSON } from "../../crm-copy/read/requests.ts";
+import { PERSON } from "../../crm-copy/record-ids.ts";
 import { crmIdOf, everyMail } from "../../schedule/person.ts";
 import { peopleOf } from "../../schedule/sequences.ts";
 

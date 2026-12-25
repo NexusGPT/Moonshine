@@ -16,7 +16,7 @@
 import type { Ctx } from "../router.ts";
 import type { Database, Queryable, Rows } from "../db/database.ts";
 import { statementCount } from "../db/sql-log.ts";
-import { CLIENT, CRM_ID } from "../crm-copy/read/requests.ts";
+import { CLIENT, RECORD } from "../crm-copy/record-ids.ts";
 
 export const PREFIX = "client-logo.";
 export const MAX_BYTES = 60000;
@@ -42,7 +42,6 @@ export const REASONS = Object.freeze([
   "too-narrow",
   "no-client"
 ]);
-const ID = new RegExp(`^${CRM_ID}$`);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const VIA: Set<unknown> = new Set(["page", "site", "renidly"]);
 const NO_TABLE = "42P01";
@@ -142,7 +141,7 @@ export function checkClientLogo(
 ):
   | { reason: "bad-id" | "type" | "via" | "at" | "too-big" | "signature" | "no-width" | "too-narrow" }
   | { reason?: undefined; key: string; value: { t: string; b: string; w: number; via: unknown; at: string } } {
-  if (typeof clientId !== "string" || !ID.test(clientId)) return { reason: "bad-id" };
+  if (typeof clientId !== "string" || !RECORD.test(clientId)) return { reason: "bad-id" };
   if (typeof type !== "string" || !Object.hasOwn(TYPES, type)) return { reason: "type" };
   if (!VIA.has(via)) return { reason: "via" };
   if (typeof at !== "string" || !DAY.test(at) || Number.isNaN(Date.parse(at))) return { reason: "at" };

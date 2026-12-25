@@ -14,7 +14,7 @@ import { z } from "zod";
 import type { Queryable, Rows } from "../db/database.ts";
 import { handleOfValue, handleSql } from "../found/identity.ts";
 import { plain } from "./common.ts";
-import { CRM_ID, PERSON } from "./read/requests.ts";
+import { PERSON, RECORD } from "./record-ids.ts";
 
 const ref = z.union([z.string(), z.number()]).nullish();
 const refs = z.array(ref).nullish();
@@ -65,7 +65,6 @@ function read<S extends z.ZodType>(docs: Docs, key: keyof typeof SHAPES, shape: 
 
 const COPY = "bo:";
 const PAGE = "id:";
-const BARE = new RegExp(`^${CRM_ID}$`);
 
 /** What the documents name. `people`: keys of the copy. `numbers`: a record's number in its CRM, where the page kept no kind.
     `pages`: the ids of the page that are no key of the copy. */
@@ -109,7 +108,7 @@ export function namedIn(docs: Docs, talked: string[] = []): Named {
       const id = n.slice(COPY.length);
       if (n.startsWith(PAGE)) out.pages.add(id);
       else if (PERSON.test(id)) out.people.add(id);
-      else if (BARE.test(id)) out.numbers.add(id);
+      else if (RECORD.test(id)) out.numbers.add(id);
     }
   };
 

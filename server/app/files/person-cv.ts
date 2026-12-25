@@ -13,7 +13,7 @@
 
 import type { Database, Rows } from "../db/database.ts";
 import { faultOf } from "../db/database.ts";
-import { PERSON } from "../crm-copy/read/requests.ts";
+import { PERSON } from "../crm-copy/record-ids.ts";
 export const PREFIX = "@server/person-cv.";
 export const LIST_PREFIX = "@server/person-cvs.";
 const FILE_PREFIX = "@server/person-file.";

@@ -17,8 +17,8 @@
 import { createHash } from "node:crypto";
 import { faultOf } from "../db/database.ts";
 import { statementCount } from "../db/sql-log.ts";
-import { CRM_ID, PERSON } from "./read/requests.ts";
 import { ensureState, stateIsMade } from "./schema.ts";
+import { PERSON } from "./record-ids.ts";
 
 export const PREFIX = "@server/person-photo.";
 export const MAX_BYTES = 200000;
@@ -123,7 +123,7 @@ const noTable = (e: unknown) => faultOf(e).pgCode === NO_TABLE || faultOf(e).cod
 /* ONE statement over the small records only: the WHERE reads the key alone (a CRM's number holds no dot, a ".d" key does), so a
    picture's value is never opened; `value` is read in the select list for the rows kept. */
 export const STAMPS_SQL = `select substr(key, ${PREFIX.length + 1}) as person, left(value->>'sha', 8) as photo from app_state
-  where left(key, ${PREFIX.length}) = '${PREFIX}' and key ~ '^@server/person-photo\\.(candidate|resource):${CRM_ID}$'`;
+  where left(key, ${PREFIX.length}) = '${PREFIX}' and key ~ '^@server/person-photo\\.${PERSON.source.slice(1)}'`;
 
 /**
  * Map "<kind>:<crmId>" -> 8 characters of the sha, for every person with a picture. Kept STAMPS_MS.

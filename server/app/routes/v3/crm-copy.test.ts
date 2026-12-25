@@ -298,7 +298,7 @@ const BAD = [
   ["requests", { open: "yes" }, "open"],
   ["requests", { open: 1 }, "open"],
   ["requests", { client: "71001" }, "client"],
-  ["requests", { client: "company:x.y" }, "client"],
+  ["requests", { client: "company:x y" }, "client"],
   ["requests", { client: 5 }, "client"],
   ["requests", { exclude: Array.from({ length: 501 }, (_, i) => `opportunity:${i + 1}`) }, "exclude"],
   ["requests", { exclude: ["1"] }, "exclude"],

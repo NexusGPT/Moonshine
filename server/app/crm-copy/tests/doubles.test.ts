@@ -90,7 +90,7 @@ before(async () => {
     jobs: [{ company: "Brindle Works SA" }]
   });
   await plant("candidate:9004", "Ilvane", "Corsetti", { jobs: [{ company: "Other Yard" }] });
-  await plant("candidate:9005", "Garrick", "Ploomen", { jobs: [{ company: "Brindle Works" }] });
+  await plant("candidate:003xA5", "Garrick", "Ploomen", { jobs: [{ company: "Brindle Works" }] });
   await plant("candidate:9006", "Madonna", "", { jobs: [{ company: "Solo Hall" }] });
   await plant("candidate:9007", "Quenby", "Strand", {
     linkedin: "https://www.linkedin.com/in/quenby-strand-9z",
@@ -254,9 +254,9 @@ test("3 same name and same current employer, no shared address: a doubtful pair,
   assert.equal(d.length, 1);
   assert.deepEqual(
     [d[0].id, d[0].kind, d[0].crmNumber, d[0].why],
-    ["candidate:9005", "candidate", "9005", ["name", "employer"]]
+    ["candidate:003xA5", "candidate", "003xA5", ["name", "employer"]]
   );
-  assert.match(d[0].pair, /^(candidate|resource):[0-9]+~[0-9a-f]{24}$/);
+  assert.match(d[0].pair, /^(candidate|resource):[A-Za-z0-9_-]{1,40}~[0-9a-f]{24}$/);
   assert.deepEqual([a.linked, a.doubtful], [0, 1]);
 });
 
@@ -328,7 +328,7 @@ test("3 a doubtful pair is on the list once, however many times the person is ch
   ]);
   assert.equal(resultOf(again, "d-1b").doubtful.length, 1);
   const list = await D.listPairs(db, { offset: 0, limit: 50 });
-  assert.equal(list.pairs.filter(p => p.copy.id === "candidate:9005").length, 1);
+  assert.equal(list.pairs.filter(p => p.copy.id === "candidate:003xA5").length, 1);
 });
 
 test("4 'two people': the pair leaves the list and is never proposed again, whatever the page id, with or without the address", async () => {
@@ -374,9 +374,9 @@ test("4 'the same person': the pair leaves the list and the person is linked, by
       linkedin: "https://www.linkedin.com/in/garrick-elsewhere-3"
     })
   ]);
-  const d = resultOf(a, "y-1").doubtful.find(x => x.id === "candidate:9005") ?? assert.fail("no pair");
-  const done = await D.decidePair(db, d.pair, "same", BY);
-  assert.deepEqual(done.link, { id: "candidate:9005", kind: "candidate", crmNumber: "9005", via: "decision" });
+  const d = resultOf(a, "y-1").doubtful.find(x => x.id === "candidate:003xA5") ?? assert.fail("no pair");
+  const done = await D.decidePair(db, D.parseDecide({ pair: d.pair, decision: "same" }).pair, "same", BY);
+  assert.deepEqual(done.link, { id: "candidate:003xA5", kind: "candidate", crmNumber: "003xA5", via: "decision" });
   assert.ok(!(await D.listPairs(db, { offset: 0, limit: 50 })).pairs.some(p => p.pair === d.pair));
   for (let i = 0; i < 2; i++) {
     const r = await check([
@@ -459,7 +459,7 @@ test("4 the decision is in the database, not in memory: another database connect
     );
     assert.deepEqual(
       y.results[0].links.map(l => [l.id, l.via]),
-      [["candidate:9005", "decision"]]
+      [["candidate:003xA5", "decision"]]
     );
   } finally {
     await other.close();
@@ -770,7 +770,7 @@ test("7 no log line, no statement text and no stored key holds a name, a mail, a
   for (const r of rows) {
     assert.match(
       r.key,
-      /^@server\/crm-doubles\.[lpd]\.[0-9a-f]{24}\.(candidate|resource)-[0-9]{1,18}$/,
+      /^@server\/crm-doubles\.[lpd]\.[0-9a-f]{24}\.(candidate|resource)-[A-Za-z0-9_-]{1,40}$/,
       "a key is the kind of row, a hash of the address and the CRM number"
     );
     for (const s of secrets) assert.ok(!r.key.toLowerCase().includes(s), `a key holds "${s}"`);

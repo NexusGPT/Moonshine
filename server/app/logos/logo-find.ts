@@ -28,6 +28,7 @@ export type FindOptions = { connector?: CompanyLogosConnector; name?: string | n
 import { saveClientLogo, PREFIX as LOGO_PREFIX } from "./client-logos.ts";
 import { ensureState } from "../crm-copy/schema.ts";
 import { ConnectorError } from "../../connectors/errors.ts";
+import { RECORD } from "../crm-copy/record-ids.ts";
 
 export const CLIENTS_PER_RUN = 50;
 export const NONE_DAYS = 90;
@@ -46,7 +47,6 @@ export const NONE_WHY = Object.freeze([
 ]);
 /** The connector's answers that stop a run for this time (nothing more is asked of it). */
 export const STOPS = Object.freeze(["not-connected", "refused", "rate-limited"]);
-const ID = /^[0-9]{1,18}$/;
 const LOG = "[app:logo-find]";
 
 /** A line of the log: a code and numbers. */
@@ -66,7 +66,7 @@ export async function saveNoneMark(
   at: string,
   { dry = false } = {}
 ): Promise<{ ok: true } | { ok: false; reason: string }> {
-  if (typeof clientId !== "string" || !ID.test(clientId)) return { ok: false, reason: "bad-id" };
+  if (typeof clientId !== "string" || !RECORD.test(clientId)) return { ok: false, reason: "bad-id" };
   if (!NONE_WHY.includes(why) || typeof at !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(at))
     return { ok: false, reason: "why" };
   if (dry) {

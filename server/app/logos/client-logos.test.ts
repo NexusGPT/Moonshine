@@ -318,6 +318,8 @@ test("P2 none kept: 404 { error: { code: not-found } } in ONE statement; a malfo
   assert.equal(none.json.error.code, "not-found");
   assert.equal(typeof none.json.error.message, "string");
   assert.equal(none.sql, "1");
+  const named = await get("/api/v3/copy/logo?client=company:001INVENTED0000001");
+  assert.deepEqual([named.status, named.sql], [404, "1"], "an id with letters is looked up");
   for (const q of [
     "client=7700123",
     "client=company:x.y",
@@ -603,11 +605,11 @@ test("N2 no log line holds a client's name, an id or picture bytes; the route li
     assert.ok(!text.includes(bad), `"${bad}" is in a log line`);
 });
 
-test("N3 client-logos.ts reaches no network: it imports the statement counter and the ids of the copy", () => {
+test("N3 client-logos.ts reaches no network: it imports only the statement counter and the id rules", () => {
   const src = fs.readFileSync(path.join(here, "client-logos.ts"), "utf8");
   assert.deepEqual(
     [...src.matchAll(/^\s*import\b(?! type\b)[^;]*?from\s+["']([^"']+)["']/gm)].map(m => m[1]),
-    ["../db/sql-log.ts", "../crm-copy/read/requests.ts"]
+    ["../db/sql-log.ts", "../crm-copy/record-ids.ts"]
   );
   assert.ok(!/\bfetch\s*\(|node:https?|node:net|node:dns|XMLHttpRequest|WebSocket/.test(src));
   const loader = fs.readFileSync(LOADER, "utf8");

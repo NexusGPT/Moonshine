@@ -29,7 +29,7 @@ export type Keyed = Map<string, Set<string>>;
 import { createHash } from "node:crypto";
 import { statementCount } from "../db/sql-log.ts";
 import { faultOf } from "../db/database.ts";
-import { PERSON } from "../crm-copy/read/requests.ts";
+import { PERSON } from "../crm-copy/record-ids.ts";
 
 export const PREFIX = "@server/person-file.";
 /** Base64 characters a piece: the need document's own piece size (public/app/ui/need-doc.ts CHUNK), a stored row stays under 1 MB. */

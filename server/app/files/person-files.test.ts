@@ -317,11 +317,11 @@ test("A2 the list route answers a person's files newest first, in ONE statement;
     "application/vnd.openxmlformats-officedocument.presentationml.presentation"
   );
   assert.equal(a.sql, "1", "one statement");
-  for (const p of ["candidate:7102", "candidate:999999", "candidate:7104"]) {
+  for (const p of ["candidate:7102", "candidate:999999", "candidate:003INVENTED0000001", "candidate:7104"]) {
     const r = await get(`${BASE}/person/files?person=${p}`);
     assert.deepEqual([r.status, r.json, r.sql], [200, { files: [] }, "1"], p);
   }
-  for (const bad of ["", "7101", "company:1", "candidate:", "candidate:x y", "candidate:1;drop"]) {
+  for (const bad of ["", "7101", "company:1", "candidate:", "candidate:x.y", "candidate:1;drop"]) {
     const r = await get(`${BASE}/person/files?person=${encodeURIComponent(bad)}`);
     assert.deepEqual(
       [r.status, r.json.error.code, r.json.error.field],

@@ -202,6 +202,8 @@ test("A1 a saved picture comes back byte for byte through the route, with its ty
   assert.deepEqual([again.status, again.body.length, again.headers.get("etag")], [304, 0, `"${sha(RED)}"`]);
   const none = await get(`${BASE}/person/photo?person=candidate:8102`);
   assert.deepEqual([none.status, none.json.error.code, none.json.error.field], [404, "not-found", "person"]);
+  const named = await get(`${BASE}/person/photo?person=candidate:003INVENTED0000001`);
+  assert.equal(named.status, 404, "an id with letters is read, and holds no photo");
   for (const bad of ["", "8101", "company:1", "candidate:", "candidate:x y", "candidate:1.d"]) {
     const r = await get(`${BASE}/person/photo?person=${encodeURIComponent(bad)}`);
     assert.deepEqual(

@@ -48,7 +48,7 @@ import { MANAGED } from "../../found/people-connector.ts";
 import { loadSettings } from "../../../settings/load.ts";
 import { crmMode } from "../../../../src/contracts/crm-connector.ts";
 import { copyReady } from "../../crm-copy/read/common.ts";
-import { PERSON as COPY_ID } from "../../crm-copy/read/requests.ts";
+import { PERSON } from "../../crm-copy/record-ids.ts";
 
 export const PATH = "/api/v3/person/full";
 const LOG = "[app:v3-person-full]";
@@ -149,7 +149,7 @@ async function whoIs(
   b: { personId: string; linkedin?: unknown; vendorId?: unknown; linkedinFrom?: unknown }
 ) {
   const pid = b.personId;
-  if (COPY_ID.test(pid) && crmMode() === "real") {
+  if (PERSON.test(pid) && crmMode() === "real") {
     if (!(await copyReady(ctx.db))) ctx.fail("unavailable", "the CRM copy is not ready on this server");
     /* CRM's own link only, ONE statement on the copy's table: the link read from a file (crm-copy/person-linkedin.ts) is never read here
        (person-linkedin.test.ts L9: no module that searches reaches that store) */
@@ -167,7 +167,7 @@ async function whoIs(
   const vid =
     typeof b.vendorId === "string" && /^[A-Za-z0-9_.:-]{1,200}$/.test(b.vendorId)
       ? b.vendorId
-      : !COPY_ID.test(pid)
+      : !PERSON.test(pid)
         ? pid
         : null;
   return { linkedin: li, from: b.linkedinFrom === "file" ? "file" : "page", vendorId: vid };

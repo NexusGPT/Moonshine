@@ -9,7 +9,6 @@
    doubles.ts through withFileLink, and read/person-line.ts through linkedinOf): the link answered is CRM's own when CRM has one, else the
    stored file link, with `linkedinFrom` "crm" | "file" | null. CRM's link wins when both exist and differ. A log line holds a route, a code and counts: never a name or a link. This file reaches no network. */
 
-import { PERSON } from "./read/requests.ts";
 import { ensureState, stateIsMade } from "./schema.ts";
 
 export const PREFIX = "@server/person-linkedin.";
@@ -40,6 +39,7 @@ export const isRealDay = (s: unknown) => {
 };
 
 import type { HeldRow, Saved } from "./schema.ts";
+import { PERSON } from "./record-ids.ts";
 
 /**
  * Keeps the LinkedIn link of `person` read from one of their files: { ok: true, stored: true } (the first), { ok: true, already: true } (the same

@@ -36,8 +36,8 @@ import {
   MAX_BYTES,
   PDF_PAGES
 } from "../server/app/files/person-files.ts";
-import { PERSON } from "../server/app/crm-copy/read/requests.ts";
 import { ensureState } from "../server/app/crm-copy/schema.ts";
+import { PERSON } from "../server/app/crm-copy/record-ids.ts";
 
 const LOG = "[load-person-files]";
 const USAGE = `${LOG} usage: node scripts/load-person-files.ts <folder> [--dry] [--unmatched <file>] [--limit-mb <n>] [--only <file>]`;
