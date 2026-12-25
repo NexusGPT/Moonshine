@@ -155,6 +155,22 @@ test("two pages of people are copied, a second run doubles nothing, a line gone 
     assert.ok(!/Ines|Vandaal|Quillon|Ysolde|@example/.test(l), `no name or e-mail in a log line: ${l}`);
 });
 
+test("a page that names a person twice is written, with what it said last, and the copy goes on", async () => {
+  const twice = { ...PEOPLE[0], id: "twice" };
+  const { connector } = createFixtureCrm({
+    people: [twice, PEOPLE[1], { ...twice, name: "Ines Vandaal-Oost" }],
+    pageSize: 50
+  });
+  const copy = createContractCopy({ db, name: "twice", connector, log: () => {} });
+  await copy.start({ kind: "manual" });
+  await copy.idle();
+  const { state, progress } = await lastRun();
+  assert.equal(state, "done");
+  assert.deepEqual([progress.objects.people.read, progress.objects.people.written], [3, 2]);
+  assert.equal((await people()).find(p => p.id === "candidate:twice")?.lastName, "Vandaal-Oost");
+  await db.query("delete from crm_person where raw_list ->> 'connector' = 'twice'");
+});
+
 test("the seeded sample and a copy over the sample connector are one line each: the counts stay, no line is marked removed", async () => {
   const name = `${NAME}_seed`;
   await admin(`drop database if exists ${name} with (force)`);

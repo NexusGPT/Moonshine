@@ -361,7 +361,8 @@ export function createContractCopy({
       await db.transaction(tx => save(tx, id, nextObject(), progress));
       return { ended: false, state: "running" };
     }
-    const rows: CopyRow[] = [];
+    /* by key: a page may name a record twice, and one statement cannot write a line twice. What it said last stays */
+    const byKey: Map<unknown, CopyRow> = new Map();
     for (const item of got.items) {
       const row = ROW[object](item, name);
       if (!row) {
@@ -369,8 +370,9 @@ export function createContractCopy({
         lg(object, "row-refused", {});
         continue;
       }
-      rows.push(row);
+      byKey.set(row[LISTS[object].key], row);
     }
+    const rows = [...byKey.values()];
     p.read += got.items.length;
     const listDone = !got.next;
     let stillRunning = true;
