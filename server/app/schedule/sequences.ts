@@ -80,7 +80,7 @@ import type {
 /** What the job uses of a messaging connector: its sends and checks, and its campaigns when it runs them. */
 export type SequenceMessaging = Pick<
   MessagingConnector,
-  "send" | "live" | "channels" | "repliedSince" | "connectedWith" | "setDailyLimits"
+  "send" | "live" | "channels" | "repliedSince" | "connectedWith" | "setDailyLimits" | "restsUntil"
 > &
   AllOrNone<CampaignPart>;
 /** A step due of a document that may miss a part. */

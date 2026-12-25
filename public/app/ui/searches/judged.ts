@@ -16,7 +16,7 @@ export function bornOf(v: PersonPrivate | null) {
 const VERDICT: { [k: string]: { text: string; tone: "good" | "bad" | "warn"; icon: string } } = {
   met: { text: "Met", tone: "good", icon: "check" },
   not_met: { text: "Not met", tone: "bad", icon: "x" },
-  not_shown: { text: "Not shown", tone: "warn", icon: "circle-help" }
+  not_shown: { text: "Not mentioned", tone: "warn", icon: "circle-help" }
 };
 /** the people search's own judgment of the person: never the app's score, never added to it. Null when it judged nothing */
 export function fitOf(p: Pick<Person, "fit">) {

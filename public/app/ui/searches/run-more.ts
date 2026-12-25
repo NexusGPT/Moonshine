@@ -10,7 +10,7 @@ import { keepPriv, pdlPerson, rnHead } from "./person.ts";
 import { endState, waitOf } from "./run.ts";
 import { simRead } from "./similar-run.ts";
 import { stopTimer } from "./timer.ts";
-import { rnRun, zeroOf } from "./why.ts";
+import { rnRun, saidOf, zeroOf } from "./why.ts";
 
 /* go on with a run kept on the server (after a reload): the same loop as a first run, from its id */
 function askMore(K: App, i: number, runId: string | undefined) {
@@ -91,7 +91,9 @@ export function addRunPeople(K: App, i: number, ps: ServicePerson[], first: bool
     max: rp.max,
     running: rp.status === "running",
     line: S.runLine || "",
-    ...(rp.src ? { src: rp.src, filtered: Number(rp.filtered) || 0, ns: rp.ns || [], lb: rp.lb || [] } : {}),
+    ...(rp.src
+      ? { src: rp.src, filtered: Number(rp.filtered) || 0, ns: rp.ns || [], lb: rp.lb || [], ...saidOf(rp) }
+      : {}),
     ...(S.runPrev?.length ? { prev: S.runPrev.slice() } : {})
   };
   S.isNew = () => false;

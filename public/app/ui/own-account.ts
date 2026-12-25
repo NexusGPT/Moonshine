@@ -7,7 +7,14 @@ import type { ConnectKitApi } from "./connector-window.ts";
 import type { Tone } from "./screen-connections.ts";
 
 /** ready: the server can start a sign-in */
-export type MeData = { state: string; sample?: boolean; ready?: boolean; product?: string; stoppedAt?: string };
+export type MeData = {
+  state: string;
+  sample?: boolean;
+  ready?: boolean;
+  product?: string;
+  stoppedAt?: string;
+  restsUntil?: string | null;
+};
 type CardView = {
   admin: boolean;
   cards: Card[];
@@ -43,6 +50,13 @@ export function accountSaid(d: MeData, v: CardView): OwnSaid | { waits: string }
     [tone, state]: [Tone, string] = d.sample
       ? ["warning", "Sample"]
       : (STATES[d.state] ?? ["warning", "Not connected"]);
+  if (isOn(d) && d.restsUntil && Date.parse(d.restsUntil) > Date.now())
+    return {
+      tone: "warning",
+      state: "Resting",
+      line: `${d.product || "The network"} asked this account to slow down. Sending goes on by itself from ${v.when(d.restsUntil)}: nothing to do.`,
+      does: ""
+    };
   if (isOn(d))
     return {
       tone,

@@ -101,7 +101,7 @@ optional: one page of what happened after the event `after`, oldest first; `afte
 
 - input: `{ after: text (optional) }`
 - answer: `{ events: array of event, after: text or null, more: true or false }`
-- an event: `{ id, at, type: "reply", accountId, threadId, messageId, from: { name, profileUrl }, text, optOut }`, `{ id, at, type: "account", accountId, state, reason, linkId? }` (state: one of the connection states; linkId: the id of the sign-in link the account was signed in with, when it came through one, so the app connects the member's row even after a restart), `{ id, at, type: "reply-unread", accountId, threadId, messageId, from }` (a reply named but not read yet: ask again), `{ id, at, type: "campaign-person", campaignId, personId, done, state, reason }` (done: the steps that went; state: going, replied or ended) or `{ id, at, type: "other", name }`.
+- an event: `{ id, at, type: "reply", accountId, threadId, messageId, from: { name, profileUrl }, text, optOut, meaning? }` (meaning: how the service read the reply, one of interested, later, constraint, referral, elsewhere, wrong-person, declined, opt-out or automatic; the Inbox shows it in words until the reply is answered, and nothing when it is left out), `{ id, at, type: "account", accountId, state, reason, linkId? }` (state: one of the connection states; linkId: the id of the sign-in link the account was signed in with, when it came through one, so the app connects the member's row even after a restart), `{ id, at, type: "reply-unread", accountId, threadId, messageId, from }` (a reply named but not read yet: ask again), `{ id, at, type: "campaign-person", campaignId, personId, done, state, reason }` (done: the steps that went; state: going, replied or ended) or `{ id, at, type: "other", name }`.
 
 ### Campaigns (optional)
 
@@ -110,7 +110,7 @@ For a service that runs a campaign of steps itself. Each is optional; not-connec
 Starting, filling and resuming a campaign send messages, so they obey real sending as send() does: with it off they ask nothing and answer a dry run, `{ id, state: "dry-run" }`. A pause, a stop and a removal only send less, so they always go.
 
 - `ensureClient({ name })` -> `{ id }`: the client of this name, made when there is none.
-- `ensureRole({ clientId, title, description, mustHaves, key })` -> `{ id }`: a role at a client; asked again with the same key and values, the same role.
+- `ensureRole({ clientId, title, description, mustHaves, important?, niceToHave?, key })` -> `{ id }`: a role at a client. The job title is the first must-have, then the need's own criteria, by importance (at most 20 lines of 500 characters each). A criterion changed after the role was made is not sent again; asked again with the same key and values, the same role.
 - `startCampaign({ roleId, accountId, name, steps, schedule?, key, metadata? })` -> `{ id, status }`: asked again with the same key and values, the same campaign; sent from the member's own account `accountId`; steps are `{ type: "invitation" }` and `{ type: "message", text, delayHours }`, a text's `{variable}` filled from each person's variables; schedule `{ timezone, days, start, end }` the hours it sends in; asked again with the same values, the same campaign.
 - `addPeople({ campaignId, people: [{ person, variables? }] })` -> `{ added: [{ id, person }], skipped: [{ person, reason }] }`: `person` is a profile address; another is skipped and never sent, and with none the call is refused. A skipped person's `reason` is one of these words when the service gives one: `said-no` (they asked not to be contacted: the core stops them for good), `in-another-campaign` (the core asks again a day later), `missing-values`, `text-refused`, `not-a-profile`, `already-in`; any other is the service's own. The core does not ask again for a refusal that cannot change by itself until the sequence or the person's values change.
 - `setCampaignStatus({ campaignId, status })` -> `{ id, status }`: active, paused or stopped (final).
@@ -118,6 +118,7 @@ Starting, filling and resuming a campaign send messages, so they obey real sendi
 - `readCampaign({ campaignId })` -> `{ id, status }`: a campaign's status now.
 - `listPeople({ campaignId })` -> `{ people: [{ id, person, active, done, state, reason, joinedAt }] }`: every person of a campaign, every page, and where each stands; unavailable rather than a part of them.
 - `setDailyLimits({ accountId, invitations, messages })` -> `{ invitations, messages }`: the most the account sends a day, changed only where it differs; the answer is what is in force. It sends nothing, so it goes with real sending off.
+- `restsUntil({ accountId })` -> `{ until }` (optional): when an account the network asked to slow down sends again, or null when it is not resting. It changes nothing. Connections shows it on the member's own account, and the people of its sequences read why they wait.
 - `removePerson({ campaignId, personId })` -> `{ id, status }`: `personId` is an id of `added`.
 
 ## Errors

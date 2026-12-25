@@ -36,7 +36,8 @@ import type {
 } from "../../connectors/contracts/people-search.ts";
 import type { ErrorCode } from "../router.ts";
 /** One page of a search, from search() or searchCriteria(): the second adds notSearched, filtered and leftOutBy. */
-export type Page = SearchPage & Partial<Pick<CriteriaPage, "notSearched" | "filtered" | "leftOutBy">>;
+export type Page = SearchPage &
+  Partial<Pick<CriteriaPage, "notSearched" | "filtered" | "leftOutBy" | "asksNotShown" | "leavesOut">>;
 /** The loaded connector of the settings, behind the door. */
 export type Door = { name: string; label: string; connector: PeopleSearchConnector };
 /** One line of leftOutBy. */
@@ -223,18 +224,21 @@ export async function searchPageOf(
     query,
     page = 1,
     criteriaFirst = true,
+    notShown,
     ...run
   }: {
     criteria: Criteria;
     query?: Query | null;
     page?: number | string;
     criteriaFirst?: boolean;
+    notShown?: boolean;
     exclude?: string[];
     size?: number;
     key?: string;
   }
 ): Promise<Page> {
-  if (criteriaFirst && byCriteria(c)) return c.connector.searchCriteria({ criteria, page, ...run });
+  if (criteriaFirst && byCriteria(c))
+    return c.connector.searchCriteria({ criteria, page, ...(notShown ? { notShown } : {}), ...run });
   return c.connector.search({ ...(query || queryOf(criteria)), page, ...run });
 }
 

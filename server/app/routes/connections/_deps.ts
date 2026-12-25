@@ -3,6 +3,7 @@
 
 import * as unipile from "../../../../connectors/messaging/unipile/lib/index.ts";
 import { publish } from "../../stream/index.ts";
+import type { MessagingConnector } from "../../../connectors/contracts/messaging.ts";
 import { currentConnectors } from "../../../connectors/registry.ts";
 import { loadSettings } from "../../../settings/load.ts";
 import { withTyped } from "../../usecases/connections/config.ts";
@@ -11,7 +12,11 @@ import type { Database } from "../../db/database.ts";
 export const deps: {
   unipile: typeof unipile;
   publish: typeof publish;
-  messaging: () => Promise<unknown>;
+  messaging: () => Promise<{
+    restsUntil?: MessagingConnector["restsUntil"];
+    signInLink?: unknown;
+    readSignInLink?: unknown;
+  } | null>;
   env: NodeJS.ProcessEnv;
   now: () => Date;
   lastSelfTest: Promise<unknown> | null;

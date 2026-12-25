@@ -44,6 +44,8 @@ export function runNotes(S: SearchRec): Note[] {
             : `${nf(f)} left out by your filters`
       );
     for (const x of p.lb || []) say("leftout", "filter", lbText(x));
+    if (p.notShown) say("unsaid", "circle-help", "People whose profile does not mention a criterion are included");
+    if (p.leavesOut) say("never", "user-x", `Never listed: ${p.leavesOut}`);
     if (counted && p.budgetStop)
       say(
         "budget",
@@ -75,6 +77,21 @@ export function runNotes(S: SearchRec): Note[] {
         .join(", ")}.`
     );
   return out;
+}
+
+/** the people the last run left out only for what their profile does not mention. The people search answers them only once it has nobody
+    left who meets everything, so a run that ended full, or was stopped, offers none: a new one would bring, and charge, more matches */
+export function unsaid(S: SearchRec) {
+  const p = S.runP,
+    lb = (p?.lb || []).filter(x => x.notShown);
+  if (p?.status !== "done" || !p.asksNotShown || p.notShown || !lb.length) return "";
+  if (Number(p.taken) >= Number(p.max)) return "";
+  /* one person can miss two checks, so the longest count is the least there can be */
+  const n = Math.max(...lb.map(x => x.notShown)),
+    all = lb.map(x => x.label).join("; ");
+  return lb.length === 1
+    ? `${pl(n, "profile does", "profiles do")} not mention ${all}.`
+    : `At least ${pl(n, "profile does", "profiles do")} not mention everything you asked for: ${all}.`;
 }
 
 /** the counters of the last run */

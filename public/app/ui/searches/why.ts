@@ -133,6 +133,7 @@ export const rnRun = (j: RunAnswer | null | undefined): RunProgress =>
         filtered: Number.isFinite(Number(j.progress?.filtered)) ? Number(j.progress?.filtered) : 0,
         ...rnCounts(j.progress || {}),
         lb: lbOf(j.progress?.leftOutBy),
+        ...saidOf(j.progress || {}),
         ns: (Array.isArray(j.notSearched) ? j.notSearched : [])
           .filter(x => x && str(x.reason))
           .slice(0, 30)
@@ -153,6 +154,12 @@ export const lbOf = (v: LeftOut[] | undefined) =>
     .filter(x => x && str(x.label))
     .slice(0, 30)
     .map(x => ({ label: str(x.label).slice(0, 300), notMet: +x.notMet || 0, notShown: +x.notShown || 0 }));
+/** what the people search says of the people it does not answer; kept with the run */
+export const saidOf = (q: Pick<RunProgress, "asksNotShown" | "notShown" | "leavesOut">) => ({
+  asksNotShown: q.asksNotShown === true,
+  notShown: q.notShown === true,
+  leavesOut: str(q.leavesOut).slice(0, 300)
+});
 export const lbText = (x: LeftOut) =>
   `${x.label} (${nf(x.notMet)} not met${x.notShown ? `, ${nf(x.notShown)} not shown on the profile` : ""})`;
 /* the counts a renidly run answers (people-run.ts progressOf): lines read, people already in this search, left out by rule, the budget */

@@ -1,6 +1,7 @@
 /* The documents of app_state the scheduled jobs read and write, by their key (docs.ts readDoc and updateDoc). Types only.
    Each holds what the jobs read of it; the page or the job that writes it keeps more. */
 import type { Need, Person, Position } from "../../../src/screen-types.ts";
+import type { CritSpec } from "../../../src/screen-types-answers.ts";
 import type { personOf } from "../found/people-connector.ts";
 import type { MessagingInput } from "../../connectors/contracts/messaging.ts";
 import type { StepRecord } from "./when.ts";
@@ -96,7 +97,9 @@ export type JobPerson = Partial<
 };
 export type FoundDoc = { [person: string]: { person?: JobPerson } };
 export type PeoplePageDoc = { added?: JobPerson[]; removed?: { [person: string]: unknown } };
-export type JobNeed = Partial<Pick<Need, "uid" | "need" | "client" | "state" | "boId" | "jobText" | "closes" | "seed">>;
+export type JobNeed = Partial<
+  Pick<Need, "uid" | "need" | "client" | "state" | "boId" | "jobText" | "closes" | "seed" | "cr">
+>;
 export type TeamDoc = { rules?: { lim?: { [channel: string]: number } } };
 
 /* ---------- x.searches ---------- */
@@ -160,6 +163,7 @@ export type SearchChain = { search?: string | null; of?: string; next?: string |
 export type StoredDocs = {
   "x.sequences": Stored<SequencesDoc>;
   "x.needs": Stored<JobNeed[]>;
+  "x.spec": Stored<CritSpec>;
   "x.team": Stored<TeamDoc>;
   "x.found": Stored<FoundDoc>;
   [found: `x.found.${number}`]: Stored<FoundDoc>;

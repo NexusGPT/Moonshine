@@ -433,8 +433,8 @@ test("events: a reply with its sender's address, an account's state now, anythin
   const [said, account, other] = out.events;
   assert.ok(said.type === "reply" && account.type === "account" && other.type === "other");
   assert.deepEqual(
-    [said.type, said.from.profileUrl, said.text, said.optOut],
-    ["reply", "https://www.linkedin.com/in/ines-vandaal-invented", "Please do not write again.", true]
+    [said.type, said.from.profileUrl, said.text, said.optOut, said.meaning],
+    ["reply", "https://www.linkedin.com/in/ines-vandaal-invented", "Please do not write again.", true, "opt-out"]
   );
   assert.deepEqual([account.type, account.accountId, account.state], ["account", "acc_1", "stopped"]);
   assert.deepEqual([other.type, other.name], ["other", "campaign.person_updated"]);

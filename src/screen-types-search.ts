@@ -83,6 +83,11 @@ export interface RunProgress {
   budgetStop?: boolean;
   calls?: number;
   budget?: number;
+  /** the people search can also answer people whose profile does not mention a criterion; notShown: this run asked for them */
+  asksNotShown?: boolean;
+  notShown?: boolean;
+  /** who the people search never answers, in its own words */
+  leavesOut?: string;
 }
 
 /** Why a search shows no people (pdlMiss). */
@@ -435,6 +440,9 @@ export interface SearchRun {
   filtered?: number;
   ns?: NotSearched[];
   lb?: LeftOut[];
+  asksNotShown?: boolean;
+  notShown?: boolean;
+  leavesOut?: string;
   prev?: string[];
   by?: string;
   kind?: string;

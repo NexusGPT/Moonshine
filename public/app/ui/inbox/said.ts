@@ -21,6 +21,20 @@ export const dayOf = (t: Thread, i: number) =>
     .reverse()
     .find(m => m.day)?.day || "";
 
+const MEANS = new Map([
+  ["interested", "Interested"],
+  ["later", "Open later"],
+  ["constraint", "Has a condition"],
+  ["referral", "Suggests someone else"],
+  ["elsewhere", "Already in a process elsewhere"],
+  ["wrong-person", "Wrong person"],
+  ["declined", "Not interested"],
+  ["opt-out", "Asked not to be contacted"],
+  ["automatic", "Automatic reply"]
+]);
+/** what their last reply means, in words; "" when the messaging service did not say */
+export const meansOf = (t: Pick<Thread, "meaning">) => MEANS.get(t.meaning ?? "") ?? "";
+
 export const sayings = ({ CH, entry, holder, isMe, firstOf, waits }: Rules) => ({
   /** who must answer and since when, and which colleague wrote before */
   stateLine: (K: App, t: Thread) => {

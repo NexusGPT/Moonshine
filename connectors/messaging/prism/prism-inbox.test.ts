@@ -286,3 +286,31 @@ test("a reply says the files sent with it: a CV with no words is never an empty 
   const { threads } = await live().listThreads({});
   assert.equal(threads[0].last.text, "Sent a file: CV.pdf");
 });
+
+test("a role carries what is important and nice to have beside its must-haves", async () => {
+  routes({ "POST /roles": () => [201, { id: "rol_1", status: "open" }] });
+  await live().ensureRole({
+    clientId: "cli_1",
+    title: "Invented planner",
+    description: "An invented role.",
+    mustHaves: ["Invented planner"],
+    important: ["Rail: has worked on rail"],
+    niceToHave: ["Dutch"],
+    key: "invented-role-key-n2"
+  });
+  assert.deepEqual([calls[0].body.important, calls[0].body.nice_to_have], [["Rail: has worked on rail"], ["Dutch"]]);
+});
+
+test("restsUntil: when an account LinkedIn slowed down sends again; a time that is past, or none, is no rest", async () => {
+  const later = new Date(Date.now() + 3_600_000).toISOString();
+  for (const [resting_until, until] of [
+    [later, later],
+    ["2026-01-01T00:00:00.000Z", null],
+    [null, null]
+  ]) {
+    routes({ "GET /accounts/acc_1": () => [200, { ...ACC("acc_1"), resting_until }] });
+    const out = await live().restsUntil({ accountId: "acc_1" });
+    assert.ok(contract.functions.restsUntil.output.safeParse(out).success);
+    assert.deepEqual(out, { until });
+  }
+});

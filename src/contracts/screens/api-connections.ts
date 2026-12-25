@@ -18,6 +18,8 @@ export const connectSigninPayloadSchema = z
     kind: z.enum(["create", "reconnect"]),
     stoppedAt: isoTimeSchema.nullable(),
     stopReason: z.string().nullable(),
+    /** Until when the network limits the account, so that nothing goes from it; null when it does not, or it is not known. */
+    restsUntil: isoTimeSchema.nullable(),
     unipile: unipileConfigSchema,
     /** A sign-in can start: the messaging service in use signs members in. */
     ready: z.boolean(),

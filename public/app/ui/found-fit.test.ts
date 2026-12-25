@@ -84,7 +84,7 @@ test("the search's own judgment: its number, its reason and one line for each ch
     f?.checks.map(c => [c.verdict, c.label, c.preferred, c.hint]),
     [
       ["met", "locations: Belgium", false, "Met: Ghent, Belgium"],
-      ["not_shown", "seniority: senior", true, "Not shown"],
+      ["not_shown", "seniority: senior", true, "Not mentioned"],
       ["not_met", "industries: construction", true, "Not met: Invented industry"]
     ]
   );

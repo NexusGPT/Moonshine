@@ -10,6 +10,7 @@
                  service checks every person against the requirements after its supplier answers), nor is one empty page; the
                  service names no end of a search, so EMPTY_END empty pages in a row are the end. max_results:
                  APP_PRISM_PAGE_SIZE (1 to PAGE_MAX), else PAGE, and never more than the run's size. The first page leaves out
+                 whom the team already wrote to through the service (exclude_contacted), and
                  the run's exclude: the service's own ids only (any other id would refuse the whole search), the last
                  EXCLUDE_MAX; the service leaves out of each next page everyone of its chain and the first page's exclude.
                  include_email is always false: an e-mail is a person's contact detail and costs credits.
@@ -68,6 +69,9 @@ export const PAGE_VAR = "APP_PRISM_PAGE_SIZE";
 export const PAGE = 25;
 /** The most people one page of the service returns (its max_results takes 1 to 100). */
 export const PAGE_MAX = 100;
+/** Whom every search leaves out (exclude_contacted). Not whom the team rejected (exclude_rejected): that is for one need, and the
+    service would leave them out of the searches of every other need too. */
+const LEAVES_OUT = "People your team already wrote to through Prism, for any need";
 /** Empty pages in a row that end a search: the service never says a search has no more people. */
 export const EMPTY_END = 2;
 /** A fast search answers in the same request, at most about 90 seconds; the service lets the request run 120 seconds, so the
@@ -99,7 +103,15 @@ const CURSOR = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(
 export type SearchInput = import("../../../server/connectors/contracts/people-search.ts").SearchInput;
 export type Given = import("../../../server/connectors/contracts/_shapes.ts").Given;
 /** A search as the service answers it: its people and what its checks removed are read by lib/person.ts and lib/query.ts. */
-const Search = z.object({ id: str, status: str, results: maybe(z.array(z.unknown())), removed: raw }).catch({});
+const Search = z
+  .object({
+    id: str,
+    status: str,
+    results: maybe(z.array(z.unknown())),
+    not_shown_people: maybe(z.array(z.unknown())),
+    removed: raw
+  })
+  .catch({});
 export type SearchRead = z.infer<typeof Search>;
 const Refreshed = z.object({ person: raw }).catch({});
 const Balance = z.object({ available_credits: z.number().min(0) });
@@ -173,7 +185,7 @@ export default async function create({ settings = null, env = process.env, db = 
     if (!r.results) throw new ConnectorError("unavailable", "the people search answered without a list of people");
     const seen = new Set();
     const people: import("../../../server/connectors/contracts/people-search.ts").RawPerson[] = [];
-    for (const row of r.results) {
+    for (const row of [...r.results, ...(r.not_shown_people ?? [])]) {
       const p = toPerson(row, base);
       if (!p.id || seen.has(p.id)) continue;
       seen.add(p.id);
@@ -187,7 +199,16 @@ export default async function create({ settings = null, env = process.env, db = 
      names; a page number past 1 is refused. Never more people than the run's size. */
   async function pageOf(
     body: object,
-    { page = 1, exclude, size, key }: Pick<SearchInput, "page" | "exclude" | "size" | "key"> = {}
+    {
+      page = 1,
+      exclude,
+      size,
+      key,
+      notShown
+    }: Pick<
+      import("../../../server/connectors/contracts/people-search.ts").CriteriaInput,
+      "page" | "exclude" | "size" | "key" | "notShown"
+    > = {}
   ) {
     const max = Math.min(pageSize(), size !== undefined && Number.isInteger(size) && size >= 1 ? size : PAGE_MAX);
     let started,
@@ -219,6 +240,8 @@ export default async function create({ settings = null, env = process.env, db = 
           mode: "fast",
           max_results: max,
           include_email: false,
+          exclude_contacted: true,
+          ...(notShown ? { include_not_shown: true } : {}),
           ...(skip.length ? { exclude_person_ids: skip } : {})
         },
         { timeoutMs: SEARCH_TIMEOUT_MS, idem: key }
@@ -226,7 +249,7 @@ export default async function create({ settings = null, env = process.env, db = 
     }
     const r = await finished(started);
     const people = peopleOf(r);
-    empty = r.results?.length ? 0 : empty + 1;
+    empty = r.results?.length || r.not_shown_people?.length ? 0 : empty + 1;
     const id = r.id !== undefined && CURSOR.test(r.id) && empty < EMPTY_END ? r.id : null;
     return {
       r,
@@ -263,10 +286,10 @@ export default async function create({ settings = null, env = process.env, db = 
         throw new ConnectorError("invalid", "action is search, profile or similar");
       return { amount: action === "profile" ? CREDITS.refresh : pageSize() * CREDITS.person, unit: "credits" };
     },
-    async searchCriteria({ criteria, page = 1, exclude, size, key }) {
+    async searchCriteria({ criteria, page = 1, exclude, size, key, notShown }) {
       const { body, notSearched } = criteriaBody(criteria);
-      const { r, out } = await pageOf(body, { page, exclude, size, key });
-      return { ...out, notSearched, ...leftOutOf(r) };
+      const { r, out } = await pageOf(body, { page, exclude, size, key, notShown });
+      return { ...out, notSearched, ...leftOutOf(r), asksNotShown: true, leavesOut: LEAVES_OUT };
     },
     async balance() {
       return { credits: Balance.parse(await call("GET", "/balance", undefined, { paid: false })).available_credits };
@@ -346,6 +369,7 @@ export default async function create({ settings = null, env = process.env, db = 
             size !== undefined && Number.isInteger(size) && size >= 1 ? size : PAGE_MAX
           ),
           include_email: false,
+          exclude_contacted: true,
           ...(skip.length ? { exclude_person_ids: skip } : {}),
           ...where
         },

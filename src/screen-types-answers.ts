@@ -28,6 +28,11 @@ export interface RunAnswerProgress {
   budgetStop?: boolean;
   calls?: number;
   budget?: number;
+  /** the people search can also answer people whose profile does not mention a criterion; notShown: this run asked for them */
+  asksNotShown?: boolean;
+  notShown?: boolean;
+  /** who the people search never answers, in its own words */
+  leavesOut?: string;
 }
 
 /** The answer of a run route of the people search. */

@@ -288,6 +288,31 @@ test("J37: Found people keep their marks", async ({ page, app, ids }: Fixtures) 
     await expect(page.locator("#view [data-sr-runnow]").first(), m + " (and it stays stopped)").toBeVisible();
     expect(starts(), m).toBe(3);
   });
+  await step("J37#9", async () => {
+    const m =
+      "J37: expected: people left out only for what their profile does not mention come with one press, in one new run";
+    await page.unroute("**/api/v3/people-search/run");
+    /* the invented people search has no checks of its own: its answers are given those of one that has */
+    await page.route("**/api/v3/people-search/run", async r => {
+      const answer = await r.fetch(),
+        body = await answer.json(),
+        notShown = r.request().postDataJSON().notShown === true,
+        lb = [{ label: "Locations: Ghent", notMet: 6, notShown: 4 }];
+      Object.assign(body.progress, { filtered: 10, leftOutBy: lb, asksNotShown: true, notShown });
+      await r.fulfill({ response: answer, json: body });
+    });
+    await openSearch("Data engineers Ghent");
+    await page.locator("#view [data-sr-runnow]").first().click();
+    const offer = page.locator("#view [data-run-unsaid]");
+    await expect(offer, m).toContainText("4 profiles do not mention Locations: Ghent.", { timeout: 40_000 });
+    await expect(offer, m).toContainText("new paid run");
+    const before = starts();
+    await offer.locator("[data-run-unsaid-add]").click();
+    await expect.poll(starts, { message: m }).toBe(before + 1);
+    expect(JSON.parse(paid.filter(b => !b.includes('"runId"')).at(-1) ?? "{}").notShown, m).toBe(true);
+    await expect(page.locator("#view [data-sr-runnow]").first(), m).toBeVisible({ timeout: 40_000 });
+    await expect(offer, m + " (and they are not offered again)").toHaveCount(0);
+  });
   expect(errs).toEqual([]);
   await plant.close();
 });

@@ -572,3 +572,31 @@ test("the sentence: a clause too long is named and left out; a search whose sent
   assert.ok(QUERY_MAX < `with ${long.join(" or ")}`.length);
   assert.throws(() => criteriaBody(criteria({ key: f(long, { groups: [long] }) })), { code: "invalid" });
 });
+
+test("people the team already wrote to are never asked for; people whose profile does not say come only when asked, after the others", async () => {
+  const x = await live(),
+    c = criteria({ titles: f(["Planner"]) }),
+    ghent = "Ghent, Flemish Region, Belgium",
+    body = {
+      ...PAGE1,
+      results: [person(1, ghent, [["Planner", "Brivane", true]])],
+      not_shown_people: [person(2, ghent, [["Planner", "Brivane", true]])]
+    };
+  S.calls.length = 0;
+  S.script.push({ status: 200, body: { ...body, not_shown_people: [] } });
+  const plain = await x.searchCriteria({ criteria: c });
+  S.script.push({ status: 200, body });
+  const asked = await x.searchCriteria({ criteria: c, notShown: true });
+  assert.deepEqual(
+    S.calls.map(k => [k.body.exclude_contacted, k.body.include_not_shown]),
+    [
+      [true, undefined],
+      [true, true]
+    ]
+  );
+  assert.deepEqual([plain.people.length, asked.people.length], [1, 2]);
+  assert.equal(asked.people[0].id, plain.people[0].id, "who meets everything stands first");
+  assert.equal(plain.asksNotShown, true);
+  assert.match(plain.leavesOut ?? "", /already wrote to/);
+  assert.equal(contract.functions.searchCriteria.output.safeParse(asked).success, true);
+});

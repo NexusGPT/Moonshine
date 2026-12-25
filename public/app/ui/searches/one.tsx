@@ -12,7 +12,7 @@ import { lzEmpty } from "./loosen.ts";
 import { archive, duplicate, openSchedule, pause, runNow, stop } from "./moves.ts";
 import { isRunning } from "./people-table.ts";
 import { Results } from "./results.tsx";
-import { Strip } from "./strip.tsx";
+import { Strip, Unsaid } from "./strip.tsx";
 import { Top, startRename } from "./top.tsx";
 import { Widen } from "./widen.tsx";
 import { isWd } from "./widen.ts";
@@ -99,7 +99,10 @@ export function One({ K, S, i, hosted }: { K: App; S: SearchRec; i: number; host
       <div className="ms-page">
         <Criteria K={K} S={S} />
         {nobody ? (
-          <Loosen K={K} S={S} />
+          <>
+            <Unsaid K={K} S={S} />
+            <Loosen K={K} S={S} />
+          </>
         ) : (
           <>
             {!running && isWd(S) && S.at != null ? <Widen K={K} S={S} /> : null}

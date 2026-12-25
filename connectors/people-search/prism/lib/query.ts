@@ -13,7 +13,7 @@
    body of searchCriteria(), from a need's criteria (the contract's CRITERIA: the screen's lists and its fields). Each field goes to the
    service's field of the same meaning, as the recruiter set it:
      requirements  every person returned is checked against each; a profile that does not show one leaves the person out (the
-                   service's default; include_not_shown is never sent)
+                   service's default; the connector sends include_not_shown when a recruiter asks for them)
        locations                 <- loc (and the list locations, less the postal codes), as placesOf sends them
        titles, title_timing      <- titles: current (Moonshine's default) and any as they are; past as any, each title also in
                                     exclude_titles: held before and not now (the service has no past for a title)

@@ -6,11 +6,7 @@
   gap: 8px;
   flex: 0 1 auto;
   min-width: 0;
-  padding: 4px 11px;
-  border: 1px solid var(--warn-line);
-  border-radius: 6px;
-  background: var(--warn-soft);
-  color: var(--text);
+  color: var(--warn);
   font-size: 12px;
   line-height: 1.4;
   text-decoration: none;
@@ -19,14 +15,14 @@
 }
 .sample-tag b {
   flex: none;
-  font-weight: 600;
+  font-weight: 500;
 }
 .sample-tag span {
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .sample-tag:hover {
-  border-color: currentColor;
+  text-decoration: underline;
 }
 .sample-tag:focus-visible {
   outline: 2px solid var(--ink);
