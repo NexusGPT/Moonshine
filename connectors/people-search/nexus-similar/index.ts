@@ -172,7 +172,7 @@ export default function create({
   };
 
   const connector = {
-    label: "Similar people through the Nexus tool",
+    label: "Nexus similar people",
     connect: {
       needsKey: async () => !setup(await keyNow()).tool,
       async test({ key } = {}) {

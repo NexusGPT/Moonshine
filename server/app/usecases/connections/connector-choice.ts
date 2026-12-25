@@ -114,7 +114,8 @@ export async function choicesOf(settings: Settings, db: Db | null = null) {
           const keyed = !waits || !!(await connectorKey(db, kind, name, { doc })).key;
           const example = loaded?.connector.example === true;
           return {
-            last: example && name !== current,
+            /* the one in use first, then the services with a logo, which people know; an example last */
+            rank: name === current ? 0 : example ? 3 : loaded?.connector.logo ? 1 : 2,
             option: {
               name,
               label: label ?? name,
@@ -129,7 +130,7 @@ export async function choicesOf(settings: Settings, db: Db | null = null) {
           };
         })
       );
-      const inOrder = [...options.filter(o => !o.last), ...options.filter(o => o.last)].map(o => o.option);
+      const inOrder = options.sort((a, b) => a.rank - b.rank).map(o => o.option);
       return [kind, { current, file: file.connectors[kind], options: inOrder }];
     })
   );

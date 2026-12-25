@@ -311,7 +311,7 @@ export default function create({
   }
 
   const connector = {
-    label: "Unipile: LinkedIn and email",
+    label: "Unipile",
     logo: LOGO,
 
     connect: {
