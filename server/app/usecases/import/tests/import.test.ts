@@ -69,7 +69,7 @@ const inCrm = (id: string, row: { name: string; mail?: string; link?: string; co
   );
 
 const FILE = `Nom;Prénom;Courriel;LinkedIn;Poste;Société;Ville;Téléphone;Compétences;Désabonné;Date de naissance
-Drovanek;Maëlis;Maelis@Example.com;https://fr.linkedin.com/in/Ma%C3%ABlis-D/;Chef de projet;Orvane SA;Lyon;'+33 1 00 00 00 00;Planning, Achats;oui;2000-01-01
+Drovanek;Maëlis;Maelis@Example.com;https://fr.linkedin.com/in/Ma%C3%ABlis-D/;Chef de projet;Orvane;Lyon;'+44 7700 900100;Planning, Achats;oui;2000-01-01
 Vantreck;Ysolde;;;;;;;;non;
 `;
 
@@ -108,7 +108,7 @@ test("a French file: every value goes to its place, and a birth date nowhere", a
       title: "Chef de projet",
       town: "Lyon",
       emails: ["maelis@example.com"],
-      phones: ["+33 1 00 00 00 00"],
+      phones: ["+44 7700 900100"],
       link: "https://www.linkedin.com/in/ma%C3%ABlis-d",
       skills: "Planning, Achats",
       noEmail: true,
@@ -118,7 +118,7 @@ test("a French file: every value goes to its place, and a birth date nowhere", a
         import: id,
         line: 2,
         name: "Maëlis Drovanek",
-        positions: [{ title: "Chef de projet", company: "Orvane SA", from: null, to: null }],
+        positions: [{ title: "Chef de projet", company: "Orvane", from: null, to: null }],
         history: []
       }
     }
@@ -203,7 +203,7 @@ Di Fa,,,
 test("someone of the CRM is already here by e-mail, by LinkedIn, or by name and company when the line has neither", async () => {
   await inCrm("c1", { name: "Ann Oru", mail: " Ann@Example.com" });
   await inCrm("c2", { name: "Bo Lim", link: "http://be.LinkedIn.com/in/Bo-L%C3%AEm?trk=x" });
-  await inCrm("c3", { name: "Cy Vo", company: "ORVANE NV" });
+  await inCrm("c3", { name: "Cy Vo", company: "Brennholt NV" });
   await inCrm("c4", { name: "Di Fa" });
   await db.query(
     `insert into crm_person (id, kind, crm_id, name_search, raw_technical) values ('resource:7', 'resource', '7', 'ed ro',
@@ -212,7 +212,7 @@ test("someone of the CRM is already here by e-mail, by LinkedIn, or by name and 
   const { add, here } = await check(`Name,Email,LinkedIn,Company
 Someone Else,ann@example.com,,
 Bo Lim,,https://www.linkedin.com/in/bo-lîm/en,
-Vo Cy,,,Orvane
+Vo Cy,,,BRENNHOLT
 Cy Vo,,,Another
 Cy Vo,cy@example.com,,Orvane
 Di Fa,,,
@@ -369,7 +369,7 @@ test("the filter on a file lists its people alone, with their own total, and the
   for (const n of ["1", "2", "3"]) await inCrm(n, { name: `Crm Person ${n}` });
   /* a copy that ended: the figures of a list with no filter are kept from here on */
   await db.query(
-    "insert into crm_sync_run (id, kind, state, started_at, ended_at, heartbeat_at) values ('11111111-1111-4111-8111-111111111111', 'manual', 'done', now(), now(), now())"
+    "insert into crm_sync_run (id, kind, state, started_at, ended_at, heartbeat_at) values (gen_random_uuid(), 'manual', 'done', now(), now(), now())"
   );
   await add("Name,Email\nAnn Oru,ann@example.com\nBo Lim,bo@example.com\n");
   const list = async (body: object) => {

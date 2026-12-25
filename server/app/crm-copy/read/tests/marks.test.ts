@@ -48,7 +48,7 @@ test("the version moves with a copy that ended, and is not said while one runs",
   const { db } = scratch;
   const version = async () => (await marks({ ids: [] })).version;
   await db.query(
-    "insert into crm_sync_run (id, kind, state, started_at, heartbeat_at) values ('11111111-1111-4111-8111-111111111111', 'manual', 'running', now(), now())"
+    "insert into crm_sync_run (id, kind, state, started_at, heartbeat_at) values (gen_random_uuid(), 'manual', 'running', now(), now())"
   );
   assert.equal(await version(), null);
   await db.query("update crm_sync_run set state = 'done', ended_at = now()");

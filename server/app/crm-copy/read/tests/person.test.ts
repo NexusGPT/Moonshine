@@ -77,7 +77,7 @@ test("the company of someone of a connector's copy, or of a file, shows: their j
       "990901",
       { connector: "invented", positions: [{ title: "Buyer", company: "Orvane", from: "2021-03-01", to: null }] }
     ],
-    ["file-0a1b2c3d-2", { connector: "@file", positions: [{ title: "", company: "Orvane SA", from: null, to: null }] }],
+    ["file-0a1b2c3d-2", { connector: "@file", positions: [{ title: "", company: "Orvane", from: null, to: null }] }],
     ["990902", { connector: "invented", positions: "not a list" }]
   ];
   const seen: unknown[] = [];
@@ -98,7 +98,7 @@ test("the company of someone of a connector's copy, or of a file, shows: their j
   const none = { location: null, description: null };
   assert.deepEqual(seen, [
     [[{ title: "Buyer", company: "Orvane", from: "2021-03-01", to: null, ...none }], ["entered"]],
-    [[{ title: null, company: "Orvane SA", from: null, to: null, ...none }], []],
+    [[{ title: null, company: "Orvane", from: null, to: null, ...none }], []],
     [[], ["entered"]]
   ]);
 });

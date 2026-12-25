@@ -1,4 +1,4 @@
-/* Clears the sample agency (what scripts/seed-sample.ts wrote, and what its services brought), so the installation goes on as if it had
+/* Clears the sample agency, all of it invented (what scripts/seed-sample.ts wrote, and what its services brought), so the installation goes on as if it had
    started empty. From the screens' documents: its need, that need's criteria, searches, conversations, sequence and document, its
    people with their notes wherever they were put, and its tasks. From the CRM copy: its lines in every table (crm-copy/drop-sample.ts).
    And its mark (start.ts): from the next call on, the sample services refuse. Everything a person of this installation made stays:

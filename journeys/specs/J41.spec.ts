@@ -15,9 +15,9 @@ const TEAM = "Harbour team";
 const NEED = "Quay planner";
 /* the addresses stand under a heading that says nothing of them, and half of its cells are none; two lines are one person */
 const FILE = `Prénom;Nom;Joindre;Société;Pas d'e-mail
-Maëlis;Drovanek;maelis@example.com;Orvane SA;oui
-Corvan;Vintermoor;corvan@example.com;Orvane SA;non
-Yselle;Fenstrade;par téléphone;Orvane SA;
+Maëlis;Drovanek;maelis@example.com;Orvane;oui
+Corvan;Vintermoor;corvan@example.com;Orvane;non
+Yselle;Fenstrade;par téléphone;Orvane;
 M.;Drovanek;MAELIS@example.com;Orvane;
 Thorben;Asquill;le soir;Kestrel & fils;
 `;
@@ -118,7 +118,7 @@ test("J41: people from a file", async ({ page, app, ids, repoCopy }: JourneyFixt
     await expect(page.locator("dialog[open]"), msg).toHaveCount(0);
     await page.getByRole("button", { name: /^Yselle/ }).click();
     const side = page.locator(".pp-side");
-    await expect(side, msg).toContainText("Orvane SA");
+    await expect(side, msg).toContainText("Orvane");
     await expect(side, msg).toContainText("Not in the CRM. This person came from a file.");
     await side.getByRole("button", { name: "Open the full profile" }).click();
     await expect(people, msg).toContainText("Add to the CRM");

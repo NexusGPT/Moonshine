@@ -1,8 +1,8 @@
 Nom;Prénom;Courriel;Poste;Société;Ville;Téléphone;Compétences;Désabonné;Date de naissance;Réf. interne
-Drovanek;Maëlis;maelis.drovanek@example.com;Cheffe de projet;Orvane SA;Liège;+32 470 00 00 01;Planning, Achats;;01/01/1900;R-1
-Vantreck;Ysolde;ysolde.vantreck@example.com;Acheteuse;Orvane SA;Namur;+32 470 00 00 02;Achats;oui;01/01/1900;R-2
-Quillmer;Théo;;Ingénieur qualité;Brasselin SRL;Mons;;Qualité, Audit;;01/01/1900;R-3
-;;sans.nom@example.com;Contrôleur;Brasselin SRL;Mons;;;;01/01/1900;R-4
-Drovanek;M.;MAELIS.DROVANEK@example.com;Cheffe de projet;Orvane SA;Liège;;;;01/01/1900;R-5
-"Fenwarth;Anaïs;anais.fenwarth@example.com;Juriste;Orvane SA;Liège;;;;01/01/1900;R-6
-Ostrel;Zoé;zoe.ostrel@example.com;Contrôleuse de gestion;Brasselin SRL;Namur;;"Budget; Reporting";;01/01/1900;R-7
+Drovanek;Maëlis;maelis.drovanek@example.com;Cheffe de projet;Orvane;Liège;+44 7700 900101;Planning, Achats;;01/01/1900;R-1
+Vantreck;Ysolde;ysolde.vantreck@example.com;Acheteuse;Orvane;Namur;+44 7700 900102;Achats;oui;01/01/1900;R-2
+Quillmer;Théo;;Ingénieur qualité;Brasselin;Mons;;Qualité, Audit;;01/01/1900;R-3
+;;sans.nom@example.com;Contrôleur;Brasselin;Mons;;;;01/01/1900;R-4
+Drovanek;M.;MAELIS.DROVANEK@example.com;Cheffe de projet;Orvane;Liège;;;;01/01/1900;R-5
+"Fenwarth;Anaïs;anais.fenwarth@example.com;Juriste;Orvane;Liège;;;;01/01/1900;R-6
+Ostrel;Zoé;zoe.ostrel@example.com;Contrôleuse de gestion;Brasselin;Namur;;"Budget; Reporting";;01/01/1900;R-7
