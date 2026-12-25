@@ -16,7 +16,7 @@ import { ofACrm } from "../sources.ts";
 import { linkedinOf } from "../person-linkedin.ts"; /* lane person-linkedin: CRM's own link, else the one read from the person's files */
 
 /** The columns a list query selects (`p` is the table). No mail, no phone, no raw record. */
-export const LINE_COLUMNS = `p.id, p.kind, p.first_name, p.last_name, p.title, p.town, p.country, p.state, p.experience, p.skills, p.tools, p.languages, p.do_not_contact,
+export const LINE_COLUMNS = `p.id, p.kind, p.first_name, p.last_name, p.title, p.town, p.country, p.state, p.experience, p.skills, p.tools, p.languages, p.do_not_contact, p.no_email, p.no_calls,
   p.linkedin_url, p.availability, p.real_availability, p.main_manager_id, p.crm_created_at, p.crm_updated_at, p.removed_at,
   ${ofACrm({ table: "crm_person", raw: "p.raw_list" })} as of_crm`;
 
@@ -36,6 +36,8 @@ export type LineRow = Pick<
   | "tools"
   | "languages"
   | "doNotContact"
+  | "noEmail"
+  | "noCalls"
   | "linkedinUrl"
   | "availability"
   | "realAvailability"
@@ -77,6 +79,8 @@ export function personLine(r: LineRow, names: import("./common.ts").Names) {
     languages: (Array.isArray(r.languages) ? r.languages : []).map(l => text(at(l, "language"))).filter(Boolean),
     state,
     doNotContact: Boolean(r.doNotContact),
+    noEmail: r.noEmail === true,
+    noCalls: r.noCalls === true,
     availability: availabilityOf(r),
     ...linkedinOf(
       text(r.linkedinUrl),

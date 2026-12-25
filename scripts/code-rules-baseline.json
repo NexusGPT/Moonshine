@@ -11,7 +11,7 @@
     "public/app/ui/need-doc.ts": 4192,
     "public/app/ui/screen-need.ts": 1434,
     "public/app/ui/store.ts": 45,
-    "server/app/crm-copy/tests/doubles.test.ts": 78,
+    "server/app/crm-copy/tests/doubles.test.ts": 61,
     "server/app/identity/tests/hardening.test.ts": 122,
     "server/app/keywords/sector-words.ts": 344,
     "server/app/routes/v3/ai-read-search.test.ts": 456,

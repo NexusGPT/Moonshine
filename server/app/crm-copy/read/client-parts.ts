@@ -25,6 +25,8 @@ export type ProposalRow = Pick<
     personTitle: string | null;
     personKind: PersonRow["kind"] | null;
     doNotContact: boolean | null;
+    noEmail: boolean | null;
+    noCalls: boolean | null;
     personRemovedAt: string | null;
     needId: string;
     needTitle: string;
@@ -46,7 +48,7 @@ export const GO_STATES = Object.entries(POSITIONING_CLASS)
 export async function readProposals(db: Queryable, companyId: string, offset: number, limit: number) {
   const page: Promise<Rows<ProposalRow>> = db.query(
     `select p.crm_id, p.crm_created_at, p.crm_updated_at, p.person_id, p.state, p.state_reason, p.start_date, p.end_date, left(p.comments, ${COMMENT_MAX}) as comment,
-        per.first_name, per.last_name, per.title as person_title, per.kind as person_kind, per.do_not_contact, per.removed_at as person_removed_at,
+        per.first_name, per.last_name, per.title as person_title, per.kind as person_kind, per.do_not_contact, per.no_email, per.no_calls, per.removed_at as person_removed_at,
         o.crm_id as need_id, o.title as need_title, coalesce(nullif(btrim(ct.department), ''), $4::text) as team
       from crm_positioning p join crm_opportunity o on o.crm_id = p.opportunity_id and o.company_id = $1 and o.removed_at is null
       left join crm_person per on per.id = p.person_id left join crm_contact ct on ct.crm_id = o.contact_id and ct.company_id = o.company_id
@@ -73,6 +75,8 @@ export async function readProposals(db: Queryable, companyId: string, offset: nu
         title: text(r.personTitle),
         kind: r.personKind === "candidate" ? "candidate" : r.personKind ? "consultant" : null,
         doNotContact: Boolean(r.doNotContact),
+        noEmail: r.noEmail === true,
+        noCalls: r.noCalls === true,
         removedAt: r.personRemovedAt ?? null
       },
       need: { id: `opportunity:${r.needId}`, title: r.needTitle, team: r.team },

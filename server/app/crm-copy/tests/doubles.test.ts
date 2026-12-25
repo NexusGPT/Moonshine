@@ -623,27 +623,10 @@ test("6 the list is paged and counted: total is the whole list on every page, pa
   const line = mine[0];
   assert.deepEqual(Object.keys(line).sort(), ["at", "copy", "employer", "linked", "pair", "ref", "why"]);
   assert.equal(line.employer, "Pagination Hall");
-  assert.deepEqual(Object.keys(line.copy).sort(), [
-    "availability",
-    "city",
-    "country",
-    "doNotContact",
-    "experience",
-    "id",
-    "kind",
-    "languages",
-    "linkedin",
-    "linkedinFrom",
-    "name",
-    "owner",
-    "removedAt",
-    "short",
-    "since",
-    "skills",
-    "state",
-    "title",
-    "updatedAt"
-  ]);
+  assert.equal(
+    Object.keys(line.copy).sort().join(" "),
+    "availability city country doNotContact experience id kind languages linkedin linkedinFrom name noCalls noEmail owner removedAt short since skills state title updatedAt"
+  );
 });
 
 test("a person's age, gender, origin, religion, health, family, picture or civility sent with a searched person are never read, kept or used", async () => {

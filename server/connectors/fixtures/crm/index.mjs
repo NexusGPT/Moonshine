@@ -28,7 +28,7 @@ const NEEDS = [
 /** A person of the fixture CRM; the gender and the birth date are kept only to prove the copy leaves them out.
     @typedef {{ id: string, name: string, headline: string | null, email: string | null, location: string | null, skills: string[],
       positions: { title: string, company: string, from: string, to: string | null }[], history: { at: string, kind: string, text: string }[],
-      gender?: string, birthDate?: string }} FixturePerson */
+      noEmail?: boolean | null, noCalls?: boolean | null, gender?: string, birthDate?: string }} FixturePerson */
 /** @type {FixturePerson[]} */
 const PEOPLE = [
   {

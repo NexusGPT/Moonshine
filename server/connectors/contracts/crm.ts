@@ -31,7 +31,11 @@ export const person = z
     positions: z.array(
       z.object({ title: z.string(), company: maybeText, from: isoDay.nullable(), to: isoDay.nullable() }).strict()
     ),
-    history: z.array(z.object({ at: isoTime, kind: z.string(), text: z.string() }).strict())
+    history: z.array(z.object({ at: isoTime, kind: z.string(), text: z.string() }).strict()),
+    /** They opted out of e-mail; left out, or null, when the CRM does not say. It is not "do not contact". */
+    noEmail: z.boolean().nullable().optional(),
+    /** They asked not to be called; the same. */
+    noCalls: z.boolean().nullable().optional()
   })
   .strict();
 

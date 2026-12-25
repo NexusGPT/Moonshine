@@ -13,6 +13,7 @@ import { type CrmLists, createContractCopy } from "./contract-copy.ts";
 import { eraseGone } from "./erase.ts";
 import { PREFIX as LINKEDIN } from "./person-linkedin.ts";
 import { PREFIX as PHOTO, photoStamps } from "./person-photos.ts";
+import { readMarks } from "./read/marks.ts";
 import { readPeople } from "./read/people.ts";
 import { parsePeople } from "./read/requests.ts";
 import { readPerson } from "./read/person.ts";
@@ -368,7 +369,7 @@ test("someone found by a search and made one with a line of the CRM stays, witho
 });
 
 /** One whole copy of a CRM that lists these. */
-async function copied(numbers: string[]) {
+async function copied(numbers: string[], said: { noEmail?: boolean | null } = {}) {
   const list = (items: unknown[]) => async () => ({ items, next: null });
   const connector: CrmLists = {
     listPeople: list(
@@ -380,7 +381,8 @@ async function copied(numbers: string[]) {
         location: null,
         skills: [],
         positions: [],
-        history: []
+        history: [],
+        ...said
       }))
     ),
     listClients: list([]),
@@ -390,6 +392,20 @@ async function copied(numbers: string[]) {
   await copy.start({ kind: "manual" });
   await copy.idle();
 }
+test("an opt-out outlives the 30 days, and a CRM that lists them again without saying it does not clear it", async () => {
+  await copied(["1", "2"], { noEmail: true });
+  await copied(["1"], { noEmail: true });
+  const later = new Date(Date.now() + 31 * DAY);
+  assert.deepEqual(await eraseGone(db(), later), { people: 1, clients: 0 });
+  const two = async () => {
+    const { rows } = await db().query("select first_name, no_email from crm_person where id = 'candidate:2'");
+    return Object.values(rows[0]);
+  };
+  assert.deepEqual(await two(), [null, true], "emptied");
+  assert.deepEqual((await readMarks(db(), ["candidate:2"])).marks["candidate:2"]?.noEmail, true);
+  await copied(["1", "2"], { noEmail: null });
+  assert.deepEqual(await two(), ["Ada", true], "back, and still opted out");
+});
 test("listed again before the erasing: untouched. After it: back under the same key, and 30 new days once dropped again", async () => {
   await copied(["1", "2", "3"]);
   await db().query("update crm_person set removed_at = $1, do_not_contact = id = 'candidate:3'", [OVER]);

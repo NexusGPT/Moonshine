@@ -116,6 +116,9 @@ export type PeopleBody = z.infer<typeof peopleBodySchema>;
 /** The body of POST /people, checked and completed (Invalid on a fault). */
 export const parsePeople = (body: unknown) => parseWith(peopleBodySchema, body);
 
+/** The body of POST /marks: the people whose marks are asked. */
+export const marksBodySchema = bodyWith({ ids: list("ids", 500, textItem("ids", 60)) });
+
 export const CLIENT_SORTS: ("name" | "lastContact" | "openNeeds" | "proposals" | "relationship")[] = [
   "name",
   "lastContact",

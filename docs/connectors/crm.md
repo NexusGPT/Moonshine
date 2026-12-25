@@ -48,14 +48,14 @@ one need by its id; an unknown id throws ConnectorError not-found.
 the people of the CRM, a page at a time; query filters by name; group, only with groups(): the people of one group, and a group that is gone throws ConnectorError not-found.
 
 - input: `{ query: text (optional), group: text (optional), after: text (optional) }`
-- answer: `{ items: array of { id: text, name: text, headline: text or null, email: text or null, location: text or null, skills: array of text, positions: array of { title: text, company: text or null, from: day or null, to: day or null }, history: array of { at: time, kind: text, text: text } }, next: cursor or null }`
+- answer: `{ items: array of { id: text, name: text, headline: text or null, email: text or null, location: text or null, skills: array of text, positions: array of { title: text, company: text or null, from: day or null, to: day or null }, history: array of { at: time, kind: text, text: text }, noEmail: true or false or null (optional), noCalls: true or false or null (optional) }, next: cursor or null }`
 
 ### getPerson()
 
 one person by id, with the history of the CRM; an unknown id throws ConnectorError not-found.
 
 - input: `{ id: text }`
-- answer: `{ id: text, name: text, headline: text or null, email: text or null, location: text or null, skills: array of text, positions: array of { title: text, company: text or null, from: day or null, to: day or null }, history: array of { at: time, kind: text, text: text } }`
+- answer: `{ id: text, name: text, headline: text or null, email: text or null, location: text or null, skills: array of text, positions: array of { title: text, company: text or null, from: day or null, to: day or null }, history: array of { at: time, kind: text, text: text }, noEmail: true or false or null (optional), noCalls: true or false or null (optional) }`
 
 ### listClients()
 
@@ -76,7 +76,7 @@ optional: the saved views of the CRM the People page offers as tabs; a connector
 optional, with views(): the people of one view, a page at a time (after: the next of the page before); an unknown view id throws ConnectorError not-found.
 
 - input: `{ id: text, after: text (optional) }`
-- answer: `{ items: array of { id: text, name: text, headline: text or null, email: text or null, location: text or null, skills: array of text, positions: array of { title: text, company: text or null, from: day or null, to: day or null }, history: array of { at: time, kind: text, text: text } }, next: cursor or null }`
+- answer: `{ items: array of { id: text, name: text, headline: text or null, email: text or null, location: text or null, skills: array of text, positions: array of { title: text, company: text or null, from: day or null, to: day or null }, history: array of { at: time, kind: text, text: text }, noEmail: true or false or null (optional), noCalls: true or false or null (optional) }, next: cursor or null }`
 
 ### groups() (optional)
 
@@ -118,6 +118,7 @@ The contract test runs `viewPeople()` on the first view `views()` answers, then 
 - a line your CRM no longer lists is marked removed, and only when its whole list was read with no failed page. It leaves the lists at once and is erased after 30 days, unless a need, a conversation or a sequence holds the person. Listed again, it comes back under the same key;
 - an empty list removes nobody. People, or clients, wait when more than one in five of them, and at least ten, would go in one copy: they stay until your CRM lists them again, or until an administrator presses "Remove them" on Connections or on Home;
 - a line whose record does not hold the contract's shape is not written, and still counts as listed, so answer its `id` whatever else is wrong. When a record has no `id` that can be read, that copy removes nobody from that list;
+- `noEmail` is a person who opted out of e-mail, `noCalls` one who asked not to be called. Answer true or false only when your CRM says it; answer null, or leave the field out, when it does not (a field hidden from this key, a setting that names none). Silence never clears a mark that is there: only a false does. Neither means "do not contact": the marks show on the person, and an e-mail opt-out leaves the other channels open. They stay after the 30 days;
 - another CRM or another key put in place during a copy ends it: nothing of the new one is written under the old one's name;
 - a page that throws `unavailable`, `rate-limited` or `busy`, or that does not answer within 5 minutes, is asked again after 2, 10 and 30 seconds. Then the copy pauses at its place and goes on by itself after 5, 15, 30 and 60 minutes. It never asks sooner than `retryAfter`, so give it when your CRM says how long to wait;
 - a page that throws `refused` ends the copy at once: no other list is read, and the user is asked for a new key, or for the permission named in `missing`;

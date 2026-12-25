@@ -47,12 +47,16 @@ describe("opt-outs on a database: who said no", () => {
       "insert into crm_person (id, kind, crm_id, first_name, last_name, linkedin_url, do_not_contact) values ('candidate:zz-1', 'candidate', 'zz-1', 'Invented', 'Marked', $1, true), ('candidate:zz-2', 'candidate', 'zz-2', 'Invented', 'Clear', $2, false)",
       [at("crm-marked-invented"), at("crm-clear-invented")]
     );
+    await s.db.query(
+      "insert into crm_person (id, kind, crm_id, linkedin_url, no_email, no_calls) values ('candidate:zz-3', 'candidate', 'zz-3', $1, true, true)",
+      [at("crm-no-email-invented")]
+    );
   });
   after(async () => {
     if (s) assert.equal(await s.drop(), 0, "0 scratch databases left");
   });
 
-  it("a thread closed as refused, a firm rule on the person and the CRM's mark reach the list; an open thread, a team's own rule, a sample and no address do not", async () => {
+  it("a thread closed as refused, a firm rule on the person and the CRM's mark reach the list; an e-mail opt-out, an open thread, a team's own rule, a sample and no address do not", async () => {
     const asked: string[] = [];
     const out = await runOptOuts({
       db: s.db,

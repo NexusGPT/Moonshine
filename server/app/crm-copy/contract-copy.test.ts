@@ -555,6 +555,29 @@ test("two loops on one run: one wins, and no page is counted twice", async () =>
   assert.deepEqual([run.state, run.progress.objects.people.read], ["done", 3]);
 });
 
+test("an e-mail opt-out stays when the CRM stops saying it, leaves when it says no, and never becomes a do not contact", async () => {
+  const fx = createFixtureCrm({ people: PEOPLE });
+  const copy = createContractCopy({ db, name: "marks", connector: fx.connector, log: () => {} });
+  /** each person's marks after a copy where the CRM says this of all three */
+  const after = async (said: { noEmail?: boolean | null; noCalls?: boolean | null }) => {
+    fx.held.people = PEOPLE.map(p => ({ ...p, id: `m-${p.id}`, ...said }));
+    await copy.start({ kind: "manual" });
+    await copy.idle();
+    const { rows } = await db.query(
+      "select no_email, no_calls, do_not_contact from crm_person where raw_list ->> 'connector' = 'marks'"
+    );
+    assert.equal(rows.length, 3);
+    assert.equal(new Set(rows.map(r => JSON.stringify(r))).size, 1, "the same for the three");
+    return Object.values(rows[0]);
+  };
+  assert.deepEqual(await after({}), [null, null, false], "a connector that has neither field");
+  assert.deepEqual(await after({ noEmail: true, noCalls: true }), [true, true, false]);
+  assert.deepEqual(await after({ noEmail: null, noCalls: null }), [true, true, false], "hidden for a night");
+  assert.deepEqual(await after({}), [true, true, false], "not read any more");
+  assert.deepEqual(await after({ noEmail: false, noCalls: false }), [false, false, false], "taken back in the CRM");
+  await db.query("delete from crm_person where raw_list ->> 'connector' = 'marks'");
+});
+
 test("the built-in copy leaves a connector's run alone, and each engine answers its own runs and lines", async () => {
   await emptied();
   const fx = createFixtureCrm({ people: PEOPLE, pageSize: 1 });

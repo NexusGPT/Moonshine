@@ -166,7 +166,9 @@ export function personRow(p: output<typeof personShape>, { connector, prefix = "
     skills: p.skills.length ? p.skills.join(", ") : null,
     tools: [],
     raw_list: { connector, id: p.id, name: p.name, positions: p.positions, history: p.history },
-    name_search: plain(p.name)
+    name_search: plain(p.name),
+    no_email: p.noEmail ?? null,
+    no_calls: p.noCalls ?? null
   };
 }
 /** A client of the contract as a row of crm_company (state 1: a client). */
@@ -241,7 +243,8 @@ const keyOf = (object: CopyObject, item: unknown, prefix: string) => {
 /** The columns each object writes (beside its key, synced_at and removed_at). */
 const COLS = {
   people: {
-    insertOnly: ["id", "kind", "crm_id"],
+    /* the two marks are written over by a rule of their own (MARKS) */
+    insertOnly: ["id", "kind", "crm_id", "no_email", "no_calls"],
     cols: ["first_name", "last_name", "title", "town", "emails", "skills", "tools", "raw_list", "name_search"]
   },
   clients: {
@@ -250,6 +253,11 @@ const COLS = {
   },
   needs: { insertOnly: ["crm_id"], cols: ["title", "state", "company_id", "description", "crm_created_at", "raw"] }
 };
+/** A CRM that does not say it (a field hidden since, say) never clears a mark that is there: they would be written to again. */
+const MARKS = [
+  "no_email = coalesce(excluded.no_email, crm_person.no_email)",
+  "no_calls = coalesce(excluded.no_calls, crm_person.no_calls)"
+];
 const q = (c: string) => `"${c}"`;
 const personSearch = (s: string) =>
   searchSql({
@@ -276,7 +284,7 @@ export function upsertSql(object: CopyObject) {
     "synced_at = now()",
     "removed_at = null",
     ...(object === "needs" ? [] : ["missing_since = null"]),
-    ...(search ? [`search = ${personSearch("excluded")}`] : [])
+    ...(search ? [...MARKS, `search = ${personSearch("excluded")}`] : [])
   ].join(", ");
   return `insert into ${L.table} (${ins}) select ${sel} from jsonb_populate_recordset(null::${L.table}, $1::jsonb) x on conflict (${q(L.key)}) do update set ${upd}
     where ${L.table}.${L.raw} ->> 'connector' is not distinct from excluded.${L.raw} ->> 'connector'`;
