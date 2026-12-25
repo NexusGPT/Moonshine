@@ -12,6 +12,16 @@
 
 import { createClient } from "./lib/autocomplete.ts";
 
+/* the mark of its site */
+const LOGO = {
+  box: "146.3 172.8 731.4 731.4",
+  paths: [
+    ["#0b1670", "M146 172H878V905H146Z"],
+    ["#ffffff", "M323 433H439L512 555L586 433H702L586 607L705 783H591L512 663L435 783H319L439 607Z"],
+    ["#a8eeff", "M451 355a61 61 0 1 0 122 0a61 61 0 1 0-122 0Z"]
+  ]
+};
+
 export default function create({
   env = process.env,
   key: kept = null,
@@ -24,6 +34,7 @@ export default function create({
   const client = createClient({ env, key: kept, fetch, ...(timeoutMs ? { timeoutMs } : {}) });
   return {
     label: "ai-autocomplete.com",
+    logo: LOGO,
     connect: { test: ({ key }: { key?: string } = {}) => client.test(key) },
     suggest: (input: { field?: unknown; text?: unknown } | undefined) => client.suggest(input),
     readSentence: (

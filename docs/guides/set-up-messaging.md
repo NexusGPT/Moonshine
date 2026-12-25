@@ -14,7 +14,7 @@ A pick on Connections counts at once. Restart after you change the settings file
 
 Nothing is sent for real until real sending is on. It starts off, and every send is then a dry run: nothing leaves the app, and the screens say "dry run". Turn it on only once each member has connected their own account and the sequences say what you want sent: running sequences start writing to people within minutes, in your sending hours.
 
-- **On Connections**, an administrator presses "Turn on real sending" under the messaging row, then "Turn it on". "Turn off real sending" stops it, and pauses at once what the service still sends by itself.
+- **On Connections**, an administrator turns on the "Real sending" switch under the messaging row, then confirms with "Turn it on". Turning the switch off stops it, and pauses at once what the service still sends by itself.
 - **On the server**, `APP_LIVE_SENDS` in the environment decides instead, and no screen can change it: exactly `on` is on, any other value is off. Leave it absent or empty to decide on Connections.
 
 It is read at each send, so a change counts from the next one on.
