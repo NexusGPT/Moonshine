@@ -1,6 +1,6 @@
 /* The marks more than one connector draws. */
 
-/** Nexus, from nexusgpt.io, in the colour of the text. */
+/** Nexus, from its web site, in the colour of the text. */
 export const NEXUS_LOGO = {
   box: "0 2 18 21",
   paths: [
