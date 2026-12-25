@@ -20,7 +20,7 @@
        409 conflict         the same job still runs from an earlier call
        500 internal         run(name) threw (its message goes to the server's log, never to the caller)
        200 { job, ok, note? }  the answer of run(name)
-   The secret check follows server/app/routes/campaigns/_tick-guard.ts (tickAllowed): trimmed, an empty setting
+   The secret check follows server/app/routes/_tick-guard.ts (tickAllowed): trimmed, an empty setting
    refuses, compared in constant time. The secret is never logged and never in an answer. */
 
 import { timingSafeEqual, createHash } from "node:crypto";

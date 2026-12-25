@@ -15,7 +15,7 @@ import { homedir } from "node:os";
 import nodePath from "node:path";
 
 /** The server's setting of the Unipile key (provider-keys V2): APP_UNIPILE_API_KEY (this adapter's), else the file named by
-    APP_UNIPILE_KEY_FILE (default ~/.app-secrets/unipile.key), else APP_UNIPILE_KEY (routes/v3/unipile.mjs's); "" when none. Never logged. */
+    APP_UNIPILE_KEY_FILE (default ~/.app-secrets/unipile.key), else APP_UNIPILE_KEY; "" when none. Never logged. */
 export async function unipileSettingKey(env = process.env) {
   if (typeof env[KEY_VAR] === "string" && env[KEY_VAR].trim()) return env[KEY_VAR].trim();
   const named =

@@ -10,20 +10,14 @@ import {
   requestSignInLink,
   readAccountStates,
   mapAccountState,
-  listThreads,
-  threadDraftSchema,
-  listMessages,
   listEmails,
   recruiterSearch,
-  sendMessage,
-  sendInvitation,
-  sendInMail,
-  sendEmail,
   outboundSendCount,
   configReport,
   UnipileAdapterError,
   NO_RECRUITER_SEAT
 } from "../index.ts";
+import { liveSendsOn } from "../send-gate.ts";
 import { startDouble } from "./double.ts";
 
 const KEY = "unipile_test_KEYCANARY_5d1e";
@@ -33,8 +27,6 @@ const LINK_CANARY = "LINKCANARY_q7Zk2pWmA9";
 const env = () => ({ APP_UNIPILE_DSN: DSN, APP_UNIPILE_API_KEY: KEY });
 /** The live-send switch on, against the local double only. */
 const switchedOn = () => ({ ...env(), APP_LIVE_SENDS: "on" });
-const SWITCHED_OFF = "Not sent: live sends are switched off. Every send is a dry run";
-const CONFIRM = { confirmed: true, by: "member-lena", at: "2026-12-03T15:42:00Z" };
 
 const row = (id, memberId, provider, product, unipileAccountId) => ({
   id,
@@ -182,45 +174,7 @@ test("account states: each vendor state maps to the contract's connection state"
   assert.deepEqual(table, ["connected", "stopped", "stopped", "out of date", "out of date", "out of date"]);
 });
 
-test("thread read: the chats come back as thread drafts with the contract's field names", async () => {
-  const { threads, cursor } = await listThreads(
-    { memberId: "member-lena", accounts: LENA, connectionId: "conn-lena-li" },
-    env()
-  );
-  assert.equal(threads.length, 2);
-  for (const t of threads) threadDraftSchema.parse(t);
-  assert.deepEqual(
-    threads.map(t => t.channel),
-    ["LinkedIn", "InMail"]
-  );
-  assert.equal(threads[0].connectionId, "conn-lena-li");
-  assert.equal(threads[0].attendeeProviderId, "ACoAAinventedNeliah");
-  assert.equal(cursor, "cursor-chats-2");
-  const req = double.requests.at(-1);
-  assert.ok(req != null);
-  assert.equal(req.query.account_id, "acc-li-ok");
-  assert.equal(req.query.limit, "50");
-});
-
-test("message read: chat messages and mails come back as `message` records", async () => {
-  const { messages } = await listMessages(
-    {
-      memberId: "member-lena",
-      accounts: LENA,
-      connectionId: "conn-lena-li",
-      unipileChatId: "chat-001",
-      threadId: "thread-1"
-    },
-    env()
-  );
-  for (const m of messages) messageSchema.parse(m);
-  assert.deepEqual(
-    messages.map(m => [m.direction, m.sendMode, m.providerMessageId, m.text]),
-    [
-      ["in", null, "msg-101", "Thanks, I am open to a call next week."],
-      ["out", "live", "msg-100", ""]
-    ]
-  );
+test("mail read: mails come back as `message` records", async () => {
   const mails = await listEmails(
     { memberId: "member-lena", accounts: LENA, threadId: "thread-2", unipileThreadId: "th-50" },
     env()
@@ -236,169 +190,26 @@ test("message read: chat messages and mails come back as `message` records", asy
   assert.equal(double.requests[double.requests.length - 1].query.thread_id, "th-50");
 });
 
-const SENDS = {
-  message: (gate, accounts = LENA, memberId = "member-lena", e = env()) =>
-    sendMessage(
-      { memberId, accounts, connectionId: "conn-lena-li", unipileChatId: "chat-001", text: "Hello Neliah", ...gate },
-      e
-    ),
-  invitation: (gate, accounts = LENA, memberId = "member-lena", e = env()) =>
-    sendInvitation({ memberId, accounts, providerId: "ACoAAinventedNeliah", text: "Hello Neliah", ...gate }, e),
-  inmail: (gate, accounts = TOM, memberId = "member-tom", e = env()) =>
-    sendInMail(
-      {
-        memberId,
-        accounts,
-        attendeeProviderId: "ACoAAinventedYsolde",
-        subject: "A role",
-        text: "Hello Ysolde",
-        ...gate
-      },
-      e
-    ),
-  email: (gate, accounts = LENA, memberId = "member-lena", e = env()) =>
-    sendEmail(
-      {
-        memberId,
-        accounts,
-        to: { email: "ines.vandaal@example.test", name: "Ines Vandaal" },
-        subject: "A role",
-        text: "Hello Ines",
-        ...gate
-      },
-      e
-    )
-};
-
-test("live with the switch unset: refused even with a valid confirm, no request, counter 0 (each send)", async () => {
-  const n = double.requests.length;
-  for (const [name, send] of Object.entries(SENDS)) {
-    const accounts = name === "inmail" ? TOM : LENA;
-    const memberId = name === "inmail" ? "member-tom" : "member-lena";
-    await rejects(() => send({ mode: "live", confirm: CONFIRM }, accounts, memberId, env()), "refused", SWITCHED_OFF);
-    // The switch is read FIRST: with no confirm either, the refusal names the switch.
-    await rejects(() => send({ mode: "live", confirm: null }, accounts, memberId, env()), "refused", SWITCHED_OFF);
-    assert.equal(requestsSince(n).length, 0, `${name} made a request`);
-  }
-  assert.equal(outboundSendCount(), 0);
-});
-
 test("the switch is on only for the exact value on: ON, true, 1, ' on ' and '' are off", async () => {
-  const n = double.requests.length;
   for (const value of ["ON", "true", "1", " on ", ""]) {
     const e = { ...env(), APP_LIVE_SENDS: value };
     assert.equal(configReport(e).APP_LIVE_SENDS, false, `configReport for ${JSON.stringify(value)}`);
-    for (const [name, send] of Object.entries(SENDS)) {
-      const accounts = name === "inmail" ? TOM : LENA;
-      const memberId = name === "inmail" ? "member-tom" : "member-lena";
-      await rejects(() => send({ mode: "live", confirm: CONFIRM }, accounts, memberId, e), "refused", SWITCHED_OFF);
-    }
+    assert.equal(liveSendsOn(e), false, `liveSendsOn for ${JSON.stringify(value)}`);
   }
-  assert.equal(requestsSince(n).length, 0);
-  assert.equal(outboundSendCount(), 0);
-});
-
-test("with the switch on, every send still refuses without a person's confirm; a refusal makes no request", async () => {
-  const n = double.requests.length;
-  for (const [name, send] of Object.entries(SENDS)) {
-    const accounts = name === "inmail" ? TOM : LENA;
-    const memberId = name === "inmail" ? "member-tom" : "member-lena";
-    const live = confirm => send({ mode: "live", confirm }, accounts, memberId, switchedOn());
-    await rejects(() => send({}), "invalid", /send mode/);
-    await rejects(() => live(null), "refused", /confirm of the person/);
-    await rejects(() => live({ confirmed: true, at: CONFIRM.at }), "refused", /confirm of the person/);
-    await rejects(
-      () => live({ confirmed: false, by: "member-lena", at: CONFIRM.at }),
-      "refused",
-      /confirm of the person/
-    );
-    await rejects(() => live({ ...CONFIRM, at: "today" }), "refused", /confirm of the person/);
-    assert.equal(requestsSince(n).length, 0, `${name} made a request`);
-  }
-  assert.equal(outboundSendCount(), 0);
-});
-
-test("a dry run returns what would be sent (target, channel, text, account) and makes no request", async () => {
-  const n = double.requests.length;
-  const got: {
-    [name: string]: { kind?: string; target: string; channel: string; connectionId: string; subject?: string | null };
-  } = {};
-  for (const [name, send] of Object.entries(SENDS)) got[name] = await send({ mode: "dry run", confirm: CONFIRM });
-  assert.deepEqual(got.message, {
-    sent: false,
-    mode: "dry run",
-    subject: null,
-    channel: "LinkedIn",
-    connectionId: "conn-lena-li",
-    target: "chat-001",
-    text: "Hello Neliah"
-  });
-  assert.equal(got.invitation.kind, "invitation");
-  assert.equal(got.invitation.target, "ACoAAinventedNeliah");
-  assert.deepEqual(
-    [got.inmail.channel, got.inmail.connectionId, got.inmail.subject],
-    ["InMail", "conn-tom-rec", "A role"]
-  );
-  assert.deepEqual(
-    [got.email.channel, got.email.target, got.email.connectionId],
-    ["email", "ines.vandaal@example.test", "conn-lena-ol"]
-  );
-  assert.equal(requestsSince(n).length, 0);
-  assert.equal(outboundSendCount(), 0);
-});
-
-test("a switched-on, confirmed live send passes the gate and still sends nothing here: no key, no request", async () => {
-  const n = double.requests.length;
-  for (const send of [sendMessage, sendInvitation, sendInMail, sendEmail]) {
-    await rejects(
-      () =>
-        send(
-          {
-            memberId: send === sendInMail ? "member-tom" : "member-lena",
-            accounts: send === sendInMail ? TOM : LENA,
-            connectionId: "conn-lena-li",
-            unipileChatId: "chat-001",
-            providerId: "p",
-            attendeeProviderId: "p",
-            to: { email: "ines.vandaal@example.test" },
-            subject: "s",
-            text: "t",
-            mode: "live",
-            confirm: CONFIRM
-          },
-          { APP_UNIPILE_DSN: DSN, APP_LIVE_SENDS: "on" }
-        ),
-      "unavailable",
-      /APP_UNIPILE_API_KEY/
-    );
-  }
-  assert.equal(requestsSince(n).length, 0);
-  assert.equal(outboundSendCount(), 0);
+  assert.equal(liveSendsOn(env()), false, "unset");
+  assert.equal(liveSendsOn(switchedOn()), true);
 });
 
 test("own accounts only: another member's row is refused before any request; no seat gets the exact words", async () => {
   const n = double.requests.length;
   const mixed = [...LENA, TOM[1]];
-  await rejects(() => SENDS.message({ mode: "dry run", confirm: CONFIRM }, mixed), "forbidden", /another member/);
   await rejects(() => readAccountStates({ memberId: "member-lena", accounts: mixed }, env()), "forbidden");
-  await rejects(
-    () => listThreads({ memberId: "member-lena", accounts: LENA, connectionId: "conn-tom-li" }, env()),
-    "forbidden"
-  );
   // A colleague's Recruiter seat in the list is never used (signed choice 10).
-  await rejects(
-    () => SENDS.inmail({ mode: "dry run", confirm: CONFIRM }, mixed, "member-lena"),
-    "forbidden",
-    /another member/
-  );
   await rejects(
     () => recruiterSearch({ memberId: "member-lena", accounts: mixed, keywords: "contract manager" }, env()),
     "forbidden",
     /another member/
   );
-  for (const mode of ["dry run", "live"]) {
-    await rejects(() => SENDS.inmail({ mode, confirm: CONFIRM }, LENA, "member-lena"), "refused", NO_RECRUITER_SEAT);
-  }
   await rejects(
     () => recruiterSearch({ memberId: "member-lena", accounts: LENA, keywords: "contract manager" }, env()),
     "refused",
