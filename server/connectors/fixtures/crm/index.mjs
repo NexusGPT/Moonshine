@@ -73,14 +73,21 @@ const one = (list, id) => {
 
 /** A fixture CRM made with its own people, paged: { connector, people } (the list can be changed between two calls).
     pageSize: the lines of one page of listPeople (the cursor `after` is the offset, as text); failPage: a page number (1, 2...)
-    whose listPeople throws ConnectorError "unavailable", or null. The clients and needs are the fixture's own. */
-/** @param {{ people?: FixturePerson[], pageSize?: number, failPage?: number | null }} [opts] */
-export function createFixtureCrm({ people = PEOPLE, pageSize = 2, failPage = null } = {}) {
-  const held = { people: people.slice(), failPage };
+    whose listPeople throws, or null; failWith: what it throws, "unavailable" when not given. The clients and needs are the fixture's own. */
+/** @param {{ people?: FixturePerson[], pageSize?: number, failPage?: number | null,
+    failWith?: { code: import("../../errors.ts").ErrorCode, retryAfter?: number, missing?: string[] } }} [opts] */
+export function createFixtureCrm({
+  people = PEOPLE,
+  pageSize = 2,
+  failPage = null,
+  failWith = { code: "unavailable" }
+} = {}) {
+  const held = { people: people.slice(), failPage, failWith };
   const paged = (/** @type {(typeof PEOPLE)[number][]} */ list, /** @type {string | undefined} */ after) => {
     const from = after ? Number(after) : 0,
       to = from + pageSize;
-    if (held.failPage && from / pageSize + 1 === held.failPage) throw new ConnectorError("unavailable");
+    if (held.failPage && from / pageSize + 1 === held.failPage)
+      throw Object.assign(new ConnectorError(held.failWith.code), held.failWith);
     return { items: list.slice(from, to), next: to < list.length ? String(to) : null };
   };
   /** @type {CrmConnector} */

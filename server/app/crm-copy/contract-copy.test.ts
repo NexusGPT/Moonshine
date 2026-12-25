@@ -129,6 +129,7 @@ test("two pages of people are copied, a second run doubles nothing, a line gone 
   assert.equal((await lastRun()).progress.objects.people.removed, 1);
 
   fx.held.failPage = 2;
+  fx.held.failWith = { code: "not-found" };
   await copy.start({ kind: "manual" });
   await copy.idle();
   run = await lastRun();
@@ -141,17 +142,14 @@ test("two pages of people are copied, a second run doubles nothing, a line gone 
   assert.equal(run.progress.objects.clients.read, 2, "the next object is read");
   assert.equal((await people()).filter(p => p.removedAt).length, 1, "a list with a failed page marks nothing removed");
 
-  const broken = createFixtureCrm({ failPage: 1 });
-  const unavailable = async () => {
-    throw Object.assign(new Error("x"), { code: "unavailable" });
-  };
-  const brokenConnector = { ...broken.connector, listClients: unavailable, listNeeds: unavailable };
+  const broken = createFixtureCrm({ failPage: 1, failWith: { code: "not-found" } });
+  const brokenConnector = { ...broken.connector, listClients: notFound, listNeeds: notFound };
   const none = createContractCopy({ db, name: "fixture", connector: brokenConnector, log: l => lines.push(l) });
   await none.start({ kind: "manual" });
   await none.idle();
   run = await lastRun();
   assert.equal(run.state, "failed", "a run that read nothing ends failed");
-  assert.equal(run.progress.reason, "the CRM did not answer");
+  assert.equal(run.progress.reason, "the CRM answered that a list is not there");
   for (const l of lines)
     assert.ok(!/Ines|Vandaal|Quillon|Ysolde|@example/.test(l), `no name or e-mail in a log line: ${l}`);
 });
@@ -432,10 +430,12 @@ test("a page of 90 seconds is not taken for a dead copy", async t => {
   await slow.reached;
   await db.query("update crm_sync_run set heartbeat_at = now() - interval '90 seconds' where id = $1", [s.id]);
   mock.timers.tick(15_000);
-  await until(
-    async () =>
-      (await db.query("select heartbeat_at > now() - interval '30 seconds' as ok from crm_sync_run")).rows[0].ok
-  );
+  await until(async () => {
+    const { rows }: import("../db/database.ts").Rows<{ ok: boolean }> = await db.query(
+      "select heartbeat_at > now() - interval '30 seconds' as ok from crm_sync_run"
+    );
+    return rows[0].ok;
+  });
   assert.deepEqual(await engine().tick(), { resumed: null, started: null }, "another process leaves it alone");
   slow.answer();
   await copy.idle();
@@ -445,12 +445,19 @@ test("a page of 90 seconds is not taken for a dead copy", async t => {
 test("a CRM that never answers a page counts as unavailable: it does not hold the only copy for ever", async () => {
   await emptied();
   const never = slowCrm();
-  const connector = { ...never.connector, listClients: notFound, listNeeds: notFound };
-  const copy = createContractCopy({ db, name: "fixture", connector, pageLimitMs: 20, log: () => {} });
+  const copy = createContractCopy({
+    db,
+    name: "fixture",
+    connector: never.connector,
+    pageLimitMs: 20,
+    sleep: async () => {},
+    log: () => {}
+  });
   const s = await copy.start({ kind: "manual" });
   assert.ok(s.started);
   await copy.idle();
-  assert.equal((await runOf(s.id)).progress.objects.people.pagesFailed, 1);
+  const { state, progress } = await runOf(s.id);
+  assert.deepEqual([state, progress.lastCode], ["stopped", "unavailable"]);
 });
 
 test("two loops on one run: one wins, and no page is counted twice", async () => {
