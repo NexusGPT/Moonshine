@@ -5,7 +5,17 @@ import { test } from "node:test";
 import { LIMITS as JOB_LIMITS } from "../../../server/app/schedule/sequences.ts";
 import { stepDue } from "../../../server/app/schedule/when.ts";
 import { isWeekday } from "../../../server/app/usecases/campaigns/clock.ts";
-import { dayAfter, dayIn, figuresOf, LIMITS, nextStep, sendDay, sendTime, stepCounts } from "./sequence-figures.ts";
+import {
+  dayAfter,
+  dayIn,
+  figuresOf,
+  LIMITS,
+  nextStep,
+  sendDay,
+  sendTime,
+  sentByWeek,
+  stepCounts
+} from "./sequence-figures.ts";
 
 const step = (day: string, ch: string = "msg", more: object = { dry: true }) => ({
   ch,
@@ -157,4 +167,13 @@ test("the next step goes in what is left of the sending hours, else tomorrow, on
   assert.equal(at("13:42"), "Today 14:52");
   assert.equal(at("16:50"), "Today 18:00");
   assert.equal(at("16:51"), "Tomorrow 08:00");
+});
+
+test("sent by week: the steps that went for real, the newest week last; a dry run, a failure and an older step count nothing", () => {
+  const runs = {
+    a: { steps: { 0: sent("2026-12-21"), 1: sent("2026-12-10") } },
+    b: { steps: { 0: step("2026-12-21"), 1: step("2026-12-21", "msg", { dry: false, failed: "refused" }) } },
+    c: { steps: { 0: sent("2026-09-01") } }
+  };
+  assert.deepEqual(sentByWeek(runs, NOW.getTime(), 3), [0, 1, 1]);
 });

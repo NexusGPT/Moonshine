@@ -72,6 +72,16 @@ export function nextStep(s: Sequence, r: Run | undefined, zone: string, now: Dat
 
 /** A step that left for real: a dry run, a failure, a step that was already sent elsewhere and a skipped one did not. */
 export const left = (x: StepRecord | undefined) => x?.dry === false && !x.failed && !x.already && !x.skipped;
+/** How many steps went for real in each of the last weeks of seven days, the newest last. */
+export function sentByWeek(runs: Record<string, Run>, now = Date.now(), weeks = 8): number[] {
+  const by: number[] = Array(weeks).fill(0);
+  for (const r of Object.values(runs))
+    for (const x of Object.values(r?.steps ?? {})) {
+      const back = left(x) ? Math.floor((now - Date.parse(x.on ?? "")) / (7 * 864e5)) : -1;
+      if (back >= 0 && back < weeks) by[weeks - 1 - back]++;
+    }
+  return by;
+}
 /** For each step: the people it was sent to, and the people who replied after it (their last step). */
 export function stepCounts(s: Sequence, runs: Record<string, Run>): { sent: number; replied: number }[] {
   const all = Object.values(runs),

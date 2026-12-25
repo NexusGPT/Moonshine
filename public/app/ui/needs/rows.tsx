@@ -10,6 +10,7 @@ import { closesIn, dayFull, daysLeft } from "../need-dates.ts";
 import { Logo, NeedState, Ribbon } from "../need-parts.tsx";
 import * as list from "../needs-list.ts";
 import { O01NEED, O01NEEDLIST as need } from "../screen-need.ts";
+import { Weeks } from "../pace.tsx";
 import { lags, pace, shares, size } from "./angles.ts";
 import { APPWORDS } from "../words.ts";
 
@@ -23,24 +24,9 @@ const allOf = (ns: Need[]): All => {
 const percent = (v: number) => `${Math.round(v * 100)}%`;
 
 /** the people added in each of the last eight weeks, and which way it goes */
-function Pace({ n, brief }: { n: Need; brief?: boolean }) {
-  const by = list.weeksOf(n),
-    p = pace(by),
-    top = Math.max(...by);
-  if (!p) return null;
-  return (
-    <span className="o01nl-pace" data-tip={`${p.said}. People added in each of the last ${by.length} weeks`}>
-      <span className="wks" aria-hidden="true">
-        {by.map((v, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: always the same eight weeks, in this order
-          <i key={i} style={{ "--v": v / top }} />
-        ))}
-      </span>
-      <Icon name={p.icon} />
-      {brief ? <span className={`num ${p.now ? "" : "z"}`}>{p.now}</span> : p.said}
-    </span>
-  );
-}
+const Pace = ({ n, brief }: { n: Need; brief?: boolean }) => (
+  <Weeks by={list.weeksOf(n)} what="People added" brief={brief} />
+);
 const STEPS = APPWORDS.stages.map((_, i) => APPWORDS.short(i));
 
 /** the three dots of a need */
@@ -346,7 +332,7 @@ export function Table({ K, X, ns, closed }: { K: App; X: Needs; ns: Need[]; clos
                 {c.map((v, j) => (
                   <td key={STEPS[j]} className={`r num c-${j} ${v ? "" : "z"}`}>
                     {v}
-                    <i className="o01nl-size" style={{ "--v": size(v, top) }} />
+                    <i className="ms-size" style={{ "--v": size(v, top) }} />
                   </td>
                 ))}
                 {paces ? (

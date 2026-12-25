@@ -10,6 +10,8 @@ import type { App } from "../../../../src/screen-types.ts";
 import { Faces, Html, Icon } from "../../_kit/react/kit.tsx";
 import { Figure, Figures, Head, Title, plus } from "../../_kit/react/page.tsx";
 import { Beside, Side } from "../../_kit/react/side.tsx";
+import { lags, size } from "../needs/angles.ts";
+import { Weeks } from "../pace.tsx";
 import { SaidLine } from "../missing.tsx";
 import { notReady, nothingConnected } from "../not-connected.ts";
 import { SEQ } from "../screen-sequences.ts";
@@ -28,6 +30,10 @@ const STATES: { [state: string]: { tab: string; many: string; none: string } } =
   }
 };
 
+const Sent = ({ by, brief }: { by: number[]; brief?: boolean }) => (
+  <Weeks by={by} what="Steps sent" none="Nothing sent" brief={brief} />
+);
+
 function Overview({ K }: { K: App }) {
   const o = SEQ.overview(K),
     most = Math.max(1, ...o.days.map(d => d.n));
@@ -42,6 +48,7 @@ function Overview({ K }: { K: App }) {
             in 30 days
             {o.dry30 ? `, ${plus(o.dry30, "dry run")} apart` : ""}
           </small>
+          <Sent by={o.weeks} />
         </Figure>
         <Figure name={APPWORDS.stage(3)} value={o.replied} quiet={!o.replied}>
           <small>{o.share}% of the people</small>
@@ -98,9 +105,11 @@ function Overview({ K }: { K: App }) {
   );
 }
 
-const Row = ({ K, s }: { K: App; s: Seq }) => {
+/** @param top the biggest figure of the list; usual: how much of the people these sequences together had an answer from */
+const Row = ({ K, s, top, usual }: { K: App; s: Seq; top: number; usual: number }) => {
   const n = SEQ.replied(s),
-    rate = SEQ.rate(s);
+    rate = SEQ.rate(s),
+    low = lags(SEQ.share(s), usual, SEQ.reached(s));
   return (
     /* the whole row takes the click, its name takes the keyboard */
     <tr className={SEQ.Q.sel === s.id ? "on" : ""} data-open="" data-sq-row={s.id} onClick={() => SEQ.pick(K, s.id)}>
@@ -119,12 +128,22 @@ const Row = ({ K, s }: { K: App; s: Seq }) => {
       </td>
       <td className={`r num c-ppl ${s.people ? "" : "z"}`} data-sq-people="">
         {s.people}
+        <i className="ms-size" style={{ "--v": size(s.people, top) }} />
       </td>
-      <td className={`r num c-sent ${s.sent ? "" : "z"}`}>{s.sent}</td>
+      <td className={`r num c-sent ${s.sent ? "" : "z"}`}>
+        {s.sent}
+        <i className="ms-size" style={{ "--v": size(s.sent, top) }} />
+      </td>
+      <td className="c-pace">
+        <Sent by={SEQ.weeksOf(s)} brief />
+      </td>
       <td className={`r num c-rep ${n ? "" : "z"}`}>{n}</td>
       <td className="c-rate">
         {s.people ? (
-          <span className="o01sq-rate">
+          <span
+            className={`o01sq-rate ${low ? "w" : ""}`}
+            data-tip={`${low ? "Low: these" : "These"} sequences together do ${Math.round(usual * 100)}%`}
+          >
             <i>
               <u style={{ width: `${Math.min(100, rate)}%` }} />
             </i>
@@ -280,6 +299,9 @@ export function Listed({ K, beside }: { K: App; beside: Seq | undefined }) {
     all = SEQ.rows(K),
     rows = all.filter(s => `${s.name} ${forWhom(K, s)} ${SEQ.stateOf(s).st}`.toLowerCase().includes(q)),
     { many } = STATES[Q.state],
+    sum = (of: (s: Seq) => number) => all.reduce((a, s) => a + of(s), 0),
+    top = Math.max(0, ...all.flatMap(s => [s.people, s.sent])),
+    usual = sum(s => SEQ.replied(s)) / Math.max(1, sum(SEQ.reached)),
     waiting = Q.state === "all" ? all.filter(s => SEQ.waitsFor(s)).length : 0;
   return (
     <Beside className="o01sq" side={beside ? <Panel K={K} s={beside} /> : null}>
@@ -320,6 +342,7 @@ export function Listed({ K, beside }: { K: App; beside: Seq | undefined }) {
                 <th className="c-steps">Steps</th>
                 <th className="r c-ppl">People</th>
                 <th className="r c-sent">Sent</th>
+                <th className="c-pace">Sent this week</th>
                 <th className="r c-rep">{APPWORDS.stage(3)}</th>
                 <th className="c-rate">Reply rate</th>
                 <th className="c-own">Owners</th>
@@ -328,7 +351,7 @@ export function Listed({ K, beside }: { K: App; beside: Seq | undefined }) {
             </thead>
             <tbody>
               {rows.map(s => (
-                <Row key={s.id} K={K} s={s} />
+                <Row key={s.id} K={K} s={s} top={top} usual={usual} />
               ))}
             </tbody>
           </table>

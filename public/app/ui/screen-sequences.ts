@@ -13,7 +13,8 @@ import { O01CLOCK, O01X } from "./data.ts";
 import { O01REASON } from "./reason.ts";
 import { O01CONN } from "./screen-connections.ts";
 import { O01TEAM } from "./screen-team.ts";
-import { figuresOf, left, LIMITS, nextStep } from "./sequence-figures.ts";
+import { spread, weekdays } from "./needs/angles.ts";
+import { figuresOf, left, LIMITS, nextStep, sentByWeek } from "./sequence-figures.ts";
 import { campaignRules } from "./sequences/campaign.ts";
 import { readySequences } from "./sequences/ready.ts";
 import { accountOf, dayAt, figuresOfSteps, fill, gist, initials, linesOf, sector, stopped } from "./sequences/said.ts";
@@ -265,8 +266,15 @@ function model() {
   const pos = (p: Person): Partial<Position> => p.positions?.[0] || {};
   /** the people a sequence's runs stopped as replied (the sequences job and the campaign's moves write it); a sample sequence keeps its own figure */
   const replied = (s: Seq, runs: Runs = Q.D.runs) =>
-    s.real ? Object.values(runs[s.id] || {}).filter(r => r?.stopped === "replied").length : s.replied || 0;
-  const rate = (s: Seq) => (s.people ? Math.round((replied(s) / Math.max(1, Math.min(s.people, s.sent))) * 100) : 0);
+    ran(s, runs) ? Object.values(runs[s.id] || {}).filter(r => r?.stopped === "replied").length : s.replied || 0;
+  const reached = (s: Seq) => Math.min(s.people, s.sent);
+  const share = (s: Seq) => (reached(s) ? replied(s) / reached(s) : 0);
+  const rate = (s: Seq) => Math.round(share(s) * 100);
+  /** SAMPLE: a sequence of the sample holds figures and no record of its steps */
+  const ran = (s: Seq, runs: Runs = Q.D.runs) => s.real && (!!runs[s.id] || data(APP).real);
+  /** the steps sent in each of the last eight weeks */
+  const weeksOf = (s: Seq) =>
+    ran(s) ? sentByWeek(Q.D.runs[s.id] ?? {}) : spread(s.sent, s.state === "paused" ? 3 : s.own[0] % 3);
 
   const valuesFor = (K: App, s: Seq, p?: Person): { [variable: string]: string } => {
     const n = needOf(K, s);
@@ -342,23 +350,33 @@ function model() {
       F = figuresOf({ list: S, enrolled, runs }, APPSENDING.zone, new Date(), dueDay()),
       limit: { [k: string]: number } = { ...LIMITS, ...(O01TEAM?.rules().lim ?? {}) },
       today = plan().day === "Today",
+      told = weekdays(
+        S.reduce((a, s) => a + (ran(s) ? 0 : (weeksOf(s).at(-1) ?? 0)), 0),
+        F.days.slice(0, 7)
+      ),
       ppl = S.reduce((a, s) => a + s.people, 0),
       rep = S.reduce((a, s) => a + replied(s), 0);
     return {
       sequences: S.length,
       people: ppl,
       /* SAMPLE: a sample sequence keeps its own figure, as in its line of the list */
-      sent30: S.reduce((a, s) => a + (s.real ? 0 : s.sent), F.sent30),
+      sent30: S.reduce((a, s) => a + (ran(s) ? 0 : s.sent), F.sent30),
       dry30: F.dry30,
       replied: rep,
       share: Math.round((rep / Math.max(1, ppl)) * 100),
+      weeks: S.map(weeksOf).reduce((a, by) => a.map((v, i) => v + by[i]), Array<number>(8).fill(0)),
       due: F.due[7] + (today ? 0 : F.due[8]),
       dueName: `Due ${plan().day.toLowerCase()}`,
       next: F.due[7] || F.due[8] ? `next at ${clock(plan().l)}` : "",
-      days: F.labels.map((label, i) => ({ label, n: i < 7 ? F.sent[i] : F.due[i], sent: i < 7, today: i === 7 })),
+      days: F.labels.map((label, i) => ({
+        label,
+        n: i < 7 ? F.sent[i] + told[i] : F.due[i],
+        sent: i < 7,
+        today: i === 7
+      })),
       limits: [
         ["Invitations", "inv"],
-        [`${APPSERVICE.networkHead} messages`, "msg"],
+        ["Messages", "msg"],
         ["Paid messages", "inm"],
         [APPSERVICE.emailHead, "mail"]
       ].map(([label, k]) => ({ label, used: F.used[k], of: limit[k] }))
@@ -850,6 +868,9 @@ function model() {
     guide,
     added,
     replied,
+    reached,
+    share,
+    weeksOf,
     rate,
     rule,
     hours,
