@@ -135,7 +135,7 @@ function Gone({ K, a }: { K: App; a: ClientMissing }) {
           a.unnamed
             ? "Pick a client from the Clients list."
             : a.empty
-              ? "Clients come with the first import from the CRM."
+              ? "Clients come with the first copy of the CRM."
               : failed
                 ? a.reason
                 : `There is no client named ${nameSaid()} in the CRM.`

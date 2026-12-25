@@ -19,7 +19,7 @@ export function start() {
       ["loaded", "All clients"],
       ["panel", "A client beside the list"],
       ["find", "A find with a filter"],
-      ["empty", "Before the first import"]
+      ["empty", "Before the first copy"]
     ],
     crumbs: () => "<b>Clients</b>",
     acts: K => `<button class="btn pri" data-cls-newneed="">${K.ic("plus")}<span class="lbl">New need</span></button>`,

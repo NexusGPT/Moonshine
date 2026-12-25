@@ -25,3 +25,23 @@ test("no box with words in it is a pill", () => {
     for (const [rule] of text.matchAll(/\{[^{}]*border-radius: 9{2,3}px[^{}]*\}/g))
       assert.match(rule, thin, `${f}: ${rule.slice(0, 160)}`);
 });
+
+/* "copy" for the CRM, "import" for a file. The invented accounts of the Team page and the calls of a need are something else's, so
+   this is a list of what the screens used to say, not a rule on the word */
+const OLD_WORDS = [
+  "Synced",
+  "Sync now",
+  "Syncing with",
+  "sync did not start",
+  "Importing from the CRM",
+  "The import starts",
+  "CRM import",
+  "first import",
+  "import from the CRM",
+  "No CRM copy yet"
+];
+test("the copy of the CRM has one name on every screen", () => {
+  for (const { f, text } of files)
+    for (const words of OLD_WORDS)
+      assert.doesNotMatch(text, new RegExp(`(?<![A-Za-z])${words}(?![A-Za-z])`), `${f}: "${words}"`);
+});

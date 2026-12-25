@@ -161,7 +161,7 @@ function NeedCard({ K, X, n, teams }: Of & { teams: boolean }) {
         {n.team && teams ? <span>{n.team} team</span> : null}
         <span>
           <Icon name={need.fromCrm(n) ? "database" : "pen-line"} />
-          {need.fromCrm(n) ? "Synced from the CRM" : `Made in ${APPBRAND.name}`}
+          {need.fromCrm(n) ? "From the CRM" : `Made in ${APPBRAND.name}`}
         </span>
         {crm && !shut ? <span data-tip="The CRM request of this need">{crm}</span> : null}
         <Closing n={n} />

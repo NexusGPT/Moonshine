@@ -103,7 +103,7 @@ function Facts({ K, n, bump }: PartOf) {
           </MetadataListItem>
         ) : null}
         <MetadataListItem label="CRM" icon={<Icon name="database" />} data-s-cl="crm">
-          {fromCrm(n) ? "Synced" : `${APPBRAND.name} only`}
+          {fromCrm(n) ? "From the CRM" : `${APPBRAND.name} only`}
         </MetadataListItem>
       </MetadataList>
       {reasons.map(why => (
