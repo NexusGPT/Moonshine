@@ -5,7 +5,7 @@ import { copyAsk, copyLine, heldIds } from "./crm-copy.ts";
 import { requestsWait } from "./crm-requests.ts";
 import { dayFull } from "./need-dates.ts";
 import { isMine, newOwner } from "./need-owner.ts";
-import { addedByWeek, spread } from "./needs/angles.ts";
+import { weeksIn } from "./needs/angles.ts";
 import { O01NEEDLIST, O01NEEDMADE, O01NEEDTPL, type CopyBody, type CopyLine } from "./screen-need.ts";
 import { O01TEAM } from "./screen-team.ts";
 import { shared } from "./shared.ts";
@@ -56,7 +56,7 @@ export const ticked = (X: Needs) =>
 
 /** the people added to a need in each of the last eight weeks */
 export function weeksOf(n: Need): number[] {
-  return O01NEEDLIST.real() ? addedByWeek(n) : spread(n.found || 0, n.i || 0);
+  return weeksIn(n, O01NEEDLIST.real());
 }
 
 /* ---- the open requests of the CRM that are no need yet ---- */

@@ -201,6 +201,7 @@ const STATE: { [a: string]: [title: string, icon: string, pick: (ns: Need[]) => 
   run: ["Active needs", "briefcase", ns => ns.filter(n => n.state !== "paused")],
   paused: ["Paused needs", "pause", ns => ns.filter(n => n.state === "paused")],
   soon: ["Closing within 10 days", "calendar-clock", ns => DASH.closingSoon(ns)],
+  late: ["Overdue needs", "calendar-clock", ns => DASH.pastClosing(ns)],
   closed: ["Closed needs", "archive", () => []]
 };
 

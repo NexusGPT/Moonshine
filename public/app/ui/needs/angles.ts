@@ -43,6 +43,8 @@ export function spread(total: number, i: number) {
   return by.map(v => Math.round((v * total) / all));
 }
 
+/** The people added to a need in each of the last eight weeks. */
+export const weeksIn = (n: Need, real: boolean) => (real ? addedByWeek(n) : spread(n.found || 0, n.i || 0));
 /* SAMPLE: a week's invented figure over its days ("YYYY-MM-DD"), nothing on a weekend */
 export function weekdays(total: number, days: string[]) {
   const work = days.filter(d => new Date(d).getUTCDay() % 6);

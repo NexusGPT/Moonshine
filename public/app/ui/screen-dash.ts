@@ -23,6 +23,7 @@ type Fig = {
 
 import { O01NEEDSHUT, O01X } from "./data.ts";
 import { daysLeft } from "./need-dates.ts";
+import { weeksIn } from "./needs/angles.ts";
 import { repliesByNeed } from "./replies-waiting.ts";
 import { O01INBOX } from "./screen-inbox.ts";
 import { O01NEED, O01NEEDPPL } from "./screen-need.ts";
@@ -216,13 +217,19 @@ function model() {
     reach(needs.flatMap(n => counted(n, p).people.filter(x => x.p.src === "crm")));
   /** how many people stand at each step now, from how many reached it */
   const now = (c: number[]) => c.map((v, i) => Math.max(0, v - (c[i + 1] || 0)));
-  const closingSoon = (needs: Need[]) =>
+  /** the needs whose closing day is between `from` and `to` days away, the first to close first */
+  const closing = (needs: Need[], from: number, to: number) =>
     needs
       .filter(n => {
         const d = daysLeft(n.closes);
-        return d != null && d >= 0 && d <= 10;
+        return d != null && d >= from && d <= to;
       })
       .sort((a, b) => (daysLeft(a.closes) ?? 0) - (daysLeft(b.closes) ?? 0));
+  const closingSoon = (needs: Need[]) => closing(needs, 0, 10);
+  const pastClosing = (needs: Need[]) => closing(needs, -Infinity, -1);
+  /** the people added in each of the last eight weeks */
+  const weeks = (needs: Need[]) =>
+    needs.map(n => weeksIn(n, !!O01X.real)).reduce((a, by) => a.map((v, i) => v + by[i]), Array(8).fill(0));
   function setState(st: string) {
     const m = st === "loaded" ? mine() : null; /* the plain dashboard opens as the person left it */
     D.client = m?.client || "";
@@ -344,6 +351,8 @@ function model() {
     crmOf,
     now,
     closingSoon,
+    pastClosing,
+    weeks,
     PAL,
     SCOL,
     waits,

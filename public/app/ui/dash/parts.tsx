@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { ClickableCard } from "@astryxdesign/core/ClickableCard";
 import type { App } from "../../../../src/screen-types.ts";
+import { size } from "../needs/angles.ts";
 import { DASH } from "../screen-dash.ts";
 
 /** A figure that opens the panel with what it counts; `label` is what a screen reader hears. */
@@ -74,13 +75,18 @@ export function Row(props: {
   );
 }
 
-export const Num = ({ v, className = "" }: { v: number; className?: string }) => (
-  <td className={`r num ${className} ${v ? "" : "z"}`}>{v}</td>
+/** @param top the biggest figure it is read with: it then has its size under it */
+export const Num = ({ v, top, className = "" }: { v: number; top?: number; className?: string }) => (
+  <td className={`r num ${className} ${v ? "" : "z"}`}>
+    {v}
+    {top ? <i className="ms-size" style={{ "--v": size(v, top) }} /> : null}
+  </td>
 );
 
-/** the people as one line, a part for each step */
-export const Bar = ({ parts, label }: { parts: number[]; label: string }) => (
-  <span className="o01ds-bar" role="img" aria-label={label}>
+/** the people as one line, a part for each step
+ *  @param size how long the line is, against the longest one beside it (0 to 1) */
+export const Bar = ({ parts, label, size = 1 }: { parts: number[]; label: string; size?: number }) => (
+  <span className="o01ds-bar" role="img" aria-label={label} style={{ width: `${size * 100}%` }}>
     {parts.map((v, i) =>
       v ? (
         <i
