@@ -38,7 +38,8 @@
     "J36",
     "J37",
     "J38",
-    "J39"
+    "J39",
+    "J40"
   ],
   "steps": {
     "J1#1": "copies the repository to the machine",
@@ -336,6 +337,12 @@
     "J39#5": "skips a person the search found",
     "J39#6": "adds another one to the need",
     "J39#7": "stops using Prism for messages while a sequence runs",
-    "J39#8": "connects messages again with the box left empty"
+    "J39#8": "connects messages again with the box left empty",
+    "J40#1": "connects the agency's own CRM and chooses one list of people",
+    "J40#2": "presses Copy now and reads what it brought",
+    "J40#3": "copies again after the list became much shorter",
+    "J40#4": "removes who the CRM no longer lists",
+    "J40#5": "comes back the next morning",
+    "J40#6": "finds that the CRM refused the key in the night, and types a new one"
   }
 }
