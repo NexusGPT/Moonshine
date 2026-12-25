@@ -1,9 +1,9 @@
-/* The actions of connected accounts: connect-connection (a sign-in link), test-connection. */
+/* The action of connected accounts: connect-connection (a sign-in link). */
 
 import type { Ctx } from "../../router.ts";
 import type { ActionNameKey } from "../../../../src/contracts/index.ts";
 import { ACTIONS, actionResultSchema, parseActionInput } from "../../../../src/contracts/index.ts";
-import { requestSignIn, testConnection } from "../../usecases/connections/index.ts";
+import { requestSignIn } from "../../usecases/connections/index.ts";
 import { deps, envOf, ports } from "./_deps.ts";
 import { requireMember, actionFailed, isoNow, originOf } from "./_http.ts";
 
@@ -68,30 +68,6 @@ export const routes = [
           after: { url: r.link.url, expiresAt: r.link.expiresAt, kind: r.link.kind, product: r.link.product }
         });
         return done(action, changes);
-      } catch (err) {
-        return actionFailed(ctx, action, err);
-      }
-    }
-  },
-  {
-    method: "POST",
-    path: "/api/actions/test-connection",
-    handler: async (ctx: Ctx) => {
-      const action = "test-connection";
-      const me = await requireMember(ctx);
-      if (!me) return;
-      const input = inputOf(ctx, action, parseActionInput(action, await ctx.readJson()));
-      if (!input) return;
-      try {
-        const r = await testConnection(
-          ctx.db,
-          { memberId: me.member.id, connectionId: input.connectionId, now: deps.now(), env: await envOf(ctx.db) },
-          ports()
-        );
-        return done(action, [
-          { record: "connection", id: r.connectionId, field: "lastTestAt", before: r.lastTestBefore, after: r.at },
-          { record: "connection-event", id: r.eventId, field: "kind", before: null, after: r.kind }
-        ]);
       } catch (err) {
         return actionFailed(ctx, action, err);
       }

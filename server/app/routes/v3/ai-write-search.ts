@@ -11,8 +11,8 @@ import { bodyOf, objectOf } from "../_body.ts";
 export const SENTENCE_REQUIRED_GROUPS = 3;
 /** The screen reads the number from the 400's message (screen.ts readRun). */
 export const WRITE_SENTENCE_MAX = 12000;
-/** The time the step (write-keywords) may take (docs/CONSTANTS.md row 17). Tests shorten it. */
-export const WRITE_SEARCH_TIMING = { timeoutMs: 40000 }; /* writer-wait W6: docs/CONSTANTS.md row 17 */
+/** The time the step (write-keywords) may take. Tests shorten it. */
+export const WRITE_SEARCH_TIMING = { timeoutMs: 40000 };
 const LOG = "[app:v3-ai]";
 
 async function caller(ctx: Ctx) {

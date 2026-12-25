@@ -1,5 +1,5 @@
-// Moonshine contracts: one zod schema per record of docs/DATA-MAP.md (49 rows, lines 20 to 68),
-// plus the two technical records outside the signed map (search_job, message.send_mode).
+// Moonshine contracts: one zod schema per record,
+// plus the technical records (TECHNICAL_SCHEMAS).
 // API field names are camelCase; the db lane maps them to snake_case columns (docs/CONTRACT.md "Names").
 import { z } from "zod";
 import {
@@ -715,7 +715,7 @@ export const personOfNeedRowSchema = z.object({
   sample: sampleSchema
 });
 
-/** The 49 records of docs/DATA-MAP.md, by their map name. Order = the map's order. */
+/** The records, by name. */
 export const RECORD_SCHEMAS = {
   "team": teamSchema,
   "entity": entitySchema,

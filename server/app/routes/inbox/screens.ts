@@ -1,8 +1,7 @@
-/* Screen reads of the Inbox part: inbox, inbox-mail, candidate-conversation. Thin: who calls, one use case. */
+/* The screen read of the Inbox part: inbox. Thin: who calls, one use case. */
 import type { Ctx } from "../../router.ts";
-import { readInbox, readThread, readConversation, readLimits } from "../../usecases/inbox/index.ts";
+import { readInbox, readLimits } from "../../usecases/inbox/index.ts";
 import { caller, nowIso } from "./_http.ts";
-import { productName } from "../../../settings/load.ts";
 
 const envelope = (screen: string, data: unknown) => ({ screen, at: nowIso(), data });
 
@@ -21,34 +20,4 @@ async function inbox(ctx: Ctx) {
   return envelope("inbox", data);
 }
 
-async function inboxMail(ctx: Ctx) {
-  const me = await caller(ctx);
-  if (!me) return undefined;
-  const threadId = ctx.query.get("thread");
-  if (!threadId) return ctx.fail("invalid", "Name the conversation to open.", "thread");
-  const data = await readThread(
-    { db: ctx.db },
-    { memberId: me.member.id, now: nowIso(), limits: readLimits(), threadId }
-  );
-  if (!data.thread) return ctx.fail("not-found", "This conversation is not in your Inbox.", "thread");
-  return envelope("inbox-mail", data);
-}
-
-async function candidateConversation(ctx: Ctx) {
-  const me = await caller(ctx);
-  if (!me) return undefined;
-  const personId = ctx.query.get("person");
-  if (!personId) return ctx.fail("invalid", "Name the person.", "person");
-  const data = await readConversation(
-    { db: ctx.db },
-    { memberId: me.member.id, now: nowIso(), limits: readLimits(), personId }
-  );
-  if (!data.person) return ctx.fail("not-found", `${productName()} does not know this person.`, "person");
-  return envelope("candidate-conversation", data);
-}
-
-export const routes = [
-  { method: "GET", path: "/api/screens/inbox", handler: inbox },
-  { method: "GET", path: "/api/screens/inbox-mail", handler: inboxMail },
-  { method: "GET", path: "/api/screens/candidate-conversation", handler: candidateConversation }
-];
+export const routes = [{ method: "GET", path: "/api/screens/inbox", handler: inbox }];

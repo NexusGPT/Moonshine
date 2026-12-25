@@ -18,8 +18,8 @@ test("browser check: a failing statement is counted by its table", async ({ app,
       "x-vibe-user-id": "user_invented_1",
       "x-vibe-user-email": "invented@example.com"
     };
-    const res = await fetch(`${app.url}/api/screens/needs`, { headers });
-    console.log(`screen needs: HTTP ${res.status}`);
+    const res = await fetch(`${app.url}/api/screens/team`, { headers });
+    console.log(`screen team: HTTP ${res.status}`);
     expect(res.status, "browser check: the app answers with an error, not 200").not.toBe(200);
   });
 });

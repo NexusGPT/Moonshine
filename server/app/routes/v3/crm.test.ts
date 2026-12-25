@@ -1,4 +1,4 @@
-// node --test server/app/routes/v3/crm.test.ts : the CRM read routes (docs/CRM-MAP.md) against the FAKE CRM
+// node --test server/app/routes/v3/crm.test.ts : the CRM read routes against the FAKE CRM
 // tool of adapters/crm/v3/tests/fake-v3.mjs (no network, no database). Every value is invented.
 import test, { beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
@@ -557,7 +557,7 @@ test("a caller must be signed in; a wrong body or id is a 400 with no call", asy
   assert.equal(fake.calls.length, 0);
 });
 
-// GET /team (docs/CRM-MAP.md section 10): the members, senior members and directors with who is under whom.
+// GET /team: the members, senior members and directors with who is under whom.
 // The fake of fake-team.ts answers searchResources by resourceTypes and page; every value is invented.
 
 test("team: the people and the teams, with mode and available; the answer shape the screens read", async () => {

@@ -1,4 +1,4 @@
-// node --test small.test.ts : T3 to T10 of BUILD-SPEC.md, plus the retry, parallel and restart rules, on a small fake CRM (invented
+// node --test small.test.ts : the copy, plus the retry, parallel and restart rules, on a small fake CRM (invented
 // people, scratch database app_crm_scratch_<pid>, dropped at the end).
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";

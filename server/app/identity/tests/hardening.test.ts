@@ -500,7 +500,7 @@ test("H6 withdraw: the code dies; remove: the sessions stop at the next request,
   const rid = r.body.changes[0].id;
   const up = await signUp("rex.recruiter@example.com", "Rex Recruiter", codeOf(r));
   const rex = sessionPair(up.setCookie);
-  assert.equal((await call("GET", "/api/screens/settings", { cookie: rex })).status, 200, "Rex is in");
+  assert.equal((await call("GET", "/api/screens/team", { cookie: rex })).status, 200, "Rex is in");
   /* a recruiter may not withdraw or remove */
   fresh();
   const p = await invite("pia.pending@example.com", "Pia Pending");
@@ -554,7 +554,7 @@ test("H6 withdraw: the code dies; remove: the sessions stop at the next request,
     "Rex's sessions ended"
   );
   assert.equal(
-    (await call("GET", "/api/screens/settings", { cookie: rex })).status,
+    (await call("GET", "/api/screens/team", { cookie: rex })).status,
     401,
     "Rex's open session at the next request"
   );
@@ -654,7 +654,7 @@ test("H8 the Team read marks an invitation nobody has signed up with (invited), 
   const sv = await invite("sam.signed@example.com", "Sam Signed");
   const svId = sv.body.changes[0].id;
   const up = await signUp("sam.signed@example.com", "Sam Signed", codeOf(sv));
-  await call("GET", "/api/screens/settings", {
+  await call("GET", "/api/screens/team", {
     cookie: sessionPair(up.setCookie)
   }); /* the first request binds the account to the row */
   const read = await call("GET", "/api/screens/team", { cookie: lead });
@@ -727,7 +727,7 @@ test("round 2: a failure after remove-member's commit is logged and answered in 
   const fid = f.body.changes[0].id;
   const up = await signUp("fay.fail@example.com", "Fay Fail", codeOf(f));
   const fay = sessionPair(up.setCookie);
-  assert.equal((await call("GET", "/api/screens/settings", { cookie: fay })).status, 200);
+  assert.equal((await call("GET", "/api/screens/team", { cookie: fay })).status, 200);
   const failing = new Proxy(local, {
     get: (t, k) =>
       k === "endAccount"
@@ -766,7 +766,7 @@ test("round 2: a failure after remove-member's commit is logged and answered in 
   const again = await call("POST", "/api/actions/remove-member", { cookie: lead, body: { memberId: fid } });
   assert.equal(again.status, 200, JSON.stringify(again.body));
   assert.equal(
-    (await call("GET", "/api/screens/settings", { cookie: fay })).status,
+    (await call("GET", "/api/screens/team", { cookie: fay })).status,
     401,
     "her session ended at the second ask"
   );

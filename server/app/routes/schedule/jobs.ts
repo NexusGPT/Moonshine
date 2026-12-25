@@ -7,7 +7,7 @@
 
 import type { Ctx } from "../../router.ts";
 import { createHash, timingSafeEqual } from "node:crypto";
-import { TICK_SECRET_HEADER, TICK_SECRET_VAR } from "../campaigns/_tick-guard.ts";
+import { TICK_SECRET_HEADER, TICK_SECRET_VAR } from "../_tick-guard.ts";
 import { loadSettings } from "../../../settings/load.ts";
 import { currentConnectors } from "../../../connectors/registry.ts";
 import { JOB_NAMES, createRunner } from "../../schedule/index.ts";

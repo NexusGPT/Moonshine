@@ -1,6 +1,4 @@
-/* Wall-clock time in a named time zone, with no library: Intl gives the local parts of a moment,
-   and a local time is turned back into a moment by correcting for the zone's offset (twice, so a
-   daylight-saving change between the guess and the answer is caught). */
+/* Wall-clock time in a named time zone, with no library: Intl gives the local parts of a moment. */
 
 const FORMATS: Map<string, Intl.DateTimeFormat> = new Map();
 
@@ -41,32 +39,5 @@ export function localParts(
   return out;
 }
 
-/** Minutes the zone is ahead of UTC at that moment (Brussels in winter: 60). */
-export function offsetMinutes(ms: number, timeZone: string) {
-  const p = localParts(ms, timeZone);
-  const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
-  return Math.round((asUtc - Math.floor(ms / 1000) * 1000) / 60_000);
-}
-
-/** The moment (ms) of a local wall time in the zone. */
-export function localToMs(
-  { year, month, day, hour, minute }: { year: number; month: number; day: number; hour: number; minute: number },
-  timeZone: string
-) {
-  const guess = Date.UTC(year, month - 1, day, hour, minute);
-  const first = guess - offsetMinutes(guess, timeZone) * 60_000;
-  const second = guess - offsetMinutes(first, timeZone) * 60_000;
-  return second;
-}
-
-/** The calendar day after { year, month, day }. */
-export function nextDay({ year, month, day }: { year: number; month: number; day: number }) {
-  const d = new Date(Date.UTC(year, month - 1, day + 1));
-  return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() };
-}
-
 /** "HH:MM" -> minutes after midnight. */
 export const clockMinutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
-
-/** ISO UTC with Z, seconds precision. */
-export const isoSeconds = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");

@@ -1,11 +1,9 @@
-/* SQL fragments of the three checks on one person, used inside the reads and the actions so each
-   stays ONE statement. `p` is the person alias; `$me`, `$team`, `$month`, `$sixMonths` are the
-   placeholders of the calling statement.
+/* SQL fragments of the two checks on one person, used inside the reply's statement so it stays ONE statement.
+   `p` is the person alias; `team` and `sixMonths` are the placeholders of the calling statement.
    - rule: the newest rule of contact on the person (firm, or the caller's team), or on the client
      the person works for now (an experience with no end date whose company is the client's name).
    - saidNo: the last message moment of a thread of the person closed as refused, when it is on or
-     after `$sixMonths` (signed choice 7); else null.
-   - colleague: the newest outgoing message to the person by another member since `$month` (signed choice 5). */
+     after `sixMonths`; else null. */
 
 import { ISO } from "./constants.ts";
 
@@ -23,18 +21,8 @@ export const saidNoSql = (p: string, sixMonths: string) => `(select ${ISO("max(m
   where t.person_id = ${p}.id and t.status = 'refused'
   having max(m.at) >= ${sixMonths})`;
 
-export const colleagueSql = (
-  p: string,
-  me: string,
-  month: string
-) => `(select json_build_object('memberName', coalesce(b.name, 'a colleague'), 'at', ${ISO("m.at")})
-  from message m join thread t on t.id = m.thread_id left join member b on b.id = t.owner_member_id
-  where t.person_id = ${p}.id and m.direction = 'out' and t.owner_member_id is distinct from ${me} and m.at >= ${month}
-  order by m.at desc, m.id limit 1)`;
-
-/** The newest rule of contact on a person (ruleSql), and a colleague's message this month (colleagueSql). */
+/** The newest rule of contact on a person (ruleSql). */
 export type RuleOfContact = { reason: string; scope: string };
-export type Colleague = { memberName: string; at: string };
 
 /** The block of one person, from the row's `rule` and `said_no` values: the reason a draft is refused, or null. */
 export function blockOf(rule: RuleOfContact | null, saidNoAt: string | null, say: typeof import("./constants.ts").SAY) {

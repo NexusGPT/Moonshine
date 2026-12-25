@@ -116,7 +116,7 @@ export const RUN_PREFIX = "@server/people-run.";
 import { productName } from "../../../settings/load.ts";
 export const RUN_PAGES = 5;
 export const TICK_RUNS = 5;
-/** The most people one run takes when the request names no max (docs/CONSTANTS.md row 18). */
+/** The most people one run takes when the request names no max. */
 export const RUN_MAX_DEFAULT = 100;
 export { OUT_OF_CREDITS };
 export const COUNT_UNKNOWN = "The count is not asked: on this people search a count would be a paid search.";

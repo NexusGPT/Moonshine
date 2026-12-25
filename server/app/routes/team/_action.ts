@@ -14,29 +14,28 @@ export type Out = {
   afterCommit?: () => Promise<unknown>;
   afterCommitFailed?: string;
 };
-import { ACTIONS, actionResultSchema } from "../../../../src/contracts/index.ts";
 import { TEAM_LANE_ACTIONS } from "../../../../src/contracts/screens/api-team.ts";
 import { requireRole } from "../../identity/index.ts";
 import { publish } from "../../stream/index.ts";
 import { nowIso } from "../../usecases/team/write.ts";
 import { faultOf } from "../../db/database.ts";
 
-const ALL = { ...TEAM_LANE_ACTIONS, ...ACTIONS };
 /** What each action's input format reads, by the action's name. */
-export type Inputs = { [N in keyof typeof ALL]: import("zod").output<(typeof ALL)[N]["input"]> };
-/** Every action of the team lane, by name: the contract's own entry first. */
+export type Inputs = {
+  [N in keyof typeof TEAM_LANE_ACTIONS]: import("zod").output<(typeof TEAM_LANE_ACTIONS)[N]["input"]>;
+};
+/** Every action of the team lane, by name. */
 const SPECS: {
   [N in keyof Inputs]: {
     permission?: string | null;
     screens: readonly string[];
     input: import("zod").ZodType<Inputs[N]>;
   };
-} = ALL;
+} = TEAM_LANE_ACTIONS;
 
 /** The reasons a member reads when refused, per partner-only group. */
 export const PARTNER_REASONS: { [permission: string]: string | undefined } = {
-  "edit-team": "Only a partner changes the team.",
-  "manage-rules-of-contact": "Only a partner changes rules."
+  "edit-team": "Only a partner changes the team."
 };
 
 /**
@@ -109,7 +108,6 @@ export function actionRoute<N extends keyof Inputs>(
           );
         }
       }
-      if (Object.hasOwn(ACTIONS, name)) actionResultSchema.parse(result);
       return result;
     }
   };

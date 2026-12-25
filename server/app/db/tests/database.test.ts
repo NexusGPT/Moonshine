@@ -1,6 +1,5 @@
 /* The database layer (server/app/db) against a REAL Postgres: the test database named by
-   DATABASE_URL (local: postgres://app@127.0.0.1:54329/app_test). No URL = red, never a
-   skip (docs/TEST-PLAN.md, `pnpm test` row).
+   DATABASE_URL (local: postgres://app@127.0.0.1:54329/app_test). No URL = red, never a skip.
 
    Writes only inside its own schema `zz_db_lane_probe`, dropped at the end; the app's
    tables belong to lane migrations and are never touched here. */

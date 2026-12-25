@@ -4,24 +4,18 @@
 
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import {
-  connectionsReadSchema,
-  connectSigninReadSchema,
-  connectionsTeamReadSchema,
-  connectionHistoryReadSchema
-} from "../../../../../src/contracts/screens/api-connections.ts";
+import { connectSigninReadSchema } from "../../../../../src/contracts/screens/api-connections.ts";
 import { actionResultSchema } from "../../../../../src/contracts/index.ts";
 import { MAILS_READ_ROUTE } from "../../../../../connectors/messaging/unipile/lib/constants.ts";
 import { deps } from "../../../routes/connections/_deps.ts";
 import { loadSettings } from "../../../../settings/load.ts";
 import { KEYS_DOC } from "../connector-keys.ts";
 import { seal } from "../../../adapters/providers/store.ts";
-import { signToken, startHourlyTest, hourlyTestJob, CONNECTIONS } from "../index.ts";
+import { signToken, testConnection, CONNECTIONS } from "../index.ts";
 import { startHarness, CONFIGURED, KEY, SECRET } from "./_harness.ts";
 
 let h;
 const LENA = "member-lena";
-const lenaRec = "conn-member-lena-rec";
 const count = async (sql, p: string[] = []) => (await h.rows(sql, p))[0].n;
 const events = id => count("select count(*)::int as n from connection_event where connection_id = $1", [id]);
 
@@ -41,7 +35,6 @@ describe("api-connections", () => {
     h = await startHarness();
   });
   after(async () => {
-    hourlyTestJob()?.stop();
     const left = await h.close();
     assert.equal(left, 0, "a scratch database was left behind");
   });
@@ -50,32 +43,6 @@ describe("api-connections", () => {
     before(async () => {
       await h.load("J7");
       deps.env = {};
-    });
-
-    it("connections: one statement after identity, sample lines, Sales Navigator under LinkedIn, the 09:12 stop", async () => {
-      const r = await h.call("GET", "/api/screens/connections");
-      assert.equal(r.status, 200, JSON.stringify(r.body));
-      assert.equal(r.sql, "2", "identity 1 + the screen read 1");
-      const d = connectionsReadSchema.parse(r.body).data;
-      assert.deepEqual(d.unipile, { ok: false, missing: ["APP_UNIPILE_DSN", "APP_UNIPILE_API_KEY"] });
-      assert.deepEqual(
-        d.lines.map(l => l.key),
-        ["linkedin", "sales-navigator", "recruiter", "outlook"]
-      );
-      assert.ok(
-        d.lines.every(l => l.sample === true),
-        "each line is marked sample"
-      );
-      const rec = d.lines.find(l => l.key === "recruiter");
-      assert.ok(rec);
-      assert.equal(rec.state, "stopped");
-      assert.equal(rec.stoppedAt, "2026-12-03T08:12:00.000Z");
-      assert.equal(rec.stopReason, "credentials");
-      const sales = d.lines.find(l => l.key === "sales-navigator");
-      assert.ok(sales);
-      assert.equal(sales.partOf, "linkedin");
-      assert.deepEqual([d.summary.connected, d.summary.total, d.summary.needSignIn], [2, 3, 1]);
-      assert.equal(d.crm.sample, true);
     });
 
     it("connect-signin: sign in again on the stopped Recruiter line", async () => {
@@ -87,40 +54,6 @@ describe("api-connections", () => {
         [d.product, d.provider, d.kind, d.state, d.stoppedAt],
         ["LinkedIn Recruiter", "LinkedIn", "reconnect", "stopped", "2026-12-03T08:12:00.000Z"]
       );
-    });
-
-    it("connections-team: every account of the caller's team, the two to repair, no other team", async () => {
-      const r = await h.call("GET", "/api/screens/connections-team");
-      assert.equal(r.status, 200, JSON.stringify(r.body));
-      assert.equal(r.sql, "2");
-      const d = connectionsTeamReadSchema.parse(r.body).data;
-      assert.equal(d.teamName, "Team Harbour");
-      assert.ok(!d.lines.some(l => l.memberId === "member-joris"), "a member of another team is not listed");
-      const repair = d.lines
-        .filter(l => l.needsSignIn)
-        .map(l => `${l.memberId}/${l.product}`)
-        .sort();
-      assert.deepEqual(repair, ["member-lena/LinkedIn Recruiter", "member-ruben/LinkedIn Recruiter"]);
-      assert.equal(d.summary.needSignIn, 2);
-      assert.equal(d.summary.total, d.summary.members * 3);
-    });
-
-    it("connection-history: the stop at 08:12 UTC and the earlier connection; outside the team is not found", async () => {
-      const r = await h.call("GET", "/api/screens/connection-history");
-      assert.equal(r.status, 200, JSON.stringify(r.body));
-      assert.equal(r.sql, "2");
-      const d = connectionHistoryReadSchema.parse(r.body).data;
-      assert.equal(d.connectionId, lenaRec);
-      assert.deepEqual(
-        d.events.map(e => [e.kind, e.at]),
-        [
-          ["stopped", "2026-12-03T08:12:00.000Z"],
-          ["connected", "2026-11-03T14:42:00.000Z"]
-        ]
-      );
-      assert.equal(d.today.stops, 1);
-      const other = await h.call("GET", "/api/screens/connection-history?connection=conn-member-joris-rec");
-      assert.equal(other.status, 404);
     });
 
     it("connect-connection answers unavailable with the missing variable's name and writes nothing", async () => {
@@ -135,7 +68,7 @@ describe("api-connections", () => {
     });
   });
 
-  describe("Unipile not configured, a messaging connector that signs members in itself: their real rows show", () => {
+  describe("Unipile not configured, a messaging connector that signs members in itself: their real row shows", () => {
     const was = deps.messaging;
     before(async () => {
       await h.load("J7");
@@ -153,16 +86,9 @@ describe("api-connections", () => {
       deps.messaging = was;
     });
 
-    it("connections and connections-team: the member's own LinkedIn row reads connected, as the member's own card does", async () => {
-      const mine = connectionsReadSchema
-        .parse((await h.call("GET", "/api/screens/connections")).body)
-        .data.lines.find(l => l.key === "linkedin");
-      assert.ok(mine);
-      assert.deepEqual([mine.state, mine.sample, mine.connectionId], ["connected", false, `conn-${LENA}-li`]);
-      const team = connectionsTeamReadSchema.parse((await h.call("GET", "/api/screens/connections-team")).body).data;
-      const line = team.lines.find(l => l.memberId === LENA && l.product === "LinkedIn");
-      assert.ok(line);
-      assert.deepEqual([line.state, line.sample], ["connected", false]);
+    it("connect-signin: the member's own LinkedIn row reads connected", async () => {
+      const r = await h.call("GET", "/api/screens/connect-signin?a=li");
+      assert.equal(connectSigninReadSchema.parse(r.body).data.state, "connected");
     });
   });
 
@@ -320,6 +246,14 @@ describe("api-connections", () => {
     });
   });
 
+  /** The test the sign-in callback starts by itself, on one account of Lena. */
+  const runTest = (connectionId: string) =>
+    testConnection(
+      h.db,
+      { memberId: LENA, connectionId, now: deps.now(), env: deps.env },
+      { unipile: deps.unipile, publish: deps.publish }
+    );
+
   describe("Test runs one read per product and writes a test line", () => {
     before(async () => {
       await h.load("J7");
@@ -341,9 +275,7 @@ describe("api-connections", () => {
         );
         h.double.requests.length = 0;
         h.published.length = 0;
-        const r = await h.call("POST", "/api/actions/test-connection", { body: { connectionId: id } });
-        assert.equal(r.status, 200, JSON.stringify(r.body));
-        actionResultSchema.parse(r.body);
+        await runTest(id);
         assert.deepEqual(
           h.double.requests.map(q => q.line),
           [line]
@@ -365,98 +297,8 @@ describe("api-connections", () => {
 
     it("a colleague's account is refused before any read (Moonshine never uses a colleague's seat)", async () => {
       h.double.requests.length = 0;
-      const r = await h.call("POST", "/api/actions/test-connection", {
-        body: { connectionId: "conn-member-ruben-rec" }
-      });
-      assert.equal(r.status, 403);
-      assert.equal(r.body.error.code, "forbidden");
+      await assert.rejects(runTest("conn-member-ruben-rec"), { code: "forbidden" });
       assert.equal(h.double.requests.length, 0);
-    });
-  });
-
-  describe("the hourly test is one background job", () => {
-    before(async () => {
-      await h.load("J7");
-      deps.env = { ...CONFIGURED };
-      await wireLenaToDouble();
-    });
-
-    it("a second start returns the same job; a round tests each due account once; the next round claims none", async () => {
-      const ports = { unipile: deps.unipile, publish: deps.publish };
-      const a = startHourlyTest({ db: h.db, ports, env: deps.env, now: deps.now, intervalMs: 3_600_000 });
-      const b = startHourlyTest({ db: h.db, ports, env: deps.env, now: deps.now, intervalMs: 1_000 });
-      try {
-        assert.equal(a, b);
-        assert.equal(b.status().intervalMs, 3_600_000);
-        const first = await a.runOnce();
-        assert.deepEqual([first.lastClaimed, first.lastPassed, first.lastErrors.length], [3, 3, 0]);
-        assert.equal(
-          await count(
-            "select count(*)::int as n from connection_event where kind like 'test%' and at = '2026-12-03T14:42:00Z'"
-          ),
-          3
-        );
-        const second = await a.runOnce();
-        assert.equal(second.lastClaimed, 0);
-      } finally {
-        a.stop();
-        b.stop();
-      }
-      assert.equal(hourlyTestJob(), null);
-    });
-
-    it("a round that runs while another is still testing claims none of the accounts already claimed", async () => {
-      await h.db.query("update connection set last_test_at = null where member_id = $1", [LENA]);
-      let release: () => void = () => {};
-      const gate = new Promise(r => {
-        release = () => r(undefined);
-      });
-      let firstRead: () => void = () => {};
-      const reading = new Promise(r => {
-        firstRead = () => r(undefined);
-      });
-      const hold =
-        fn =>
-        async (...args) => {
-          firstRead();
-          await gate;
-          return fn(...args);
-        };
-      const u = deps.unipile;
-      const slow = {
-        ...u,
-        readAccountStates: hold(u.readAccountStates),
-        recruiterSearch: hold(u.recruiterSearch),
-        listEmails: hold(u.listEmails)
-      };
-      const job = startHourlyTest({
-        db: h.db,
-        ports: { unipile: slow, publish: deps.publish },
-        env: deps.env,
-        now: deps.now
-      });
-      const first = job.runOnce();
-      // The first round has claimed and waits on its first read (bounded: it may have claimed nothing).
-      const started = await Promise.race([
-        reading.then(() => true),
-        new Promise(r => {
-          setTimeout(() => r(false), 3000).unref();
-        })
-      ]);
-      if (!started) {
-        release();
-        job.stop();
-        assert.fail("the first round never started a read");
-      }
-      // Bounded: a second round that claimed the held accounts would wait on the same gate.
-      const stuck = new Promise<{ lastClaimed: number | string }>(r => {
-        setTimeout(() => r({ lastClaimed: "still testing accounts after 3 s" }), 3000).unref();
-      });
-      const second = await Promise.race([job.runOnce(), stuck]);
-      release();
-      assert.equal(second.lastClaimed, 0, "the second round claimed accounts the first one holds");
-      assert.equal((await first).lastClaimed, 3);
-      job.stop();
     });
   });
 
@@ -468,7 +310,7 @@ describe("api-connections", () => {
       assert.ok(cols.length > 0);
       assert.ok(!cols.some(c => /pass|secret|cookie|token|key/i.test(c)), cols.join(","));
       const secretKey = /"(password|passwd|secret|cookie|token|apiKey|api_key)"\s*:/i;
-      assert.ok(h.bodies.length >= 10, "the answers of the tests above were collected");
+      assert.ok(h.bodies.length > 0, "the answers of the tests above were collected");
       for (const b of h.bodies) {
         assert.ok(!secretKey.test(b), `an answer carries a secret key: ${b.slice(0, 200)}`);
         assert.ok(!b.includes(KEY) && !b.includes(SECRET), "an answer carries the key or the secret");

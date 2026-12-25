@@ -1,4 +1,4 @@
-/* The CRM read routes of the reworked screens (docs/CRM-MAP.md section 3). Reads only: no route writes to CRM.
+/* The CRM read routes of the reworked screens. Reads only: no route writes to CRM.
    Every route needs a signed-in person (401 otherwise) and answers `mode`: always "real" (the page and server agreement, points 1-2);
    `available` says whether a live CRM can be asked now (a CRM call is wired), `reason` why not.
 

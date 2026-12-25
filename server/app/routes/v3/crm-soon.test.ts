@@ -1,5 +1,5 @@
 // node --test server/app/routes/v3/crm-soon.test.ts : the "free soon" consultants of POST /api/v3/crm/people
-// (kind "soon" and "bench-soon", docs/CRM-MAP.md section 9) against a FAKED CRM tool `execute` (no network, no
+// (kind "soon" and "bench-soon") against a FAKED CRM tool `execute` (no network, no
 // database). Every name, id and date is invented.
 import test, { beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
