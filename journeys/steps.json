@@ -39,7 +39,8 @@
     "J37",
     "J38",
     "J39",
-    "J40"
+    "J40",
+    "J41"
   ],
   "steps": {
     "J1#1": "copies the repository to the machine",
@@ -343,6 +344,12 @@
     "J40#3": "copies again after the list became much shorter",
     "J40#4": "removes who the CRM no longer lists",
     "J40#5": "comes back the next morning",
-    "J40#6": "finds that the CRM refused the key in the night, and types a new one"
+    "J40#6": "finds that the CRM refused the key in the night, and types a new one",
+    "J41#1": "looks for a CRM that is not listed, then says the agency has none",
+    "J41#2": "drops an Excel file, then the same people as CSV",
+    "J41#3": "corrects where a column goes",
+    "J41#4": "adds the people and looks at them",
+    "J41#5": "puts one of them in a need and opens another",
+    "J41#6": "undoes the import from the line above People"
   }
 }
