@@ -39,8 +39,9 @@
        {sector} of the need's client (sectorOf: by ids in the copy of the CRM, never by a name) and {me}, the first name of
        the owner (their member row);
      - the person has no address for the channel: an e-mail address, or a link to their profile on the network;
-     - who the person is is unknown: no LinkedIn handle by the rule of found/identity.ts handleOf (the rules of contact are
-       kept by it), so they cannot be checked; or a step to their LinkedIn goes to an address whose handle is not that one;
+     - who the person is is unknown: a step to their LinkedIn, and no handle by the rule of found/identity.ts handleOf, so the
+       rules of contact cannot be checked; or it goes to an address whose handle is not that one. An e-mail needs no handle:
+       the rules are asked by the address, the person's id in the app and their record in the CRM;
      - a rule of contact refuses the person (contactRules of routes/v3/similar.ts) as the step would reach them: by the
        handle of the very address messaged, and the very e-mail address written to (do not contact in the CRM, a rule of
        contact, said no, contacted too recently, at a client), held with that rule's words;
@@ -750,7 +751,7 @@ export async function runSequences({
     const who = ctx.people.get(p.person),
       id = handleOf(who),
       mail = p.channel === "email";
-    return !id || !who
+    return !who || !(id || mail)
       ? "who this is is unknown, so the rules of contact cannot be checked"
       : !mail && handleOfValue(p.to) !== id
         ? "this person's LinkedIn details don't agree"

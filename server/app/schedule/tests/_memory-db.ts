@@ -71,11 +71,15 @@ export function memoryDb({ "@members": members = {}, "@sectors": sectors = {}, .
     if (/from crm_opportunity o join crm_company c/.test(sql))
       return { rows: Object.hasOwn(sectors, key) ? [{ sector: sectors[key] }] : [] };
     /* the contact rules' one read per person (routes/v3/similar.ts ALLOWED_SQL): "dnc" in their handle ($1) or their e-mail address ($6)
-         reads as do not contact in the CRM */
+         reads as do not contact in the CRM, and an id of the app ($9) in saidNo as a no */
     if (/as crmdnc/.test(sql))
       return {
         rows: [
-          { crmdnc: String(key).includes("dnc") || db.dnc.has(key), crmdncmail: String(params[5]).includes("dnc") }
+          {
+            crmdnc: String(key).includes("dnc") || db.dnc.has(key),
+            crmdncmail: String(params[5]).includes("dnc"),
+            saidno: db.saidNo.has(String(params[8]))
+          }
         ]
       };
     return { rows: [] };
@@ -87,6 +91,7 @@ export function memoryDb({ "@members": members = {}, "@sectors": sectors = {}, .
       return value;
     },
     dnc: new Set<string>() /* handles the CRM marks do not contact from now on */,
+    saidNo: new Set<string>() /* people, by their id in the app, who said no in a conversation */,
     transaction: async fn => fn({ query: (sql, params) => db.query(sql, params) }),
     /* answers as plain JSON, as a real client gives them */
     query: async <R>(sql: string, params: unknown[] = []): Promise<Rows<R>> =>

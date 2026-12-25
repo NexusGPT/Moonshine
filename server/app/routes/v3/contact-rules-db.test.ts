@@ -100,6 +100,52 @@ describe("do not contact in the CRM", () => {
   });
 });
 
+describe("someone with no LinkedIn address", () => {
+  let s;
+  const NAMED = "a rule of contact names this person",
+    NO = "said no in the last 6 months";
+  before(async () => {
+    s = await scratch();
+    for (const id of ["ruled", "refused", "written", "open"])
+      await s.db.query(
+        "insert into person (id, first_name, last_name, headline, location, profile_url, languages, experiences, education, notice, fetched_at, sample) values ($1, 'Invented', $1, null, null, null, '[]', '[]', '[]', null, $2, false)",
+        [`zz-nolink-${id}`, NOW.toISOString()]
+      );
+    await s.db.query(
+      "insert into rule_of_contact (id, target, reason, scope, team_id, set_by, at, sample) values ('rule-zz-nolink', $1, 'Invented reason', 'firm', null, $2, $3, false)",
+      [JSON.stringify({ kind: "person", personId: "zz-nolink-ruled" }), LENA, NOW.toISOString()]
+    );
+    for (const [id, status, direction] of [
+      ["refused", "refused", "in"],
+      ["written", "open", "out"]
+    ] as const) {
+      const about = { threadId: `thr-zz-nolink-${id}`, connectionId: "conn-zz-cr" };
+      await addThread(s.db, {
+        id: about.threadId,
+        connectionId: about.connectionId,
+        personId: `zz-nolink-${id}`,
+        channel: "email",
+        owner: LENA,
+        status
+      });
+      await addMessage(s.db, { ...about, id: `m-zz-nolink-${id}`, direction, at: HOUR_AGO, mode: "live" });
+    }
+  });
+  after(async () => {
+    if (s) assert.equal(await s.drop(), 0, "0 scratch databases left");
+  });
+
+  it("is known by their id in the app: a rule that names them, their no, and what was sent to them", async () => {
+    const { refusal } = await contactRules(s.db, NOW);
+    const ask = id => refusal({ url: null, email: "invented@example.com", appId: `zz-nolink-${id}` });
+    assert.equal(await ask("ruled"), NAMED);
+    assert.equal(await ask("refused"), NO);
+    assert.equal(await ask("written"), WAIT);
+    assert.equal(await ask("open"), null);
+    assert.equal(await refusal({ url: null, email: "invented@example.com" }), null, "no id given: nobody is guessed");
+  });
+});
+
 /* The sequences' sends, which only their run records hold (schedule/sequences.ts: a step the timer sent with the own setup, or one the
    service's campaign sent, recorded by the messaging events job or the campaign sync): they start the wait too, for every other
    sequence and for the similar run; a sequence's own steps never hold its next one. */

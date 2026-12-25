@@ -12,13 +12,14 @@ export const str = (v: unknown) => (typeof v === "string" && !NO_VALUE.has(v.tri
 
 /** The person's record in the CRM, by what the app keeps of it. */
 export const crmIdOf = (p: JobPerson) => (p.bo?.id == null ? null : String(p.bo.id));
-/** The person as the contact rules read one: a LinkedIn handle, an e-mail address, their employers now, and by what else the CRM
-    may know them. */
+/** The person as the contact rules read one: a LinkedIn handle, an e-mail address, their employers now, and by what else the app and
+    the CRM may know them. */
 export const ruleOf = (p: JobPerson, url: string | null, email: string | null) => ({
   url,
   email,
   crmId: crmIdOf(p),
   mails: everyMail(p),
+  appId: str(String(p.id ?? "")) || null,
   experience: (Array.isArray(p.positions) ? p.positions : []).map(x => ({
     company: x?.company,
     current: x?.to == null
