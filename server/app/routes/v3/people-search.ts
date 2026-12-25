@@ -19,7 +19,7 @@ import type { Ctx } from "../../router.ts";
 import type { Database } from "../../db/database.ts";
 import type { Criteria, CriteriaField as Field } from "../../../connectors/contracts/people-search.ts";
 /** One clause of the vendor's query. */
-export type Clause = { [key: string]: string | number | string[] | Clause | Clause[] | undefined };
+export type Clause = import("../../../connectors/contracts/_shapes.ts").JsonObject;
 export type Query = { bool: { must: Clause[]; should?: Clause[]; must_not?: Clause[] } };
 export type Fields = { [id: string]: Field };
 /** A list value of the app as the vendor holds it: one of three kinds. */
@@ -220,7 +220,7 @@ export const degreeLevel = (v: unknown) => {
 export const exactOnlyOf = (c: { fields?: unknown }) => wildPlan(c).exactOnly;
 /** A company or past company (Z5): its exact name or its name followed by more words, lower case (live: "accenture" 869 exact, 525 followed
     by more words, 1,394 together of the 1,435 that contain the word; "proximus" 1 exact, 12,912 followed by more words). */
-const nameClauses = (field: string, name: unknown) => {
+const nameClauses = (field: string, name: unknown): Clause[] => {
   const l = String(name).trim().toLowerCase();
   return [{ term: { [field]: l } }, { prefix: { [field]: l + " " } }];
 };
@@ -1145,7 +1145,9 @@ export function employerClause(
     }
   };
 }
-export function buildQuery(c: Criteria): Query {
+const anyPlaceField = (l: string): Clause[] => PLACE_FIELDS.map(f => ({ match: { [f]: l } }));
+/** placeClauses: the clauses of one place, any of them (the connector's own reading of a place). */
+export function buildQuery(c: Criteria, placeClauses = anyPlaceField): Query {
   const F = cleanFields(c.fields),
     inc = (id: string) => (F[id] ? F[id].inc : []),
     exc = (id: string) => (F[id] ? F[id].exc : []);
@@ -1184,15 +1186,11 @@ export function buildQuery(c: Criteria): Query {
     }
   } else if (titles.length)
     must.push({ bool: { should: titleForms(titles).map(f => ({ match_phrase: { job_title: f } })) } });
-  if (locations.length || inc("zip").length)
-    must.push({
-      bool: {
-        should: [
-          ...lower(locations).flatMap(l => PLACE_FIELDS.map(f => ({ match: { [f]: l } }))),
-          ...inc("zip").map(z => ({ match: { location_postal_code: postCode(z) } }))
-        ]
-      }
-    });
+  const places: Clause[] = [
+    ...lower(locations).flatMap(l => placeClauses(l)),
+    ...inc("zip").map(z => ({ match: { location_postal_code: postCode(z) } }))
+  ];
+  if (places.length) must.push({ bool: { should: places } }); /* an empty should finds everyone */
   if (yr && (yr[0] != null || yr[1] != null))
     must.push({
       range: {
@@ -1251,7 +1249,7 @@ export function buildQuery(c: Criteria): Query {
   }
   {
     const fn = split("func", inc("func")),
-      or = [
+      or: Clause[] = [
         ...(fn.roles.length ? [{ terms: { job_title_role: fn.roles } }] : []),
         ...(fn.subroles.length ? [{ terms: { job_title_sub_role: fn.subroles } }] : [])
       ];
@@ -1303,7 +1301,7 @@ export function buildQuery(c: Criteria): Query {
     for (const w of [...new Set(exc("titles").map(wildValue).filter(Boolean))])
       mustNot.push({ match_phrase: { "job_title.text": w } });
   } else for (const t of exc("titles")) mustNot.push({ match_phrase: { job_title: t.toLowerCase() } });
-  for (const l of lower(exc("loc"))) for (const f of PLACE_FIELDS) mustNot.push({ match: { [f]: l } });
+  for (const l of lower(exc("loc"))) mustNot.push(...placeClauses(l));
   for (const z of exc("zip")) mustNot.push({ match: { location_postal_code: postCode(z) } });
   if (plan) {
     for (const v of uniq(exc("comp"))) mustNot.push(...nameClauses("job_company_name", v));
