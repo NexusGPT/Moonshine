@@ -340,7 +340,7 @@ test("A4 the People rows and the person detail answer `photo` (8 characters of t
   await PP.savePersonPhoto(db, { person: "resource:8103", bytes: BLUE, at: DAY });
   PP.forgetStamps(db);
   cap.lines.length = 0;
-  const page = await post(`${BASE}/people`, { limit: 50 });
+  const page = await post(`${BASE}/people`, { limit: 50, removed: "with" });
   assert.equal(page.status, 200);
   const byId = Object.fromEntries(page.json.people.map(p => [p.id, p.photo]));
   assert.deepEqual(byId, {
@@ -349,7 +349,7 @@ test("A4 the People rows and the person detail answer `photo` (8 characters of t
     "resource:8103": sha(BLUE).slice(0, 8),
     "candidate:8104": null
   });
-  assert.equal(Object.keys(page.json.people[0]).at(-1), "photo", "photo is the line's last key");
+  assert.deepEqual(Object.keys(page.json.people[0]).slice(-2), ["photo", "daysLeft"], "they end the line");
   const one = await get(`${BASE}/person?id=candidate:8101`),
     other = await get(`${BASE}/person?id=candidate:8102`);
   assert.deepEqual(
@@ -491,8 +491,9 @@ test("A7 fairness: no body the server sends to an AI task or to the score for a 
   walk(APP);
   assert.deepEqual(
     importers.sort(),
-    ["crm-copy/read/people.ts", "routes/v3/crm-copy.ts"],
-    "only the copy's people read and the copy's routes import the picture store"
+    /* erase.ts reads no picture: it deletes the one of a person who is erased, and has the kept list read again */
+    ["crm-copy/erase.ts", "crm-copy/read/people.ts", "routes/v3/crm-copy.ts"],
+    "only the copy's people read, the copy's routes and the erasing import the picture store"
   );
 });
 

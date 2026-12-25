@@ -467,7 +467,7 @@ test("logos: the start route asks each domain once with the reader; the status c
     assertShape(assert, s.logos, "status.logos"); /* the shapes file names the logos since 6 Dec */
     const list = await call(empty, "POST", `${BASE}/clients`, { body: {} });
     const mark = Object.fromEntries(list.clients.map(c => [c.crmNumber, c.logo]));
-    assert.deepEqual(mark, { L1: true, L2: true, L3: false, L4: null, L5: null });
+    assert.deepEqual(mark, { L1: true, L2: true, L3: false, L4: null }, "L5 is no longer in the CRM");
     for (const c of list.clients) {
       assert.ok(Object.keys(c).includes("logo"));
       assertShape(assert, c, "clientLine", c.id);
