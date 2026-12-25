@@ -381,6 +381,12 @@ test("J16: Answer in the Inbox", async ({ page, app, ids, plant }) => {
     await expect(at(page, "convName"), "J16: expected: the conversation opens beside the list (P04's own)").toHaveText(
       P04.name
     );
+    // the need keeps P04 at Contacted; the reply of 5 hours ago moves them on
+    await go(page.getByRole("button", { name: "Profile", exact: true }));
+    await expect(at(page, "profileNeeds"), "J16: expected: a person who replied stands at Replied").toContainText(
+      "Replied"
+    );
+    await go(page.getByRole("button", { name: "Profile", exact: true }));
   });
 
   await step("J16#3", async () => {

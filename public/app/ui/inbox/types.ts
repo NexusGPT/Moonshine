@@ -155,8 +155,9 @@ export type InboxLine = {
   messages: Message[];
   name: string;
   need: number | null;
+  /** the person wrote first, to apply */
+  applied: boolean;
   channel: string;
-  channelKey: string;
   time: string;
   last: string;
   lastBy: string;

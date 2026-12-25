@@ -88,7 +88,8 @@ import { O01FIG } from "./screen-dash.ts";
 import { APP } from "../_kit/app.ts";
 import { FRAME } from "./shell/frame.ts";
 import { shared } from "./shared.ts";
-import { reached } from "./step-days.ts";
+import { reached, stageStep, withReply } from "./step-days.ts";
+import { repliedAt } from "./replies-waiting.ts";
 import { dayFull, daysLeft, lastRunAt } from "./need-dates.ts";
 import { fromCrm, isReal, requestOf, snapshot, startOf } from "./need/facts.ts";
 import { resetRequests } from "./need/requests.ts";
@@ -445,21 +446,6 @@ function build() {
       Number.isFinite(Number(v)) ? Number(v) : 0
     );
   };
-  const sub = (K: App) => K.P.find(p => K.stage(p) === "Interview");
-  const pst = (K: App, p: Person) => {
-    const s = K.stage(p);
-    return p === sub(K)
-      ? 5
-      : s === "Interview"
-        ? 4
-        : s === W.KEY.replied
-          ? 3
-          : s === W.KEY.contacted
-            ? 2
-            : s === "Kept"
-              ? 1
-              : 0;
-  };
   /* the sequences a person can be added to from a row. SAMPLE names */
   const SEQS = [
     `${APPSERVICE.networkHead} first touch`,
@@ -688,7 +674,6 @@ function build() {
       "Interview on 2 December",
       "Sent to the client 3 December"
     ];
-  const pstOf = pst;
   /* 4 Dec, v3-need: what a person changes is kept on the person in K.D, per need (key: n.id, else the place of the need in X.needs),
      and saved with X.save("data"). With ?nostore=1 (drawings, click tests) it stays in the page, as before. */
   const OFF = !AppStore || AppStore.off;
@@ -899,8 +884,7 @@ function build() {
     return out;
   };
   /* the step of person p on need n: the step saved on the person for that need (o01st), else the status stored with the add (a.s), else the stage */
-  const stepN = (K: App, n: Need, p: Person, key?: string) => {
-    if (!p) return 0;
+  const storedStep = (K: App, n: Need, p: Person, key?: string) => {
     const o =
       OFF && n === data(K).open
         ? Q.mem["o01st:" + K.idx(p)]
@@ -913,7 +897,14 @@ function build() {
     if (own != null) return own;
     const a = addedOf(n, p);
     if (a && typeof a === "object" && a.s != null && !isNaN(+a.s)) return Math.max(0, Math.min(5, +a.s));
-    return pstOf(K, p);
+    return stageStep(K, p);
+  };
+  /* the step they stand at: the stored one, moved up by a reply that came after it */
+  const stepN = (K: App, n: Need, p: Person, key?: string) => {
+    if (!p) return 0;
+    const step = storedStep(K, n, p, key);
+    if (step > 2 || (OFF && Q.mem["o01st:" + K.idx(p)] != null)) return step;
+    return withReply(step, p.o01on?.[key ?? keyN(n)]?.[step], repliedAt(K, K.idx(p), n.i));
   };
   /* New: a person still at the first step whom the last run of a search of need n found (its add carries that run), or a found person whose
      record names a search of this need with no run and no list of its own, as the Searches screen counts it (searches/model.ts) */
