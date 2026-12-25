@@ -1,4 +1,5 @@
-/* Whose a line of the CRM copy is (sources.ts): two CRMs that give the same numbers never write over each other. Invented data only.
+/* Whose a line of the CRM copy is (sources.ts): two CRMs that give the same numbers never write over each other, and the former
+   one's people leave the lists once the new one was read whole, never before. Invented data only.
    Makes a scratch database on the server DATABASE_URL names, and drops it at the end.
    Run: DATABASE_URL=... node --test server/app/crm-copy/sources.test.ts */
 import assert from "node:assert/strict";
@@ -10,13 +11,15 @@ import { createDatabase } from "../db/index.ts";
 import { testDatabaseUrl } from "../db/test-server.ts";
 import { up as applyDatabaseSteps } from "../migrations/runner.ts";
 import { type CrmLists, createContractCopy, type Progress } from "./contract-copy.ts";
+import { wholeCopyOf } from "./engine.ts";
+import { holdOf } from "./hold.ts";
 import { photoStamps, savePersonPhoto } from "./person-photos.ts";
 import { findClient, readClient } from "./read/client.ts";
 import { readOpenRequests } from "./read/open-requests.ts";
 import { readPerson } from "./read/person.ts";
 import { parseOpenRequests } from "./read/requests.ts";
 import { COPY_TABLES } from "./schema.ts";
-import { crmNumberOf, FILE_SOURCE, prefixOf, SAMPLE_CONNECTOR } from "./sources.ts";
+import { crmNumberOf, crmsHere, FILE_SOURCE, LINES, prefixOf, SAMPLE_CONNECTOR } from "./sources.ts";
 
 const NAME = `ms_scratch_sources_t${process.pid}_${randomBytes(3).toString("hex")}`;
 const admin = new pg.Client({ connectionString: testDatabaseUrl("postgres") });
@@ -63,11 +66,18 @@ const listsOf = (of: string, n = 5) => ({
     description: null
   }))
 });
-/** One copy of the CRM `name`. */
-async function copied(name: string, { people = [], clients = [], needs = [] }: Lists) {
-  const list = (items: unknown[]) => async () => ({ items, next: null });
-  const connector: CrmLists = { listPeople: list(people), listClients: list(clients), listNeeds: list(needs) };
-  const copy = createContractCopy({ db, name, connector, log: () => {} });
+/** One copy of the CRM `name`, by the engine the server makes for it. `lost` is a list whose page is not there. */
+async function copied(name: string, lists: Lists, lost?: keyof Lists) {
+  const list = (of: keyof Lists) => async () => {
+    if (of === lost) throw Object.assign(new Error("not there"), { code: "not-found" });
+    return { items: lists[of] ?? [], next: null };
+  };
+  const connector: CrmLists = {
+    listPeople: list("people"),
+    listClients: list("clients"),
+    listNeeds: list("needs")
+  };
+  const copy = createContractCopy({ db, name, connector, onWhole: wholeCopyOf(name), log: () => {} });
   assert.ok((await copy.start({ kind: "manual" })).started);
   await copy.idle();
   const { rows }: Rows<{ state: string; progress: Progress }> = await db.query(
@@ -88,6 +98,16 @@ const names = async () => {
   );
   return rows.map(r => `${r.id} ${r.name}`);
 };
+
+/** How many lines of each table are in the lists, by the connector they name. */
+async function live() {
+  const { rows }: Rows<{ of: string; n: number }> = await db.query(
+    `select coalesce(source, 'nobody') as of, count(*)::int as n from (${LINES.map(
+      l => `select ${l.raw} ->> 'connector' as source from ${l.table} where removed_at is null`
+    ).join(" union all ")}) x group by 1 order by 1`
+  );
+  return Object.fromEntries(rows.map(r => [r.of, r.n]));
+}
 
 test("two CRMs that give the same numbers write lines of their own", async () => {
   await copied("alpha", listsOf("Alpha"));
@@ -149,7 +169,11 @@ test("a line of another CRM under the same key is left as it is, and the new one
   await byHand("1", "omega");
   await db.query("insert into app_state (key, value) values ('@server/crm-keys', '{\"alpha\": \"\"}')");
   const progress = await copied("alpha", listsOf("Alpha", 2));
-  assert.deepEqual(await names(), ["candidate:1 By Hand", "candidate:2 Alpha Person-2"]);
+  const { rows } = await db.query(
+    "select last_name, raw_list ->> 'connector' as of from crm_person where crm_id = '1'"
+  );
+  assert.deepEqual(rows, [{ lastName: "By Hand", of: "omega" }]);
+  assert.deepEqual(await names(), ["candidate:2 Alpha Person-2"]);
   assert.deepEqual(
     [progress.objects.people.read, progress.objects.people.written, progress.objects.people.failed],
     [2, 1, 1]
@@ -181,4 +205,58 @@ test("a screen reads the CRM's own number, and a photo goes to the person of the
   const kept = await savePersonPhoto(db, { person: "candidate:s2-1", bytes: png, at: "2026-12-25" });
   assert.deepEqual(kept, { ok: true, stored: true });
   assert.deepEqual([...(await photoStamps(db)).keys()], ["candidate:s2-1"]);
+});
+
+test("the former CRM's lines leave all at once, after a whole copy of the new one", async () => {
+  await copied("alpha", listsOf("Alpha"));
+  /* of the built-in copy, which names no connector, in each table */
+  await byHand("90", null);
+  await db.query("insert into crm_company (crm_id, name) values ('90', 'By Hand')");
+  await db.query("insert into crm_contact (crm_id, company_id) values ('90', '90')");
+  await db.query("insert into crm_opportunity (crm_id) values ('90')");
+  await db.query("insert into crm_positioning (crm_id) values ('90')");
+  await db.query("insert into crm_action (crm_id, about_kind, about_id) values ('90', 'candidate', '90')");
+  /* neither a file's people nor the sample's contact are a CRM's */
+  await byHand("file-0a1b2c3d-1", FILE_SOURCE);
+  await db.query(`insert into crm_contact (crm_id, company_id, raw) values ('sample-c1', 'x', '{"sample": true}')`);
+  assert.deepEqual(await live(), { "@file": 1, alpha: 15, nobody: 7 });
+
+  for (const lost of ["people", "clients", "needs"] as const) {
+    await copied("beta", listsOf("Beta", 3), lost);
+    assert.equal((await live()).alpha, 15, `${lost} could not be read: nobody leaves`);
+  }
+  assert.deepEqual(await crmsHere(db), ["alpha", "beta", null]);
+
+  await copied("beta", listsOf("Beta", 3));
+  assert.deepEqual(await live(), { "@file": 1, beta: 9, nobody: 1 }, "the sample's contact is left to the sample");
+  assert.deepEqual(await crmsHere(db), ["beta"]);
+});
+
+test("a new CRM that holds nobody removes nobody, and the copy says that yours were kept", async () => {
+  await copied("alpha", listsOf("Alpha"));
+  await copied("beta", { ...listsOf("Beta", 2), people: [] });
+  assert.deepEqual(await live(), { alpha: 15, beta: 4 });
+  assert.deepEqual(await holdOf(db, "beta"), { empty: { people: 5, clients: 0, requests: 0 } });
+});
+
+test("going back to the former CRM gives its people back under the same keys", async () => {
+  await copied("alpha", listsOf("Alpha", 2));
+  const before = await names();
+  await copied("beta", listsOf("Beta", 2));
+  assert.deepEqual(await names(), ["candidate:s2-1 Beta Person-1", "candidate:s2-2 Beta Person-2"]);
+  await copied("alpha", listsOf("Alpha", 2));
+  assert.deepEqual(await names(), before);
+});
+
+test("the sample takes nobody of a CRM away", async () => {
+  await copied("alpha", listsOf("Alpha", 2));
+  await copied(SAMPLE_CONNECTOR, { people: [{ ...listsOf("Sample", 1).people[0], id: "roster-1" }] });
+  assert.equal((await live()).alpha, 6);
+});
+
+test("a client is found by name in the CRM in use, not in the former one too", async () => {
+  await copied("alpha", { ...listsOf("Alpha", 1), clients: [{ id: "4", name: "Brivane", site: null, own: false }] });
+  await copied("beta", { ...listsOf("Beta", 1), clients: [{ id: "9", name: "Brivane", site: null, own: false }] });
+  assert.equal((await findClient(db, { name: "Brivane" }))?.row?.crmId, "s2-9");
+  assert.equal((await findClient(db, { id: "4" }))?.row?.crmId, "4", "a need made before still opens its client");
 });

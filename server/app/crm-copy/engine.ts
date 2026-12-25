@@ -10,14 +10,16 @@ import type { CrmConnector } from "../../connectors/contracts/crm.ts";
 import type { ConnectorError } from "../../connectors/errors.ts";
 import { currentConnectors } from "../../connectors/registry.ts";
 import { loadSettings } from "../../settings/load.ts";
-import { createContractCopy } from "./contract-copy.ts";
+import { createContractCopy, type WholeRun } from "./contract-copy.ts";
 import { readDoc } from "../usecases/connections/connector-keys.ts";
 import { now as serverNow } from "../test-hooks/hooks.ts";
 import { BUILT_IN, copyStateOf, sinceTest } from "./copy-state.ts";
 import { isLate } from "./due.ts";
 import { holdOf } from "./hold.ts";
 import { createSyncEngine } from "./run.ts";
-import { type Database, ensureCrmCopy } from "./schema.ts";
+import { consoleLog, makeLog } from "./log.ts";
+import { type Database, ensureCrmCopy, type Queryable } from "./schema.ts";
+import { leaveFormer } from "./sources.ts";
 import { lastWhole } from "./whole-copy.ts";
 
 /** The CRM connector the copy reads, with its name. */
@@ -76,6 +78,14 @@ export async function source() {
   return { stop: { available: false, reason: REASONS.noCrm } };
 }
 
+/** What follows a whole copy of a CRM. The former one's people and clients leave, but for one that lists nobody: an empty CRM is a
+    permission or a filter more often than an agency with no people. */
+export const wholeCopyOf = (name: string) => async (tx: Queryable, run: WholeRun) => {
+  if (!run.people) return;
+  const lines = await leaveFormer(tx, name);
+  if (lines) makeLog(consoleLog)("run", "former-left", { lines });
+};
+
 /** The engine of this server's database (one a process; made again only if the wired CRM call or the connector's name changed). */
 export function engineFor(
   db: Database,
@@ -98,6 +108,7 @@ export function engineFor(
         name: s.crm.name,
         connector: s.crm.connector,
         now: () => serverNow().getTime(),
+        onWhole: wholeCopyOf(s.crm.name),
         keyTypedAt: async () => (await readDoc(db))[`crm/${s.crm.name}`]?.at ?? null,
         ...syncClock
       });

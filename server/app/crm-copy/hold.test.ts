@@ -281,10 +281,12 @@ test("an empty list says how many were kept of each, offers nobody to remove, an
   assert.deepEqual(await holdOf(db, CRM), {});
 });
 
-test("a CRM that never listed anybody says nothing, and neither do another CRM's lines", async () => {
+test("a CRM that lists nobody says nothing when nobody was here, and that another CRM's people were kept when they were", async () => {
+  await copied({});
+  assert.deepEqual(await holdOf(db, CRM), {});
   await copied({ people: upTo(30, person) }, "another");
   await copied({ people: upTo(3, person) }, "another");
   await copied({});
-  assert.deepEqual(await holdOf(db, CRM), {});
-  assert.equal((await heldNames(db, CRM)).people, 0);
+  assert.deepEqual(await holdOf(db, CRM), { empty: { people: 30, clients: 0, requests: 0 } });
+  assert.equal((await heldNames(db, CRM)).people, 0, "nobody of another CRM is on hold here");
 });

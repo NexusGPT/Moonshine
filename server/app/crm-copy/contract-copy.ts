@@ -14,8 +14,8 @@
      one line  `insert ... on conflict do update`: a second copy of the same CRM changes only the times. It never writes over a line
                of another connector: that one counts 1 failed.
      removed   a line of this connector the CRM no longer lists gets removed_at, never deleted, and only when its whole list was read
-               in this run with no failed page; a line that comes back gets removed_at emptied. Lines of another connector are never
-               marked. closeList holds back the rest: an empty list removes nobody; people or clients that go many at a time get
+               in this run with no failed page; a line that comes back gets removed_at emptied. The lines of another CRM leave
+               together, once this one was read whole (onWhole, engine.ts). closeList holds back the rest: an empty list removes nobody; people or clients that go many at a time get
                missing_since and stay, until the CRM lists them again or an administrator removes them (hold.ts); a record that does
                not hold still counts as listed. The sample the start seeds is the sample connector's own lines (raw.connector "sample", scripts/seed-sample.ts):
                a copy over the sample connector finds them as its lines; the first whole list of another CRM marks the sample's
@@ -125,6 +125,8 @@ export type Progress = {
 type Loop = { connector?: Partial<CrmLists> | null; prefix?: string; tries?: number; stopped?: Promise<void> };
 /** Whose lines a row belongs to: the connector's name, and what goes before each number in its keys (sources.ts). */
 type From = { connector: string; prefix?: string };
+/** A run whose three lists were read to their end: how it was started, and how many people it wrote. */
+export type WholeRun = { kind: string; people: number };
 type Refusal = { code: string; retryAfter?: number; missing?: string[] };
 
 const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
@@ -313,6 +315,7 @@ export function createContractCopy({
   sleep = ms => realSleep(ms, undefined, { ref: false }),
   now = Date.now,
   keyTypedAt = async () => null,
+  onWhole = async () => {},
   pageLimitMs = PAGE_LIMIT_MS
 }: {
   db: Database;
@@ -323,6 +326,8 @@ export function createContractCopy({
   now?: () => number;
   /** when the key in use was typed: a run that ended before may have read another account */
   keyTypedAt?: () => Promise<string | null>;
+  /** what follows a run that read its three lists to their end, in the transaction that ends it: both happen, or none */
+  onWhole?: (tx: Queryable, run: WholeRun) => Promise<void>;
   pageLimitMs?: number;
 }) {
   const lg = makeLog(sink);
@@ -343,8 +348,8 @@ export function createContractCopy({
     db
       .query("update crm_sync_run set heartbeat_at = now() where id = $1 and state = 'running'", [id])
       .catch(() => lg("run", "heartbeat-failed"));
-  async function finish(id: string, state: SyncRunRow["state"], progress: Progress) {
-    const r = await db.query(
+  async function finish(id: string, state: SyncRunRow["state"], progress: Progress, on: Queryable = db) {
+    const r = await on.query(
       "update crm_sync_run set state = $2, ended_at = now(), heartbeat_at = now(), progress = $3::jsonb where id = $1 and state = 'running'",
       [id, state, JSON.stringify(progress)]
     );
@@ -354,6 +359,7 @@ export function createContractCopy({
         state === "done" ? "run-done" : state === "failed" ? "run-failed" : "run-stopped",
         Object.fromEntries(OBJECTS.map(o => [o, progress.objects[o].read]))
       );
+    return r.rowCount > 0;
   }
 
   /** What the CRM answers, or "unavailable" when it takes longer than a page may. */
@@ -447,8 +453,15 @@ export function createContractCopy({
         await finish(id, "failed", { ...progress, error: code, reason: REASON[code] || REASON.internal });
         return { ended: true, state: "failed" };
       }
-      await finish(id, "done", progress);
-      return { ended: true, state: "done" };
+      const end = await kept(
+        db.transaction(async tx => {
+          /* the lines first, then the run: the order every writer of the copy takes them in */
+          if (OBJECTS.every(o => progress.objects[o].whole))
+            await onWhole(tx, { kind: run.kind, people: progress.objects.people.written });
+          if (!(await finish(id, "done", progress, tx))) throw new Superseded();
+        })
+      );
+      return end.ended ? end : { ended: true, state: "done" };
     }
     const object = cursor.object,
       p = progress.objects[object];

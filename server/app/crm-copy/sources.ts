@@ -34,11 +34,16 @@ const KEYS_ROW = "@server/crm-keys";
 const marksSchema = z.record(z.string(), z.string().regex(/^(s[1-9]\d*-)?$/));
 const LOCK_KEY = 726650104; /* one advisory lock: two processes never give one mark twice */
 
-/** The lines of a CRM that is not $1: neither the sample's nor a file's. The sample's contacts name no connector (drop-sample.ts). */
-const others = ({ table, raw }: { table: string; raw: string }) =>
-  `${raw} ->> 'connector' is distinct from $1 and coalesce(${raw} ->> 'connector', '') not in ('${SAMPLE_CONNECTOR}', '${FILE_SOURCE}')${
-    table === "crm_contact" ? ` and not (${raw} ->> 'connector' is null and ${raw} ->> 'sample' = 'true')` : ""
+/** A line of any CRM: neither the sample's nor a file's. The sample's contacts name no connector (drop-sample.ts). */
+export const ofACrm = ({ table, raw }: { table: string; raw: string }) =>
+  `coalesce(${raw} ->> 'connector', '') not in ('${SAMPLE_CONNECTOR}', '${FILE_SOURCE}')${
+    table === "crm_contact"
+      ? ` and (${raw} ->> 'connector' is not null or ${raw} ->> 'sample' is distinct from 'true')`
+      : ""
   }`;
+/** A line of a CRM that is not $1. */
+const others = (line: { table: string; raw: string }) =>
+  `${line.raw} ->> 'connector' is distinct from $1 and ${ofACrm(line)}`;
 const anyLine = (condition: (line: (typeof LINES)[number]) => string) =>
   LINES.map(l => `exists (select 1 from ${l.table} where ${condition(l)})`).join(" or ");
 
@@ -68,3 +73,32 @@ export async function prefixOf(tx: Queryable, connector: string): Promise<string
 }
 /** The CRM's own number of a line, from its key's: "s2-51001" is record 51001. */
 export const crmNumberOf = (id: string) => id.replace(/^s[1-9]\d*-/, "");
+
+/**
+ * The lines of every CRM but this one leave the lists, for a copy that read this one whole. Nothing is deleted: whoever is in a need
+ * stays there, and a copy of the former CRM brings its lines back under the same keys. The sample removes nobody of the agency's own.
+ */
+export async function leaveFormer(tx: Queryable, connector: string): Promise<number> {
+  let left = 0;
+  if (connector === SAMPLE_CONNECTOR) return left;
+  for (const line of LINES) {
+    const { rowCount } = await tx.query(
+      `update ${line.table} set removed_at = now() where removed_at is null and ${others(line)}`,
+      [connector]
+    );
+    left += rowCount;
+  }
+  return left;
+}
+/** The CRMs whose people or clients are in the lists now, the one with the most lines first; null for the built-in copy. */
+export async function crmsHere(db: Queryable): Promise<(string | null)[]> {
+  const { rows: made } = await db.query("select 1 as made where to_regclass('crm_person') is not null");
+  if (!made.length) return [];
+  const [people, clients] = LINES;
+  const { rows }: Rows<{ name: string | null }> = await db.query(
+    `select name from (${[people, clients]
+      .map(l => `select ${l.raw} ->> 'connector' as name from ${l.table} where removed_at is null and ${ofACrm(l)}`)
+      .join(" union all ")}) l group by name order by count(*) desc, name`
+  );
+  return rows.map(r => r.name);
+}

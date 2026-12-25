@@ -12,17 +12,19 @@ import { forgetIndex } from "../match/store.ts";
 import { type CopyObject, LISTS, OPEN_STATE } from "./contract-copy.ts";
 import { forgetKept } from "./read/kept.ts";
 import type { Database, Queryable } from "./schema.ts";
+import { ofACrm } from "./sources.ts";
 
 const NAMES = 3;
 
 /** The lines of one CRM that are not removed; $1 is its name. */
 const live = (object: CopyObject) => `removed_at is null and ${LISTS[object].raw} ->> 'connector' = $1`;
-/** How many lines of a list were kept by an empty one: those there, when the last list read to its end held nothing. */
+/** How many lines of a list were kept by an empty one: those there, when the last list read to its end held nothing. The former CRM's
+    count too: a new one that lists nobody removes nobody. */
 const emptySql = (object: CopyObject, only = "") =>
   `case when (select progress -> 'objects' -> '${object}' ->> 'read' from crm_sync_run
      where progress ->> 'connector' = $1 and progress -> 'objects' -> '${object}' ->> 'whole' = 'true'
      order by started_at desc limit 1) = '0'
-   then (select count(*) from ${LISTS[object].table} where ${live(object)}${only}) else 0 end::int`;
+   then (select count(*) from ${LISTS[object].table} where removed_at is null and ${ofACrm(LISTS[object])}${only}) else 0 end::int`;
 const EMPTY_SQL = `select ${emptySql("people")} as people, ${emptySql("clients")} as clients,
   ${emptySql("needs", ` and state = ${OPEN_STATE}`)} as requests`;
 
