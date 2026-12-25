@@ -71,13 +71,13 @@ const ids = async (table = "crm_person", key = "id") => {
   return rows.map(r => r.id);
 };
 const keys = async () => {
-  const { rows } = await db().query<{ key: string }>("select key from app_state order by key");
+  const { rows } = await db().query<{ key: string }>('select key from app_state order by key collate "C"');
   return rows.map(r => r.key);
 };
 /** where the name still stands: the keys of app_state, and the tables of the copy */
 async function named() {
   const { rows: docs } = await db().query<{ at: string }>(
-    "select key as at from app_state where value::text ilike '%' || $1 || '%' order by key",
+    "select key as at from app_state where value::text ilike '%' || $1 || '%' order by key collate \"C\"",
     [NAME]
   );
   const tables: string[] = [];
