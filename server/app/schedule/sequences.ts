@@ -149,7 +149,7 @@ import { safeKey, SENDS } from "../routes/v3/state.ts";
 import { contactRules } from "../routes/v3/similar.ts";
 import { handleOf, handleOfValue } from "../found/identity.ts";
 import { PER_SEND_MAX } from "../usecases/outreach/constants.ts";
-import { OPTED_OUT, noEmail } from "../usecases/outreach/no-email.ts";
+import { OPTED_OUT, whyNoEmail } from "../usecases/outreach/no-email.ts";
 import { isSampleText } from "../usecases/outreach/sample-text.ts";
 import { runCampaigns, CAMPAIGN } from "./sequence-campaigns.ts";
 
@@ -729,12 +729,18 @@ export async function runSequences({
   });
   /* by all that is known of them, not only by the address written to */
   const optedOut = (who: JobPerson) =>
-    noEmail(db, { crmId: crmIdOf(who), handle: handleOf(who), mails: everyMail(who) });
+    whyNoEmail(db, {
+      crmId: crmIdOf(who),
+      id: str(String(who.id ?? "")),
+      handle: handleOf(who),
+      mails: everyMail(who)
+    });
   for (const p of plans) {
     const who = ctx.people.get(p.person),
       old = recordOf(D0, p);
     if (p.stop || !who || who.removed || who.twice || (old && old.dry !== true)) continue;
-    if (listed(p).steps[p.i].ch === "out" && (await optedOut(who))) Object.assign(p, { why: OPTED_OUT, skip: true });
+    const why = listed(p).steps[p.i].ch === "out" && (await optedOut(who));
+    if (why) Object.assign(p, { why, skip: true });
   }
   /* the rules of contact on the very address a step goes to: null, or why they refuse it */
   const rules = plans.some(p => !p.why)
@@ -827,7 +833,7 @@ export async function runSequences({
         };
       if (p.skip) {
         if (old && old.dry !== true) continue;
-        settled("out", { skipped: OPTED_OUT });
+        settled("out", { skipped: p.why ?? OPTED_OUT });
         skipped++;
         continue;
       }

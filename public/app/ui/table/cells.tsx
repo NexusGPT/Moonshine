@@ -2,7 +2,7 @@
 import { Badge } from "@astryxdesign/core/Badge";
 import type { App, Person } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
-import { type ContactMarks, useMarks } from "../contact-marks.ts";
+import { type ContactMarks, optedOutIn, useMarks } from "../contact-marks.ts";
 import { webLink } from "../dom.ts";
 import { useGone } from "../gone.ts";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
@@ -28,8 +28,8 @@ export const NoContact = () => (
     <Pill tone="bad" icon="ban" label="Do not contact" />
   </span>
 );
-const NoEmail = () => (
-  <span data-tip={`Opted out of e-mail in the CRM. ${APPSERVICE.networkCap} is still possible.`}>
+const NoEmail = ({ of }: { of: ContactMarks }) => (
+  <span data-tip={`Opted out of e-mail ${optedOutIn(of)}. ${APPSERVICE.networkCap} is still possible.`}>
     <Pill tone="warn" icon="mail-x" label="No e-mail" />
   </span>
 );
@@ -42,14 +42,14 @@ export function Marks({ of, small }: { of: ContactMarks; small?: boolean }) {
   if (!small)
     return (
       <>
-        {of.noEmail ? <NoEmail /> : null}
+        {of.noEmail ? <NoEmail of={of} /> : null}
         {of.noCalls ? <NoCalls /> : null}
       </>
     );
   return (
     <span className="ms-marks">
       {of.noEmail ? (
-        <span className="warn" role="img" aria-label="No e-mail" data-tip="No e-mail: opted out in the CRM">
+        <span className="warn" role="img" aria-label="No e-mail" data-tip={`No e-mail: opted out ${optedOutIn(of)}`}>
           <Icon name="mail-x" />
         </span>
       ) : null}

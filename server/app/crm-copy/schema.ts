@@ -333,6 +333,14 @@ create index if not exists crm_person_manager on crm_person (main_manager_id);
 create index if not exists crm_person_detail_due on crm_person (detail_synced_at) where removed_at is null;
 create index if not exists crm_person_no_email on crm_person (id) where no_email;
 
+-- what an imported file says of someone already here (migration 0011)
+create table if not exists file_opt_out (
+  import_id text not null,
+  key       text not null,
+  primary key (import_id, key)
+);
+create index if not exists file_opt_out_key on file_opt_out (key);
+
 create table if not exists crm_positioning (
   crm_id         text primary key,
   person_id        text,                             -- 'candidate:<n>' or 'resource:<n>'

@@ -20,6 +20,7 @@ const said = (doNotContact: boolean, noEmail: boolean, noCalls: boolean) => ({ d
 /** the server: its marks, who it links to the CRM, its version, and what it was asked */
 const server = {
   marks: {},
+  inFile: Array<string>(),
   links: {},
   version: "1",
   down: false,
@@ -39,7 +40,7 @@ Object.assign(
       const { ids } = JSON.parse(String(init.body));
       server.asked.push(ids);
       const marks = Object.fromEntries(ids.flatMap(id => (id in server.marks ? [[id, server.marks[id]]] : [])));
-      return answer({ available: true, version: server.version, marks });
+      return answer({ available: true, version: server.version, marks, inFile: server.inFile });
     }
   })
 );
@@ -53,7 +54,7 @@ Object.assign(globalThis, {
     return answer({ available: true, results });
   }
 });
-const { canEmail, marksOf } = await import("./contact-marks.ts");
+const { canEmail, marksOf, stopOf } = await import("./contact-marks.ts");
 const { PersonMarks } = await import("./table/cells.tsx");
 const { Contact } = await import("./searches/contact.tsx");
 const inbox = await import("./screen-inbox.ts");
@@ -82,7 +83,7 @@ const known = async (K, p) => {
 };
 beforeEach(() => {
   O01COPY.forget();
-  Object.assign(server, { marks: {}, links: {}, down: false, asked: [], compared: 0 });
+  Object.assign(server, { marks: {}, inFile: [], links: {}, down: false, asked: [], compared: 0 });
   server.version += "1";
 });
 
@@ -145,6 +146,25 @@ test("another copy may bring someone found on the web: they are compared again",
   });
   O01COPY.forget();
   assert.equal((await known(K, part(web))).noEmail, true);
+});
+
+test("an opt-out only an imported file tells says so, of someone of the CRM and of someone in none", async () => {
+  const ada = { id: "f1", bo: { id: "candidate:31" } },
+    web = { id: "web-31" },
+    K = part({ P: [ada, web, { id: "web-32" }], redraw() {} });
+  Object.assign(server, {
+    marks: { "candidate:31": { ...said(false, true, false), optOutFile: true } },
+    inFile: ["web-31"]
+  });
+  for (const p of [ada, web]) {
+    assert.deepEqual(await known(K, part(p)), { ...said(false, true, false), optOutFile: true });
+    assert.equal(stopOf(K, part(p), true), "Opted out of e-mail in an imported file.");
+    assert.equal(stopOf(K, part(p), false), "", "LinkedIn stays possible");
+  }
+  assert.equal(canEmail(K, part(K.P[2])), true);
+  server.inFile = [];
+  O01COPY.forget();
+  assert.equal((await known(K, part(web))).noEmail, false, "the import was undone");
 });
 
 test("on screen: none, one or two marks, and Do not contact alone; in a list the two are icons with their names", async () => {

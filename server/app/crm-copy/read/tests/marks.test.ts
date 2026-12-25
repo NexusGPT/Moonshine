@@ -32,13 +32,14 @@ test("the people asked for who have a mark, one the CRM dropped too; one without
     available: true,
     version: null,
     marks: {
-      "candidate:1": { doNotContact: false, noEmail: true, noCalls: false },
-      "candidate:2": { doNotContact: false, noEmail: false, noCalls: true },
-      "candidate:6": { doNotContact: false, noEmail: true, noCalls: false }
-    }
+      "candidate:1": { doNotContact: false, noEmail: true, optOutFile: false, noCalls: false },
+      "candidate:2": { doNotContact: false, noEmail: false, optOutFile: false, noCalls: true },
+      "candidate:6": { doNotContact: false, noEmail: true, optOutFile: false, noCalls: false }
+    },
+    inFile: []
   });
   assert.deepEqual((await marks({ ids: ["candidate:3"] })).marks, {
-    "candidate:3": { doNotContact: true, noEmail: true, noCalls: true }
+    "candidate:3": { doNotContact: true, noEmail: true, optOutFile: false, noCalls: true }
   });
   assert.deepEqual((await marks({ ids: [] })).marks, {});
 });
@@ -77,4 +78,19 @@ test("a line of the list says the same", async () => {
       ["Ed", false, false, false]
     ]
   );
+});
+
+test("an imported file says it of someone the CRM says nothing of, and of someone in no CRM", async () => {
+  const { db } = scratch;
+  await db.query(
+    "insert into file_opt_out (import_id, key) values ('0a1b2c3d', 'copy:candidate:5'), ('0a1b2c3d', 'copy:candidate:1'), ('0a1b2c3d', 'app:pdl-7')"
+  );
+  const { marks: said, inFile } = await marks({ ids: ["candidate:1", "candidate:4", "candidate:5"] });
+  assert.deepEqual(said, {
+    "candidate:1": { doNotContact: false, noEmail: true, optOutFile: false, noCalls: false },
+    "candidate:5": { doNotContact: false, noEmail: true, optOutFile: true, noCalls: false }
+  });
+  assert.deepEqual(inFile, ["pdl-7"]);
+  const { people } = await call(db, "POST", `${BASE}/people`, { body: { ids: ["candidate:5"] } });
+  assert.deepEqual([people[0].noEmail, people[0].optOutFile], [true, true]);
 });

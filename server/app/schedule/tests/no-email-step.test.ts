@@ -28,7 +28,7 @@ before(async () => {
   );
 });
 after(() => s?.drop());
-beforeEach(() => s.db.query("truncate app_state, crm_person"));
+beforeEach(() => s.db.query("truncate app_state, crm_person, file_opt_out"));
 
 const person = (name: string, more: JobPerson = {}): JobPerson => ({
   id: name,
@@ -126,6 +126,15 @@ describe("an e-mail step for someone who opted out", () => {
     assert.deepEqual(m.sent, ["network https://www.linkedin.com/in/ada-invented"], "LinkedIn stays possible");
   });
 
+  it("one in no CRM whom an imported file opted out, by the id of the page, is skipped with that reason", async () => {
+    await s.db.query("insert into file_opt_out (import_id, key) values ('0a1b2c3d', 'app:ada')");
+    await enrol([person("ada"), person("bea")]);
+    const m = service();
+    await run(m);
+    assert.deepEqual(m.sent, ["email bea@example.com"]);
+    assert.equal((await runOf("ada")).steps[0].skipped, "opted out of e-mail in an imported file");
+  });
+
   it("nobody is left out by one who opted out: the other person's e-mail goes, and a limit of one a day is not used up", async () => {
     await line("1", ["ada@example.com"]);
     await enrol([person("ada"), person("bea")]);
@@ -206,7 +215,7 @@ describe("an e-mail step for someone who opted out", () => {
     const db: Queryable = {
       ...s.db,
       query: <R>(sql: string, params?: unknown[]): Promise<Rows<R>> =>
-        down && /b\.no_email/.test(sql) ? Promise.reject(new Error("connection lost")) : s.db.query(sql, params)
+        down && /file_opt_out/.test(sql) ? Promise.reject(new Error("connection lost")) : s.db.query(sql, params)
     };
     const m = service({
       onSend: async () => {

@@ -1,17 +1,26 @@
 /* How a person may be reached, as the CRM says it now: "Do not contact" stops every channel, "No e-mail" stops e-mail, "No calls" only
    shows. The app keeps a person as they were when they joined it, so the marks are asked from the copy (POST /api/v3/copy/marks) for
-   everyone the app holds, also those found on the web who are in the CRM too. copy.ts keeps the answer a minute, or until a copy ends. */
+   everyone the app holds, also those found on the web who are in the CRM too. An imported file can say "No e-mail" as well, of somebody
+   in no CRM too. copy.ts keeps the answer a minute, or until a copy ends. */
 import { useSyncExternalStore } from "react";
 import type { App, Person } from "../../../src/screen-types.ts";
 import { O01COPY } from "./copy.ts";
 import { LINKS, readLinks } from "./crm-links.ts";
 
-export type ContactMarks = { doNotContact: boolean; noEmail: boolean; noCalls: boolean };
-type Answer = { available?: boolean; version?: string | null; marks?: { [id: string]: ContactMarks } } | null;
+/** optOutFile: an imported file says the opt-out, and the CRM does not */
+export type ContactMarks = { doNotContact: boolean; noEmail: boolean; noCalls: boolean; optOutFile?: boolean };
+type Answer = {
+  available?: boolean;
+  version?: string | null;
+  marks?: { [id: string]: ContactMarks };
+  inFile?: string[];
+} | null;
 
 let marks = new Map<string, ContactMarks>();
+/** the people a file opted out, by the id the app has for them */
+let inFile = new Set<string>();
 /** the marks and the links as they were last drawn */
-let said = "[[],[]]";
+let said = "[[],[],[]]";
 /** the copy the links were compared with */
 let version = "";
 let reading = false;
@@ -28,12 +37,14 @@ const idsOf = (K: App) =>
 /** false when the server did not answer: what is known stays, as silence is not "no mark" */
 async function readMarks(ids: string[]) {
   const now = new Map<string, ContactMarks>();
-  let v = "";
+  let v = "",
+    told: string[] = [];
   for (let i = 0; i === 0 || i < ids.length; i += 500) {
     const a: Answer = await O01COPY.marks(ids.slice(i, i + 500));
     if (!a?.marks) return false;
     for (const [id, m] of Object.entries(a.marks)) now.set(id, m);
     v = a.version ?? "";
+    told = a.inFile ?? [];
   }
   /* another copy may have brought someone the app found on the web */
   if (v && v !== version) {
@@ -41,6 +52,7 @@ async function readMarks(ids: string[]) {
     LINKS.key = "";
   }
   marks = now;
+  inFile = new Set(told);
   return true;
 }
 async function read(K: App) {
@@ -55,7 +67,7 @@ async function read(K: App) {
     ids = more;
   }
   reading = false;
-  const now = JSON.stringify([[...marks].sort(([a], [b]) => (a < b ? -1 : 1)), [...LINKS.of]]);
+  const now = JSON.stringify([[...marks].sort(([a], [b]) => (a < b ? -1 : 1)), [...LINKS.of], [...inFile]]);
   if (now === said) return;
   said = now;
   for (const tell of heard) tell();
@@ -67,17 +79,21 @@ async function read(K: App) {
 export function marksOf(K: App, p: Person): ContactMarks {
   for (const id of ofCrm(p)) seen.add(id);
   void read(K);
-  const m = marks.get(String(p.bo?.id ?? LINKS.of.get(p.id)?.id));
+  const m = marks.get(String(p.bo?.id ?? LINKS.of.get(p.id)?.id)),
+    file = m?.noEmail ? m.optOutFile : inFile.has(String(p.id));
   return {
     doNotContact: p.bo?.doNotContact === true || m?.doNotContact === true,
-    noEmail: m?.noEmail === true,
-    noCalls: m?.noCalls === true
+    noEmail: m?.noEmail === true || file === true,
+    noCalls: m?.noCalls === true,
+    ...(file ? { optOutFile: true } : {})
   };
 }
+/** where they opted out of e-mail, as the marks and the reasons say it */
+export const optedOutIn = (m: ContactMarks) => (m.optOutFile ? "in an imported file" : "in the CRM");
 /** why nothing may be written to them on this channel, by e-mail or not; "" when it may */
-const stopIn = ({ doNotContact, noEmail }: ContactMarks, mail: boolean) => {
-  if (doNotContact) return "Marked Do not contact in the CRM.";
-  return mail && noEmail ? "Opted out of e-mail in the CRM." : "";
+const stopIn = (m: ContactMarks, mail: boolean) => {
+  if (m.doNotContact) return "Marked Do not contact in the CRM.";
+  return mail && m.noEmail ? `Opted out of e-mail ${optedOutIn(m)}.` : "";
 };
 /** The same, from what is known now. "" while nothing is known: the server asks again before anything leaves. */
 export const stopOf = (K: App, p: Person, mail: boolean) => stopIn(marksOf(K, p), mail);

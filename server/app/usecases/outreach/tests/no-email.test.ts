@@ -5,14 +5,14 @@ import { readFileSync } from "node:fs";
 import { after, before, beforeEach, test } from "node:test";
 import { PREFIX as FILE_LINK } from "../../../crm-copy/person-linkedin.ts";
 import { putDoc, scratchDatabase } from "../../../schedule/tests/_scratch.ts";
-import { noEmail } from "../no-email.ts";
+import { OPTED_OUT, OPTED_OUT_IN_FILE, noEmail, whyNoEmail } from "../no-email.ts";
 
 let s: Awaited<ReturnType<typeof scratchDatabase>>;
 before(async () => {
   s = await scratchDatabase();
 });
 after(() => s?.drop());
-beforeEach(() => s.db.query("truncate crm_person, app_state"));
+beforeEach(() => s.db.query("truncate crm_person, app_state, file_opt_out"));
 
 /** a line of the copy; opted out of e-mail unless said */
 const line = (
@@ -82,6 +82,24 @@ test("the LinkedIn address kept from a file counts when the CRM holds none, unde
     await putDoc(s.db, `${FILE_LINK}candidate:${n}`, { url: `https://www.linkedin.com/in/file-${n}-invented` });
   assert.equal(await asked({ handle: "file-1-invented" }), true);
   assert.equal(await asked({ handle: "file-2-invented" }), false, "the CRM's own address wins");
+});
+
+test("an imported file says it: by their record, a page's id, an address or a handle, and through a record that shares an address", async () => {
+  await line("1", { emails: ["ada@example.com", "ada.home@example.com"], noEmail: false });
+  await line("2", { emails: ["bea@example.com"] });
+  const told = (key: string) => s.db.query("insert into file_opt_out (import_id, key) values ('0a1b2c3d', $1)", [key]);
+  for (const key of ["copy:candidate:1", "app:pdl-7", "mail:cy@example.com", "link:josé-invented"]) await told(key);
+  for (const who of [
+    { crmId: "candidate:1" },
+    { mails: ["ADA.HOME@example.com"] },
+    { id: "pdl-7" },
+    { mails: ["other@example.com", " Cy@example.com"] },
+    { handle: "José-invented" },
+    { handle: "jos%c3%a9-invented" }
+  ])
+    assert.equal(await whyNoEmail(s.db, { crmId: null, handle: null, mails: [], ...who }), OPTED_OUT_IN_FILE);
+  assert.equal(await whyNoEmail(s.db, { crmId: "candidate:2", handle: null, mails: [] }), OPTED_OUT);
+  assert.equal(await asked({ id: "pdl-8", handle: "jose-invented", mails: ["dora@example.com"] }), false);
 });
 
 test("nobody is stopped by an empty value, a CRM that says nothing, or 'Do not contact', which is another rule", async () => {
