@@ -178,7 +178,7 @@ export function renidlyPlan(c: Partial<Criteria>) {
 
   /* b. places: each is one set of queries */
   const asked = uniqi([...arr(c.locations), ...inc("loc")]).map(v => ({ v, ...readPlace(v) }));
-  const found: Params[] = asked.flatMap(a => a.params ?? []);
+  const found: Params[] = asked.flatMap(a => (a.params ? [a.params] : []));
   const texts = found.map(p => JSON.stringify(p)),
     places = found.filter((_, i) => texts.indexOf(texts[i]) === i);
   const noPlace = asked.filter(a => !a.params).map(a => a.v),
