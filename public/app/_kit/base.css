@@ -537,9 +537,7 @@ kbd {
   overflow: hidden;
   box-shadow: 0 0 0 1px rgba(16, 24, 40, 0.07);
 }
-.av[data-hue],
-[data-hue] > .astryx-avatar-fallback,
-[data-hue].astryx-avatar .astryx-avatar-fallback {
+.av[data-hue] {
   background: color-mix(in srgb, var(--hue) 20%, #fff);
   color: color-mix(in srgb, var(--hue) 88%, #000);
 }

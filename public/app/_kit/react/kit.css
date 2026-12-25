@@ -34,6 +34,11 @@
   background: var(--ink);
   color: #fff;
 }
+/* a person with no photo has a colour of their own, as .av has in base.css; here because Astryx wins over that file */
+.astryx-avatar[data-hue] .astryx-avatar-fallback {
+  background: color-mix(in srgb, var(--hue) 20%, #fff);
+  color: color-mix(in srgb, var(--hue) 88%, #000);
+}
 .astryx-badge.ms-ink {
   color: var(--text);
 }

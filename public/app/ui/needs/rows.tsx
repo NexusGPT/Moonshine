@@ -9,10 +9,38 @@ import { Faces, Icon } from "../../_kit/react/kit.tsx";
 import { closesIn, dayFull, daysLeft } from "../need-dates.ts";
 import { Logo, NeedState, Ribbon } from "../need-parts.tsx";
 import * as list from "../needs-list.ts";
-import { O01NEEDLIST as need } from "../screen-need.ts";
-import { APPBRAND, APPWORDS } from "../words.ts";
+import { O01NEED, O01NEEDLIST as need } from "../screen-need.ts";
+import { lags, pace, shares, size } from "./angles.ts";
+import { APPWORDS } from "../words.ts";
 
 type Of = { K: App; X: Needs; n: Need };
+/** what the needs shown are together: every need is held against it */
+type All = { top: number; usual: (number | null)[] };
+const allOf = (ns: Need[]): All => {
+  const each = ns.map(need.counts);
+  return { top: Math.max(1, ...each.flat()), usual: shares(STEPS.map((_, i) => each.reduce((a, c) => a + c[i], 0))) };
+};
+const percent = (v: number) => `${Math.round(v * 100)}%`;
+
+/** the people added in each of the last eight weeks, and which way it goes */
+function Pace({ n, brief }: { n: Need; brief?: boolean }) {
+  const by = list.weeksOf(n),
+    p = pace(by),
+    top = Math.max(...by);
+  if (!p) return null;
+  return (
+    <span className="o01nl-pace" data-tip={`${p.said}. People added in each of the last ${by.length} weeks`}>
+      <span className="wks" aria-hidden="true">
+        {by.map((v, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: always the same eight weeks, in this order
+          <i key={i} style={{ "--v": v / top }} />
+        ))}
+      </span>
+      <Icon name={p.icon} />
+      {brief ? <span className={`num ${p.now ? "" : "z"}`}>{p.now}</span> : p.said}
+    </span>
+  );
+}
 const STEPS = APPWORDS.stages.map((_, i) => APPWORDS.short(i));
 
 /** the three dots of a need */
@@ -50,19 +78,18 @@ function Actions({ K, X, n }: Of) {
 /** its closing day in words, also when it is stored as "2027-03-31" */
 const dayOf = (n: Need) => dayFull(n.closes) || n.closes || "";
 
-/** its closing date: amber in the last ten days and once it has passed, quiet on a closed need */
+/** amber in the last ten days and once the day has passed, quiet on a closed need */
+const dayLeft = (n: Need) => (need.shut(n) ? null : daysLeft(n.closes));
+const soon = (d: number | null) => (d != null && d <= 10 ? "w" : "");
+
+/** its closing date, when it has one */
 function Closing({ n }: { n: Need }) {
-  const d = need.shut(n) ? null : daysLeft(n.closes),
-    day = dayOf(n),
-    text = !day
-      ? "No closing date"
-      : d == null
-        ? day
-        : d < 0
-          ? `Was due ${day}`
-          : `${day} · ${closesIn(d).toLowerCase()}`;
+  const d = dayLeft(n),
+    day = dayOf(n);
+  if (!day) return null;
+  const text = d == null ? day : d < 0 ? `Was due ${day}` : `${day} · ${closesIn(d).toLowerCase()}`;
   return (
-    <span className={d != null && d <= 10 ? "w" : ""} data-tip="Closing date">
+    <span className={soon(d)} data-tip="Closing date">
       <Icon name="calendar" />
       {text}
     </span>
@@ -94,8 +121,24 @@ function Runs({ n }: { n: Need }) {
   );
 }
 
-function NeedCard({ K, X, n, teams }: Of & { teams: boolean }) {
+/** how many went on from the step before; amber when that is far under what these needs usually do */
+function Went({ on, usual, of, step }: { on: number | null; usual: number | null; of: number; step: number }) {
+  if (on == null || usual == null) return null;
+  const low = lags(on, usual, of);
+  if (!on && !low) return null; /* the 0 beside it says it */
+  return (
+    <small
+      className={low ? "w" : ""}
+      data-tip={`${percent(on)} of ${APPWORDS.short(step - 1).toLowerCase()}. ${low ? "Low: these" : "These"} needs together do ${percent(usual)}`}
+    >
+      {percent(on)}
+    </small>
+  );
+}
+
+function NeedCard({ K, X, n, teams, all }: Of & { teams: boolean; all: All }) {
   const c = need.counts(n),
+    went = shares(c),
     shut = need.shut(n),
     fresh = shut ? 0 : need.review(n),
     crm = need.crmFacts(n);
@@ -113,20 +156,23 @@ function NeedCard({ K, X, n, teams }: Of & { teams: boolean }) {
             {n.clientTeam ? ` · ${n.clientTeam}` : ""}
           </small>
         </div>
-        <NeedState n={n} />
+        <NeedState n={n} quiet />
         <Actions K={K} X={X} n={n} />
       </header>
       <div className="o01nl-six">
         {STEPS.map((s, i) => (
           <span key={s}>
             <small>{s}</small>
-            <b className={c[i] ? "" : "z"}>{c[i]}</b>
+            <span>
+              <b className={c[i] ? "" : "z"}>{c[i]}</b>{" "}
+              <Went on={went[i]} usual={all.usual[i]} of={c[i - 1]} step={i} />
+            </span>
           </span>
         ))}
       </div>
       <Ribbon
         layers={[{ col: shut || n.state === "paused" ? "#aab2bd" : "var(--c0)", v: c }]}
-        look={{ h: 40, min: 5, pad: 0.09, cls: "mini" }}
+        look={{ h: 40, min: 5, pad: 0.09, cls: "mini", sizes: c.map(v => size(v, all.top)) }}
       />
       <div className="o01nl-line">
         <Runs n={n} />
@@ -159,10 +205,13 @@ function NeedCard({ K, X, n, teams }: Of & { teams: boolean }) {
       <footer className="o01nl-line">
         <Faces who={need.owners(n)} size={24} />
         {n.team && teams ? <span>{n.team} team</span> : null}
-        <span>
-          <Icon name={need.fromCrm(n) ? "database" : "pen-line"} />
-          {need.fromCrm(n) ? "Synced from the CRM" : `Made in ${APPBRAND.name}`}
-        </span>
+        {need.fromCrm(n) ? (
+          <span>
+            <Icon name="database" />
+            From the CRM
+          </span>
+        ) : null}
+        {shut ? null : <Pace n={n} />}
         {crm && !shut ? <span data-tip="The CRM request of this need">{crm}</span> : null}
         <Closing n={n} />
       </footer>
@@ -172,11 +221,12 @@ function NeedCard({ K, X, n, teams }: Of & { teams: boolean }) {
 
 export const Cards = ({ K, X, ns }: { K: App; X: Needs; ns: Need[] }) => {
   /* a card names its team only when the list holds more than one */
-  const teams = new Set(ns.map(n => n.team)).size > 1;
+  const teams = new Set(ns.map(n => n.team)).size > 1,
+    all = allOf(ns);
   return (
     <div className="o01nl-cards">
       {ns.map(n => (
-        <NeedCard key={X.needs.indexOf(n)} K={K} X={X} n={n} teams={teams} />
+        <NeedCard key={X.needs.indexOf(n)} K={K} X={X} n={n} teams={teams} all={all} />
       ))}
     </div>
   );
@@ -214,7 +264,12 @@ function Ticked({ K, X }: { K: App; X: Needs }) {
 }
 
 export function Table({ K, X, ns, closed }: { K: App; X: Needs; ns: Need[]; closed: boolean }) {
-  const on = new Set(list.ticked(X));
+  const on = new Set(list.ticked(X)),
+    /* a column nobody has anything in is not drawn */
+    states = ns.some(n => need.shut(n) || n.state === "paused" || O01NEED.running(n)),
+    dated = ns.some(n => n.closes),
+    paces = !closed && ns.some(n => pace(list.weeksOf(n))),
+    { top } = allOf(ns);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Escape on a tick box clears the ticks, as it does on the page
     <div
@@ -238,15 +293,16 @@ export function Table({ K, X, ns, closed }: { K: App; X: Needs; ns: Need[]; clos
               </th>
             )}
             <th className="c-need">Need</th>
-            <th className="c-more">Client's team</th>
             <th className="c-own">Members</th>
             {STEPS.map((s, i) => (
               <th key={s} className={`r c-${i}`}>
                 {s}
               </th>
             ))}
-            <th className="c-day">Closes</th>
-            <th>Status</th>
+            {paces ? <th className="c-pace">Added</th> : null}
+            {closed ? null : <th className="r c-new">To review</th>}
+            {dated ? <th className="c-day">{closed ? "Closing date" : "Closes"}</th> : null}
+            {states ? <th>Status</th> : null}
             <th aria-label="Actions" />
           </tr>
         </thead>
@@ -280,23 +336,35 @@ export function Table({ K, X, ns, closed }: { K: App; X: Needs; ns: Need[]; clos
                     <Logo K={K} n={n} size="sm" />
                     <span>
                       <Button variant="ghost" className="ms-open" label={n.need} />
-                      <small>{n.client}</small>
+                      <small>{[n.client, n.clientTeam].filter(Boolean).join(" · ")}</small>
                     </span>
                   </span>
                 </td>
-                <td className="c-more">{n.clientTeam}</td>
                 <td className="c-own">
                   <Faces who={need.owners(n)} size={20} />
                 </td>
                 {c.map((v, j) => (
                   <td key={STEPS[j]} className={`r num c-${j} ${v ? "" : "z"}`}>
                     {v}
+                    <i className="o01nl-size" style={{ "--v": size(v, top) }} />
                   </td>
                 ))}
-                <td className={`c-day ${n.closes ? "" : "z"}`}>{dayOf(n) || "No date"}</td>
-                <td>
-                  <NeedState n={n} />
-                </td>
+                {paces ? (
+                  <td className="c-pace">
+                    <Pace n={n} brief />
+                  </td>
+                ) : null}
+                {closed ? null : (
+                  <td className={`r num c-new ${need.review(n) ? "" : "z"}`}>
+                    {need.review(n) ? <b>{need.review(n)}</b> : 0}
+                  </td>
+                )}
+                {dated ? <td className={`c-day ${soon(dayLeft(n))}`}>{dayOf(n)}</td> : null}
+                {states ? (
+                  <td>
+                    <NeedState n={n} quiet />
+                  </td>
+                ) : null}
                 <td>
                   <Actions K={K} X={X} n={n} />
                 </td>
