@@ -95,6 +95,17 @@ function keep(K: App) {
   AppStore.save("ui.people");
 }
 
+/** The people of the app change their places in `change`: what this page holds by place is found again by id. */
+export function replaced(K: App, change: () => void) {
+  const { open } = Q;
+  keep(K);
+  change();
+  if (Q.last === "loaded") load(K);
+  /* a line of the copy is open by its own key, which no change of places touches */
+  if (String(open).includes(":")) Q.open = open;
+  Q.M = null;
+}
+
 /* ---- what is worked out once per drawing ---- */
 
 /** kept until the drawing ends (the next task): a cell never works out again what the line above it did */

@@ -42,11 +42,12 @@ beforeEach(async () => {
   await db.query(`truncate app_state, ${COPY_TABLES.join(", ")}`);
 });
 
+const MADE = { file: "people.csv", by: "u-invented" };
 const check = async (text: string, columns?: (ImportField | null)[]) => (await checkFile(db, { text, columns })).answer;
 /** Checks a file and adds what it says, as the window does. */
 async function add(text: string) {
   const { columns, add } = await check(text);
-  return addPeople(db, { text, columns: columns.map(c => c.to), expect: add });
+  return addPeople(db, { text, columns: columns.map(c => c.to), expect: add, ...MADE });
 }
 const lines = async () => (await db.query("select * from crm_person order by id")).rows;
 /** Someone of a CRM, in the copy. */
@@ -73,7 +74,7 @@ Vantreck;Ysolde;;;;;;;;non;
 
 test("a French file: every value goes to its place, and a birth date nowhere", async () => {
   const { columns, ...figures } = await check(FILE);
-  assert.deepEqual(figures, { add: 2, here: { n: 0, first: [] }, unread: { n: 0, first: [] } });
+  assert.deepEqual(figures, { add: 2, here: { n: 0, first: [] }, optOuts: 0, unread: { n: 0, first: [] } });
   assert.deepEqual(columns[0], { at: 0, heading: "Nom", sample: "Drovanek", to: "lastName" });
   assert.deepEqual(columns[10], { at: 10, heading: "Date de naissance", sample: "", to: null, protected: true });
   assert.deepEqual(await lines(), [], "a check adds nobody");
@@ -82,7 +83,7 @@ test("a French file: every value goes to its place, and a birth date nowhere", a
   assert.ok("done" in said);
   const [one, two] = await lines(),
     { id } = said.done;
-  assert.deepEqual(said.done, { id, added: 2 });
+  assert.deepEqual(said.done, { id, added: 2, optOuts: 0 });
   assert.match(id, /^[0-9a-f]{8}$/);
   assert.deepEqual(
     {
@@ -288,7 +289,7 @@ test("a column can go elsewhere, and a protected one cannot, whoever asks", asyn
     columns.map(c => c.to),
     ["name", "title", null]
   );
-  await addPeople(db, { text: file, columns: ["name", "title", "skills"], expect: 1 });
+  await addPeople(db, { text: file, columns: ["name", "title", "skills"], expect: 1, ...MADE });
   const [p] = await lines();
   assert.deepEqual([p.title, p.skills], ["Ace", null]);
   assert.equal((await check(file, [null, null, null])).unread.n, 1, "with no column for the name, nobody has one");
@@ -309,7 +310,7 @@ test("another number than the one on the button adds nobody and gives the new fi
   const text = "Name,Email\nAnn Oru,ann@example.com\nBo Lim,bo@example.com\n",
     columns: ImportField[] = ["name", "email"];
   await inCrm("c1", { name: "Ann Oru", mail: "ann@example.com" });
-  const said = await addPeople(db, { text, columns, expect: 2 });
+  const said = await addPeople(db, { text, columns, expect: 2, ...MADE });
   assert.ok("changed" in said);
   assert.deepEqual([said.changed.add, said.changed.here.n], [1, 1]);
   assert.equal((await lines()).length, 1);
@@ -317,7 +318,7 @@ test("another number than the one on the button adds nobody and gives the new fi
 
 test("two imports of the same file at once: one adds everybody, the other nobody", async () => {
   const text = `Name\n${Array.from({ length: 300 }, (_, i) => `Person ${i}`).join("\n")}\n`,
-    one = () => addPeople(db, { text, columns: ["name"], expect: 300 });
+    one = () => addPeople(db, { text, columns: ["name"], expect: 300, ...MADE });
   const said = await Promise.all([one(), one()]);
   assert.deepEqual(said.map(s => ("done" in s ? s.done.added : s.changed.add)).sort(), [0, 300]);
   assert.equal((await lines()).length, 300);
@@ -383,7 +384,7 @@ async function call(path: string, body: unknown, headers: { [name: string]: stri
   const req = Object.assign(new IncomingMessage(new Socket()), { method: "POST", headers }),
     route = routes.find(r => r.path === `/api/v3/import${path}`),
     said: { status: number; body: unknown } = { status: 200, body: null };
-  assert.ok(route && route.bodyLimit > 5 * 1024 * 1024);
+  assert.ok(route && "bodyLimit" in route && Number(route.bodyLimit) > 5 * 1024 * 1024);
   try {
     const answer = await route.handler({
       req,
@@ -411,7 +412,7 @@ async function call(path: string, body: unknown, headers: { [name: string]: stri
 test("the routes: a signed-in person only, one log line with no name, and a new figure is 409", async () => {
   const someone = { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-invented" },
     text = "Name\nAnn Oru\nBo Lim\n",
-    body = { text, columns: ["name"], expect: 2 };
+    body = { text, columns: ["name"], expect: 2, file: "people.csv" };
   const others: { [name: string]: string }[] = [{}, { "x-vibe-auth-via": "app-token" }];
   for (const headers of others)
     for (const path of ["", "/check"]) assert.equal((await call(path, body, headers)).status, "unauthenticated");
@@ -431,6 +432,9 @@ test("the routes: a signed-in person only, one log line with no name, and a new 
   }
   assert.equal((await lines()).length, 2);
   const said = printed.filter(l => l.startsWith("[import]"));
-  assert.match(said.join("\n"), /^\[import\] req=t user=u-invented import=[0-9a-f]{8} added=2 here=0 unread=0$/);
+  assert.match(
+    said.join("\n"),
+    /^\[import\] req=t user=u-invented import=[0-9a-f]{8} added=2 here=0 opt-outs=0 unread=0$/
+  );
   assert.ok(!printed.some(l => l.includes("Oru")));
 });

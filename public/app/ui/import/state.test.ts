@@ -3,9 +3,22 @@
 import assert from "node:assert/strict";
 import { beforeEach, mock, test } from "node:test";
 import type { ImportCheck, ImportField } from "../../../../src/contracts/import.ts";
+import { emptyPage } from "../../../../scripts/lib/load-tsx.ts";
+import { start as startCopy } from "../copy.ts";
+import { start as startStore } from "../store.ts";
 import * as I from "./state.ts";
 
-type Asked = { path: string; body: { text: string; columns?: (ImportField | null)[]; expect?: number } };
+/* the undo waits for what the page has to save: here it saves nothing */
+emptyPage();
+Object.assign(globalThis, { CustomEvent: window.CustomEvent });
+history.replaceState(null, "", "/?nostore=1");
+startStore();
+startCopy();
+
+type Asked = {
+  path: string;
+  body: { text: string; columns?: (ImportField | null)[]; expect?: number; file?: string; id?: string };
+};
 const asked: Asked[] = [];
 let answers: ((r: Response | Error) => void)[] = [],
   added = 0;
@@ -30,6 +43,7 @@ const checked = (more: Partial<ImportCheck> = {}): ImportCheck => ({
   ],
   add: 2,
   here: { n: 0, first: [] },
+  optOuts: 0,
   unread: { n: 0, first: [] },
   ...more
 });
@@ -57,7 +71,8 @@ test("a file: its name shows at once, then the figures; nothing is added before 
   await settle();
   assert.deepEqual(asked[1].path, "/api/v3/import");
   assert.deepEqual([asked[1].body.expect, asked[1].body.columns], [2, ["name", "town", null, null]]);
-  await answer(200, { id: "0a1b2c3d", added: 2 });
+  assert.equal(asked[1].body.file, "people.csv");
+  await answer(200, { id: "0a1b2c3d", added: 2, optOuts: 0 });
   assert.deepEqual([I.S.view, I.S.added, added], ["done", 2, 1]);
 });
 
@@ -162,4 +177,54 @@ test("a column that may be an opt-out is shown, also when everybody is known, un
   assert.deepEqual([I.unsure(), I.allHere()], [true, false]);
   I.send(3, "noEmail");
   assert.equal(I.unsure(), false);
+});
+
+test("everybody is known, and the file tells opt-outs: there is something to save", async () => {
+  await dropped({ add: 0, here: { n: 2, first: [] }, optOuts: 1 });
+  assert.deepEqual([I.allHere(), I.canAdd()], [true, true]);
+  void I.add();
+  await settle();
+  assert.equal(asked.at(-1)?.body.expect, 0);
+  await answer(200, { id: "0a1b2c3d", added: 0, optOuts: 1 });
+  assert.deepEqual([I.S.view, I.S.optOuts], ["done", 1]);
+});
+
+test("an undo that failed says so and stays; one press more, and it says who stays", async () => {
+  await dropped();
+  void I.add();
+  await settle();
+  await answer(200, { id: "0a1b2c3d", added: 240, optOuts: 0 });
+  const press = async (status: number, body: object) => {
+    void I.undo();
+    void I.undo();
+    await settle();
+    await answer(status, body);
+  };
+  await press(500, {});
+  assert.deepEqual([I.S.problem?.words, I.S.undone, I.S.id], ["The import was not undone. Try again.", "", "0a1b2c3d"]);
+  await press(200, { removed: 238, stay: 2, left: [] });
+  assert.deepEqual(
+    [I.S.problem, I.S.undone],
+    [null, "238 people removed. 2 stay: they are in a need or a conversation."]
+  );
+  const undos = asked.filter(a => a.path === "/api/v3/import/undo");
+  assert.deepEqual(
+    undos.map(a => a.body.id),
+    ["0a1b2c3d", "0a1b2c3d"],
+    "two presses at once are one"
+  );
+  void I.undo();
+  await settle();
+  assert.equal(asked.filter(a => a.path === "/api/v3/import/undo").length, 2, "and it is done once");
+});
+
+test("an import of yesterday has nothing to press any more", async () => {
+  await dropped();
+  void I.add();
+  await settle();
+  await answer(200, { id: "0a1b2c3d", added: 2, optOuts: 0 });
+  void I.undo();
+  await settle();
+  await answer(404, { error: { code: "not-found" } });
+  assert.deepEqual([I.S.problem?.words, I.S.id], ["This import can no longer be undone.", ""]);
 });

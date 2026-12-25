@@ -10,7 +10,7 @@ import { APPBOOT } from "../store.ts";
 import type { Question, Remote } from "../table/model.ts";
 import type { TFilter } from "../table/rules.ts";
 import { APPBRAND } from "../words.ts";
-import { Q, again, data, furthest, idx, mode, ms, openNeeds, ownerOf, page, shown } from "./members.ts";
+import { Q, again, data, furthest, idx, mine, mode, ms, openNeeds, ownerOf, page, replaced, shown } from "./members.ts";
 import type { CopyAnswer, CopyQuestion, CopyStatus, Facet, Row } from "./types.ts";
 
 const PAGE = 50;
@@ -82,6 +82,27 @@ export function byRecord(K: App) {
 export const forgetLinks = () => {
   linked = null;
 };
+/** People of an import that was undone leave this page too, when the app held them. Whoever was made one with a line that is gone stays,
+    without it. What the page keeps goes by a person's place, so it is written down by their ids first, and read again after. */
+export function letGo(K: App, gone: Set<string>) {
+  if (!gone.size) return;
+  const without = (list: Person[]) => {
+    for (let i = list.length - 1; i >= 0; i--) {
+      const p = list[i],
+        line = String(p?.bo?.id ?? "");
+      if (!gone.has(line)) continue;
+      if (String(p.id) === line) list.splice(i, 1);
+      else delete p.bo;
+    }
+  };
+  replaced(K, () => {
+    without(K.P);
+    without(mine().added ?? []);
+  });
+  for (const id of gone) page.T?.state.tick.delete(id);
+  if (gone.has(String(Q.open))) Q.open = null;
+  forgetLinks();
+}
 /** the people who are not in the CRM; one with a link is the line of the copy */
 export const only = (K: App) => K.P.filter(p => p && !p.bo?.id && !LINKS.of.has(p.id) && !Q.removed.has(idx(K, p)));
 /** everyone in an open need, as the view "In a need" counts them */

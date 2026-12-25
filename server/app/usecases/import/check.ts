@@ -6,6 +6,7 @@
    are never taken for one. The same comparisons inside the file make "twice", where the first line stays.
    Read against the people of the copy that are not removed (the CRM's and the earlier files') and the app's own people. */
 
+import { z } from "zod";
 import {
   type ImportCheck,
   type ImportColumn,
@@ -18,6 +19,7 @@ import {
 } from "../../../../src/contracts/import.ts";
 import { positionsOf } from "../../../../src/contracts/crm-connector.ts";
 import { plain } from "../../crm-copy/common.ts";
+import { appKey, copyKey, linkKeys, mailKey } from "../../crm-copy/file-opt-outs.ts";
 import { employerKey, nameKey } from "../../crm-copy/doubles.ts";
 import { matchLinkSql } from "../../crm-copy/person-linkedin.ts";
 import type { Queryable } from "../../crm-copy/schema.ts";
@@ -148,7 +150,7 @@ function remember(p: FilePerson, known: Known<FilePerson>) {
   put(known.names, namedAs(p), p);
 }
 
-/** Those of the copy that are one of these people, each as "copy:<key>". */
+/** Those of the copy that are one of these people, by the key an opt-out of theirs is kept under (file-opt-outs.ts). */
 async function inCopy(db: Queryable, people: FilePerson[], known: Known<string>) {
   const mails = people.flatMap(p => p.emails),
     handles = new Set(people.flatMap(p => p.handle ?? [])),
@@ -161,7 +163,7 @@ async function inCopy(db: Queryable, people: FilePerson[], known: Known<string>)
        where b.removed_at is null`,
       [mails]
     );
-    for (const { mail, id } of rows) put(known.mails, mail, `copy:${id}`);
+    for (const { mail, id } of rows) put(known.mails, mail, copyKey(id));
   }
   if (handles.size) {
     /* a CRM keeps an address with an accent as it is or as %C3%A9 */
@@ -172,8 +174,7 @@ async function inCopy(db: Queryable, people: FilePerson[], known: Known<string>)
        where b.removed_at is null`,
       [written]
     );
-    for (const { handle, id } of rows)
-      put(known.handles, handleIn(`linkedin.com/in/${handle}`) ?? handle, `copy:${id}`);
+    for (const { handle, id } of rows) put(known.handles, handleIn(`linkedin.com/in/${handle}`) ?? handle, copyKey(id));
   }
   if (!names.size) return;
   const { rows: all }: Rows<{ id: string; nameSearch: string }> = await db.query(
@@ -191,33 +192,71 @@ async function inCopy(db: Queryable, people: FilePerson[], known: Known<string>)
   for (const r of rows) {
     const now = positionsOf({ references: r.jobs }).find((job: { to: string | null }) => job.to === null),
       employer = employerOf(r.company ?? now?.company);
-    if (employer || r.file) put(known.names, both(nameOf(r.nameSearch), employer), `copy:${r.id}`);
+    if (employer || r.file) put(known.names, both(nameOf(r.nameSearch), employer), copyKey(r.id));
   }
 }
 
-/** The app's own people, found by a search or added by hand, each as "app:<id>". */
-async function inApp(db: Queryable, known: Known<string>) {
+/** The app's own people, found by a search or added by hand, the same way. Answers what else each is known by. */
+async function inApp(db: Queryable, known: Known<string>): Promise<Map<string, string[]>> {
+  const also = new Map<string, string[]>();
   for (const [id, p] of await peopleOf(db)) {
     if (p.removed) continue;
-    const who = `app:${id}`;
+    const who = appKey(id),
+      keys: string[] = [];
+    also.set(who, keys);
     const c = p.contact ?? {};
     for (const v of [c.workEmail, c.personalEmails, c.recommendedPersonalEmail, c.emails, p.email, p.emails].flat()) {
       const mail = typeof v === "string" ? v : v?.address;
-      if (typeof mail === "string") put(known.mails, mail.trim().toLowerCase(), who);
+      const address = typeof mail === "string" ? mail.trim().toLowerCase() : "";
+      if (!address) continue;
+      put(known.mails, address, who);
+      keys.push(mailKey(address));
     }
     for (const link of [p.linkedin, p.linkedin_url, p.url]) {
       const handle = typeof link === "string" ? handleIn(link) : null;
-      if (handle) put(known.handles, handle, who);
+      if (!handle) continue;
+      put(known.handles, handle, who);
+      keys.push(...linkKeys(handle));
     }
     const employer = employerOf(p.positions?.[0]?.company);
     if (employer) put(known.names, both(nameOf(p.name), employer), who);
   }
+  return also;
 }
 
+/** What the lines of the copy are known by besides their key: an opt-out has to outlive a line that is erased. */
+async function addressesOf(db: Queryable, who: string[]): Promise<string[]> {
+  if (!who.length) return [];
+  const { rows }: Rows<{ mails: unknown; handle: string | null }> = await db.query(
+    `select b.emails as mails, ${handleSql(matchLinkSql("b.linkedin_url", "b.id"))} as handle
+     from crm_person b join unnest($1::text[]) k on k = 'copy:' || b.id`,
+    [who]
+  );
+  return rows.flatMap(r => {
+    const handle = r.handle && (handleIn(`linkedin.com/in/${r.handle}`) ?? r.handle),
+      mails = z.array(z.string()).catch([]).parse(r.mails);
+    return [
+      ...mails.flatMap(mail => (mail.trim() ? [mailKey(mail.trim().toLowerCase())] : [])),
+      ...(handle ? linkKeys(handle) : [])
+    ];
+  });
+}
+/** Which of these the CRM or an earlier file already says opted out. */
+async function alreadyOut(db: Queryable, who: string[]): Promise<Set<string>> {
+  if (!who.length) return new Set();
+  const { rows }: Rows<{ key: string }> = await db.query(
+    `select key from file_opt_out where key = any($1::text[])
+     union select 'copy:' || id from crm_person where no_email and 'copy:' || id = any($1::text[])`,
+    [who]
+  );
+  return new Set(rows.map(r => r.key));
+}
+
+/** What the file would add, the people themselves, and the keys under which the opt-outs of those already here are kept. */
 export async function checkFile(
   db: Queryable,
   { text, columns }: { text: string; columns?: (ImportField | null)[] }
-): Promise<{ answer: ImportCheck; people: FilePerson[] }> {
+): Promise<{ answer: ImportCheck; people: FilePerson[]; optOuts: string[] }> {
   if (text.length > MAX_SIGNS) throw new FileRefusal("This file is over 5 MB.");
   const { headings, lines } = readCsv(text, MAX_LINES);
   if (!lines.length) throw new FileRefusal("This file is empty.");
@@ -250,16 +289,29 @@ export async function checkFile(
 
   const known = nobody<string>(),
     here: ImportCheck["here"]["first"] = [],
-    people: FilePerson[] = [];
+    people: FilePerson[] = [],
+    out: { p: FilePerson; who: string[] }[] = [];
+  let also = new Map<string, string[]>();
   if (once.length) {
     await inCopy(db, once, known);
-    await inApp(db, known);
+    also = await inApp(db, known);
   }
   for (const p of once) {
     const had = knownBy(p, known);
-    if (had) here.push({ name: p.name, by: had.by });
-    else people.push(p);
+    if (!had) people.push(p);
+    else {
+      here.push({ name: p.name, by: had.by });
+      if (p.noEmail) out.push({ p, who: had.who });
+    }
   }
+  const who = out.flatMap(o => o.who),
+    already = await alreadyOut(db, who),
+    optOuts = [
+      ...who,
+      ...who.flatMap(key => also.get(key) ?? []),
+      ...(await addressesOf(db, who)),
+      ...out.flatMap(({ p }) => [...p.emails.map(mailKey), ...(p.handle ? linkKeys(p.handle) : [])])
+    ];
 
   const answer: ImportCheck = {
     columns: headings.flatMap((h, i): ImportColumn[] => {
@@ -277,7 +329,8 @@ export async function checkFile(
     }),
     add: people.length,
     here: { n: here.length, first: here.slice(0, SHOWN) },
+    optOuts: out.filter(o => o.who.some(key => !already.has(key))).length,
     unread: { n: unread.length, first: unread.slice(0, SHOWN) }
   };
-  return { answer, people };
+  return { answer, people, optOuts: [...new Set(optOuts)] };
 }

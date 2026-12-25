@@ -9,6 +9,7 @@ import { Head, Title } from "../../_kit/react/page.tsx";
 import { Beside } from "../../_kit/react/side.tsx";
 import { CopyAge, CopyNotice } from "../copying.tsx";
 import { saveCsv } from "../table/files.ts";
+import { LastImportLine } from "../import/last.tsx";
 import { BigTable } from "../table/table.tsx";
 import { SaidBlock } from "../missing.tsx";
 import { plural } from "../words.ts";
@@ -156,7 +157,7 @@ const PeoplePage: ScreenView = ({ K, state }) => {
           </span>
         </Totals>
         <div className="ms-page">
-          {total ? <CopyNotice list={LIST} /> : null}
+          {total && (LIST.running() || LIST.above()) ? <CopyNotice list={LIST} /> : <LastImportLine />}
           <Steps K={K} />
           <BigTable
             K={K}

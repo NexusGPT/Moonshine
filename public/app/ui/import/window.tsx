@@ -14,11 +14,11 @@ import { APP } from "../../_kit/app.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
 import { openView } from "../../_kit/react/view.ts";
 import { Window } from "../../_kit/react/window.tsx";
-import { O01COPY } from "../copy.ts";
 import { SaidLine } from "../missing.tsx";
 import { focusIn } from "../not-connected.ts";
 import { plural } from "../words.ts";
 import * as I from "./state.ts";
+import { addedSaid, changed, people } from "./undo.ts";
 
 const GUIDE = "https://github.com/NexusGPT/moonshine/blob/main/docs/guides/write-a-connector.md";
 /* the kinds a browser offers in its file picker. Excel is among them: it is refused with words that say what to do */
@@ -51,7 +51,6 @@ const WHY: { [why in Unread]: string } = {
 const BY: { [by in KnownBy]: string } = { email: "e-mail", linkedin: "profile link", name: "name and company" };
 
 const number = (n: number) => n.toLocaleString("en");
-const people = (n: number) => `${number(n)} ${n === 1 ? "person" : "people"}`;
 
 /** A long name is cut in its middle, so its ending still shows. */
 function FileName({ name }: { name: string }) {
@@ -113,11 +112,14 @@ function Fold({ words, n, children }: { words: string; n: number; children: Reac
     </Collapsible>
   );
 }
+/** The one thing the file changes about people already here. */
+const optOutSaid = (n: number) => `${number(n)} already here opted out of e-mail`;
 /** Who is not added, and why; nothing for a figure at 0. */
 function LeftOut({ first }: { first?: ReactNode }) {
   const { check, asking } = I.S;
   if (!check) return null;
-  const { here, unread } = check;
+  const { here, unread } = check,
+    optOuts = I.S.view === "done" ? I.S.optOuts : check.optOuts;
   return (
     <div className="im-figures" aria-busy={asking}>
       {first}
@@ -129,6 +131,7 @@ function LeftOut({ first }: { first?: ReactNode }) {
           </li>
         ))}
       </Fold>
+      {optOuts ? <span data-im-outs="">{optOutSaid(optOuts)}</span> : null}
       <Fold words={`${number(unread.n)} can't be read`} n={unread.n}>
         {unread.first.map(({ line, why }) => (
           <li key={line}>
@@ -208,7 +211,7 @@ function Check() {
     return (
       <>
         <SaidLine said={{ icon: "check", words: "Everyone in this file is already here." }} />
-        {S.check?.unread.n ? <LeftOut /> : null}
+        {S.check?.unread.n || S.check?.optOuts ? <LeftOut /> : null}
       </>
     );
   return (
@@ -223,15 +226,25 @@ function Check() {
       ) : (
         <SaidLine said={{ icon: "triangle-alert", tone: "warn", words: "Choose the column that holds the name." }} />
       )}
-      {S.slow ? <ProgressBar label={`Adding ${people(S.check?.add ?? 0)}`} isIndeterminate /> : <Columns />}
+      {S.slow ? (
+        <ProgressBar label={S.check?.add ? `Adding ${people(S.check.add)}` : "Saving"} isIndeterminate />
+      ) : (
+        <Columns />
+      )}
     </>
   );
 }
 
 const Done = () => (
   <>
-    <SaidLine said={{ icon: "check", tone: "good", words: `${people(I.S.added)} added` }} />
-    <LeftOut />
+    {I.S.undone ? (
+      <SaidLine said={{ icon: "check", words: I.S.undone }} />
+    ) : (
+      <>
+        <SaidLine said={{ icon: "check", tone: "good", words: addedSaid(I.S) }} />
+        <LeftOut />
+      </>
+    )}
   </>
 );
 
@@ -240,37 +253,55 @@ function told() {
   const { S } = I;
   if (S.refused) return S.refused;
   if (S.problem) return S.problem.words;
-  if (S.view === "done") return `${people(S.added)} added`;
+  if (S.view === "done") return S.undoing ? "" : S.undone || addedSaid(S);
   if (S.view !== "check" || S.asking || S.adding || !S.check) return "";
   if (!I.named()) return "Choose the column that holds the name.";
-  if (I.allHere()) return "Everyone in this file is already here.";
-  const { add, here, unread } = S.check;
-  return `${number(add)} to add, ${number(here.n)} already here, ${number(unread.n)} can't be read`;
+  if (I.allHere())
+    return `Everyone in this file is already here.${S.check.optOuts ? ` ${optOutSaid(S.check.optOuts)}.` : ""}`;
+  const { add, here, optOuts, unread } = S.check,
+    outs = optOuts ? `, ${optOutSaid(optOuts)}` : "";
+  return `${number(add)} to add, ${number(here.n)} already here${outs}, ${number(unread.n)} can't be read`;
 }
 
+const Undo = () => (
+  <Button variant="secondary" label="Undo" isLoading={I.S.undoing} data-im-undo="" onClick={() => void I.undo()} />
+);
 function Foot({ close }: { close: () => void }) {
   const { S } = I;
+  if (S.view === "done" && (S.undone || !S.added))
+    return (
+      <>
+        {S.undone || !S.id ? null : <Undo />}
+        <Button variant="primary" label="Done" data-im-main="" onClick={close} />
+      </>
+    );
   if (S.view === "done")
     return (
-      <Button
-        variant="primary"
-        label="See them"
-        data-im-main=""
-        onClick={() => {
-          close();
-          APP.go("o01-people");
-        }}
-      />
+      <>
+        {S.id ? <Undo /> : null}
+        <Button
+          variant="primary"
+          label="See them"
+          isDisabled={S.undoing}
+          data-im-main=""
+          onClick={() => {
+            close();
+            APP.go("o01-people");
+          }}
+        />
+      </>
     );
-  if (I.allHere()) return <Button variant="primary" label="Done" data-im-main="" onClick={close} />;
-  const n = S.check?.add ?? 0;
+  if (I.allHere() && !S.check?.optOuts)
+    return <Button variant="primary" label="Done" data-im-main="" onClick={close} />;
+  const n = S.check?.add ?? 0,
+    outs = S.check?.optOuts ?? 0;
   return (
     <>
       <Button variant="secondary" label="Cancel" isDisabled={S.adding} onClick={close} />
       {S.view === "check" ? (
         <Button
           variant="primary"
-          label={n ? `Add ${people(n)}` : "Nobody to add"}
+          label={n ? `Add ${people(n)}` : outs ? `Mark ${people(outs)} No e-mail` : "Nobody to add"}
           isLoading={S.adding}
           isDisabled={!I.canAdd() && !S.adding}
           data-im-main=""
@@ -293,7 +324,7 @@ function Import({ developer, close }: { developer: boolean; close: () => void })
         body.current?.querySelector("[data-mode=dropzone] button") ??
         body.current;
     if (next) focusIn(next);
-  }, [S.view, S.reading]);
+  }, [S.view, S.reading, S.undone]);
   return (
     <Window
       title="Import people"
@@ -343,11 +374,7 @@ export function show(developer: boolean) {
   }
   I.start({
     draw,
-    added() {
-      /* the figures and the table of People were read before they came */
-      O01COPY.forget();
-      document.dispatchEvent(new CustomEvent("app:imported"));
-    }
+    added: changed
   });
   draw();
 }

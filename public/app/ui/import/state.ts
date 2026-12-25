@@ -1,7 +1,8 @@
 /* The import of people from a file, as the window holds it: the file, what the server says it would add, where its columns go, and
-   what came of the add. Nothing is added before add() is pressed, and add() sends the number its button says: when it is not that
+   what came of the add and of its undo. Nothing is added before add() is pressed, and add() sends the number its button says: when it is not that
    number any more the server adds nobody and answers the new figures. window.tsx draws it. */
 import type { ImportCheck, ImportColumn, ImportDone, ImportField } from "../../../../src/contracts/import.ts";
+import { undoImport } from "./undo.ts";
 import { decode, MAX_BYTES, TOO_BIG } from "./decode.ts";
 
 const API = "/api/v3/import";
@@ -28,7 +29,13 @@ export type ImportState = {
   slow: boolean;
   /** what stopped the last check or the last add, in words; retry: the check is asked again */
   problem: { words: string; retry: boolean } | null;
+  /** what the import did, and its id for the undo */
+  id: string;
   added: number;
+  optOuts: number;
+  undoing: boolean;
+  /** what came of the undo, in words */
+  undone: string;
 };
 const fresh = (): ImportState => ({
   view: "file",
@@ -42,7 +49,11 @@ const fresh = (): ImportState => ({
   adding: false,
   slow: false,
   problem: null,
-  added: 0
+  id: "",
+  added: 0,
+  optOuts: 0,
+  undoing: false,
+  undone: ""
 });
 export let S = fresh();
 let text = "",
@@ -68,7 +79,7 @@ export const unsure = () => (S.check?.columns ?? []).some(c => c.aboutMail && !S
 /** Everybody the file names is known: there is nothing to add. */
 export const allHere = () => !!S.check && named() && !S.check.add && S.check.here.n > 0 && !unsure();
 export const canAdd = () =>
-  S.view === "check" && !!S.check?.add && named() && !S.asking && !S.adding && !S.problem?.retry;
+  S.view === "check" && !!(S.check?.add || S.check?.optOuts) && named() && !S.asking && !S.adding && !S.problem?.retry;
 
 type Answer<T> = { status: number; body: T | null; refused: string };
 async function post<T>(path: string, body: object): Promise<Answer<T>> {
@@ -174,7 +185,12 @@ export async function add() {
     S.slow = true;
     draw();
   }, SLOW);
-  const said = await post<ImportCheck & ImportDone>("", { text, columns: S.to, expect: S.check.add });
+  const said = await post<ImportCheck & ImportDone>("", {
+    text,
+    columns: S.to,
+    expect: S.check.add,
+    file: S.name.slice(0, 255)
+  });
   clearTimeout(waits);
   /* the people are there, even when the window was closed meanwhile */
   if (said.status === 200) tell();
@@ -182,7 +198,9 @@ export async function add() {
   S.adding = S.slow = false;
   if (said.status === 200 && said.body) {
     S.view = "done";
+    S.id = said.body.id;
     S.added = said.body.added;
+    S.optOuts = said.body.optOuts;
     text = "";
   } else if (said.status === 409 && said.body) {
     S.check = said.body;
@@ -195,5 +213,21 @@ export async function add() {
       words: said.status ? "Nothing was added. Try again." : "The app did not answer. Try again.",
       retry: false
     };
+  draw();
+}
+
+/** Takes back what was just added. When it fails, "Undo" stays. */
+export async function undo() {
+  if (S.view !== "done" || S.undoing || S.undone) return;
+  const mine = ++asks;
+  S.undoing = true;
+  S.problem = null;
+  draw();
+  const end = await undoImport(S.id);
+  if (mine !== asks) return;
+  S.undoing = false;
+  if ("said" in end) S.undone = end.said;
+  else S.problem = { words: end.failed, retry: false };
+  if ("over" in end && end.over) S.id = "";
   draw();
 }

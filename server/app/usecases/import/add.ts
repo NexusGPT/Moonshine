@@ -1,7 +1,9 @@
 /* Adds the people of a file to the copy of the CRM's people, each as a line whose connector is FILE_SOURCE, so no copy of a CRM
    touches them. Everybody or nobody: one statement, in one transaction, and two imports wait for each other. The file is read and
    compared again here: when the people to add are not as many as the button said, nobody is added and the new figures come back.
-   Nothing is changed about anyone already here. The file itself is never kept. */
+   About someone already here the file is believed on one point: "No e-mail". That mark is kept apart from their line (file_opt_out), so
+   the next copy of their CRM leaves it. Nothing else about them changes, and the answer counts nobody as changed. The file itself is never
+   kept; its name is, for the day in which the import can be undone (undo.ts). */
 
 import { randomBytes } from "node:crypto";
 import type { ImportCheck, ImportDone, ImportField } from "../../../../src/contracts/import.ts";
@@ -12,8 +14,8 @@ import { FILE_SOURCE } from "../../crm-copy/sources.ts";
 import { searchSql } from "../../crm-copy/upsert.ts";
 import { forgetIndex } from "../../match/store.ts";
 import { type FilePerson, checkFile, linkOf } from "./check.ts";
+import { lockImports, readImports, writeImports } from "./imports.ts";
 
-const LOCK = "@server/imports";
 const COLUMNS = `id, kind, crm_id, first_name, last_name, title, town, country, emails, phones, linkedin_url, skills, no_email, raw_list,
   name_search`;
 const ADD_SQL = `insert into crm_person (${COLUMNS}, search)
@@ -58,15 +60,25 @@ function rowOf(p: FilePerson, id: string) {
 /** Adds them, or answers the new figures when they are not `expect`. */
 export async function addPeople(
   db: Database,
-  { text, columns, expect }: { text: string; columns: (ImportField | null)[]; expect: number }
+  {
+    text,
+    columns,
+    expect,
+    file,
+    by,
+    now = new Date()
+  }: { text: string; columns: (ImportField | null)[]; expect: number; file: string; by: string; now?: Date }
 ): Promise<{ done: ImportDone; check: ImportCheck } | { changed: ImportCheck }> {
   const said = await db.transaction(async tx => {
-    await tx.query("select pg_advisory_xact_lock(hashtext($1))", [LOCK]);
-    const { answer, people } = await checkFile(tx, { text, columns });
-    if (people.length !== expect) return { changed: answer };
+    await lockImports(tx);
+    const { answer, people, optOuts } = await checkFile(tx, { text, columns });
+    if (people.length !== expect || !(people.length || answer.optOuts)) return { changed: answer };
     const id = randomBytes(4).toString("hex");
     await tx.query(ADD_SQL, [JSON.stringify(people.map(p => rowOf(p, id)))]);
-    return { done: { id, added: people.length }, check: answer };
+    await tx.query("insert into file_opt_out (import_id, key) select $1, k from unnest($2::text[]) k", [id, optOuts]);
+    const brought = { added: people.length, optOuts: answer.optOuts };
+    await writeImports(tx, { ...(await readImports(tx, now)), [id]: { file, by, at: now.toISOString(), ...brought } });
+    return { done: { id, ...brought }, check: answer };
   });
   if ("done" in said) {
     /* the kept counts and the match index follow the runs of a copy, and an import is none */

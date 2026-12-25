@@ -38,8 +38,16 @@ const columns = z
 
 /** With no columns, the server finds where each one goes. */
 export const importCheckBody = z.strictObject({ text, columns: columns.optional() });
-/** expect: how many people the button said. */
-export const importBody = z.strictObject({ text, columns, expect: z.int().min(1) });
+/** expect: how many people the button said; 0 when everybody is here and the file only tells opt-outs. */
+export const importBody = z.strictObject({
+  text,
+  columns,
+  expect: z.int().min(0),
+  /** the file's name, for the line that offers the undo */
+  file: z.string().trim().min(1).max(255)
+});
+/** The import to undo, by the id its add answered. */
+export const undoBody = z.strictObject({ id: z.string().regex(/^[0-9a-f]{8}$/, "id is the one of an import") });
 
 export type ImportColumn = {
   /** its place in the file, from 0 */
@@ -64,7 +72,13 @@ export type ImportCheck = {
   add: number;
   /** first: 50 at most */
   here: { n: number; first: { name: string; by: KnownBy }[] };
+  /** of those already here, who opted out of e-mail by this file and by nothing the app knew */
+  optOuts: number;
   unread: { n: number; first: { line: number; why: Unread }[] };
 };
 /** Everybody was added. When the number is not the one expected, nobody is: the answer is 409 with the new ImportCheck. */
-export type ImportDone = { id: string; added: number };
+export type ImportDone = { id: string; added: number; optOuts: number };
+/** GET /api/v3/import/last: the last import this person can still undo, or null. */
+export type LastImport = ImportDone & { file: string };
+/** stay: those in a need, a conversation or a sequence. left: the keys of the copy that the pages' own documents held and do not now. */
+export type ImportUndone = { removed: number; stay: number; left: string[] };
