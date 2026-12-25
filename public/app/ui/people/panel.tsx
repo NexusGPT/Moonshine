@@ -8,6 +8,7 @@ import { Token } from "@astryxdesign/core/Token";
 import type { App, Person } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
 import { Edge, Side, Walk } from "../../_kit/react/side.tsx";
+import { CopyAge, type CopyOf } from "../copying.tsx";
 import { Logo } from "../need-parts.tsx";
 import { Clip, CvShort, Files, GetFull, Jobs, Part } from "../person/parts.tsx";
 import { between, list, newest, plainText } from "../person/text.ts";
@@ -16,7 +17,7 @@ import { APPBRAND, plural } from "../words.ts";
 import { NOWRITE, addToCrm, addToSequence, openAdd, personOf } from "./actions.ts";
 import { Photo, Points } from "./cells.tsx";
 import { about, crmSaid } from "./columns.ts";
-import { CP, byRecord } from "./copy.ts";
+import { CP, LIST, byRecord } from "./copy.ts";
 import {
   Q,
   best,
@@ -41,7 +42,7 @@ import {
   steps,
   table
 } from "./members.ts";
-import { ago, eventSaid, freeOn, stateTone } from "./said.ts";
+import { eventSaid, freeOn, stateTone } from "./said.ts";
 import { at, beside, open, order, setWidth, walk } from "./state.ts";
 import type { Id } from "../table/model.ts";
 import type { CopyPerson, CopyRecord, Row } from "./types.ts";
@@ -189,14 +190,26 @@ function History({ record }: { record: CopyRecord | null }) {
 }
 
 /** what the CRM holds of a person of the copy: the record, the text of the CV, the files */
-function Record({ id, r, record, more }: { id: string; r: Row; record: CopyRecord | null; more: () => void }) {
+function Record({
+  id,
+  r,
+  record,
+  more,
+  list
+}: {
+  id: string;
+  r: Row;
+  record: CopyRecord | null;
+  more: () => void;
+  list: CopyOf;
+}) {
   return (
     <>
       <Part title="CRM record">
         <p>
           {r.line?.kind === "consultant" ? "Consultant" : "Candidate"} {recordNo(id)}
-          <small> {record?.syncedAt ? `Synced ${ago(record.syncedAt)}` : "In the CRM copy"}</small>
         </p>
+        <CopyAge list={list} />
       </Part>
       <CvShort person={id} open={more} />
       <Files person={id} first={3} cvs={Number(record?.person?.cvs ?? 0)} />
@@ -257,7 +270,7 @@ function Contact({ K, p }: { K: App; p: Person }) {
 }
 
 /** `way`: the list of another page the person was opened from; else the People table */
-type Way = { ids: Id[]; walk: (by: number) => void; close: () => void };
+type Way = { ids: Id[]; walk: (by: number) => void; close: () => void; list: CopyOf };
 export function PersonPanel({ K, r, way }: { K: App; r: Row; way?: Way }) {
   const { p, line } = r,
     name = about.name(r),
@@ -345,7 +358,7 @@ export function PersonPanel({ K, r, way }: { K: App; r: Row; way?: Way }) {
         {copyId ? (
           <>
             <History record={record} />
-            <Record id={copyId} r={r} record={record} more={whole} />
+            <Record id={copyId} r={r} record={record} more={whole} list={way?.list ?? LIST} />
           </>
         ) : p ? (
           <Contact K={K} p={p} />

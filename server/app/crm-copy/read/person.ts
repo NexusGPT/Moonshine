@@ -4,7 +4,7 @@ import { coded, ACTION_TYPE } from "../../../../src/contracts/crm-connector.ts";
 import { positionsOf, languageLevel } from "../../../../src/contracts/crm-connector.ts";
 import { text } from "../../../../src/contracts/crm-connector.ts";
 import { at } from "../common.ts";
-import { namesOf, personRef, outcomeOf, reasonOf, syncedAtOf } from "./common.ts";
+import { namesOf, personRef, outcomeOf, reasonOf } from "./common.ts";
 import { personLine, LINE_COLUMNS } from "./person-line.ts";
 import { withFileLink } from "../person-linkedin.ts"; /* lane person-linkedin: the link read from the person's files, by its key */
 import { stateIsMade } from "../schema.ts";
@@ -180,7 +180,7 @@ const historyItem = (it: HistoryItem, names: import("./common.ts").Names, kindOf
   };
 };
 
-/** { person, history, syncedAt, detailSyncedAt } of a person id, or null when the copy does not hold it. */
+/** { person, history, detailSyncedAt } of a person id, or null when the copy does not hold it. */
 export async function readPerson(db: Queryable, id: string) {
   const {
     rows: [r]
@@ -211,7 +211,7 @@ export async function readPerson(db: Queryable, id: string) {
     [id]
   ); /* lane person-linkedin: + the file link, by key */
   if (!r) return null;
-  const [syncedAt, items] = await Promise.all([syncedAtOf(db), historyOf(db, r)]);
+  const items = await historyOf(db, r);
   const names = await namesOf(db, [r.mainManagerId, r.hrManagerId, ...items.map(i => i.h?.createdBy)]);
   const line = personLine(r, names);
   const person = {
@@ -235,5 +235,5 @@ export async function readPerson(db: Queryable, id: string) {
     source: text(at(r.source, "detail")),
     hrManager: personRef(names, r.hrManagerId)
   };
-  return { person, history: items.map(i => historyItem(i, names, r.kind)), syncedAt, detailSyncedAt: r.detailSyncedAt };
+  return { person, history: items.map(i => historyItem(i, names, r.kind)), detailSyncedAt: r.detailSyncedAt };
 }

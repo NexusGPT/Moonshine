@@ -5,11 +5,12 @@ import { APP } from "../../_kit/app.ts";
 import type { App, Need } from "../../../../src/screen-types.ts";
 import { O01COPY } from "../copy.ts";
 import { isClientId } from "../copy-ids.ts";
+import { listCopy } from "../list-empty.ts";
 import { readRecord } from "../people/state.ts";
 import { O01NEED } from "../screen-need.ts";
 import { shared } from "../shared.ts";
 import { pickOf } from "./record.ts";
-import { copy, follow, read as readStatus, type On } from "./sync.ts";
+import { copy, read as readStatus } from "./sync.ts";
 import type { Action, ClientAnswer, ClientFound, ClientMissing, Proposal, Request, Visit } from "./types.ts";
 
 export const TABS = [
@@ -72,7 +73,14 @@ export function reload() {
   if (Q.key) read(Q.key);
   again();
 }
-export const on: On = { shown, redraw: again, ended: reload };
+/** how the copy of the CRM stands, and "Copy now" */
+export const LIST = listCopy("clients", {
+  live: () => O01COPY.mode === "real",
+  here: shown,
+  redraw: again,
+  ended: reload,
+  status: () => copy.st
+});
 
 /** before each drawing: the client the address names, the kept answer first */
 export function enter() {
@@ -90,10 +98,9 @@ export function enter() {
 /** the page comes on screen: a record older than a minute is read again, and how old the copy is */
 export function arrive() {
   if (Q.key && Q.key === named() && Date.now() - Q.at > 60_000) read(Q.key);
-  readStatus().then(() => {
-    if (copy.st?.run) again();
-    follow(on);
-  });
+  LIST.open();
+  /* a server's copy is followed; the sample's is read */
+  if (O01COPY.mode !== "real") readStatus().then(again);
 }
 
 /* ---- the tab: the address holds it ---- */

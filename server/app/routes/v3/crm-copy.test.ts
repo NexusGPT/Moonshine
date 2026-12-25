@@ -134,7 +134,7 @@ test("8 real mode, the tables do not exist: 'the copy is empty', no table made, 
     assert.equal(await tableExists(t), false, `${t} was made by a read route`);
 });
 
-test("8 real mode, the tables exist and hold nothing: every list empty, every count 0, syncedAt null", async () => {
+test("8 real mode, the tables exist and hold nothing: every list empty, every count 0", async () => {
   mode("real");
   await ensureCrmCopy(empty);
   const s = await call(empty, "GET", BASE);
@@ -145,7 +145,7 @@ test("8 real mode, the tables exist and hold nothing: every list empty, every co
     { withDomain: 0, found: 0, none: 0, unknown: 0, noDomain: 0 },
     "the logos (lane copy-logos) are counted: nothing yet"
   );
-  assert.deepEqual([s.available, s.syncedAt, s.run, s.lastFailed, s.crm], [true, null, null, null, "not-wired"]);
+  assert.deepEqual([s.available, s.run, s.lastFailed, s.crm], [true, null, null, "not-wired"]);
   assert.ok(Object.values(s.counts).every(n => n === 0) && Object.keys(s.counts).length === 8);
   const p = await call(empty, "POST", `${BASE}/people`, {
     body: { counts: true, facets: ["state", "skill", "town", "owner"] }
@@ -167,7 +167,7 @@ test("8 real mode, the tables exist and hold nothing: every list empty, every co
   assert.deepEqual(await call(empty, "GET", `${BASE}/client`, { query: "id=company:1" }), none);
 });
 
-test("8 a small copy: syncedAt is the end of the last done run; a failure counts only when it came after it; the CRM call wired or not changes nothing but `crm`", async () => {
+test("8 a small copy: a failure counts only when it came after it; the CRM call wired or not changes nothing but `crm`", async () => {
   mode("real");
   const fake = createFakeCrm({
     seed: 5,
@@ -181,13 +181,10 @@ test("8 a small copy: syncedAt is the end of the last done run; a failure counts
   });
   const end = await fullRun(engineOf(createSyncEngine, empty, fake), "first");
   assert.equal(end.state, "done");
-  const {
-    rows: [d]
-  } = await empty.query("select ended_at as at from crm_sync_run where id = $1", [end.id]);
   let s = await call(empty, "GET", BASE);
   assert.deepEqual(
-    [s.syncedAt, s.run, s.lastFailed, s.counts.candidate, s.counts.resource, s.counts.removedPeople],
-    [d.at, null, null, 80, 10, 0]
+    [s.run, s.lastFailed, s.counts.candidate, s.counts.resource, s.counts.removedPeople],
+    [null, null, 80, 10, 0]
   );
   await empty.query(
     "insert into crm_sync_run (id, kind, started_at, ended_at, state) values ('old-fail', 'manual', now() - interval '3 days', now() - interval '3 days', 'failed')"
@@ -201,7 +198,7 @@ test("8 a small copy: syncedAt is the end of the last done run; a failure counts
     "insert into crm_sync_run (id, kind, started_at, ended_at, state) values ('new-fail', 'manual', now() + interval '1 second', now() + interval '2 seconds', 'failed')"
   );
   s = await call(empty, "GET", BASE);
-  assert.deepEqual([s.lastFailed.state, s.syncedAt], ["failed", d.at]);
+  assert.equal(s.lastFailed.state, "failed");
   await empty.query(
     "insert into crm_sync_run (id, kind, started_at, ended_at, state) values ('new-stop', 'manual', now() + interval '3 seconds', now() + interval '4 seconds', 'stopped')"
   );

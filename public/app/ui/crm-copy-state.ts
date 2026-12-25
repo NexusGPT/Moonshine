@@ -210,7 +210,19 @@ type CopyAnswer = {
   available?: boolean;
   copy?: (Partial<Omit<CopyState, "state">> & { state?: string }) | null;
   history?: CopyEnded[];
+  run?: CopyRun | null;
 } | null;
+/** The run now. The built-in copy knows how long its lists are, a connector's does not. */
+export type CopyRun = {
+  kind?: string | null;
+  progress?: { objects?: { [list: string]: { read?: number; total?: number | null } | null } } | null;
+};
+/** How far a run is, in percent; null when that is not known. */
+export function percentOf(run: CopyRun | null | undefined) {
+  const lists = Object.values(run?.progress?.objects ?? {}),
+    sum = (of: "read" | "total") => lists.reduce((n, l) => n + (l?.[of] ?? 0), 0);
+  return sum("total") ? Math.round((100 * sum("read")) / sum("total")) : null;
+}
 /** A copy that ended, as the History says it: how, then why and what it did with each list. It stays as it was said, whatever
     follows: nothing here is about now. */
 export function pastCopy({ state, missing = [], objects }: CopyEnded): { how: string; more: string } {
@@ -293,6 +305,7 @@ const EACH = 1000,
 export function copyFollower(page: { redraw: () => void; here: () => boolean }) {
   let copy: CopySeen = null,
     history: CopyEnded[] = [],
+    run: CopyRun | null = null,
     following = false,
     mine = false,
     /* the answer of an earlier turn is not listened to */
@@ -312,7 +325,10 @@ export function copyFollower(page: { redraw: () => void; here: () => boolean }) 
     /* a figure that did not move is not worth a drawing */
     if (JSON.stringify(before) !== JSON.stringify(c) || !isCopying(c)) page.redraw();
   }
-  const spinning = (): CopyState => ({ state: "copying", people: 0, at: null });
+  const spinning = (): CopyState => {
+    const whole = copy && copy !== "unread" ? copy.whole : undefined;
+    return { state: "copying", people: 0, at: null, ...(whole ? { whole } : {}) };
+  };
   function leave() {
     following = false;
     turn++;
@@ -349,6 +365,9 @@ export function copyFollower(page: { redraw: () => void; here: () => boolean }) 
       next = setTimeout(ask, EACH);
     }
     history = j?.history ?? [];
+    run = j?.run ?? null;
+    /* another copy than the one this page started, unless that one paused */
+    if (isCopying(c) && copy && copy !== "unread" && !isCopying(copy) && copy.state !== "waiting") mine = false;
     if (c && startRefused) c = { ...c, state: "stopped" };
     if (c?.state === "waiting") next = setTimeout(ask, PAUSED);
     show(c);
@@ -357,11 +376,18 @@ export function copyFollower(page: { redraw: () => void; here: () => boolean }) 
     now: () => copy,
     /** the last copies that ended, the newest first */
     history: () => history,
-    /** whether the copy it follows was started by this page */
+    /** the run now, as it was last read */
+    run: () => run,
+    /** whether the copy it follows was started by this page, or joined by a press here */
     mine: () => mine,
     /** Copies now. A start that was refused reads as a copy that stopped. */
     async start() {
-      if (isCopying(copy) || AppStore?.off) return;
+      if (AppStore?.off || (isCopying(copy) && mine)) return;
+      if (isCopying(copy)) {
+        mine = true;
+        tell("status", "Copying");
+        return page.redraw();
+      }
       leave();
       following = true;
       mine = true;

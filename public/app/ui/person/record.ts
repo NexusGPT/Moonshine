@@ -1,8 +1,9 @@
 /* The CRM record of the person on the page, read from the app's copy of the CRM (never live from the CRM): the profile, the email, the phone
-   and the history stay in the memory of the page. And "Sync now", which starts the same read of the CRM as a client's page. */
+   and the history stay in the memory of the page. */
 import { APP } from "../../_kit/app.ts";
 import type { App, Person } from "../../../../src/screen-types.ts";
 import { O01COPY } from "../copy.ts";
+import { listCopy } from "../list-empty.ts";
 import { data, isReal } from "../people/members.ts";
 import { eventSaid } from "../people/said.ts";
 import { changed } from "./live.ts";
@@ -59,64 +60,15 @@ export function readAgain(K: App, p: Person) {
   redraw();
 }
 
-/* ---- when the copy last read the CRM ---- */
-
-export const sync: { on: boolean; failed: boolean; at: string | null; status: CrmCopy | null; asked: boolean } = {
-  on: false,
-  failed: false,
-  at: null,
-  status: null,
-  asked: false
-};
-/** the copy's last read of this person when it says so, else its last finished run; null while it is not known */
-export function syncedAt(id: Id): string | null {
-  const copy = recordOf(id)?.copy;
-  if (sync.at) return sync.at;
-  if (copy?.detailSyncedAt || copy?.syncedAt) return copy.detailSyncedAt || copy.syncedAt || null;
-  if (!sync.status && !sync.asked) {
-    sync.asked = true;
-    void O01COPY.status().then((s: CrmCopy | null) => {
-      if (s?.available === false) return;
-      sync.status = s;
-      redraw();
-    });
-  }
-  return sync.status?.syncedAt ?? null;
-}
-function done(K: App, p: Person, ok: boolean) {
-  sync.on = false;
-  sync.failed = !ok;
-  if (ok && O01COPY.mode === "real") {
-    sync.at = null;
-    sync.status = null;
-    sync.asked = false;
+/** how the copy of the CRM stands, and "Copy now"; once it ended, the page reads its person again at the next draw */
+export const LIST = listCopy("people", {
+  live: () => O01COPY.mode === "real",
+  here,
+  redraw,
+  ended() {
     O01COPY.forget();
-    readAgain(K, p);
-  } else if (ok) sync.at = new Date().toISOString();
-  redraw();
-}
-const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
-/** starts the read of the CRM and waits for its end, ten minutes at most; the sample makes no call */
-export async function syncNow(K: App, p: Person) {
-  if (sync.on) return;
-  sync.on = true;
-  sync.failed = false;
-  redraw();
-  if (O01COPY.mode !== "real") {
-    await wait(1400);
-    return done(K, p, true);
-  }
-  let ok = (await O01COPY.sync.start("manual").catch(() => null))?.available !== false;
-  for (let n = 0; ok && n < 150; n++) {
-    await wait(4000);
-    if (!here()) {
-      sync.on = false;
-      return;
-    }
-    O01COPY.forget();
-    const st = await O01COPY.status().catch(() => ({ available: false }));
-    ok = st?.available !== false;
-    if (!st?.run) break;
-  }
-  done(K, p, ok);
-}
+    records.clear();
+    redraw();
+  },
+  status: () => null
+});

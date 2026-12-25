@@ -1,12 +1,24 @@
 /* What People and Clients say where their rows would be, decided once for both. An empty list has four different reasons: no CRM
    is connected, its copy was never made or did not end well, it was copied and holds nobody, or the agency does without a CRM.
    Each has its own look and one thing to do. A copy that has something to say while the list has rows says it in one line above
-   them: the rows stay. Both lists start and follow the copy with listCopy. */
+   them: the rows stay. A copy nobody here started is not news: the rows say nothing of it. Both lists, a client's page and a
+   person's start and follow the copy with listCopy, so the hour and the words are the same on each. */
 import type { CopyState } from "../../../src/contracts/setup.ts";
-import { type CopySeen, copyFollower, copySaid, type CopyView, copyView } from "./crm-copy-state.ts";
+import { O01COPY } from "./copy.ts";
+import {
+  copyFollower,
+  type CopyRun,
+  copySaid,
+  type CopySeen,
+  type CopyView,
+  copyView,
+  mayStop,
+  percentOf
+} from "./crm-copy-state.ts";
 import { openImport } from "./import/open.ts";
 import { focusIn, nothingConnected, type PartState, partState, type Said } from "./not-connected.ts";
 import { APPBOOT } from "./store.ts";
+import { when } from "./when.ts";
 import { APPBRAND } from "./words.ts";
 
 type List = "people" | "clients";
@@ -14,6 +26,8 @@ export type EmptyGiven = {
   crm: PartState;
   skipped: boolean;
   copy: CopySeen;
+  /** this page started the copy that runs */
+  mine: boolean;
   /** a search or a filter is set */
   filtered: boolean;
   rows: number;
@@ -46,7 +60,7 @@ export function emptyList(list: List, given: EmptyGiven, does: Does): { where: "
   }
   if (!copy) return null;
   const state = copy === "unread" ? copy : copy.state;
-  if (rows && (state === "whole" || state === "none")) return null;
+  if (rows && (state === "whole" || state === "none" || (state === "copying" && !given.mine))) return null;
   if (state === "whole") return { where: "body", said: NOBODY[list] };
   return { where: rows ? "above" : "body", said: copySaid(viewOf(copy), crm.admin, does) };
 }
@@ -55,16 +69,14 @@ const viewOf = (copy: CopySeen): CopyView => copyView(copy, APPBRAND?.name ?? "T
 /** What the pages' own sample mode has of a copy: no server judges it there. */
 type SampleStatus = {
   available?: boolean;
-  run?: object | null;
-  syncedAt?: string;
-  lastFailed?: { endedAt: string } | null;
+  run?: CopyRun | null;
+  copiedAt?: string | null;
 } | null;
 function sampleCopy(s: SampleStatus | undefined): CopyState | null {
   if (!s) return null;
-  const at = s.syncedAt ?? null;
+  const at = s.copiedAt ?? null;
   if (s.available === false) return { state: "none", people: 0, at };
   if (s.run) return { state: "copying", people: 0, at };
-  if (s.lastFailed) return { state: "stopped", people: 0, at: s.lastFailed.endedAt };
   return { state: at ? "whole" : "none", people: 0, at };
 }
 const runs = (c: CopySeen) => !!c && c !== "unread" && c.state === "copying";
@@ -116,8 +128,14 @@ export function listCopy(
     return {
       crm,
       skipped: crm?.state !== "ready" && (APPBOOT?.app?.skipped ?? []).includes("crm"),
-      copy: page.live() ? (known ? copy.now() : null) : sampleCopy(page.status())
+      copy: page.live() ? (known ? copy.now() : null) : sampleCopy(page.status()),
+      mine: page.live() ? copy.mine() : true
     };
+  }
+  async function stop() {
+    await O01COPY.sync.stop();
+    O01COPY.forget();
+    page.redraw(true);
   }
   return {
     open,
@@ -141,9 +159,24 @@ export function listCopy(
       if (filtered) return null;
       return g.crm?.state === "ready" && page.live() && !known ? "reading" : NOBODY[list];
     },
-    /** How the CRM stands in a few words, for the head of the page, and "Copy now" once a copy was whole. */
-    head(when: (at: string | null) => string): { words: string; copy?: () => void } {
-      const { crm, skipped, copy: c } = given();
+    /** The copy this page started, while it runs: its words, how far it is, and how to stop it for who may. */
+    running(): { words: string; percent: number | null; stop?: () => void } | null {
+      const { crm, copy: c, mine } = given();
+      if (!c || !runs(c) || !mine) return null;
+      const run = page.live() ? copy.run() : page.status()?.run;
+      return {
+        words: copySaid(viewOf(c), crm?.admin === true, does).words,
+        percent: percentOf(run),
+        stop: run && mayStop(run) ? () => void stop() : undefined
+      };
+    },
+    /**
+     * How the CRM stands in a few words, and "Copy now" when that is the thing to do.
+     * @param rows how many the list has, on the page of the list: what it says above its rows, or in their place, is not said twice
+     */
+    head(rows?: number): { words: string; at?: string | null; copy?: () => void; busy?: boolean } {
+      const g = given(),
+        { crm, skipped, copy: c } = g;
       if (crm && crm.state !== "ready")
         return {
           words: skipped
@@ -153,9 +186,17 @@ export function listCopy(
               : "No CRM connected"
         };
       if (!c) return { words: known ? "CRM connected" : page.live() ? "Reading the CRM" : "" };
-      if (c === "unread") return { words: "" };
-      if (c.state === "whole") return { words: `CRM copied ${when(c.at)}`, copy: page.live() ? does.start : undefined };
-      return { words: c.state === "none" ? "No CRM copy yet" : "" };
+      const now = c === "unread" ? null : c,
+        v = viewOf(c),
+        act = page.live() && v.act === "copy" ? { copy: does.start, busy: v.busy && g.mine } : {},
+        /* the last whole copy is what the list rests on while another one runs */
+        at = now?.state === "whole" ? now.at : runs(c) ? now?.whole : null,
+        copied = at ? `CRM copied ${when(at)}` : "";
+      if (now?.state === "whole") return { words: copied || "CRM copied", at, ...act };
+      const saidThere = rows !== undefined && emptyList(list, { ...g, filtered: false, rows }, does);
+      if (saidThere) return { words: copied, at, ...(copied ? act : {}) };
+      if (copied && !g.mine) return { words: copied, at, ...act };
+      return { words: copySaid(v, crm?.admin === true, does).words, ...act };
     }
   };
 }

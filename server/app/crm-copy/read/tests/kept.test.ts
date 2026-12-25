@@ -122,13 +122,11 @@ test("T-kept-3 the copy's state: a second ask runs zero counting statements; an 
   assert.ok(counting(one) >= 1);
   assert.equal(counting(two), 0, JSON.stringify(two.statements));
   assert.deepEqual(two.answer.counts, one.answer.counts);
-  assert.equal(two.answer.syncedAt, one.answer.syncedAt);
   fake.addCandidate();
   await fullRun(engine, "manual");
   const three = await ask("GET", BASE);
   assert.ok(counting(three) >= 1);
   assert.equal(three.answer.counts.candidate, one.answer.counts.candidate + 1);
-  assert.ok(three.answer.syncedAt > one.answer.syncedAt, "the newer run is the one shown");
 });
 
 test("T-kept-3 a running run keeps nothing: each ask counts, the run is shown", async () => {

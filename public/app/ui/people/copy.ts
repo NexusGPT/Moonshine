@@ -433,11 +433,6 @@ export async function refresh() {
   CP.st = s;
   again();
 }
-export async function stopImport() {
-  await O01COPY.sync.stop();
-  O01COPY.forget();
-  refresh();
-}
 /** what the list says of the CRM and its copy, and "Copy now": the same on Clients */
 export const LIST = listCopy("people", {
   live: () => O01COPY.mode === "real",

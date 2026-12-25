@@ -1,6 +1,6 @@
 /* The parts of the page of a person beside the profile: the CRM record, the conversations, the notes, the activity. */
 import { hueOf } from "../../_kit/mark.ts";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
@@ -10,14 +10,15 @@ import { TextArea } from "@astryxdesign/core/TextArea";
 import { Avatar } from "@astryxdesign/core/Avatar";
 import type { App, Person } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
+import { CopyAge } from "../copying.tsx";
 import { dayTime } from "../last-contact.ts";
 import { idx, isReal, longDay, recordNo } from "../people/members.ts";
-import { ago, freeOn } from "../people/said.ts";
+import { freeOn } from "../people/said.ts";
 import type { Place } from "../people/types.ts";
 import { addNote } from "../person-notes.ts";
 import { APPBRAND, APPSERVICE } from "../words.ts";
 import { Clip, Failed, Part, Values } from "./parts.tsx";
-import { copyOf, readAgain, recordOf, sync, syncNow, syncedAt } from "./record.ts";
+import { LIST, copyOf, readAgain, recordOf } from "./record.ts";
 import { channel, setChannel } from "./state.ts";
 import { activityOf, allNotes, talkWith } from "./talk.ts";
 
@@ -31,24 +32,13 @@ export function NotRead({ K, p }: Of) {
   ) : null;
 }
 
-/** when the copy last read the CRM, and "Sync now" */
-function Synced({ K, p }: Of) {
-  const at = syncedAt(p.bo?.id);
-  if (!at && !sync.on && !sync.failed) return null;
+/** when the CRM was copied, and "Copy now" */
+function Copied() {
+  useState(() => LIST.open());
+  useEffect(() => LIST.follow());
   return (
-    <p className="pe-sync" data-pn-syncline="" role="status">
-      <small>
-        {sync.on ? "Syncing with the CRM" : sync.failed ? "The sync did not start" : `Synced with the CRM ${ago(at)}`}
-      </small>
-      <Button
-        size="sm"
-        variant="ghost"
-        label={sync.failed ? "Try again" : "Sync now"}
-        icon={<Icon name="refresh-cw" />}
-        isLoading={sync.on}
-        data-pn-syncnow=""
-        onClick={() => syncNow(K, p)}
-      />
+    <p className="pe-copied">
+      <CopyAge list={LIST} />
     </p>
   );
 }
@@ -114,7 +104,7 @@ export function Record({ K, p }: Of) {
             </MetadataListItem>
           ))}
         </MetadataList>
-        {real || !(p.xf || p.pdl || p.src === "found") ? <Synced K={K} p={p} /> : null}
+        {real ? <Copied /> : null}
       </Part>
       {real ? null : (
         <Part title="Documents">

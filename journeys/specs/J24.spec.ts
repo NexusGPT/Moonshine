@@ -8,7 +8,7 @@
      J24#1  the entry "side bar > People" is the side menu entry People (shell.ts, data-go="o01-people"). The tiles are "people", "Sources", "Furthest step", a CRM tile with its "Copy now" button.
      J24#3  the views are All people, Consultants, On the bench, Free within 60 days, In a need, Not contacted (screen-people.ts:224); the plan also names "Free within 60 days (from the connector)".
      J24#4  "Open in the CRM" is the plan's word; the panel's own wording is read from the screen at the probe.
-     J24#6  the plan names the CRM tile's "Sync now"; the screen has an icon button with the tip "Copy now" (people/people.tsx).
+     J24#6  the plan names the CRM tile's "Sync now"; the screen has an icon button with the tip "Copy now" (copying.tsx).
 
    The block between LOC-BEGIN and LOC-END is read by the locator probe (out/probe, not committed): entry =
    [kind, value, "<file>|<token>", screen, built]. built false = of a part not built yet. */
@@ -29,8 +29,8 @@ const LOC: { [name: string]: [string, string, string, string, boolean] } = {
   match: ["css", "[data-t-row] mark", "screen-table.ts:107|mark", "people", true],
   tileSources: ["text", "Sources", "screen-people.ts:612|Sources", "people", true],
   sourcesLine: ["css", "[data-pp-sources]", "people/people.tsx|data-pp-sources", "people", true], // the sources, beside the count
-  copyTime: ["css", "[data-pp-copy] small[data-tip]", "screen-people.ts:373|data-pp-copy", "people", true], // the copy tile; its tip names the time of the last copy
-  sync: ["css", "[data-pp-sync]", "people/people.tsx|data-pp-sync", "people", true],
+  copyTime: ["css", ".pp [data-copy-age] small[data-tip]", "copying.tsx|data-copy-age", "people", true], // the copy tile; its tip names the time of the last copy
+  sync: ["css", ".pp [data-copy-now]", "copying.tsx|data-copy-now", "people", true],
   syncLine: ["css", "[data-pp-total]", "screen-people.ts:284|data-pp-total", "people", true],
   viewAll: ["css", '[data-t-view="all"]', "screen-people.ts:284|data-t-view", "people", true],
   viewConsultants: ["css", '[data-t-view="consultants"]', "screen-people.ts:284|data-t-view", "people", true],

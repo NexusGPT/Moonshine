@@ -3,7 +3,7 @@ import type { App, Need, Needs } from "../../../../src/screen-types.ts";
 
 export type ClientFound = Awaited<
   ReturnType<typeof import("../../../../server/app/crm-copy/read/client.ts").readClient>
-> & { syncedAt?: string | null; available?: true; reason?: undefined };
+> & { available?: true; reason?: undefined };
 /** no client: why, or the clients that carry the name */
 export type ClientMissing = {
   client?: undefined;

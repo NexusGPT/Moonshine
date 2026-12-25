@@ -1,10 +1,9 @@
 /* The read routes over the CRM copy: Moonshine's own tables of CRM (server/app/crm-copy/), read for the People page and the client page.
    Reads only: no route here writes a line, makes a table or calls CRM.
 
-     GET  /api/v3/copy                    the state of the copy: { mode, available, crm, syncedAt, run, lastFailed, counts }
+     GET  /api/v3/copy                    what the copy holds: { mode, available, crm, run, lastFailed, counts }
      POST /api/v3/copy/people             find and page people: { total, offset, limit, tookMs, people, facets?, views? }
-     POST /api/v3/copy/marks              body { ids } (500 at most) -> { version, marks: { [id]: { doNotContact, noEmail, noCalls } } }: who has a mark (read/marks.ts)
-     GET  /api/v3/copy/person?id=         candidate:<n> | resource:<n> -> { person, history, syncedAt, detailSyncedAt }
+     GET  /api/v3/copy/person?id=         candidate:<n> | resource:<n> -> { person, history, detailSyncedAt }
      GET  /api/v3/copy/team               the firm's members and their teams (lane team-copy, crm-copy/team.ts): { people, teams, total, at }, the shapes of the live
                                                 GET /api/v3/crm/team; no email in the answer; an empty copy: { people: [], teams: [], total: 0, at: null }
      POST /api/v3/copy/clients            the list of clients; body { ..., rest: true }: every line from `offset` on, in one answer
@@ -525,10 +524,8 @@ export const routes = [
       const [r, ms] = await timed(async () => {
         const found = await findClient(ctx.db, g.value);
         if (!found) return null;
-        const syncedAt = (await ctx.db.query("select max(ended_at) as at from crm_sync_run where state = 'done'"))
-          .rows[0].at;
-        if (found.pick) return { syncedAt, client: null, matches: found.pick, ...emptyParts(), pick: true };
-        return { syncedAt, ...(await readClient(ctx.db, found.row)) };
+        if (found.pick) return { client: null, matches: found.pick, ...emptyParts(), pick: true };
+        return readClient(ctx.db, found.row);
       });
       if (!r) return notHeld("client");
       const { pick, ...answer } = "pick" in r ? r : { ...r, pick: false };

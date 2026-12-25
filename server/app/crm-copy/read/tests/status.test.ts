@@ -47,17 +47,17 @@ test("1 goneInUse is empty while nobody of the removed is in a need or a convers
   assert.deepEqual((await call(db, "GET", BASE)).goneInUse, []);
 });
 
-test("1 syncedAt is the end of the newest run that is done; run is the running one; lastFailed is a failure after syncedAt", async () => {
+test("1 run is the running one; lastFailed is a failure newer than the last whole one; when it was copied is not said here", async () => {
   const a = await call(db, "GET", BASE);
   const {
     rows: [d]
   } = await db.query("select max(ended_at) as at from crm_sync_run where state = 'done'");
   assert.ok(d.at, "the engine's full run is done");
-  assert.equal(a.syncedAt, d.at);
+  assert.equal("syncedAt" in a, false);
   assert.equal(a.run.id, "zz-running");
   assert.deepEqual([a.run.kind, a.run.state], ["manual", "running"]);
   assert.deepEqual(a.run.progress, { candidate: { total: 5, read: 2 } });
   assert.deepEqual(Object.keys(a.lastFailed).sort(), ["endedAt", "state"]);
   assert.equal(a.lastFailed.state, "failed");
-  assert.ok(a.lastFailed.endedAt > a.syncedAt);
+  assert.ok(a.lastFailed.endedAt > d.at);
 });

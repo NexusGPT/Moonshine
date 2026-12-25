@@ -9,11 +9,11 @@ import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import { Icon } from "../../_kit/react/kit.tsx";
 import { Title } from "../../_kit/react/page.tsx";
 import { Window } from "../../_kit/react/window.tsx";
+import { CopyAge } from "../copying.tsx";
 import { plural } from "../words.ts";
-import { CopyAge } from "./copy-age.tsx";
 import { short } from "./days.ts";
 import { needLines, pastSaid } from "./needs.ts";
-import { again, on, openNeed, pickTab } from "./page.ts";
+import { LIST, again, openNeed, pickTab } from "./page.ts";
 import { ContactFace, Decides, Folded, LineState, roleOf } from "./parts.tsx";
 import { decide, docOf, flat, nameOf } from "./record.ts";
 import type { Contact, Visit } from "./types.ts";
@@ -43,7 +43,7 @@ export function About({ v }: { v: Visit }) {
           ) : null
         )}
       </MetadataList>
-      <CopyAge on={on} at={v.rec.syncedAt} />
+      <CopyAge list={LIST} />
     </section>
   );
 }

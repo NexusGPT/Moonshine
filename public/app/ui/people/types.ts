@@ -1,5 +1,6 @@
 /* What the People screen keeps and what the server's copy of the CRM answers it. */
 import type { CrmLine, NeedAdded, Person } from "../../../../src/screen-types.ts";
+import type { CopyRun } from "../crm-copy-state.ts";
 import type { Id } from "../table/model.ts";
 
 /** where a person stands in one need: the need's place, the step 0 to 5, the score, the sort key, the day; nc: its criteria are not confirmed */
@@ -76,18 +77,13 @@ export type CopyQuestion = {
   maxYears?: number;
   minYears?: number;
 };
-export type CopyCount = { read: number; total: number; written: number };
-export type CopyRun = {
-  kind?: string | null;
-  progress?: { objects?: { candidate?: CopyCount; resource?: CopyCount }; speed?: { projectedEnd?: string } };
-};
 /** the status of the copy of the CRM */
 export type CopyStatus = {
   available?: boolean;
   reason?: string;
   run?: CopyRun | null;
-  syncedAt?: string;
-  lastFailed?: { endedAt: string };
+  /** the pages' own sample mode only: a server's copy is followed (list-empty.ts) */
+  copiedAt?: string | null;
   counts?: { candidate?: number; resource?: number; fullPeople?: number; removedPeople?: number };
   /** those of the removed a need or a conversation still holds */
   goneInUse?: string[];
@@ -113,5 +109,4 @@ export type CopyRecord = {
   id?: string;
   person?: CopyPerson;
   history?: CopyEvent[];
-  syncedAt?: string;
 };

@@ -5,7 +5,7 @@ import type { App, Need } from "../../../../src/screen-types.ts";
 import { daysTo } from "../client/days.ts";
 import { LEVELS } from "../client/levels.ts";
 import { data, flat } from "../client/record.ts";
-import { copy, read, type On } from "../client/sync.ts";
+import { copy, read } from "../client/sync.ts";
 import type { ClientAnswer, ClientFound } from "../client/types.ts";
 import { O01COPY } from "../copy.ts";
 import { O01ME } from "../data.ts";
@@ -326,7 +326,6 @@ export function reload() {
   load();
   again();
 }
-export const on: On = { shown, redraw: again, ended: reload };
 /** what the list says of the CRM and its copy, and "Copy now": the same on People */
 export const LIST = listCopy("clients", {
   live: () => O01COPY.mode === "real",
@@ -347,7 +346,7 @@ async function readStatus() {
   again();
 }
 
-/* the server reads the logos of the clients once per visit, when some are not known yet and no import runs */
+/* the server reads the logos of the clients once per visit, when some are not known yet and no copy runs */
 let asked = false;
 async function readLogos() {
   const unknown = copy.st?.logos?.unknown ?? 0;

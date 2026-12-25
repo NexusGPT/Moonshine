@@ -74,6 +74,4 @@ export type CrmCopy = {
   reason?: string;
   person?: CrmPerson;
   history?: CrmEvent[];
-  syncedAt?: string;
-  detailSyncedAt?: string;
 };

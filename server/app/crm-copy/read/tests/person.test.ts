@@ -66,12 +66,9 @@ test("5 one person: the keys of the shapes file, the stored fields, the mails an
   assert.ok(typeof p.hrManager.name === "string" && p.hrManager.name.length > 3);
   assert.ok(p.source === null || typeof p.source === "string");
   const {
-    rows: [d]
-  } = await db.query("select max(ended_at) as at from crm_sync_run where state = 'done'");
-  const {
     rows: [row]
   } = await db.query("select detail_synced_at as at from crm_person where id = 'candidate:777'");
-  assert.deepEqual([a.syncedAt, a.detailSyncedAt], [d.at, row.at]);
+  assert.deepEqual(["syncedAt" in a, a.detailSyncedAt], [false, row.at]);
 });
 
 test("5 a planted date of birth, civility or picture is in no field of the answer, at any depth", async () => {

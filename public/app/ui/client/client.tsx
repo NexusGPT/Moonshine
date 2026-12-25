@@ -1,5 +1,5 @@
 /* The page of one client: the painting with its name, its nine tabs and what the CRM says of it beside them. page.ts holds the state. */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
@@ -18,13 +18,25 @@ import { Activity } from "./activity.tsx";
 import { Candidates } from "./candidates.tsx";
 import { Contacts } from "./contacts.tsx";
 import { Conversations } from "./conversations.tsx";
-import { Importing } from "./copy-age.tsx";
 import { Files } from "./files-tab.tsx";
 import { needLines } from "./needs.ts";
 import { Needs } from "./needs-tab.tsx";
 import { Notes, countNotes } from "./notes.tsx";
 import { Overview } from "./overview.tsx";
-import { Q, TABS, arrive, enter, nameSaid, on, openPerson, pickTab, reload, tabNow, walk, type TabId } from "./page.ts";
+import {
+  LIST,
+  Q,
+  TABS,
+  arrive,
+  enter,
+  nameSaid,
+  openPerson,
+  pickTab,
+  reload,
+  tabNow,
+  walk,
+  type TabId
+} from "./page.ts";
 import { LineState, Mark } from "./parts.tsx";
 import { Rail } from "./rail.tsx";
 import { data, docOf, needsOf, talksOf, visitOf } from "./record.ts";
@@ -61,7 +73,7 @@ const countsOf = (v: Visit): { [tab in TabId]: number | null } => ({
 function Person({ K, id }: { K: App; id: string }) {
   const { record } = beside,
     line = record?.person ?? CP.byId.get(id),
-    way = { ids: Q.ids, walk, close: () => openPerson(null) };
+    way = { ids: Q.ids, walk, close: () => openPerson(null), list: LIST };
   if (line) return <PersonPanel K={K} r={{ id, line, p: byRecord(K).get(id) }} way={way} />;
   return (
     <Side
@@ -190,6 +202,7 @@ function Header({ K, v }: { K: App; v: Visit | null }) {
 const ClientPage: ScreenView = ({ K }) => {
   enter();
   useState(() => arrive());
+  useEffect(() => LIST.follow());
   const v = Q.rec && visitOf(K, Q.rec),
     tab = tabNow(),
     View = VIEWS[tab],
@@ -198,7 +211,6 @@ const ClientPage: ScreenView = ({ K }) => {
     <Beside className="cl-page" side={Q.person ? <Person key={Q.person} K={K} id={Q.person} /> : null}>
       <Header K={K} v={v} />
       <div className="ms-page">
-        <Importing on={on} />
         {!v ? (
           Q.gone ? (
             <Gone K={K} a={Q.gone} />

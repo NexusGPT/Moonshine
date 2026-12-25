@@ -1,10 +1,9 @@
-/* GET /api/v3/copy: the state of the copy. The counts are those of crm-copy/tests/_helpers.ts `copyCounts`, plus the removed people.
+/* GET /api/v3/copy: what the copy holds; how it stands is copy-state.ts's to say. The counts are those of crm-copy/tests/_helpers.ts `copyCounts`, plus the removed people.
    The counts come from the kept counts (kept.ts): counted once per version of the copy. The version is read in the same statement as the
    running run, so a kept answer costs three small statements and no count. */
 
 import { inUse } from "../in-use.ts";
 import { emptied } from "../removed.ts";
-import { syncedAtOf } from "./common.ts";
 import { LINE_FROM } from "./open-requests.ts";
 import { OPEN_OPPORTUNITY_STATES } from "../../../../src/contracts/crm-connector.ts";
 import { countsOf } from "../schema.ts";
@@ -84,7 +83,6 @@ export async function readStatus(db: import("../schema.ts").Queryable) {
     >
   > = db.query(`select ${VERSION_SQL} as copy_version, r.id, r.kind, r.state, r.started_at, r.heartbeat_at, r.progress
       from (select 1) one left join lateral (select id, kind, state, started_at, heartbeat_at, progress from crm_sync_run where state = 'running' limit 1) r on true`);
-  const filled = syncedAtOf(db);
   const lastEnded: Promise<Rows<{ endedAt: string; state: SyncRunRow["state"] }>> = db.query(
     "select ended_at, state from crm_sync_run where state <> 'running' and ended_at is not null order by ended_at desc limit 1"
   );
@@ -92,23 +90,18 @@ export async function readStatus(db: import("../schema.ts").Queryable) {
     {
       rows: [run]
     },
-    syncedAt,
     {
       rows: [ended]
     }
-  ] = await Promise.all([runNow, filled, lastEnded]);
+  ] = await Promise.all([runNow, lastEnded]);
   const running = run.id !== null && run.id !== undefined;
   const version = { version: run.copyVersion ?? null, running };
   const [kept, stillHere] = await Promise.all([
     keptValue(db, version, "status-counts", () => counted(db)),
     goneInUse(db, version)
   ]);
-  const lastFailed =
-    ended && ended.state === "failed" && (syncedAt === null || ended.endedAt > syncedAt)
-      ? { endedAt: ended.endedAt, state: ended.state }
-      : null;
+  const lastFailed = ended?.state === "failed" ? { endedAt: ended.endedAt, state: ended.state } : null;
   return {
-    syncedAt,
     run: running
       ? {
           id: run.id,

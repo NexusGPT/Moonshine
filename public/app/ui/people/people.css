@@ -1,14 +1,10 @@
 /* The People page (people.tsx). In no layer, so it wins over the app's older CSS and over Astryx; every class starts with pp-. The table, the
    side panel and the windows bring their own. */
-.pp-copy,
 .pp-two {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-}
-:where(.pp-copy) small {
-  color: #fff;
 }
 /* the step a person is at, as its icon beside the need */
 .pp-step {

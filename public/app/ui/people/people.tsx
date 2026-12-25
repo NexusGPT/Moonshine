@@ -1,28 +1,25 @@
 /* The People page: everyone the CRM and the searches hold, in one table. The painting says how many and how fresh the copy of the CRM is; under
    it, how far the people in needs are, then the table. state.ts and the files beside it hold the state and the rules; this page draws them. */
 import { type ReactNode, useEffect, useState } from "react";
-import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import type { App, ScreenView } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
 import { Head, Title } from "../../_kit/react/page.tsx";
 import { Beside } from "../../_kit/react/side.tsx";
-import { mayStop } from "../crm-copy-state.ts";
+import { CopyAge, CopyNotice } from "../copying.tsx";
 import { saveCsv } from "../table/files.ts";
 import { BigTable } from "../table/table.tsx";
-import { SaidBlock, SaidLine } from "../missing.tsx";
+import { SaidBlock } from "../missing.tsx";
 import { plural } from "../words.ts";
 import { addToCrm, addToSequence, askRemove, openAdd, ticked } from "./actions.ts";
 import { Average, PersonCard, drawPeople } from "./cells.tsx";
-import { CP, LIST, all, inNeed, only, stopImport } from "./copy.ts";
+import { CP, LIST, all, inNeed, only } from "./copy.ts";
 import { doublesSaid, pairCount } from "./doubles.ts";
 import { Q, furthest, here, mode, ms, openNeeds, sourceOf, sources, steps, table } from "./members.ts";
 import { PersonPanel, openRow } from "./panel.tsx";
-import { ago, dayOf, many, when } from "./said.ts";
+import { many } from "./said.ts";
 import { arrive, enter, openSheet, width } from "./state.ts";
-import type { CopyRun } from "./types.ts";
 import { Windows } from "./windows.tsx";
 import "./people.css";
 
@@ -54,63 +51,6 @@ export function Totals({ K, children }: { K: App; children?: ReactNode }) {
     >
       {children}
     </Head>
-  );
-}
-
-/** how the CRM stands, and "Copy now" */
-function Copy() {
-  const { words, copy } = LIST.head(when),
-    at = CP.st?.syncedAt;
-  if (!words) return null;
-  return (
-    <span className="pp-copy" data-pp-copy="">
-      <small data-tip={at ? `Copy made ${dayOf(at)} ${when(at)}, ${ago(at)}` : undefined}>{words}</small>
-      {copy ? (
-        <Button
-          size="sm"
-          variant="secondary"
-          isIconOnly
-          label="Copy now"
-          icon={<Icon name="refresh-cw" />}
-          data-tip="Copy now"
-          data-pp-sync=""
-          onClick={copy}
-        />
-      ) : null}
-    </span>
-  );
-}
-
-const sum = (r: CopyRun | null | undefined, get: "read" | "total" | "written") => {
-  const o = r?.progress?.objects;
-  return (o?.candidate?.[get] ?? 0) + (o?.resource?.[get] ?? 0);
-};
-/** a copy that runs, or that has something to say, over the rows it left */
-function Notice({ total }: { total: number }) {
-  const run = CP.st?.run;
-  if (!total) return null;
-  if (!mode.copy || !run) return <SaidLine said={LIST.above()} />;
-  const end = Date.parse(run.progress?.speed?.projectedEnd ?? ""),
-    left = Number.isNaN(end) ? 0 : Math.max(1, Math.round((end - Date.now()) / 60_000)),
-    all = sum(run, "total");
-  return (
-    <Banner
-      status="info"
-      title="Copying from the CRM"
-      data-pp-banner=""
-      description={
-        <ProgressBar
-          label={`${many(sum(run, "read"))} of ${many(all)} people read, ${many(sum(run, "written"))} full records${left ? `, about ${left} min left` : ""}`}
-          value={sum(run, "read")}
-          max={all || 1}
-        />
-      }
-      endContent={
-        mayStop(run) ? (
-          <Button size="sm" variant="secondary" label="Stop" data-pp-stop="" onClick={stopImport} />
-        ) : undefined
-      }
-    />
   );
 }
 
@@ -194,7 +134,7 @@ const PeoplePage: ScreenView = ({ K, state }) => {
     >
       <div>
         <Totals K={K}>
-          <Copy />
+          <CopyAge list={LIST} rows={total} />
           <span className="ms-end pp-two">
             <Button
               size="sm"
@@ -216,7 +156,7 @@ const PeoplePage: ScreenView = ({ K, state }) => {
           </span>
         </Totals>
         <div className="ms-page">
-          <Notice total={total} />
+          {total ? <CopyNotice list={LIST} /> : null}
           <Steps K={K} />
           <BigTable
             K={K}
