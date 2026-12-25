@@ -24,8 +24,8 @@
                cursor is unknown); a line outside the person, client or need shape counts 1 failed. The run goes on with the next
                object. A run that read nothing and had a failed page ends "failed" with a plain reason; it never loops on a page.
      group     a run reads one group of people from its start to its end, progress.group; null is everybody. A stopped run of another
-               group than the one chosen now is not gone on with, and "Copy now" ends one that still runs. Whoever is outside a
-               newly chosen group leaves without a wait. A group that is gone from the CRM ends the run "failed" (GROUP_GONE):
+               group than the one chosen now is not gone on with, and "Copy now" ends one that still runs, or one of another
+               CRM. Whoever is outside a newly chosen group leaves without a wait. A group that is gone from the CRM ends the run "failed" (GROUP_GONE):
                nobody is removed and no other list is asked.
      again     a page the CRM could not give now (no answer, a call limit, busy) is asked again without a word (due.ts): 3 times within the
                run, never sooner than the service asks, then the run ends "stopped" at its place with progress.tries and retryAt, and
@@ -35,7 +35,8 @@
      no key    a page that answers not-connected ends the run "stopped" before anything is counted: no other list is asked, no line is
                marked removed, and the cursor stays where it is for the next start.
      changed   a loop keeps the connector object of its first page. Another object in its place is another CRM or another key: the run
-               ends "failed" with the code changed, its next page is not asked, and no later start goes on with it.
+               ends "failed" with the code changed, its next page is not asked, and no later start goes on with it. Asked once more
+               before the end, where the lines of the other CRMs leave: with no connector there either, it ends the same way.
      progress  crm_sync_run.progress = { engine: "connector", connector, group, objects: { people, clients, needs: { read, written, failed,
                pagesFailed, removed } }, error?, reason?, lastCode?, missing?, tries?, retryAt? }; cursor = { object, after, pages }.
      steps     one step = one page: its lines, the cursor and the progress are written in ONE transaction, so a stop or a crash never
@@ -493,6 +494,22 @@ export function createContractCopy({
     );
   }
 
+  /** The connector now, and whether it is another object than the one of the loop's first page. */
+  async function connectorNow(from: Loop): Promise<{ c: Partial<CrmLists> | null; changed: boolean }> {
+    try {
+      const c = await getConnector();
+      if (from.connector === undefined) from.connector = c;
+      return { c, changed: c !== from.connector };
+    } catch {
+      return { c: null, changed: false };
+    }
+  }
+  async function changedEnd(id: string, progress: Progress): Promise<StepEnd> {
+    lg("run", "changed");
+    await finish(id, "failed", { ...progress, error: "changed", reason: REASON.changed });
+    return { ended: true, state: "failed" };
+  }
+
   /** One step: one page of the cursor's object, or the end. Answers { ended, state }. */
   async function step(id: string, from: Loop = {}): Promise<StepEnd> {
     const run = await loadRun(db, id);
@@ -508,6 +525,9 @@ export function createContractCopy({
         await finish(id, "failed", { ...progress, error: code, reason: REASON[code] || REASON.internal });
         return { ended: true, state: "failed" };
       }
+      /* whose lines leave depends on which CRM is in use now, and the last page may have taken minutes */
+      const atEnd = await connectorNow(from);
+      if (atEnd.changed || !atEnd.c) return changedEnd(id, progress);
       const end = await kept(
         db.transaction(async tx => {
           /* the lines first, then the run: the order every writer of the copy takes them in */
@@ -521,20 +541,8 @@ export function createContractCopy({
     const object = cursor.object,
       p = progress.objects[object];
     const nextObject = (): Cursor => ({ object: OBJECTS[OBJECTS.indexOf(object) + 1] ?? "end", after: null, pages: 0 });
-    let c: Partial<CrmLists> | null,
-      changed = false;
-    try {
-      c = await getConnector();
-      if (from.connector === undefined) from.connector = c;
-      changed = c !== from.connector;
-    } catch (e) {
-      c = null;
-    }
-    if (changed) {
-      lg("run", "changed");
-      await finish(id, "failed", { ...progress, error: "changed", reason: REASON.changed });
-      return { ended: true, state: "failed" };
-    }
+    const { c, changed } = await connectorNow(from);
+    if (changed) return changedEnd(id, progress);
     const read = c?.[LISTS[object].fn];
     const got =
       typeof read === "function"
@@ -731,9 +739,10 @@ export function createContractCopy({
     return own ? "resumed" : "ended";
   }
 
-  /** Ends this CRM's run of another group than the one chosen now. Its loop finds that out when it saves its page, and writes none of it. */
+  /** Ends a run of another CRM than the one in use, or of another group than the one chosen now. Its loop finds that out when it saves
+      its page, and writes none of it. */
   async function giveWay(run: Live): Promise<"ended" | null> {
-    if (!isOwn(run.progress) || (await isChosen(run.progress))) return null;
+    if (!isProgress(run.progress) || (isOwn(run.progress) && (await isChosen(run.progress)))) return null;
     const r = await db.query(
       "update crm_sync_run set state = 'stopped', ended_at = now() where id = $1 and state = 'running'",
       [run.id]

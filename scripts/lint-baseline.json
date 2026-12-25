@@ -212,7 +212,7 @@
     "public/app/ui/words.ts": 1,
     "public/app/ui/writer-wait.ts": 2,
     "public/app/welcome/welcome.ts": 4,
-    "server/app/crm-copy/contract-copy.ts": 2,
+    "server/app/crm-copy/contract-copy.ts": 1,
     "server/app/files/person-file-text.test.ts": 1,
     "server/app/found/round7.test.ts": 3,
     "server/app/found/wiring.test.ts": 1,

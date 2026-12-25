@@ -239,6 +239,77 @@ test("a new CRM that holds nobody removes nobody, and the copy says that yours w
   assert.deepEqual(await holdOf(db, "beta"), { empty: { people: 5, clients: 0, requests: 0 } });
 });
 
+test("the CRM is changed while the last page of its copy is read: that copy ends, and nobody of the CRM in use leaves", async () => {
+  await copied("beta", listsOf("Beta", 2));
+  const alpha = listsOf("Alpha", 3),
+    another: Partial<CrmLists> = {};
+  for (const after of [null, another]) {
+    let inUse: Partial<CrmLists> | null = {
+      listPeople: async () => ({ items: alpha.people }),
+      listClients: async () => ({ items: alpha.clients }),
+      listNeeds: async () => {
+        inUse = after;
+        return { items: alpha.needs };
+      }
+    };
+    const copy = createContractCopy({
+      db,
+      name: "alpha",
+      connector: () => inUse,
+      onWhole: wholeCopyOf("alpha"),
+      log: () => {}
+    });
+    assert.ok((await copy.start()).started);
+    await copy.idle();
+    const { last } = await copy.status();
+    assert.deepEqual([last?.state, (await live()).beta], ["failed", 6]);
+  }
+});
+
+test("Copy now for the CRM in use starts at once, although the copy of the former one still waits for a page", async t => {
+  await copied("beta", listsOf("Beta", 2));
+  const alpha = listsOf("Alpha", 3);
+  let answer = () => {},
+    asked = () => {};
+  const waits = new Promise<void>(res => {
+      answer = res;
+    }),
+    reached = new Promise<void>(res => {
+      asked = res;
+    });
+  t.after(answer);
+  const of = (name: string, lists: Lists, listNeeds: CrmLists["listNeeds"]) =>
+    createContractCopy({
+      db,
+      name,
+      connector: {
+        listPeople: async () => ({ items: lists.people ?? [] }),
+        listClients: async () => ({ items: lists.clients ?? [] }),
+        listNeeds
+      },
+      onWhole: wholeCopyOf(name),
+      log: () => {}
+    });
+  const former = of("alpha", alpha, async () => {
+    asked();
+    await waits;
+    return { items: alpha.needs };
+  });
+  assert.ok((await former.start()).started);
+  await reached;
+  const now = listsOf("Beta", 2),
+    beta = of("beta", now, async () => ({ items: now.needs }));
+  const started = await beta.start({ kind: "first", by: "ada@example.com" });
+  assert.ok(started.started);
+  await beta.idle();
+  answer();
+  await former.idle();
+  assert.equal((await former.status()).last?.state, "stopped");
+  const { last } = await beta.status();
+  assert.deepEqual([last?.id, last?.kind, last?.state], [started.id, "first", "done"]);
+  assert.deepEqual(await live(), { beta: 6 });
+});
+
 test("going back to the former CRM gives its people back under the same keys", async () => {
   await copied("alpha", listsOf("Alpha", 2));
   const before = await names();
