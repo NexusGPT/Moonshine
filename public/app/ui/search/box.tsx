@@ -12,6 +12,7 @@ import type { App, Needs } from "../../../../src/screen-types.ts";
 import { Icon, Press } from "../../_kit/react/kit.tsx";
 import { inDemo } from "../demo.ts";
 import { AppStore } from "../store.ts";
+import { Pill } from "../table/cells.tsx";
 import { SaidLine } from "../missing.tsx";
 import { unread } from "../search-asked.ts";
 import { APPBRAND, APPSERVICE } from "../words.ts";

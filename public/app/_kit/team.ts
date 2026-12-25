@@ -20,7 +20,7 @@ const closing = (days: number) => dayWords(dayAhead(days));
 /** What this file did when the page loaded: main.ts calls it once, in the page's order. */
 export function start() {
   /* the first need closes some days after the demo is opened, as the others do */
-  if (shared.DATA) shared.DATA.need.deadline = closing(10);
+  if (shared.DATA?.need) shared.DATA.need.deadline = closing(10);
   TEAM = {
     name: "Projects unit",
     partner: { n: "Marc L.", i: "ML" },
