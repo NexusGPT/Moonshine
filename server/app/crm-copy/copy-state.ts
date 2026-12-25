@@ -87,10 +87,11 @@ export function endedOf(run: Run, connector: string): CopyEnded | null {
 }
 
 /** The copy, seen with the last test of the CRM's key: a key that passed one since the copy was refused works, and the copy only
-    stopped. A run keeps what it was told, so nothing else would clear it before the next copy. */
+    stopped. A run keeps what it was told, so nothing else would clear it before the next copy. A permission that was missing stays
+    said until then: a test does not read every list a copy does, so one that passes proves nothing of it. */
 export const sinceTest = (copy: CopyState, testedAt: string | null | undefined): CopyState =>
-  copy.state === "refused" && Date.parse(testedAt ?? "") > Date.parse(copy.at ?? "")
-    ? { ...copy, state: "stopped", ...(copy.missing ? { missing: undefined } : {}) }
+  copy.state === "refused" && !copy.missing && Date.parse(testedAt ?? "") > Date.parse(copy.at ?? "")
+    ? { ...copy, state: "stopped" }
     : copy;
 
 /** The names of the CRM's groups are for who chooses one: a member reads the copy without them. */
