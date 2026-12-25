@@ -5,6 +5,7 @@
 export type Thrown = { name?: string; code?: string; message: string };
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { putDoc } from "../../../schedule/tests/_scratch.ts";
 import { scratch, addMessage } from "./_harness.ts";
 import { replyMessage, keepServiceThread } from "../reply-message.ts";
 
@@ -81,7 +82,7 @@ describe("reply-message on a database: who may be answered", () => {
       assert.equal(m.asked.length, 0);
     };
     await refusedWith("no-mail-invented", /^Not sent: opted out of e-mail in the CRM\.$/);
-    await refusedWith(null, /^Not sent: no LinkedIn address says who this is/);
+    await refusedWith(null, /^Not sent: no CRM record, LinkedIn address or e-mail address says who this is/);
     const down = {
       ...s.db,
       query: (sql: string, params?: unknown[]) =>
@@ -97,6 +98,30 @@ describe("reply-message on a database: who may be answered", () => {
       await replyMessage({ db: s.db, publish: () => {}, messaging: m }, ask(thread));
       assert.equal(m.asked.length, 1, `${handle} on ${channel}`);
     }
+  });
+
+  it("an e-mail opt-out is known without a LinkedIn address: by the record of the CRM the pages name, or by any address", async () => {
+    await s.db.query(
+      `insert into crm_person (id, kind, crm_id, first_name, emails, no_email) values
+         ('candidate:zz-r', 'candidate', 'zz-r', 'Invented', '[]', true),
+         ('candidate:zz-a', 'candidate', 'zz-a', 'Invented', '["Home.Invented@example.com"]', true),
+         ('candidate:zz-ok', 'candidate', 'zz-ok', 'Invented', '["fine.invented@example.com"]', null)`
+    );
+    for (const [known, sent] of [
+      [{ bo: { id: "candidate:zz-r" } }, false],
+      [{ contact: { workEmail: "work@example.com", personalEmails: ["home.invented@example.com"] } }, false],
+      [{ bo: { id: "candidate:zz-ok" } }, true],
+      [{ contact: { workEmail: "work@example.com" } }, true]
+    ] as const) {
+      const m = connector(),
+        { thread, person } = await open(null, "email");
+      await putDoc(s.db, "data", { d: { people: [{ id: person, name: "Invented", ...known }] } });
+      const reply = replyMessage({ db: s.db, publish: () => {}, messaging: m }, ask(thread));
+      if (sent) await reply;
+      else await assert.rejects(reply, (e: Thrown) => /^Not sent: opted out of e-mail in the CRM\.$/.test(e.message));
+      assert.equal(m.asked.length, sent ? 1 : 0, JSON.stringify(known));
+    }
+    await s.db.query("delete from app_state where key = 'data'");
   });
 
   it("a person the CRM marks Do not contact, in a conversation still open: refused, 0 connector calls", async () => {

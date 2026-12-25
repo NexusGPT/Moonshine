@@ -8,7 +8,8 @@
    statement as the conversation: a rule of contact on them or their client (outreach/block-sql.ts ruleSql, the firm's or the
    caller's team's), a "no" of theirs in the last SAID_NO_MONTHS (saidNoSql), both in blockOf's words; or the CRM's "Do not
    contact" mark on the CRM person of the same LinkedIn handle. On an e-mail conversation, someone who opted out of e-mail
-   (outreach/no-email.ts, asked last, right before the send), and someone nobody can tell apart: no LinkedIn handle to ask it of.
+   (outreach/no-email.ts, asked last, right before the send, by all that the pages know of them, as a sequence asks it), and someone
+   nobody can tell apart: no CRM record, no LinkedIn handle and no address to ask it of.
    With real sending off the connector answers a dry run: nothing is written, and the screen keeps its own dry-run line.
    Sent: the message is written to the conversation (out, live, the service's id), keyed by account and the service's id, so
    the same key asked again (the service answers the same send) writes it once. After the write: `message.sent` to the caller.
@@ -31,6 +32,7 @@ export type Conversation = {
   saidNo: string | null;
   crmDoNotContact: boolean;
   channel: string;
+  personId: string;
   profileUrl: string | null;
 };
 import { InboxError } from "./receive-message.ts";
@@ -41,7 +43,10 @@ import { ruleSql, saidNoSql, blockOf } from "../outreach/block-sql.ts";
 import { OPTED_OUT, noEmail } from "../outreach/no-email.ts";
 import { SAY, SAID_NO_MONTHS, monthsBefore } from "../outreach/constants.ts";
 import { isSampleText } from "../outreach/sample-text.ts";
-import { handleOfValue, handleSql } from "../../found/identity.ts";
+import { handleOf, handleOfValue, handleSql } from "../../found/identity.ts";
+import { PERSON } from "../../crm-copy/read/requests.ts";
+import { crmIdOf, everyMail } from "../../schedule/person.ts";
+import { peopleOf } from "../../schedule/sequences.ts";
 
 /** The app_state row that keeps a conversation's thread at the messaging service: SERVICE_THREAD + the conversation's id. A key
     starting "@" never reaches the screens' state (routes/v3/state.ts). */
@@ -53,7 +58,7 @@ const threadSql = (
   crm: boolean
 ) => `select t.id, t.status, t.sample, t.connection_id, c.member_id, c.provider_account_id as account_id, s.value as kept,
     ${ruleSql("p", "$3")} as rule, ${saidNoSql("p", "$4")} as said_no,
-    ${crm ? `exists (select 1 from crm_person b where b.do_not_contact and ${handleSql("b.linkedin_url")} = ${handleSql("p.profile_url")})` : "false"} as crm_do_not_contact, t.channel, p.profile_url
+    ${crm ? `exists (select 1 from crm_person b where b.do_not_contact and ${handleSql("b.linkedin_url")} = ${handleSql("p.profile_url")})` : "false"} as crm_do_not_contact, t.channel, t.person_id, p.profile_url
   from thread t join connection c on c.id = t.connection_id join person p on p.id = t.person_id left join app_state s on s.key = $2 where t.id = $1`;
 const LOG = "[app:inbox]";
 
@@ -65,7 +70,8 @@ export const SAY_REPLY = {
   sampleText: "Not sent: this is a sample text. Write your own message.",
   crmDoNotContact: "Not sent: the CRM marks this person Do not contact.",
   optedOut: `Not sent: ${OPTED_OUT}.`,
-  whoIsThis: "Not sent: no LinkedIn address says who this is, so an e-mail opt-out cannot be checked.",
+  whoIsThis:
+    "Not sent: no CRM record, LinkedIn address or e-mail address says who this is, so an e-mail opt-out cannot be checked.",
   noThread:
     "Not sent: this conversation is not linked to its LinkedIn thread yet. Answer it on LinkedIn, or here after their next reply.",
   notConnected: "Not sent: your LinkedIn account is not connected. Sign in again on Connections.",
@@ -91,6 +97,17 @@ export async function keepServiceThread(
   { threadId: serviceThread, accountId }: { threadId: string; accountId: string }
 ) {
   await db.query(PUT, [SERVICE_THREAD + threadId, JSON.stringify({ threadId: serviceThread, accountId }), "schedule"]);
+}
+
+/** All that the CRM may know the person of a conversation by: the conversation has their id on the pages, whose documents say which
+    record of the CRM they are, and their addresses. A CRM read through its connector keeps no LinkedIn address. */
+async function knownBy(db: Queryable, { personId, profileUrl }: Pick<Conversation, "personId" | "profileUrl">) {
+  const p = (await peopleOf(db)).get(personId) ?? {};
+  return {
+    crmId: crmIdOf(p) ?? (PERSON.test(personId) ? personId : null),
+    handle: handleOfValue(profileUrl) ?? handleOf(p),
+    mails: everyMail(p).filter(Boolean)
+  };
 }
 
 export async function replyMessage(
@@ -129,10 +146,10 @@ export async function replyMessage(
   if (typeof kept.threadId !== "string" || !kept.threadId || !t.accountId || kept.accountId !== t.accountId)
     throw new InboxError("refused", SAY_REPLY.noThread, "threadId");
   if (t.channel === "email") {
-    const handle = handleOfValue(t.profileUrl);
-    if (!handle) throw new InboxError("refused", SAY_REPLY.whoIsThis, "threadId");
-    if (await noEmail(db, { crmId: null, handle, mails: [] }))
-      throw new InboxError("refused", SAY_REPLY.optedOut, "threadId");
+    const who = await knownBy(db, t);
+    if (!who.crmId && !who.handle && !who.mails.length)
+      throw new InboxError("refused", SAY_REPLY.whoIsThis, "threadId");
+    if (await noEmail(db, who)) throw new InboxError("refused", SAY_REPLY.optedOut, "threadId");
   }
 
   let answer;
