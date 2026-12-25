@@ -130,7 +130,8 @@ export const isStartAsk = (req: PeopleBody) =>
   !req.towns.length &&
   !req.owners.length &&
   !req.clients.length &&
-  !req.ids.length;
+  !req.ids.length &&
+  !req.sources.length;
 
 /** The total and the view counts of a start ask, from the kept counts. Keys hold every input of their statement (the day: free60). */
 async function keptCounts(db: Queryable, req: PeopleBody): Promise<[number, ViewCounts | null]> {

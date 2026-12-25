@@ -4,7 +4,7 @@
 
 import { inUse } from "../in-use.ts";
 import { emptied } from "../removed.ts";
-import { NOT_OF_THE_SAMPLE } from "../sources.ts";
+import { NOT_OF_A_FILE, NOT_OF_THE_SAMPLE } from "../sources.ts";
 import { LINE_FROM } from "./open-requests.ts";
 import { OPEN_OPPORTUNITY_STATES } from "../../../../src/contracts/crm-connector.ts";
 import { countsOf } from "../schema.ts";
@@ -22,6 +22,8 @@ const COUNT_KEYS = [
   "opportunity",
   "positioning",
   "action",
+  /* of the people, those of an imported file */
+  "file",
   "removedPeople"
 ];
 
@@ -35,6 +37,7 @@ const counted = (db: import("../schema.ts").Queryable) =>
       union all select kind, count(*) from crm_person where removed_at is null group by kind
       union all select 'positioning', count(*) from crm_positioning where removed_at is null
       union all select 'action', count(*) from crm_action where removed_at is null
+      union all select 'file', count(*) from crm_person where removed_at is null and not (${NOT_OF_A_FILE})
       union all select 'removedPeople', count(*) from crm_person where removed_at is not null and not ${emptied()} and ${NOT_OF_THE_SAMPLE}`
   );
 

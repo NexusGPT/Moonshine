@@ -10,6 +10,7 @@
     "opportunity",
     "positioning",
     "action",
+    "file",
     "removedPeople"
   ],
   "status.run": ["id", "kind", "state", "startedAt", "heartbeatAt", "progress"],
@@ -35,6 +36,7 @@
     "linkedinFrom?",
     "since",
     "owner",
+    "fromFile",
     "updatedAt",
     "removedAt",
     "photo?",
@@ -77,6 +79,7 @@
     "linkedinFrom?",
     "since",
     "owner",
+    "fromFile",
     "updatedAt",
     "removedAt",
     "crmNumber",

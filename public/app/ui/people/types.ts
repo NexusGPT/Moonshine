@@ -32,6 +32,8 @@ export type Memory = {
   /** the line whose person is open beside the table */
   open: Id | null;
   sheet: Sheet | null;
+  /** the source another page asked to see alone, until the table shows it */
+  show: string | null;
   /** the places of every person, worked out once until a need changes */
   M: Map<number, Place[]> | null;
   removed: Map<number, Removal>;
@@ -74,6 +76,7 @@ export type CopyQuestion = {
   skills?: string[];
   towns?: string[];
   owners?: string[];
+  sources?: ("crm" | "file")[];
   maxYears?: number;
   minYears?: number;
 };
@@ -84,7 +87,7 @@ export type CopyStatus = {
   run?: CopyRun | null;
   /** the pages' own sample mode only: a server's copy is followed (list-empty.ts) */
   copiedAt?: string | null;
-  counts?: { candidate?: number; resource?: number; fullPeople?: number; removedPeople?: number };
+  counts?: { candidate?: number; resource?: number; fullPeople?: number; removedPeople?: number; file?: number };
   /** those of the removed a need or a conversation still holds */
   goneInUse?: string[];
 };

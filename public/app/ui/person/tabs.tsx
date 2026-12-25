@@ -10,6 +10,7 @@ import { TextArea } from "@astryxdesign/core/TextArea";
 import { Avatar } from "@astryxdesign/core/Avatar";
 import type { App, Person } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
+import { isFromFile } from "../copy-ids.ts";
 import { CopyAge } from "../copying.tsx";
 import { dayTime } from "../last-contact.ts";
 import { idx, isReal, longDay, recordNo } from "../people/members.ts";
@@ -72,10 +73,10 @@ function facts(K: App, p: Person): [name: string, value: string | null | undefin
 }
 export function Record({ K, p }: Of) {
   const real = isReal(K);
-  if (real && !p.bo?.id)
+  if (real && (!p.bo?.id || isFromFile(p.bo.id)))
     return (
       <Part title="CRM record">
-        <p className="z">Not in the CRM. This person was found outside the CRM.</p>
+        <p className="z">Not in the CRM. This person {p.bo?.id ? "came from a file" : "was found outside the CRM"}.</p>
       </Part>
     );
   return (

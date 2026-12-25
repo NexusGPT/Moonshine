@@ -1,7 +1,7 @@
 /* What the card of the client says of a need: each value from the need itself, from its CRM request, or as a person typed it here.
    A typed value stays in Moonshine (n.edits) and wins over the CRM's; emptied, the CRM's shows again. Nothing is written to the CRM. */
-import type { BoRef, Need, Needs } from "../../../../src/screen-types.ts";
-import { isRequestId } from "../copy-ids.ts";
+import type { BoRef, Need, Needs, Person } from "../../../../src/screen-types.ts";
+import { isFromFile, isRequestId } from "../copy-ids.ts";
 import { copyAsk, NOTEAM } from "../crm-copy.ts";
 import { O01X } from "../data.ts";
 import { dayFull, dayWords, nearYear } from "../need-dates.ts";
@@ -228,3 +228,9 @@ export function setClient(X: Needs, n: Need, client: string, team?: string) {
   });
   X.save("needs");
 }
+
+/** Whether the CRM has them: the copy also holds the people of an imported file, who are in no CRM. */
+export const inTheCrm = (p: Pick<Person, "bo">) => !!p.bo?.id && !isFromFile(p.bo.id);
+/** where someone of the copy comes from, as the need's list says it */
+export const copySource = (p: Pick<Person, "bo">) =>
+  isFromFile(p.bo?.id) ? { name: "File", ic: "file-up" } : { name: "CRM", ic: "database" };

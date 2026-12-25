@@ -28,7 +28,10 @@ const part = v => v;
 const settled = () => new Promise(r => setTimeout(r, 20));
 
 test("the line says what came from which file; a failed undo leaves Undo, a done one says who stays", async () => {
-  const server = { last: { id: "0a1b2c3d", file: "people.csv", added: 240, optOuts: 0 } as object | null, status: 500 };
+  const server: { last: object | null; status: number } = {
+    last: { id: "0a1b2c3d", file: "people.csv", added: 240, optOuts: 0 },
+    status: 500
+  };
   const asked: string[] = [];
   Object.assign(globalThis, {
     fetch: async (url: string, init: RequestInit) => {

@@ -90,6 +90,8 @@ export function personLine(r: LineRow, names: import("./common.ts").Names) {
     ) /* linkedin, linkedinFrom: "crm" | "file" | null (`linkedinFile`: person-linkedin.ts withFileLink) */,
     since: dayOf(r.crmCreatedAt),
     owner: personRef(names, r.mainManagerId),
+    /* they came from an imported file: they are not in the CRM */
+    fromFile: r.fromFile,
     updatedAt: r.crmUpdatedAt ?? null,
     removedAt: r.removedAt ?? null
   };

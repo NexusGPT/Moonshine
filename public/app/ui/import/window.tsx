@@ -16,6 +16,7 @@ import { openView } from "../../_kit/react/view.ts";
 import { Window } from "../../_kit/react/window.tsx";
 import { SaidLine } from "../missing.tsx";
 import { focusIn } from "../not-connected.ts";
+import { Q, sources } from "../people/members.ts";
 import { plural } from "../words.ts";
 import * as I from "./state.ts";
 import { addedSaid, changed, people } from "./undo.ts";
@@ -286,6 +287,7 @@ function Foot({ close }: { close: () => void }) {
           data-im-main=""
           onClick={() => {
             close();
+            Q.show = sources().file.label;
             APP.go("o01-people");
           }}
         />

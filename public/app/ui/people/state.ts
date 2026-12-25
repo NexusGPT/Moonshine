@@ -156,6 +156,14 @@ export function sampleState() {
 export function enter(K: App, st: string) {
   decide(turn);
   if (st !== Q.last) setState(K, st);
+  const { show } = Q;
+  if (!show || !mode.copy) return;
+  Q.show = null;
+  /* the table asks and draws by itself, which it cannot while the page is being drawn */
+  queueMicrotask(() => {
+    table().view("all");
+    table().pick("src", [show]);
+  });
 }
 /** the page comes on screen: what other pages changed since is read again */
 export function arrive(K: App) {

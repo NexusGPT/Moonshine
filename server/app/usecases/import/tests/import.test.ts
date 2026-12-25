@@ -14,6 +14,7 @@ import { createFixtureCrm } from "../../../../connectors/fixtures/crm/index.mjs"
 import { createContractCopy } from "../../../crm-copy/contract-copy.ts";
 import { readPeople } from "../../../crm-copy/read/people.ts";
 import { parsePeople } from "../../../crm-copy/read/requests.ts";
+import { readStatus } from "../../../crm-copy/read/status.ts";
 import { COPY_TABLES } from "../../../crm-copy/schema.ts";
 import { createDatabase } from "../../../db/index.ts";
 import { testDatabaseUrl } from "../../../db/test-server.ts";
@@ -362,6 +363,27 @@ test("a copy after an import, whole or much shorter, leaves the imported lines a
   crm.held.people.splice(0);
   await copied();
   assert.deepEqual(await file(), was, "after an empty one");
+});
+
+test("the filter on a file lists its people alone, with their own total, and the CRM's without them", async () => {
+  for (const n of ["1", "2", "3"]) await inCrm(n, { name: `Crm Person ${n}` });
+  /* a copy that ended: the figures of a list with no filter are kept from here on */
+  await db.query(
+    "insert into crm_sync_run (id, kind, state, started_at, ended_at, heartbeat_at) values ('11111111-1111-4111-8111-111111111111', 'manual', 'done', now(), now(), now())"
+  );
+  await add("Name,Email\nAnn Oru,ann@example.com\nBo Lim,bo@example.com\n");
+  const list = async (body: object) => {
+    const { total, people } = await readPeople(db, parsePeople({ sort: "name", ...body }));
+    return [total, people.map(p => ("fromFile" in p ? p.fromFile : null))];
+  };
+  const FILE_AND_CRM = [5, [true, true, false, false, false]];
+  assert.deepEqual(await list({}), FILE_AND_CRM);
+  assert.deepEqual(await list({ sources: ["file"] }), [2, [true, true]], "not the total of everybody");
+  assert.deepEqual(await list({ sources: ["crm"] }), [3, [false, false, false]]);
+  assert.deepEqual(await list({ sources: ["crm", "file"] }), FILE_AND_CRM);
+  assert.throws(() => parsePeople({ sources: ["elsewhere"] }));
+  const { counts } = await readStatus(db);
+  assert.deepEqual([counts.candidate, counts.file], [5, 2]);
 });
 
 test("a file that cannot be imported says so in words, and 20,000 lines are checked in time", async () => {

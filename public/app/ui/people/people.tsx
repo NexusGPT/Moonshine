@@ -17,7 +17,7 @@ import { addToCrm, addToSequence, askRemove, openAdd, ticked } from "./actions.t
 import { Average, PersonCard, drawPeople } from "./cells.tsx";
 import { CP, LIST, all, inNeed, only } from "./copy.ts";
 import { doublesSaid, pairCount } from "./doubles.ts";
-import { Q, furthest, here, mode, ms, openNeeds, sourceOf, sources, steps, table } from "./members.ts";
+import { type Source, Q, furthest, here, mode, ms, openNeeds, sourceOf, sources, steps, table } from "./members.ts";
 import { PersonPanel, openRow } from "./panel.tsx";
 import { many } from "./said.ts";
 import { arrive, enter, openSheet, width } from "./state.ts";
@@ -27,10 +27,10 @@ import "./people.css";
 /** where the people come from, the empty sources left out */
 function Sources({ K }: { K: App }) {
   const own = mode.copy ? only(K) : here(K),
-    { candidate = 0, resource = 0 } = CP.st?.counts ?? {},
-    of = (s: "search" | "CRM" | "cv") =>
-      (mode.copy && s === "CRM" ? candidate + resource : 0) + own.filter(p => sourceOf(K, p) === s).length,
-    said = (["CRM", "search", "cv"] as const).filter(of).map(s => `${sources()[s].label} ${many(of(s))}`);
+    { candidate = 0, resource = 0, file = 0 } = CP.st?.counts ?? {},
+    copied: { [source in Source]?: number } = mode.copy ? { CRM: candidate + resource - file, file } : {},
+    of = (s: Source) => (copied[s] ?? 0) + own.filter(p => sourceOf(K, p) === s).length,
+    said = (["CRM", "file", "search", "cv"] as const).filter(of).map(s => `${sources()[s].label} ${many(of(s))}`);
   return <span data-pp-sources="">{said.length ? `Sources: ${said.join(" · ")}` : "No source yet"}</span>;
 }
 

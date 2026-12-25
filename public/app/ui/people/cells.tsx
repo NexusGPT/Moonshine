@@ -35,7 +35,7 @@ import {
   ownerOf,
   page,
   sequencesOf,
-  sourceOf,
+  sourceOfRow,
   sources,
   steps
 } from "./members.ts";
@@ -170,7 +170,7 @@ function cell(K: App, c: Col<Row>, r: Row): ReactNode {
       return <Owner K={K} r={r} />;
     case "source":
     case "src": {
-      const s = sources()[r.line || !p ? "CRM" : sourceOf(K, p)];
+      const s = sources()[sourceOfRow(K, r)];
       return (
         <span className="ms-ic">
           <Icon name={s.icon} />

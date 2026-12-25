@@ -74,3 +74,13 @@ test("an answer for one person is not shown on the panel of the next", async () 
   await sent;
   assert.equal(S.phase, "review");
 });
+
+test("someone of an imported file has no record in the CRM: they are written as new, not as a note", async () => {
+  const p = (id: string) => Object.assign(Object.create(null), { name: "Sam Example", bo: { id } });
+  assert.equal(crm.crmNo(p("candidate:file-0a1b2c3d-2")), "");
+  assert.equal(crm.crmNo(p("candidate:51001")), "51001");
+  crm.AppCrmWrite.open(p("candidate:file-0a1b2c3d-2"), {});
+  assert.equal(S.kind, "candidate");
+  crm.AppCrmWrite.open(p("candidate:51001"), {});
+  assert.equal(S.kind, "note");
+});

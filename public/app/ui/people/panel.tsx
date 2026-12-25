@@ -8,6 +8,7 @@ import { Token } from "@astryxdesign/core/Token";
 import type { App, Person } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
 import { Edge, Side, Walk } from "../../_kit/react/side.tsx";
+import { isFromFile } from "../copy-ids.ts";
 import { CopyAge, type CopyOf } from "../copying.tsx";
 import { Logo } from "../need-parts.tsx";
 import { Clip, CvShort, Files, GetFull, Jobs, Part } from "../person/parts.tsx";
@@ -37,7 +38,7 @@ import {
   openPlace,
   recordNo,
   sequencesOf,
-  sourceOf,
+  sourceOfRow,
   sources,
   steps,
   table
@@ -118,7 +119,7 @@ function Facts({ K, r, full }: { K: App; r: Row; full?: CopyPerson }) {
     facts: [name: string, value: ReactNode][] = [
       ["Experience", about.years(r)],
       ["Location", about.city(K, r)],
-      ["Source", sources()[r.line || !r.p ? "CRM" : sourceOf(K, r.p)].label],
+      ["Source", sources()[sourceOfRow(K, r)].label],
       ["Owner", about.owner(K, r)],
       ["Available", freeOn(r.line?.availability)],
       ["Languages", langs.length ? <Some key="languages" xs={langs} most={4} /> : null],
@@ -206,10 +207,16 @@ function Record({
   return (
     <>
       <Part title="CRM record">
-        <p>
-          {r.line?.kind === "consultant" ? "Consultant" : "Candidate"} {recordNo(id)}
-        </p>
-        <CopyAge list={list} />
+        {isFromFile(id) ? (
+          <p className="z">Not in the CRM. This person came from a file.</p>
+        ) : (
+          <>
+            <p>
+              {r.line?.kind === "consultant" ? "Consultant" : "Candidate"} {recordNo(id)}
+            </p>
+            <CopyAge list={list} />
+          </>
+        )}
       </Part>
       <CvShort person={id} open={more} />
       <Files person={id} first={3} cvs={Number(record?.person?.cvs ?? 0)} />

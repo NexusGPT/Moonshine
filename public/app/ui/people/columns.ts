@@ -21,7 +21,7 @@ import {
   ownerOf,
   recordNo,
   recordOf,
-  sourceOf,
+  sourceOfRow,
   sources,
   steps
 } from "./members.ts";
@@ -96,7 +96,7 @@ const shared = (K: App): { [id: string]: C } => ({
     l: "Source",
     w: 140,
     t: "enum",
-    v: r => (r.p && !r.line ? sources()[sourceOf(K, r.p)].label : "CRM")
+    v: r => sources()[sourceOfRow(K, r)].label
   }
 });
 /** a column of the copy only shows: the server filters and sorts by the few it knows */
@@ -116,7 +116,7 @@ const copyColumns = (K: App): C[] => {
       full: r => about.stated(K, r)
     },
     { id: "kind", g: "CRM", l: "Type", w: 112, v: line(l => (l.kind === "consultant" ? "Consultant" : "Candidate")) },
-    { id: "bnum", g: "CRM", l: "CRM record", w: 110, v: line(l => recordNo(l.id)) },
+    { id: "bnum", g: "CRM", l: "CRM record", w: 110, v: line(l => (l.fromFile ? "" : recordNo(l.id))) },
     { id: "since", g: "CRM", l: "In the CRM since", w: 140, v: line(l => l.since) },
     {
       id: "upd",

@@ -2,6 +2,7 @@
    In the sample, who is in which need, the scores there, the sources and the CRM records are invented values. */
 import { APP } from "../../_kit/app.ts";
 import type { App, Member, Need, Needs, Person } from "../../../../src/screen-types.ts";
+import { isFromFile } from "../copy-ids.ts";
 import { O01CLOCK } from "../data.ts";
 import { dayTime, lastContact } from "../last-contact.ts";
 import { messagesWith } from "../replies-waiting.ts";
@@ -46,6 +47,7 @@ export const Q: Memory = {
   last: "",
   open: null,
   sheet: null,
+  show: null,
   M: null,
   removed: new Map(),
   crm: new Set(),
@@ -253,19 +255,24 @@ const third = (p: Person) => (ranks().pos.get(p) ?? 0) % 3 === 1;
 /** what the page holds is true: a signed-in person's data, or the copy of the CRM */
 const known = (K: App) => isReal(K) || mode.copy;
 export const inCrm = (K: App, p: Person) =>
-  known(K) ? !!p.bo?.id : third(p) || Q.crm.has(idx(K, p)) || msAll(K, p).some(m => m.s >= 5);
-export type Source = "search" | "CRM" | "cv";
+  known(K) ? !!p.bo?.id && !isFromFile(p.bo.id) : third(p) || Q.crm.has(idx(K, p)) || msAll(K, p).some(m => m.s >= 5);
+export type Source = "search" | "CRM" | "file" | "cv";
 export function sourceOf(K: App, p: Person): Source {
   if (!known(K)) return third(p) ? "CRM" : ranks().pos.get(p) === 5 ? "cv" : "search";
+  if (isFromFile(p.bo?.id)) return "file";
   if (p.src === "crm" || p.bo?.id) return "CRM";
   return p.source === "cv" || p.src === "cv" ? "cv" : "search";
 }
+/** the source of a line: the copy says its own, the app those of its people */
+export const sourceOfRow = (K: App, r: Row): Source =>
+  r.line?.fromFile ? "file" : r.line || !r.p ? "CRM" : sourceOf(K, r.p);
 export const sources = (): { [s in Source]: { icon: string; label: string } } => ({
   search: {
     icon: "linkedin",
     label: APPSERVICE.searchHead === "People search" ? "People search" : `${APPSERVICE.searchHead} search`
   },
   CRM: { icon: "database", label: "CRM" },
+  file: { icon: "file-up", label: "File" },
   cv: { icon: "file-text", label: "CV" }
 });
 export function ownerOf(K: App, p: Person): Member | { n: string } | null {

@@ -10,7 +10,24 @@ import { APPBOOT } from "../store.ts";
 import type { Question, Remote } from "../table/model.ts";
 import type { TFilter } from "../table/rules.ts";
 import { APPBRAND } from "../words.ts";
-import { Q, again, data, furthest, idx, mine, mode, ms, openNeeds, ownerOf, page, replaced, shown } from "./members.ts";
+import {
+  Q,
+  again,
+  data,
+  furthest,
+  idx,
+  mine,
+  mode,
+  ms,
+  openNeeds,
+  ownerOf,
+  page,
+  replaced,
+  shown,
+  type Source,
+  sourceOf,
+  sources
+} from "./members.ts";
 import type { CopyAnswer, CopyQuestion, CopyStatus, Facet, Row } from "./types.ts";
 
 const PAGE = 50;
@@ -206,6 +223,12 @@ const years = (f: TFilter) => {
   return !v || !Number.isFinite(n) || n < 0 ? null : Math.min(100, n);
 };
 
+const SOURCES: Source[] = ["CRM", "file", "search", "cv"];
+/** the sources a filter picks; null without one */
+function picked(s: Question): Set<Source> | null {
+  const labels = s.f.filter(f => f.c === "src").flatMap(f => [f.v].flat().filter(Boolean));
+  return labels.length ? new Set(SOURCES.filter(x => labels.includes(sources()[x].label))) : null;
+}
 function questionOf(K: App, s: Question): CopyQuestion {
   /* someone the CRM no longer lists is only in the needs they stand in, and under "Removed people" */
   const q: CopyQuestion = { removed: s.view === "inneed" || s.f.some(f => f.c === "needs") ? "with" : "without" };
@@ -239,6 +262,12 @@ function questionOf(K: App, s: Question): CopyQuestion {
     } else if (f.c === "needs")
       q.ids = recordsOf(K, p => ms(K, p).some(m => vs.includes(data(K).needs[m.n].need))).slice(0, 200);
   }
+  const from = picked(s);
+  if (from) {
+    q.sources = [...(from.has("CRM") ? (["crm"] as const) : []), ...(from.has("file") ? (["file"] as const) : [])];
+    /* the app's own people alone: nobody of the copy */
+    if (!q.sources.length) q.ids = [];
+  }
   /* an empty list of ids would ask for everyone */
   if (q.ids && !q.ids.length) q.ids = ["none:0"];
   if (!q.states?.length) delete q.states;
@@ -251,8 +280,9 @@ function questionOf(K: App, s: Question): CopyQuestion {
 /** the app's own people of a question: the same rules, for what is known of them */
 function ownOf(K: App, s: Question, words: string[]) {
   const needs = s.f.filter(f => f.c === "needs").flatMap(f => f.v),
-    exp = s.f.filter(f => f.c === "exp");
-  if (s.f.some(f => f.c !== "needs" && f.c !== "exp") || !GENERAL.some(([id]) => id === s.view)) return [];
+    exp = s.f.filter(f => f.c === "exp"),
+    from = picked(s);
+  if (s.f.some(f => !["needs", "exp", "src"].includes(f.c)) || !GENERAL.some(([id]) => id === s.view)) return [];
   const inView = (p: Person) =>
       s.view === "inneed" ? ms(K, p).length > 0 : s.view === "notcontacted" ? furthest(K, p) < 2 : true,
     has = (p: Person) => {
@@ -267,6 +297,7 @@ function ownOf(K: App, s: Question, words: string[]) {
     found = only(K).filter(
       p =>
         inView(p) &&
+        (!from || from.has(sourceOf(K, p))) &&
         (!needs.length || ms(K, p).some(m => needs.includes(data(K).needs[m.n].need))) &&
         exp.every(f => inYears(p, f)) &&
         has(p)
@@ -386,6 +417,21 @@ async function values(col: string, word: string, s: Question) {
     return openNeeds(K)
       .filter(n => has(n.need))
       .map(n => ({ v: n.need, n: inNeed(K).filter(p => ms(K, p).some(m => m.n === n.i)).length }));
+  if (col === "src") {
+    const rest = { ...s, f: s.f.filter(f => f.c !== "src") },
+      q = questionOf(K, rest),
+      own = ownOf(K, rest, flat(s.q).split(/\s+/).filter(Boolean));
+    const counts = await Promise.all(
+      SOURCES.map(async x => {
+        const mine = own.filter(p => sourceOf(K, p) === x).length;
+        if (x !== "CRM" && x !== "file") return { v: sources()[x].label, n: mine };
+        const of = x === "file" ? "file" : "crm",
+          a: CopyAnswer = await O01COPY.people({ ...q, limit: 0, sources: [of] }, `pp-f${x}`);
+        return { v: sources()[x].label, n: mine + (a.total || 0) };
+      })
+    );
+    return counts.filter(o => o.n && has(o.v));
+  }
   if (col === "avail") {
     const q = questionOf(K, { ...s, f: s.f.filter(f => f.c !== "avail") });
     return Promise.all(
@@ -398,6 +444,12 @@ async function values(col: string, word: string, s: Question) {
   return FACETS[col] ? facet(K, col, word, s) : [];
 }
 
+/** the lines of the copy as a part of the table: they are sorted together, whoever brought them */
+const copied = () => {
+  const [one, both] = CP.q.sources ?? [];
+  if (one && !both) return one === "file" ? "From a file" : "In the CRM";
+  return CP.st?.counts?.file ? "In the CRM or from a file" : "In the CRM";
+};
 const rowOf = (l: CrmLine): Row => ({ id: l.id ?? "", line: l, p: byRecord(APP).get(l.id ?? "") });
 const ownRow = (p: Person): Row => ({ id: idx(APP, p), p });
 export const remote: Remote<Row> = {
@@ -431,14 +483,14 @@ export const remote: Remote<Row> = {
     }
     return remote.rows();
   },
-  filter: ["state", "skills", "loc", "owner", "needs", "avail", "exp"],
+  filter: ["state", "skills", "loc", "owner", "needs", "avail", "exp", "src"],
   sort: ["state", "exp", "loc", "owner", "avail", "upd"],
   /* the copy sorts its own lines, so the app's people are sorted apart */
   parts: () =>
     CP.said.sort.length && CP.own.length && CP.total
       ? {
-          of: r => (r.line ? "In the CRM" : `In ${APPBRAND.name} only`),
-          size: part => (part === "In the CRM" ? CP.total : CP.own.length)
+          of: r => (r.line ? copied() : `In ${APPBRAND.name} only`),
+          size: part => (part === copied() ? CP.total : CP.own.length)
         }
       : null
 };

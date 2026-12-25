@@ -75,6 +75,7 @@ export const PEOPLE_VIEWS: ("all" | "consultants" | "bench" | "free60" | "notcon
   "notcontacted"
 ];
 const FACETS: ("state" | "skill" | "town" | "owner")[] = ["state", "skill", "town", "owner"];
+const SOURCES: ("crm" | "file")[] = ["crm", "file"];
 const DESC_FIRST = new Set(["updated", "experience", "relevance"]);
 
 /** The body of POST /people: the search, its filters, its order and its page. */
@@ -91,6 +92,7 @@ export const peopleBodySchema = bodyWith({
   clients: list("clients", 10, textItem("clients", 40)),
   ids: list("ids", 200, textItem("ids", 60)),
   exceptIds: list("exceptIds", 500, textItem("exceptIds", 60)),
+  sources: list("sources", 2, oneOf("sources", SOURCES)),
   minYears: whole("minYears", 0, 100, null),
   maxYears: whole("maxYears", 0, 100, null),
   removed: choice("removed", ["with", "without", "only"]).transform(v => v ?? "without"),

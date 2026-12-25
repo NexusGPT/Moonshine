@@ -11,7 +11,7 @@ const SKILL_KEYS = `(select lower(unaccent(btrim(x))) as k from regexp_split_to_
   union all select lower(unaccent(btrim(case jsonb_typeof(t) when 'string' then t #>> '{}' when 'object' then t ->> 'tool' end))) from jsonb_array_elements(p.tools) t)`;
 
 import { emptied } from "../removed.ts";
-import { NOT_OF_THE_SAMPLE } from "../sources.ts";
+import { NOT_OF_A_FILE, NOT_OF_THE_SAMPLE } from "../sources.ts";
 import type { Params } from "./common.ts";
 import type { PeopleBody } from "./requests.ts";
 
@@ -50,6 +50,9 @@ export function whereOf(
     if (req.view === "bench") c.push("p.kind = 'resource' and p.state = 1");
     if (req.view === "free60") c.push(freeWithin(P, req.withinDays));
   }
+  /* a CRM's people, or those of an imported file; with both, everybody */
+  const [source, both] = new Set(req.sources);
+  if (source && !both) c.push(source === "file" ? `not (p.${NOT_OF_A_FILE})` : `p.${NOT_OF_A_FILE}`);
   if (req.states.length) c.push(`p.state = any(${P.add(req.states)}::int[])`);
   for (const s of req.skills) {
     const k = P.add(s);
