@@ -69,8 +69,9 @@ export const AV = () => {
   if (!r.avail || typeof r.avail !== "object") r.avail = { now: false, soon: false, days: 60 };
   return r.avail;
 };
-export const avKind = (a: { now: boolean; soon: boolean }) =>
-  a.now && a.soon ? "bench-soon" : a.now ? "bench" : a.soon ? "soon" : "candidates";
+/** which people of the CRM are asked for; only a CRM read live says who is free, so a tick kept from one counts for nothing without it */
+export const avKind = (X: Needs, a: { now: boolean; soon: boolean }) =>
+  !X.crm.available || !(a.now || a.soon) ? "candidates" : !a.soon ? "bench" : a.now ? "bench-soon" : "soon";
 export const avLabel = (a: { now: boolean; soon: boolean; days: number }) =>
   a.now && a.soon
     ? `Now or in ${a.days} days`

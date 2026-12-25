@@ -418,7 +418,7 @@ export function Box({ K, state }: { K: App; state: string }) {
             {s.label()}
           </ToggleButton>
         ))}
-        {M.src.has("CRM") ? <Availability K={K} /> : null}
+        {M.src.has("CRM") && X.crm.available ? <Availability K={K} /> : null}
         <Button
           className="ms-end"
           variant="primary"

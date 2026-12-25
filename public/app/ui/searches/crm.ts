@@ -1,13 +1,15 @@
-/* A search of the CRM by its words: a page of at most 50 people, then each one read in full behind the list, ten at a time (two CRM
-   calls each). Nothing is written to the CRM. */
+/* A search of the CRM by its words: a page of at most 50 people. A CRM that is read live gives each one in full behind the list, ten
+   at a time (two CRM calls each); any other is searched in its copy. Nothing is written to the CRM. */
 import type { App, CrmLine, Person, SearchRec } from "../../../../src/screen-types.ts";
+import { O01COPY } from "../copy.ts";
 import { closed } from "../search-asked.ts";
 import { R, again, clock, data, shown } from "./base.ts";
 import { put } from "./keep.ts";
 import { best, runBest } from "./own.ts";
 import { endState } from "./run.ts";
 
-const reads = new Set<string | number>(),
+const PAGE = 50,
+  reads = new Set<string | number>(),
   queue: { K: App; S: SearchRec; id: string | number }[] = [];
 let going = 0,
   drawing: ReturnType<typeof setTimeout> | undefined;
@@ -34,9 +36,12 @@ export async function runWords(K: App, S: SearchRec, page = 1) {
   R.bErr = "";
   R.bAsk = true;
   soon(K);
-  const a = await data(K)
-    .crm.people({ kind: S.bkind || "candidates", q: wordsOf(S), page, withinDays: S.bdays || undefined })
-    .catch(() => null);
+  const { crm } = data(K),
+    q = wordsOf(S);
+  const a: Awaited<ReturnType<typeof crm.people>> | null = await (crm.available
+    ? crm.people({ kind: S.bkind || "candidates", q, page, withinDays: S.bdays || undefined })
+    : O01COPY.people({ q, kind: "candidate", limit: PAGE, offset: (page - 1) * PAGE }, "search-words")
+  ).catch(() => null);
   R.bAsk = false;
   if (!a || a.available === false || !Array.isArray(a.people)) {
     R.bErr = a?.reason || "The CRM did not answer";
@@ -45,7 +50,7 @@ export async function runWords(K: App, S: SearchRec, page = 1) {
   }
   const had = page > 1 ? S.blines || [] : [],
     seen = new Set(had.map(l => l.id));
-  S.blines = [...had, ...a.people.filter(l => l?.id && !seen.has(l.id)).slice(0, 50)];
+  S.blines = [...had, ...a.people.filter(l => l?.id && !seen.has(l.id)).slice(0, PAGE)];
   S.btotal = Number.isFinite(Number(a.total)) ? Number(a.total) : S.blines.length;
   S.bpage = page;
   S.last = clock();

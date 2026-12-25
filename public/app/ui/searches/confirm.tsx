@@ -42,19 +42,21 @@ function Crm({ K, S }: { K: App; S: SearchRec }) {
   return (
     <div className="srs-form" data-c-crm="">
       <Mode K={K} S={S} />
-      <SegmentedControl
-        size="sm"
-        label="Which people of the CRM"
-        value={S.bkind || "candidates"}
-        onChange={v => {
-          S.bkind = v;
-          put(K, S, ["bkind", "bq"]);
-          again(K);
-        }}
-      >
-        <SegmentedControlItem value="candidates" label="Candidates" data-c-kind="candidates" />
-        <SegmentedControlItem value="bench" label="On the bench" data-c-kind="bench" />
-      </SegmentedControl>
+      {data(K).crm.available ? (
+        <SegmentedControl
+          size="sm"
+          label="Which people of the CRM"
+          value={S.bkind || "candidates"}
+          onChange={v => {
+            S.bkind = v;
+            put(K, S, ["bkind", "bq"]);
+            again(K);
+          }}
+        >
+          <SegmentedControlItem value="candidates" label="Candidates" data-c-kind="candidates" />
+          <SegmentedControlItem value="bench" label="On the bench" data-c-kind="bench" />
+        </SegmentedControl>
+      ) : null}
       {best(K, S) ? null : (
         <TextInput
           label="Words sent to the CRM"
