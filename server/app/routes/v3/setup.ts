@@ -6,8 +6,7 @@
                           their own was made
             skipped       the parts the agency does without, while they are not connected
             parts         each service: the word of its card, the account, its logo and the logos to pick from
-            copy          how the copy of the CRM stands (crm-copy/copy-state.ts), null when no CRM is connected; one that was
-                          refused reads "stopped" once the key passed a later test
+            copy          how the copy of the CRM stands (crm-copy/engine.ts), null when no CRM is connected
             sample        the sample agency's records are still there
    PUT  /api/v3/setup/skip          the administrator, { part: "crm" | "ai-steps" } -> { ok, skipped }: the agency does without
           that part; skipped is what the next GET answers. Nothing undoes it but connecting the part.
@@ -22,7 +21,6 @@ import type { CopyState, SetupAnswer, SetupPart, Skippable } from "../../../../s
 import { currentConnectors, installed, tryConnector } from "../../../connectors/registry.ts";
 import { loadSettings, ROOT } from "../../../settings/load.ts";
 import type { Settings } from "../../../settings/schema.ts";
-import { sinceTest } from "../../crm-copy/copy-state.ts";
 import { copyNow } from "../../crm-copy/engine.ts";
 import { ensureState } from "../../crm-copy/schema.ts";
 import type { Ctx as RouterCtx } from "../../router.ts";
@@ -60,7 +58,6 @@ type Card = {
   state: string;
   account?: string | null;
   testAccount?: boolean;
-  testedAt?: string | null;
   logo?: Logo;
 };
 
@@ -122,7 +119,7 @@ export function setupOf(given: {
       messaging: part("messaging"),
       "ai-steps": part("ai-steps")
     },
-    copy: copy ? sinceTest(copy.now, card("crm")?.testedAt) : null,
+    copy: copy?.now ?? null,
     sample: holdsSample(docs)
   };
 }
@@ -139,15 +136,9 @@ async function servicesNow(ctx: RouterCtx) {
 }
 
 /** What a member's Home says of the copy. */
-export const memberSetup = ({
-  cards,
-  copy
-}: {
-  cards: Card[];
-  copy: { now: CopyState } | null;
-}): Extract<SetupAnswer, { admin: false }> => ({
+export const memberSetup = ({ copy }: { copy: { now: CopyState } | null }): Extract<SetupAnswer, { admin: false }> => ({
   admin: false,
-  copy: copy ? sinceTest(copy.now, cards.find(c => c.kind === "crm")?.testedAt) : null
+  copy: copy?.now ?? null
 });
 
 /** Everything the answer needs, read for an administrator. */

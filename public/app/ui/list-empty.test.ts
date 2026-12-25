@@ -220,14 +220,6 @@ test("a copy that ended in part while the list was left: the rows are read again
   assert.equal(h.asked.length, 2, "an ended copy is not asked about again");
 });
 
-test("a key that works again no longer reads as refused, once the setup answer says so", async t => {
-  const at = "2026-12-24T10:00:00Z",
-    copy = { state: "stopped", people: 5, at };
-  const h = await opened(t, { state: "refused", at, setup: { admin: true, copy } });
-  await h.pass();
-  assert.equal(h.body(), "The copy stopped.Copy now");
-});
-
 test("with no CRM, or a service that waits, the copy is not asked about; the head says where it stands", async t => {
   const h = await opened(t, { crm: "none" });
   await h.pass();

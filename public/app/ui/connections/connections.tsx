@@ -132,7 +132,7 @@ const Connections: ScreenView = ({ K }) => {
   useEffect(() => void readAgain());
   /* the copy of a connected CRM is followed while the page is open */
   useEffect(() => {
-    if (!OFFLINE && CONN.cards().some(CONN.canCopy)) CONN.COPY.follow();
+    if (!OFFLINE && N.cards?.some(CONN.canCopy)) CONN.COPY.follow();
   });
   const list = CONN.groups(),
     team = N.tab === "team",

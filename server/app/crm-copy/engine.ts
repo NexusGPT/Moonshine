@@ -12,7 +12,7 @@ import { loadSettings } from "../../settings/load.ts";
 import { createContractCopy } from "./contract-copy.ts";
 import { readDoc } from "../usecases/connections/connector-keys.ts";
 import { now as serverNow } from "../test-hooks/hooks.ts";
-import { BUILT_IN, copyStateOf } from "./copy-state.ts";
+import { BUILT_IN, copyStateOf, sinceTest } from "./copy-state.ts";
 import { holdOf } from "./hold.ts";
 import { createSyncEngine } from "./run.ts";
 import { type Database, ensureCrmCopy } from "./schema.ts";
@@ -104,12 +104,19 @@ export function engineFor(
 }
 
 type Wired = Parameters<typeof engineFor>[1];
+/** When the key of this CRM last passed a test; null when its last test failed, or there was none. */
+async function passedAt(db: Database, s: Wired) {
+  const name = s.crm?.name ?? (await settingsCrm())?.name;
+  const test = (await readDoc(db))[`crm/${name}`]?.test;
+  return test?.state === "connected" ? test.at : null;
+}
 /** What the engine says of its runs, and how the copy stands. */
 export async function statusOf(db: Database, s: Wired) {
   /* housekeeping on a GET: create-if-not-exists of the copy's tables; no row, no sync, no call */
   await ensureCrmCopy(db);
   const { run, last, counts } = await engineFor(db, s).status();
-  const copy = copyStateOf({ run, last }, s.crm?.name ?? BUILT_IN, new Date());
+  let copy = copyStateOf({ run, last }, s.crm?.name ?? BUILT_IN, new Date());
+  if (copy.state === "refused") copy = sinceTest(copy, await passedAt(db, s));
   return { copy: s.crm ? { ...copy, ...(await holdOf(db, s.crm.name)) } : copy, run, last, counts };
 }
 /** How the copy of the CRM in use stands now, and whether it was whole once, for a route that answers it among other things; null

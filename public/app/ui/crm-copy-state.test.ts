@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mock, test, type TestContext } from "node:test";
 import { JSDOM } from "jsdom";
 import type { CopyState } from "../../../src/contracts/setup.ts";
-import { copyFollower, copySaid, copySince, copyView, keepRefusedStart, lineView, mayStop } from "./crm-copy-state.ts";
+import { copyFollower, copySaid, copyView, keepRefusedStart, lineView, mayStop } from "./crm-copy-state.ts";
 
 const copyIs = (state: CopyState["state"], people = 0): CopyState => ({ state, people, at: null });
 const seen = (copy: CopyState | "unread" | null) => {
@@ -296,16 +296,4 @@ test("what the last copy read of each list is kept for the History, once it ende
     how: "copied in part",
     lists: "People: 3 read, 2 written, 1 failed. Clients: 1,240 read, 0 written, 0 failed."
   });
-});
-
-test("a key tested since the copy was refused is not refused any more; one never tested, or tested before, is", () => {
-  const refused: CopyState = { ...copyIs("refused"), at: "2026-12-24T10:00:00Z" };
-  const after = (testedAt: string | null) => {
-    const c = copySince(refused, testedAt);
-    return c && c !== "unread" && c.state;
-  };
-  assert.equal(after("2026-12-24T11:00:00Z"), "stopped");
-  assert.equal(after("2026-12-24T09:00:00Z"), "refused");
-  assert.equal(after(null), "refused");
-  assert.equal(copySince("unread", "2026-12-24T11:00:00Z"), "unread");
 });

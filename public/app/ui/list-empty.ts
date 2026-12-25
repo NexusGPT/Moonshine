@@ -2,10 +2,9 @@
    is connected, its copy was never made or did not end well, it was copied and holds nobody, or the agency does without a CRM.
    Each has its own look and one thing to do. A copy that has something to say while the list has rows says it in one line above
    them: the rows stay. Both lists start and follow the copy with listCopy. */
-import type { CopyState, SetupAnswer } from "../../../src/contracts/setup.ts";
+import type { CopyState } from "../../../src/contracts/setup.ts";
 import { type CopySeen, copyFollower, copySaid, type CopyView, copyView } from "./crm-copy-state.ts";
 import { focusIn, nothingConnected, type PartState, partState, type Said } from "./not-connected.ts";
-import { answerOf, SETUP_URL } from "./read-ahead.ts";
 import { APPBOOT } from "./store.ts";
 import { APPBRAND } from "./words.ts";
 
@@ -61,13 +60,6 @@ function sampleCopy(s: SampleStatus | undefined): CopyState | null {
   if (s.lastFailed) return { state: "stopped", people: 0, at: s.lastFailed.endedAt };
   return { state: at ? "whole" : "none", people: 0, at };
 }
-/** A run keeps that its key was refused after the key works again. The setup answer, which an administrator has, knows better. */
-function sinceSetup(copy: CopySeen): CopySeen {
-  if (!copy || copy === "unread" || copy.state !== "refused") return copy;
-  const a = answerOf(SETUP_URL);
-  const setup: SetupAnswer | null = a.status === 200 ? JSON.parse(a.responseText) : null;
-  return setup?.admin && setup.copy?.at === copy.at ? setup.copy : copy;
-}
 const runs = (c: CopySeen) => !!c && c !== "unread" && c.state === "copying";
 
 /**
@@ -117,7 +109,7 @@ export function listCopy(
     return {
       crm,
       skipped: crm?.state !== "ready" && (APPBOOT?.app?.skipped ?? []).includes("crm"),
-      copy: page.live() ? (known ? sinceSetup(copy.now()) : null) : sampleCopy(page.status())
+      copy: page.live() ? (known ? copy.now() : null) : sampleCopy(page.status())
     };
   }
   return {

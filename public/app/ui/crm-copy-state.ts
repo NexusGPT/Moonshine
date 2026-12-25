@@ -132,12 +132,6 @@ export function homeSaid(
 export const mayStop = (run: { kind?: string | null }, admin = APPBOOT?.app?.admin === true) =>
   admin || run.kind !== "nightly";
 
-/** The copy, seen with the last test of the CRM's key: one that passed since the copy was refused works, and the copy only stopped. */
-export const copySince = (copy: CopySeen, testedAt: string | null | undefined): CopySeen =>
-  copy && copy !== "unread" && copy.state === "refused" && Date.parse(testedAt ?? "") > Date.parse(copy.at ?? "")
-    ? { ...copy, state: "stopped" }
-    : copy;
-
 /* ---------- what the server answers ---------- */
 type Listed = { read?: number; written?: number; failed?: number };
 type CopyAnswer = {

@@ -11,6 +11,7 @@ import { setSyncClockForTests, wireCrmSyncConnector } from "../../crm-copy/engin
 import { createFixtureCrm } from "../../../connectors/fixtures/crm/index.mjs";
 import { createFakeCrm } from "../../crm-copy/tests/fake-crm.ts";
 import { makeScratch, captureConsole } from "../../crm-copy/tests/scratch-db.ts";
+import { ensureState } from "../../crm-copy/schema.ts";
 import { copyCounts, OBJECTS, virtualClock } from "../../crm-copy/tests/_helpers.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -410,5 +411,36 @@ test("who is on hold is an administrator's to read and to remove; another token 
     if (mode !== undefined) process.env.CRM_MODE = mode;
     if (admins === undefined) delete process.env.APP_ADMIN_USERS;
     else process.env.APP_ADMIN_USERS = admins;
+  }
+});
+
+test("a key that passed a test since the copy was refused is not refused any more, for everybody", async () => {
+  await scratch.empty();
+  await ensureState(db);
+  const { CRM_MODE: mode } = process.env;
+  delete process.env.CRM_MODE;
+  const { connector } = createFixtureCrm({ failPage: 1, failWith: { code: "refused" } });
+  wireCrmSyncConnector(async () => ({ name: "refusing", connector: async () => connector }));
+  try {
+    await call("POST", `${BASE}/start`, { body: { kind: "manual" } });
+    await until(async () => (await call("GET", BASE)).run === null);
+    const { copy } = await call("GET", BASE);
+    assert.equal(copy.state, "refused");
+    const tested = async (state: string, seconds: number) => {
+      const test = { state, at: new Date(Date.parse(copy.at) + seconds * 1000).toISOString() };
+      await db.query(
+        `insert into app_state (key, value) values ('@server/connector-keys', $1::jsonb)
+         on conflict (key) do update set value = excluded.value`,
+        [JSON.stringify({ "crm/refusing": { test } })]
+      );
+      return (await call("GET", BASE)).copy.state;
+    };
+    assert.equal(await tested("connected", -60), "refused", "tested before");
+    assert.equal(await tested("failed", 60), "refused", "a test that failed says nothing good");
+    assert.equal(await tested("connected", 60), "stopped");
+  } finally {
+    await db.query("delete from app_state where key = '@server/connector-keys'");
+    wireCrmSyncConnector(async () => null);
+    if (mode !== undefined) process.env.CRM_MODE = mode;
   }
 });

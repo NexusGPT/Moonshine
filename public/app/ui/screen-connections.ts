@@ -56,7 +56,7 @@ import { APP } from "../_kit/app.ts";
 import { shared } from "./shared.ts";
 import { connectorChoices } from "./connector-pick.ts";
 import { connectionsDoc, ownOf, signInPage, signInWindow } from "./connect-part.ts";
-import { copyFollower, copySince, type CopyView, lineView } from "./crm-copy-state.ts";
+import { copyFollower, type CopyView, lineView } from "./crm-copy-state.ts";
 import { accountSaid, type MeData } from "./own-account.ts";
 import { safeWords } from "./safe-words.ts";
 
@@ -262,7 +262,6 @@ function model() {
   /* a CRM that refused its key during the copy is one to reconnect, whatever its last test said */
   const canCopy = (c: Card) =>
     c.kind === "crm" && c.state === "connected" && !isSample(c) && (c.can || []).includes("test");
-  const copyNow = (c: Card) => copySince(COPY.now(), c.testedAt);
   const view = (c: Card): Card => {
     const a = ownOf(c);
     if (a && a.state === "down")
@@ -272,7 +271,7 @@ function model() {
         reason: a.reason || "the hourly check could not reach the account",
         downAt: a.downAt || null
       };
-    const copy = canCopy(c) && copyNow(c);
+    const copy = canCopy(c) && COPY.now();
     if (copy && copy !== "unread" && copy.state === "refused")
       return { ...c, state: "failed", code: "refused", missing: undefined, read: undefined, mark: undefined };
     return a && a.state === "off" && c.state === "connected" && c.kind === "messaging" && !meOn()
@@ -347,7 +346,7 @@ function model() {
   };
   const COPY = copyFollower({ redraw, here });
   /** how the copy of this CRM stands; null for a connector that copies nothing */
-  const copyOf = (c: Card): CopyView | null => (canCopy(c) && !OFFLINE ? lineView(copyNow(c), APPBRAND.name) : null);
+  const copyOf = (c: Card): CopyView | null => (canCopy(c) && !OFFLINE ? lineView(COPY.now(), APPBRAND.name) : null);
   const readChoices = () => connectorChoices({ reload: () => location.reload(), say: safeMsg });
   let CHOICES = readChoices();
   /** a service is in use, though a member may still have to sign in to it */
@@ -383,6 +382,9 @@ function model() {
         N.cards = Array.isArray(j.cards) ? j.cards : [];
         N.me = j.me || null;
         N.err = "";
+        /* its key may have passed a test since: the server is asked again, at the next draw */
+        const copy = COPY.now();
+        if (copy && copy !== "unread" && copy.state === "refused") COPY.leave();
         readCredits();
         return readSending();
       })
