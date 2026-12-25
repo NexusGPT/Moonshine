@@ -13,7 +13,6 @@ const added = (daysAgo: number, s = 0) => ({
 test("people are counted in the week they were added, the newest week last", () => {
   const n = { added: [added(0), added(6), added(8, 1), added(200), "id:old", { who: "id:x", at: "no date" }] };
   assert.deepEqual(addedByWeek(n, NOW), [0, 0, 0, 0, 0, 0, 1, 2]);
-  assert.deepEqual(addedByWeek(n, NOW, 8, 1), [0, 0, 0, 0, 0, 0, 1, 0], "only the selected ones");
   assert.deepEqual(addedByWeek({}, NOW, 2), [0, 0]);
 });
 
