@@ -59,7 +59,8 @@ export async function testAll(K: App) {
     N.all.done++;
     redraw();
   }
-  const failed = cards().filter(c => canTest(c) && c.state === "failed").length;
+  /* as their tests went: a copy that was refused is none */
+  const failed = N.cards.filter(c => canTest(c) && c.state === "failed").length;
   N.all = null;
   K.toast(`${list.length} tested: ${failed ? `${failed} failed` : "all connected"}`);
   redraw();

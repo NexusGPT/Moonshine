@@ -19,6 +19,8 @@ export type Card = Omit<TestFacts, "field"> & {
   /** the only people of a CRM that are copied; absent: everybody */
   group?: WindowGroup;
   testedAt?: string | null;
+  /** the CRM's copy was refused then, though the last test of its key passed */
+  refusedAt?: string | null;
   typedAt?: string | null;
   downAt?: string | null;
   can: string[];
@@ -161,6 +163,13 @@ export function connectorRow(c: Card, v: RowView) {
     broken: !fixed && (c.state === "failed" || c.state === "stopped"),
     why: why(c, v, acts)
   };
+}
+
+/** The one service that needs attention, in the head of the page. A copy that was refused is no test that failed. */
+export function brokeSaid(c: Card, name: string, when: RowView["when"]) {
+  if (c.refusedAt) return `The CRM copy of ${when(c.refusedAt)} was refused`;
+  if (c.state === "failed") return `${name} failed its last test`;
+  return `${name} ${c.state === "stopped" ? "stopped" : "needs attention"}`;
 }
 
 /** The rows in groups, what is left to do first: what broke, what was never connected, what is on invented data, what is switched

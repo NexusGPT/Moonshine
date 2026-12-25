@@ -10,6 +10,7 @@ import { Skeleton } from "@astryxdesign/core/Skeleton";
 import type { ScreenView } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
 import { Head, Title } from "../../_kit/react/page.tsx";
+import { brokeSaid } from "../connector-row.ts";
 import { CONN, type Card } from "../screen-connections.ts";
 import { APPSERVICE } from "../words.ts";
 import { builtIn, Failed, Mark, Row } from "./card.tsx";
@@ -102,10 +103,6 @@ function Group(props: {
   );
 }
 
-const IS: { [state: string]: string } = {
-  "failed": "failed its last test",
-  "stopped": "stopped"
-};
 /** what matters now, in one line */
 function headline({ attention, never, sample }: ReturnType<typeof CONN.groups>) {
   const [a, b, ...more] = attention;
@@ -114,7 +111,7 @@ function headline({ attention, never, sample }: ReturnType<typeof CONN.groups>) 
   if (N.err) return "The connections could not be read";
   if (b)
     return `${nameOf(a)}${more.length ? "," : " and"} ${nameOf(b)}${more.length ? ` and ${more.length} more` : ""} need attention`;
-  if (a) return `${nameOf(a)} ${IS[a.state] || "needs attention"}`;
+  if (a) return brokeSaid(a, nameOf(a), when);
   const own = CONN.own();
   if (sample.length || never.length) return "Connect your own services";
   return own && "does" in own && own.does
@@ -130,9 +127,9 @@ const Connections: ScreenView = ({ K }) => {
   }, []);
   /* another service was connected: the page is read again once no window is open */
   useEffect(() => void readAgain());
-  /* the copy of a connected CRM is followed while the page is open */
+  /* the copy of the agency's CRM is followed while the page is open */
   useEffect(() => {
-    if (!OFFLINE && N.cards?.some(CONN.canCopy)) CONN.COPY.follow();
+    if (!OFFLINE && N.cards?.some(CONN.hasCopy)) CONN.COPY.follow();
   });
   const list = CONN.groups(),
     team = N.tab === "team",

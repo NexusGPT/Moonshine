@@ -162,10 +162,11 @@ export function typing(root: ParentNode = document): boolean {
 
 /** The card of a CRM that refused its key during the copy, whatever its last test said: its window marks the box, or the
     permission that was missing. */
-export const refusedCard = (c: Card, missing?: string[]): Card => ({
+export const refusedCard = (c: Card, { missing, at }: { missing?: string[]; at?: string | null }): Card => ({
   ...c,
   state: "failed",
   code: "refused",
+  refusedAt: at,
   missing,
   read: undefined,
   mark: undefined
@@ -173,7 +174,9 @@ export const refusedCard = (c: Card, missing?: string[]): Card => ({
 /** The refusal that ended the copy of the CRM, as the server says it now; null without one. No answer: nobody knows. */
 const copyRefused = () =>
   fetch("/api/v3/crm-sync")
-    .then((r): Promise<{ copy?: { state?: string; missing?: string[] } | null }> | null => (r.ok ? r.json() : null))
+    .then((r): Promise<{ copy?: { state?: string; missing?: string[]; at?: string | null } | null }> | null =>
+      r.ok ? r.json() : null
+    )
     .then(
       j => (j?.copy?.state === "refused" ? j.copy : null),
       () => null
@@ -199,7 +202,7 @@ async function readPart(kind: string, page: ConnectPage): Promise<ConnectPage["h
   const card = j.cards?.find(c => c.kind === kind);
   if (!card) throw new Error(`no card of ${kind}`);
   return {
-    card: refused ? refusedCard(card, refused.missing) : card,
+    card: refused ? refusedCard(card, refused) : card,
     admin: j.me?.admin === true,
     choices,
     crms: j.leaves?.crms

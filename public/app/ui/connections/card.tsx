@@ -108,7 +108,7 @@ export function Row({ c, quiet, said }: { c: Card; quiet?: boolean; said?: boole
   };
   const r = CONN.rowOf(c),
     k = CONN.keyOf(c),
-    says = [r.why, CONN.lastFull(c), N.says[k]].filter(Boolean),
+    says = [r.why, CONN.refusedCopy(c), N.says[k]].filter(Boolean),
     copy = CONN.copyOf(c),
     sends = c.kind === "messaging" && !!N.sending,
     press = () => (r.tries ? tryAgain(c) : connect(c));

@@ -17,13 +17,14 @@ export function events(cards: Card[]): Event[] {
     const name = nameOf(c);
     if (c.testedAt)
       out.push(
-        c.state === "failed"
+        /* a copy that was refused later takes nothing back from the test */
+        c.state === "failed" && !c.refusedAt
           ? { at: c.testedAt, what: `${name} tested: failed`, more: safeMsg(c.reason, "no reason was given") }
           : {
               at: c.testedAt,
               /* the test of a messaging connector asks its account only, it sends no message: the line says so */
               what: `${name} tested: connected${c.kind === "messaging" ? ". Nothing was sent" : ""}`,
-              more: ends(c) ? `The key that ends in ${ends(c)} works.` : "The connector answered."
+              more: ends(c) ? `The key that ends in ${ends(c)} worked.` : "The connector answered."
             }
       );
     if (c.typedAt)

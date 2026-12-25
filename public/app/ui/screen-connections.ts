@@ -261,8 +261,10 @@ function model() {
    line per check in log: { at, id, ev: "check", ok } (ev "stop" when it stops). An own account that stopped is "stopped". */
   /* the messaging connector's own account is the member's network account: its connection row connected (meOn), it is not "off" */
   /* a CRM that refused its key during the copy is one to reconnect, whatever its last test said */
-  const canCopy = (c: Card) =>
-    c.kind === "crm" && c.state === "connected" && !isSample(c) && (c.can || []).includes("test");
+  const canCopy = (c: Card) => c.state === "connected" && hasCopy(c);
+  /** a CRM of the agency's own: what its copies did stays in the History, also after a test that failed */
+  const hasCopy = (c: Card) =>
+    c.kind === "crm" && /^(connected|failed)$/.test(c.state) && !isSample(c) && (c.can || []).includes("test");
   const view = (c: Card): Card => {
     const a = ownOf(c);
     if (a && a.state === "down")
@@ -273,7 +275,7 @@ function model() {
         downAt: a.downAt || null
       };
     const copy = canCopy(c) && COPY.now();
-    if (copy && copy !== "unread" && copy.state === "refused") return refusedCard(c, copy.missing);
+    if (copy && copy !== "unread" && copy.state === "refused") return refusedCard(c, copy);
     return a && a.state === "off" && c.state === "connected" && c.kind === "messaging" && !meOn()
       ? { ...c, state: "not connected" }
       : c;
@@ -350,12 +352,11 @@ function model() {
   /** how the copy of this CRM stands; null for a connector that copies nothing */
   const copyOf = (c: Card): CopyView | null =>
     canCopy(c) && !OFFLINE ? lineView(COPY.now(), APPBRAND.name, serviceOf(c)) : null;
-  /** a refused key says it in the state of the row; when the last whole copy was goes under it */
-  const lastFull = (c: Card) => {
+  /** the state of the row says what was refused; under it, which copy that was and when the last whole one was */
+  const refusedCopy = (c: Card) => {
     const copy = c.kind === "crm" && c.state === "failed" && COPY.now();
-    return copy && copy !== "unread" && copy.state === "refused" && copy.whole
-      ? `Last full copy ${when(copy.whole)}.`
-      : "";
+    if (!copy || copy === "unread" || copy.state !== "refused") return "";
+    return `The copy of ${when(copy.at)} was refused.${copy.whole ? ` Last full copy ${when(copy.whole)}.` : ""}`;
   };
   const readChoices = () => connectorChoices({ reload: () => location.reload(), say: safeMsg });
   let CHOICES = readChoices();
@@ -580,9 +581,9 @@ function model() {
     API,
     choices: () => CHOICES,
     COPY,
-    canCopy,
+    hasCopy,
     copyOf,
-    lastFull,
+    refusedCopy,
     here,
     open,
     load,
