@@ -33,7 +33,7 @@ const connector = () => {
 };
 
 test("the balance is what the account has left", async () => {
-  assert.deepEqual(await (await connector()).balance({}), { credits: 1840 });
+  assert.deepEqual(await (await connector()).balance(), { credits: 1840 });
 });
 
 test("a verdict goes to the search that found the person, and can be taken back", async () => {

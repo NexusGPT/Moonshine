@@ -176,7 +176,7 @@ test("a campaign left running at the service that was in use is paused, though m
   try {
     const out = await run("sequences");
     assert.equal(status, "paused", `asked: ${asked.join(", ")}`);
-    assert.equal(doc("x.sequences").d.runs.s1["@campaign"].status, "paused");
+    assert.equal(doc("x.sequences").d.runs.s1["@campaign"]?.status, "paused");
     assert.equal(out.ok, true);
   } finally {
     process.env = was;
