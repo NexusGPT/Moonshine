@@ -5,9 +5,9 @@ import { test } from "node:test";
 import { HUES, SHAPES, TURNS, hueOf, markOf, shapeOf, turnOf } from "./mark.ts";
 
 test("a name has one mark, however it is typed", () => {
-  for (const other of ["LUMENHAL SAS", " lumenhal sas ", "Lümenhal Sas"]) {
-    assert.equal(hueOf(other), hueOf("Lumenhal SAS"));
-    assert.equal(markOf(other), markOf("Lumenhal SAS"));
+  for (const other of ["TALMEREI", " talmerei ", "Tâlmerei"]) {
+    assert.equal(hueOf(other), hueOf("Talmerei"));
+    assert.equal(markOf(other), markOf("Talmerei"));
   }
   assert.ok(markOf(undefined), "no name draws one too");
 });
