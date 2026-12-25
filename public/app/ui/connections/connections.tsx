@@ -75,16 +75,17 @@ function Own() {
 
 const Count = ({ n }: { n: number }) => <span data-cx-n="">{n}</span>;
 
-/** @param first only the first row is the next step: a page of black buttons has no next step */
-function Group(props: { title: string; list: Card[]; words?: string; first?: boolean }) {
-  const { title, list, words, first } = props;
+/** @param first only the first row is the next step: a page of black buttons has no next step
+    @param quiet none is: a service that broke comes first */
+function Group(props: { title: string; list: Card[]; words?: string; first?: boolean; quiet?: boolean }) {
+  const { title, list, words, first, quiet } = props;
   if (!list.length && !words) return null;
   return (
     <section>
       <Title said={<Count n={list.length} />}>{title}</Title>
       {words ? <small>{words}</small> : null}
       {list.map((c, i) => (
-        <Row key={keyOf(c)} c={c} quiet={first && i > 0} />
+        <Row key={keyOf(c)} c={c} quiet={quiet || (first && i > 0)} />
       ))}
     </section>
   );
@@ -155,7 +156,7 @@ const Connections: ScreenView = ({ K }) => {
             {N.cards ? (
               <>
                 <Group title="Needs attention" list={list.attention} />
-                <Group title="Not connected" list={list.never} first />
+                <Group title="Not connected" list={list.never} first quiet={list.attention.length > 0} />
                 <Group
                   title="Sample data"
                   list={list.sample}

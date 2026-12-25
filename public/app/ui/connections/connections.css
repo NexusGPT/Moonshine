@@ -91,6 +91,11 @@
   padding: 0 0 16px 26px;
   font-size: 13px;
 }
+/* its words start where the row's do, not in the middle of the line */
+:where(.o01cx-body) > button {
+  justify-self: start;
+  margin-left: -9px;
+}
 :where(.o01cx-body) > p {
   max-width: 72ch;
   color: var(--sub);
