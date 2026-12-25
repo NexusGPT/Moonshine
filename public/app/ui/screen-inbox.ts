@@ -53,8 +53,6 @@ const say = (e: unknown) => (e instanceof Error && e.message) || String(e);
 
 function model() {
   const { CH, KINDS } = channels(APPSERVICE);
-  /** the kinds a new conversation can start on */
-  const STARTS = ["li", "rec", "ol"];
 
   /* ---------- who reads, and the team ---------- */
   let XX: Needs;
