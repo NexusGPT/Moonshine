@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mock, test, type TestContext } from "node:test";
 import { JSDOM } from "jsdom";
 import type { CopyState } from "../../../src/contracts/setup.ts";
-import { copyFollower, copySaid, copyView, keepRefusedStart, lineView, mayStop } from "./crm-copy-state.ts";
+import { copyFollower, copySaid, copyView, homeSaid, keepRefusedStart, lineView, mayStop } from "./crm-copy-state.ts";
 
 const copyIs = (state: CopyState["state"], people = 0): CopyState => ({ state, people, at: null });
 const seen = (copy: CopyState | "unread" | null) => {
@@ -78,6 +78,37 @@ test("a copy that is not whole never shows the check, and ends with the last ful
   assert.deepEqual(view("waiting", { ...now, why: "unavailable" }), ["cloud-off", `Trying again. ${last}`]);
   assert.deepEqual(view("waiting", { ...now, why: "rate-limited" }), ["clock", `Trying again. ${last}`]);
   assert.deepEqual(view("waiting", { why: "unavailable" }), ["cloud-off", "Trying again."]);
+});
+
+test("Home says one line: a refused key, then who was kept, then a day with no whole copy; an outage before that is no news", () => {
+  const hold = { people: 245, clients: 0 },
+    old = { whole: today(6, 1), late: true } as const;
+  const home = (state: CopyState["state"], more: Partial<CopyState> = {}, admin = true) => {
+    const said = homeSaid({ ...copyIs(state, 9), ...more }, admin, does, false, "Folio");
+    return said && [said.icon, said.tone, said.words, said.hold ? "remove" : (said.act?.connect ?? said.act?.says)];
+  };
+  assert.deepEqual(home("refused", { ...old, hold }), [
+    "key-round",
+    "bad",
+    "Folio refused the key. Last full copy yesterday 06:10.",
+    "crm"
+  ]);
+  assert.equal(home("refused")?.[2], "Folio refused the key.");
+  assert.deepEqual(home("refused", old, false)?.slice(2), [
+    "Folio refused the key. Last full copy yesterday 06:10. An administrator connects it.",
+    undefined
+  ]);
+  assert.equal(home("waiting", { ...old, hold })?.[3], "remove");
+  for (const state of ["waiting", "partial", "stopped"] as const) {
+    assert.deepEqual(
+      home(state, old),
+      ["clock", "warn", "The CRM was last copied yesterday 06:10.", "Copy now"],
+      state
+    );
+    assert.equal(home(state, { whole: today(6, 1) }), null, `${state}, less than a day`);
+  }
+  assert.equal(home("waiting", old, false)?.[3], "Copy now", "a member may copy");
+  assert.equal(home("copying"), null);
 });
 
 test("Stop is offered to who may stop the copy: the night's is the administrator's", () => {

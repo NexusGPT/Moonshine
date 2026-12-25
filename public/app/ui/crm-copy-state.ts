@@ -118,21 +118,37 @@ export function copySaid(v: CopyView, admin: boolean, does: { start: () => void;
 }
 
 /**
- * What Home says of the copy, or null: who it kept, for a night's copy that ran is no news there.
+ * What Home says of the copy, or null: the first that is true of a refused key, who it kept, and a whole day with no whole copy.
+ * A night's copy that ran is no news there, and neither is an outage before that day is over.
  * @param mine this page started the copy: its progress is said where it was pressed, and what went wrong with it
+ * @param service the name of the CRM
  */
 export function homeSaid(
   copy: CopySeen,
   admin: boolean,
   does: { start: () => void; again: () => void },
-  mine = false
+  mine = false,
+  service = "The CRM"
 ): CopySaid | null {
   if (!copy) return null;
-  const kept = copy === "unread" || copy.state === "copying" ? null : keptView(copy);
+  const now = copy === "unread" ? null : copy;
+  if (now?.state === "refused") {
+    const words = sinceWhole(`${service} refused the key.`, now);
+    return copySaid(
+      { ...copyView(now, service), words: admin ? words : `${words} An administrator connects it.` },
+      admin,
+      does
+    );
+  }
+  const kept = now && now.state !== "copying" ? keptView(now) : null;
   if (kept) return copySaid(kept, admin, does);
-  return mine && (copy === "unread" || copy.state !== "whole")
-    ? copySaid(copyView(copy, APPBRAND?.name ?? "The app"), admin, does)
-    : null;
+  if (now?.late && now.whole)
+    return copySaid(
+      { ...QUIET, icon: "clock", tone: "warn", words: `The CRM was last copied ${when(now.whole)}.`, act: "copy" },
+      admin,
+      does
+    );
+  return mine && now?.state !== "whole" ? copySaid(copyView(copy, APPBRAND?.name ?? "The app"), admin, does) : null;
 }
 
 /** Whether a person sees "Stop" on a running copy: the server lets only an administrator stop the night's. */

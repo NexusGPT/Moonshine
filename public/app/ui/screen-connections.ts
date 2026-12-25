@@ -55,7 +55,7 @@ import { O01X } from "./data.ts";
 import { APP } from "../_kit/app.ts";
 import { shared } from "./shared.ts";
 import { connectorChoices } from "./connector-pick.ts";
-import { connectionsDoc, ownOf, signInPage, signInWindow } from "./connect-part.ts";
+import { connectionsDoc, ownOf, refusedCard, signInPage, signInWindow } from "./connect-part.ts";
 import { copyFollower, type CopyView, lineView } from "./crm-copy-state.ts";
 import { when } from "./when.ts";
 import { accountSaid, type MeData } from "./own-account.ts";
@@ -273,8 +273,7 @@ function model() {
         downAt: a.downAt || null
       };
     const copy = canCopy(c) && COPY.now();
-    if (copy && copy !== "unread" && copy.state === "refused")
-      return { ...c, state: "failed", code: "refused", missing: undefined, read: undefined, mark: undefined };
+    if (copy && copy !== "unread" && copy.state === "refused") return refusedCard(c);
     return a && a.state === "off" && c.state === "connected" && c.kind === "messaging" && !meOn()
       ? { ...c, state: "not connected" }
       : c;

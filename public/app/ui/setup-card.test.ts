@@ -81,7 +81,7 @@ test("the first copy says how it stands on the CRM's row, which cannot be done w
     ["none", "database", "Nothing copied yet", "Copy now"],
     ["partial", "circle-alert", "Copied in part", "Copy now"],
     ["stopped", "circle-alert", "The copy stopped.", "Copy now"],
-    ["refused", "key-round", "Key refused", "Reconnect"],
+    ["refused", "key-round", "The CRM refused the key.", "Reconnect"],
     ["copying", "loader", "Copying 900 people", undefined]
   ] as const) {
     const { said, act, account, skip, done, logos } = crm(copying(state, 900));
@@ -94,7 +94,7 @@ test("the first copy says how it stands on the CRM's row, which cannot be done w
 });
 
 test("a whole copy is done for good, whatever a later one did; a copy whole a moment ago is done at once", () => {
-  for (const state of ["copying", "partial", "stopped", "refused"] as const) {
+  for (const state of ["copying", "partial", "stopped", "waiting"] as const) {
     const later = crm({ ...copying(state, 9), steps: { ...NOTHING.steps, crm: true } });
     assert.deepEqual([later.done, later.act, later.said], [true, null, null], state);
   }
@@ -126,7 +126,7 @@ test("who the copy kept is said once on Home: in the CRM's row while the card sh
     [copyLine({ ...done, copy: empty })?.words, copyLine({ ...done, copy: empty })?.act?.says],
     ["The CRM lists no people. Your 248 were kept.", "Copy now"]
   );
-  for (const state of ["copying", "whole", "partial", "stopped"] as const)
+  for (const state of ["copying", "whole", "partial", "stopped", "waiting"] as const)
     assert.equal(copyLine({ ...done, copy: { state, people: 3, at: null } }), null, `the night's copy, ${state}`);
   for (const copy of [null, "unread"] as const) assert.equal(copyLine({ admin: false, copy }), null);
 });

@@ -156,6 +156,24 @@ export function typing(root: ParentNode = document): boolean {
   });
 }
 
+/** The card of a CRM that refused its key during the copy, whatever its last test said: its window marks the box. */
+export const refusedCard = (c: Card): Card => ({
+  ...c,
+  state: "failed",
+  code: "refused",
+  missing: undefined,
+  read: undefined,
+  mark: undefined
+});
+/** Whether the copy of the CRM was refused, as the server says it now. No answer: nobody knows. */
+const copyRefused = () =>
+  fetch("/api/v3/crm-sync")
+    .then((r): Promise<{ copy?: { state?: string } | null }> | null => (r.ok ? r.json() : null))
+    .then(
+      j => j?.copy?.state === "refused",
+      () => false
+    );
+
 /** The card of a part and the services to pick from, for a screen that does not hold them. */
 async function readPart(kind: string, page: ConnectPage): Promise<ConnectPage["held"]> {
   const choices = connectorChoices({ reload() {}, say: page.say });
@@ -165,10 +183,10 @@ async function readPart(kind: string, page: ConnectPage): Promise<ConnectPage["h
       return r.json();
     }
   );
-  const j = await choices.with(answer);
+  const [j, refused] = await Promise.all([choices.with(answer), kind === "crm" && copyRefused()]);
   const card = j.cards?.find(c => c.kind === kind);
   if (!card) throw new Error(`no card of ${kind}`);
-  return { card, admin: j.me?.admin === true, choices };
+  return { card: refused ? refusedCard(card) : card, admin: j.me?.admin === true, choices };
 }
 
 /** What the start answer says of the services, read again, with their names. */

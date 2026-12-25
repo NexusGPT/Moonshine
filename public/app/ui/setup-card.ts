@@ -3,12 +3,12 @@
    guides and locks nothing. A part is connected over Home (not-connected.ts) and the first copy is followed there
    (crm-copy-state.ts). What is set up is the server's answer (GET /api/v3/setup), read before the page is drawn (main.ts), so
    Home never moves under a click. Gone once every part is done or done without. home/setup.tsx draws it.
-   What the CRM's copy kept although the CRM no longer lists it is said once on Home, to everybody: in the CRM's row while the card
+   What needs a person about the CRM's copy (homeSaid: a refused key, who it kept, a day with no whole copy) is said once on Home, to everybody: in the CRM's row while the card
    shows it, else in a line of its own (copyLine). */
 import type { SetupAnswer, SetupPart, Skippable } from "../../../src/contracts/setup.ts";
 import { actOn, PARTS, partName } from "./connector-row.ts";
 import { copyFollower, type CopySaid, copySaid, type CopySeen, homeSaid, lineView } from "./crm-copy-state.ts";
-import type { Act } from "./not-connected.ts";
+import { type Act, partState } from "./not-connected.ts";
 import { answerOf, readAnew, SETUP_URL } from "./read-ahead.ts";
 import { APPBOOT, AppStore } from "./store.ts";
 import { APPBRAND, APPSERVICE } from "./words.ts";
@@ -60,6 +60,9 @@ export type Row = {
   act: Act | null;
 };
 
+/** What Home has to say of the copy. A label may say what the service does after its name: "Name: what it does". */
+const saidOf = (now: CopySeen, admin: boolean) =>
+  homeSaid(now, admin, does, copy?.mine(), partState("crm")?.label.split(":")[0]);
 const does = { start: () => void copy?.start(), again: () => copy?.again() };
 
 const isDone = ({ steps, copy: c }: Setup, step: keyof Setup["steps"]) =>
@@ -75,8 +78,8 @@ function partRow(state: Setup, { kind, step, skip }: (typeof ORDER)[number]): Ro
       kind !== "crm" || !state.copy
         ? null
         : done
-          ? homeSaid(state.copy, true, does, copy?.mine())
-          : copySaid(lineView(state.copy, APPBRAND.name), true, does);
+          ? saidOf(state.copy, true)
+          : (saidOf(state.copy, true) ?? copySaid(lineView(state.copy, APPBRAND.name), true, does));
   if (done && !line) return { ...row, done, logos: logo ? [logo] : [] };
   if (line) {
     const { act = null, ...said } = line;
@@ -127,7 +130,7 @@ export function setup({ empty = false }: { empty?: boolean } = {}, state: Seen =
 /** The line of Home about the CRM's copy; null when there is nothing to say, or the card says it in the CRM's row. */
 export function copyLine(state: Seen = seen()): CopySaid | null {
   if (setup({}, state)?.rows.some(r => r.kind === "crm")) return null;
-  return homeSaid(state.copy, state.admin, does, copy?.mine());
+  return saidOf(state.copy, state.admin);
 }
 
 const onHome = () => document.body.dataset.cur === "o01-home";

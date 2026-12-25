@@ -12,9 +12,10 @@ import { answerOf, readAhead, readAnew } from "./read-ahead.ts";
 import { APPBOOT, start as startStore, startAddresses } from "./store.ts";
 import { APPSERVICE, start as startWords } from "./words.ts";
 
-/* the window of every service here: two buttons, no box */
+/* the window of every service here: two buttons, no box; it keeps what it was told of the last test */
 const WINDOW = `data:text/javascript,${encodeURIComponent(`export default (kit, ctx) => {
   const f = kit.frame({ title: "Invented", brand: ctx.brand, onClose: () => ctx.done({ result: "closed" }) });
+  f.body.dataset.told = [ctx.state?.state, ctx.state?.code].join(" ");
   f.body.append(
     kit.action("Connect it", () => ctx.done({ result: "connected" }), true).el,
     kit.action("Copy now", () => ctx.done({ result: "connected", next: "copy" })).el
@@ -37,13 +38,15 @@ const boot = (kind: string, sample: boolean) => ({
   search: { defaultPlace: "" }
 });
 /** Home, with a box; a service of invented data behind the part, and one real service to connect in its place. */
-async function home(kind: string, { typed = "", agency = true, cards = 200 } = {}) {
+async function home(kind: string, { typed = "", agency = true, cards = 200, copy = "" } = {}) {
   const dom = new JSDOM(
     `<!doctype html><body><div class="scr v-o01-home"><textarea></textarea><button id="go">Connect</button></div></body>`,
     { runScripts: "outside-only", url: "http://localhost/" }
   );
   const { document } = dom.window;
   let connected = false;
+  /* with a state of the copy, the real service is in use already */
+  const name = copy ? "folio" : "sample";
   const asked: string[] = [],
     said: string[] = [];
   const at = { reloads: 0, redraws: 0 };
@@ -57,14 +60,14 @@ async function home(kind: string, { typed = "", agency = true, cards = 200 } = {
       app: { ...boot(kind, true), brand: { name: "The app" } }
     }),
     "/api/v3/connections": () => ({
-      cards: [{ kind, name: "sample", state: "connected", sample: true, source: null, last4: null, can: [] }],
+      cards: [{ kind, name, state: "connected", sample: !copy, source: null, last4: null, can: [] }],
       me: { admin: true }
     }),
     "/api/v3/connections/choices": () => ({
       kinds: {
         [kind]: {
-          current: "sample",
-          file: "sample",
+          current: name,
+          file: name,
           options: [
             { name: "sample", label: "Invented", loads: true, idle: true },
             { name: "folio", label: "Folio", loads: true, idle: false }
@@ -73,6 +76,7 @@ async function home(kind: string, { typed = "", agency = true, cards = 200 } = {
       }
     }),
     "/api/v3/boot/app": () => boot(kind, !connected),
+    ...(copy ? { "/api/v3/crm-sync": () => ({ available: true, copy: { state: copy, people: 3 } }) } : {}),
     "/api/v3/setup": () => ({ admin: true, sample: agency }),
     "/api/screens/connect-signin?a=li": () => ({ data: { state: "not connected", ready: true, product: "Harbour" } })
   };
@@ -124,6 +128,7 @@ async function home(kind: string, { typed = "", agency = true, cards = 200 } = {
       b.click();
       await settle();
     },
+    told: () => document.querySelector<HTMLElement>("[data-told]")?.dataset.told,
     windowText: () => document.querySelector("[data-ck-veil]")?.textContent ?? "",
     restore: () => {
       for (const [name, was] of before)
@@ -213,6 +218,21 @@ test("messaging: the person's own sign-in is offered over the screen they are on
     assert.equal(APPSERVICE.live, true, "a sequence no longer says that its messages are only written down");
   } finally {
     h.restore();
+  }
+});
+
+test("a key refused during the copy: the window over any screen marks it, though its last test passed", async () => {
+  for (const [copy, told] of [
+    ["refused", "failed refused"],
+    ["whole", "connected "]
+  ]) {
+    const h = await home("crm", { copy });
+    try {
+      await h.open();
+      assert.equal(h.told(), told, copy);
+    } finally {
+      h.restore();
+    }
   }
 });
 
