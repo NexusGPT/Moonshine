@@ -118,3 +118,57 @@ export function merge(base: StoreDoc, mine: StoreDoc, theirs: StoreDoc): StoreDo
   }
   return mine;
 }
+
+/** The items of a document that name a need by its place: a list (x.searches, x.tasks), the conversations of x.inbox by their id, or the
+    sequences of x.sequences. */
+const itemsOf = (d: StoreDoc): Map<string, StoreRecord> => {
+  const held = isObj(d) && !Array.isArray(d) ? (d.c ?? d.list) : d;
+  const items = new Map<string, StoreRecord>();
+  if (isObj(held)) for (const [k, x] of Object.entries(held)) if (isObj(x) && !Array.isArray(x)) items.set(k, x);
+  return items;
+};
+const isPlace = (v: StoreDoc) => typeof v === "number" || (typeof v === "string" && /^\d+$/.test(v));
+/* An item the store no longer holds has its old place again when nothing but the place moved: a need that was taken out moves the places of
+   the others by itself (screen-need.ts placesAfter), and read as a change a person made, it would bring the item back. */
+function placesBack(base: StoreDoc, mine: StoreDoc, theirs: StoreDoc) {
+  const was = itemsOf(base),
+    but = (x: StoreRecord) => JSON.stringify({ ...x, need: null }),
+    there = new Set([...itemsOf(theirs).values()].map(but));
+  for (const [k, m] of itemsOf(mine)) {
+    const b = was.get(k);
+    if (b && isPlace(b.need) && (m.need === null || isPlace(m.need)) && but(b) === but(m) && !there.has(but(m)))
+      m.need = b.need;
+  }
+}
+/** The ids of the sample's people (server/app/usecases/setup/sample-people.ts), however a document names them. */
+const ofTheSample = (who: StoreDoc) => /^(id:|bo:)?(candidate:|pdl-)?(sample|roster)-\d+$/.test(String(who));
+const recordOf = (d: StoreDoc): StoreRecord => (isObj(d) && !Array.isArray(d) ? d : {});
+/* The sample's people leave for good: a page that writes their records its own way at each load has "changed" them, and nobody's work is lost.
+   They are in the people of "data", in a document of people found (by id), and in the conversations of the Inbox (by who). */
+function sampleOut(base: StoreDoc, mine: StoreDoc, theirs: StoreDoc) {
+  const m = recordOf(mine),
+    ids = (d: StoreDoc) => {
+      const { people } = recordOf(d);
+      return new Set(Array.isArray(people) ? people.map(p => recordOf(p).id) : []);
+    };
+  if (Array.isArray(m.people)) {
+    const [had, there] = [ids(base), ids(theirs)];
+    m.people = m.people.filter(p => {
+      const { id } = recordOf(p);
+      return !(ofTheSample(id) && had.has(id) && !there.has(id));
+    });
+    return;
+  }
+  const talks = isObj(m.c),
+    held = (d: StoreDoc) => (talks ? recordOf(recordOf(d).c) : recordOf(d)),
+    [had, there] = [held(base), held(theirs)];
+  for (const [k, x] of Object.entries(held(mine)))
+    if (ofTheSample(talks ? recordOf(x).who : k) && k in had && !(k in there)) delete held(mine)[k];
+}
+/** This page's document (changed in place) without the changes no person made to what somebody else took out meanwhile: read as changes, they
+    would bring it back. */
+export function afterOthers(base: StoreDoc, mine: StoreDoc, theirs: StoreDoc): StoreDoc {
+  placesBack(base, mine, theirs);
+  sampleOut(base, mine, theirs);
+  return mine;
+}

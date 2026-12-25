@@ -31,7 +31,7 @@ import { APPBRAND } from "./words.ts";
 import { O01MODE } from "./data.ts";
 import { shared } from "./shared.ts";
 import { answerOf } from "./read-ahead.ts";
-import { idOf, isObj, merge, placed, records } from "./store-merge.ts";
+import { afterOthers, idOf, isObj, merge, placed, records } from "./store-merge.ts";
 
 export type CrmBody = { available?: boolean; reason?: string };
 export type SigninData = { access?: string };
@@ -683,7 +683,7 @@ export function start() {
           } catch (e) {
             after = null;
           } /* two-tabs: the rule of the key first */
-        const merged = merge(b, JSON.parse(JSON.stringify(docs[key])), theirs.d);
+        const merged = merge(b, afterOthers(b, JSON.parse(JSON.stringify(docs[key])), theirs.d), theirs.d);
         docs[key] = place(docs[key], merged);
       }
       if (cur.at) at[key] = cur.at;
