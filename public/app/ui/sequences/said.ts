@@ -43,8 +43,9 @@ export const gist = (text: string) => {
 };
 
 /** what happened to one step of a person, from its record: `dry` is false only for a real send, and is missing while the job sends it */
-export const recordSaid = (x: Sent): Said & { kind: "sent" | "dry" | "failed" | "other" } => {
+export const recordSaid = (x: Sent): Said & { kind: "sent" | "dry" | "failed" | "skipped" | "other" } => {
   if (x.failed) return { kind: "failed", st: `Failed: ${x.failed}`, tone: "bad", ic: "circle-alert" };
+  if (x.skipped) return { kind: "skipped", st: `Skipped: ${x.skipped}`, tone: "warn", ic: "mail-x" };
   if (x.dry === true) return { kind: "dry", st: "Not sent: dry run", tone: "mute", ic: "flask-conical" };
   if (x.dry !== false) return { kind: "other", st: "Sending, not confirmed yet", tone: "warn", ic: "hourglass" };
   if (x.already) return { kind: "other", st: `Not needed: already ${x.already}`, tone: "mute", ic: "check" };
@@ -53,11 +54,12 @@ export const recordSaid = (x: Sent): Said & { kind: "sent" | "dry" | "failed" | 
 /** the Results title: every kind that happened, and always how many really went */
 export const recordsLine = (records: Sent[]) => {
   const n = (kind: string) => records.filter(x => recordSaid(x).kind === kind).length,
-    [dry, failed, other] = [n("dry"), n("failed"), n("other")];
+    [dry, failed, skipped, other] = [n("dry"), n("failed"), n("skipped"), n("other")];
   return [
     `${n("sent")} sent`,
     dry && `${dry} dry run${dry === 1 ? "" : "s"}`,
     failed && `${failed} failed`,
+    skipped && `${skipped} skipped`,
     other && `${other} other`
   ]
     .filter(Boolean)
@@ -120,11 +122,17 @@ export function linesOf(campaigns: () => boolean, times: ReturnType<typeof sendi
     const { kind, st } = recordSaid(x);
     return `${st}${kind === "sent" ? "" : ","} ${dayTime(x.on)}`;
   };
-  /** a person's steps done, from their records: "dry run" only when every one of them was a dry run */
+  /** a person's steps done, from their records: "dry run" only when every one of them was a dry run, those skipped aside */
   const doneLine = (R: Run, s: Pick<Seq, "steps">, done: number): Where => {
     const n = s.steps.length,
-      dry = Object.values(R.steps || {}).every(x => x?.dry === true) ? ", dry run" : "",
-      at = Math.min(done, n - 1);
+      tried = Object.values(R.steps || {}).filter(x => !x?.skipped),
+      dry = tried.length && tried.every(x => x?.dry === true) ? ", dry run" : "",
+      at = Math.min(done, n - 1),
+      last = R.steps?.[done - 1];
+    if (last?.skipped) {
+      const { st, tone, ic } = recordSaid(last);
+      return { at, done, st, tone, ic, next: "" };
+    }
     return done >= n
       ? { at: n - 1, done: n, st: `Every step done${dry}`, tone: "good", ic: "check-check", next: "" }
       : {

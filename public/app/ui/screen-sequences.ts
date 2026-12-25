@@ -13,7 +13,7 @@ import { O01CLOCK, O01X } from "./data.ts";
 import { O01REASON } from "./reason.ts";
 import { O01CONN } from "./screen-connections.ts";
 import { O01TEAM } from "./screen-team.ts";
-import { figuresOf, LIMITS, nextStep } from "./sequence-figures.ts";
+import { figuresOf, left, LIMITS, nextStep } from "./sequence-figures.ts";
 import { campaignRules } from "./sequences/campaign.ts";
 import { readySequences } from "./sequences/ready.ts";
 import { accountOf, dayAt, figuresOfSteps, fill, gist, initials, linesOf, sector, stopped } from "./sequences/said.ts";
@@ -748,9 +748,7 @@ function model() {
         people: ids.length,
         state: "active",
         real: true /* step 1 is the sequences job's to send and record */,
-        sent: Object.values(Q.D.runs[s.id] || {}).flatMap(r =>
-          Object.values(r.steps || {}).filter(x => x?.dry === false)
-        ).length
+        sent: Object.values(Q.D.runs[s.id] || {}).flatMap(r => Object.values(r.steps || {}).filter(left)).length
       });
       save();
       K.toast(`${s.people} people in the sequence. ${firstStep(s)}`);

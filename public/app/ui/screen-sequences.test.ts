@@ -122,6 +122,15 @@ test("a person's steps done say dry run only when every one of them was a dry ru
   assert.equal(Q.doneLine({ steps: { 0: { dry: false }, 1: { dry: false } } }, s, 2).st, "Every step done");
 });
 
+test("the line of a person whose e-mail was skipped says so, and the one after a later step leaves it out", () => {
+  const s = { steps: [{ ch: "out" }, { ch: "msg" }, { ch: "msg" }] },
+    skipped = { ch: "out", dry: false, skipped: "opted out of e-mail in the CRM" },
+    Q = sequences(false);
+  assert.equal(Q.doneLine({ steps: { 0: skipped } }, s, 1).st, "Skipped: opted out of e-mail in the CRM");
+  assert.equal(Q.doneLine({ steps: { 0: skipped, 1: { dry: true } } }, s, 2).st, "Step 2 done, dry run");
+  assert.equal(Q.doneLine({ steps: { 0: skipped, 1: { dry: false } } }, s, 2).st, "Step 2 done");
+});
+
 test("Results says of each step what its record says: a dry run only for a dry run", () => {
   const on = "2026-12-01T11:03:00.000Z",
     records = [
@@ -129,6 +138,7 @@ test("Results says of each step what its record says: a dry run only for a dry r
       { on, dry: true },
       { on, dry: false, already: "connected" },
       { on, failed: "the account is off" },
+      { on, dry: false, skipped: "opted out of e-mail in the CRM" },
       { on, by: "timer" }
     ];
   assert.deepEqual(
@@ -138,10 +148,11 @@ test("Results says of each step what its record says: a dry run only for a dry r
       "Not sent: dry run",
       "Not needed: already connected",
       "Failed: the account is off",
+      "Skipped: opted out of e-mail in the CRM",
       "Sending, not confirmed yet"
     ]
   );
-  assert.equal(said.recordsLine(records), "1 sent, 1 dry run, 1 failed, 2 other");
+  assert.equal(said.recordsLine(records), "1 sent, 1 dry run, 1 failed, 1 skipped, 2 other");
   assert.equal(
     said.recordsLine([
       { on, dry: true },
