@@ -66,6 +66,7 @@ export const EXCEPTIONS = [
   },
   { table: "crm_company", kind: "not a record", reason: "the copy of the CRM (step 0007)" },
   { table: "crm_contact", kind: "not a record", reason: "the copy of the CRM (step 0007)" },
+  { table: "file_opt_out", kind: "not a record", reason: "the opt-outs an imported file told (step 0011)" },
   { table: "crm_opportunity", kind: "not a record", reason: "the copy of the CRM (step 0007)" },
   {
     table: "crm_person",

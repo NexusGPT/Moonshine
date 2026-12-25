@@ -260,7 +260,11 @@ test("H1 on the real start: the first start of an EMPTY database with MOONSHINE_
     for (let i = 0; i < 50 && !CODE_LINE.test(s3.output()); i++) await new Promise(r => setTimeout(r, 100));
     const text = s3.output();
     assert.match(text, CODE_LINE, `no setup code on the first start: ${text.slice(-1500)}`);
-    assert.match(text, /database steps: 8 of 8 applied \(8 new\)/, "an empty database: the start applied every step");
+    assert.match(
+      text,
+      /database steps: (\d+) of \1 applied \(\1 new\)/,
+      "an empty database: the start applied every step"
+    );
     assert.equal(/setup code was not made/.test(text), false, text.slice(-1500));
     const found = text.match(CODE_LINE);
     assert.ok(found);

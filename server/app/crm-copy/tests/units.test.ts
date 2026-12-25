@@ -48,7 +48,7 @@ test("the reason of a proposal: CRM's { typeOf, detail } keeps typeOf as text wh
   assert.equal(reason(4), "4", "a bare number is kept as text, as before");
 });
 
-test("the tables: ensureCrmCopy makes the eight tables of the lead's SQL, twice without error, and nothing else", async () => {
+test("the tables: ensureCrmCopy makes the eight tables of the lead's SQL and the opt-outs of a file, twice without error, and nothing else", async () => {
   await schema.ensureCrmCopy(scratch.db);
   await schema.ensureCrmCopy(scratch.db);
   const { rows } = await scratch.db.query(
@@ -56,7 +56,7 @@ test("the tables: ensureCrmCopy makes the eight tables of the lead's SQL, twice 
   );
   assert.deepEqual(
     rows.map(r => r.tableName),
-    [...ALL_TABLES].sort()
+    [...ALL_TABLES, "file_opt_out"].sort()
   );
   const { rows: ext } = await scratch.db.query(
     "select extname from pg_extension where extname in ('pg_trgm','unaccent') order by 1"

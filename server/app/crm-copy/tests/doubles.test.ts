@@ -625,7 +625,7 @@ test("6 the list is paged and counted: total is the whole list on every page, pa
   assert.equal(line.employer, "Pagination Hall");
   assert.equal(
     Object.keys(line.copy).sort().join(" "),
-    "availability city country doNotContact experience id kind languages linkedin linkedinFrom name noCalls noEmail owner removedAt short since skills state title updatedAt"
+    "availability city country doNotContact experience fromFile id kind languages linkedin linkedinFrom name noCalls noEmail optOutFile owner removedAt short since skills state title updatedAt"
   );
 });
 
@@ -709,7 +709,8 @@ test("the work made no table and no column, changed no line of the copy, and kee
             "crm_positioning",
             "crm_action",
             "crm_sync_run",
-            "crm_sync_error"
+            "crm_sync_error",
+            "file_opt_out"
           ]
         ].includes(t)
     ),
