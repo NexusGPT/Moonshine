@@ -386,7 +386,7 @@ test("the key never leaves: the secret goes only in the body of the token reques
         errors.push(`${e.code} ${e.message} ${e.stack}`);
       }
     }
-    /* every field a test may answer: code and mark, code alone, missing and read, account and testAccount. The bodies quote
+    /* every field a test may answer: code and mark, code alone, missing and read, account, testAccount and hidden. The bodies quote
        the key and the token back, as an error text of Salesforce may */
     const quote = `${KEY} ${LIVE.token.body.access_token}`;
     const org = { Name: "Brivane Group", IsSandbox: true, OrganizationType: quote };
@@ -410,6 +410,7 @@ test("the key never leaves: the secret goes only in the body of the token reques
     assert.deepEqual([...fields].sort(), [
       "account",
       "code",
+      "hidden",
       "mark",
       "missing",
       "read",
@@ -441,7 +442,11 @@ test("connect.test: a typed key is tested and kept in memory", async () => {
   const f = fakeFetch();
   const c = createSalesforce({ fetch: f.fetch, testHosts: [HOST] });
   assert.equal(c.mode(), "recorded");
-  assert.deepEqual(await c.connect.test({ key: `${ADDRESS}|${KEY}` }), { state: "connected", account: HOST });
+  assert.deepEqual(await c.connect.test({ key: `${ADDRESS}|${KEY}` }), {
+    state: "connected",
+    account: HOST,
+    hidden: ["Email Opt Out"]
+  });
   assert.equal(c.mode(), "live");
   await c.listClients({});
   assert.ok(f.calls[f.calls.length - 1].url.startsWith(`${ADDRESS}/services/data/v68.0/query?q=`));

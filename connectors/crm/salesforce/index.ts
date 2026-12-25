@@ -108,6 +108,9 @@ export const OPTIONAL: { [role: string]: Fields } = {
   lead: { no_email: "HasOptedOutOfEmail", no_calls: "DoNotCall" }
 };
 
+/** HasOptedOutOfEmail as Salesforce's screens name it, and connect-window.js. */
+const OPT_OUT = "Email Opt Out";
+
 /* The connector's own settings that are not object or field names. */
 const DEFAULTS = { api_version: "v68.0", lead_people: false, needs_state: "open", history: true, own_account_id: "" };
 
@@ -422,16 +425,27 @@ export function createSalesforce({
   }
   /** What optionalOf last answered, by role: a list asks anew, one person does not. */
   const seen: { [role: string]: string[] } = {};
-  /** The optional fields of a role this user sees. An answer that says nothing throws like a page: read as "hidden", every mark
-      of a night would be unknown with no word of it. */
-  async function optionalOf(role: string) {
+  /** The optional fields of a role this user sees; null when Salesforce refuses to describe its object. An answer that says
+      nothing throws like a page: read as "hidden", every mark of a night would be unknown with no word of it. */
+  async function shownOf(role: string, s: Session | null) {
     const { object, optional } = O[role];
-    const { refused, fields } = await describe(object, session());
-    if (!refused && !fields)
-      throw new ConnectorError("unavailable", "Salesforce answered a body that is not a description");
-    const names = new Set(fields?.map(f => f.name.toLowerCase()));
-    seen[role] = Object.values(optional).filter(f => names.has(f.toLowerCase()));
+    const { refused, fields } = await describe(object, s);
+    if (refused) return null;
+    if (!fields) throw new ConnectorError("unavailable", "Salesforce answered a body that is not a description");
+    const names = new Set(fields.map(f => f.name.toLowerCase()));
+    return Object.values(optional).filter(f => names.has(f.toLowerCase()));
+  }
+  async function optionalOf(role: string) {
+    seen[role] = (await shownOf(role, session())) ?? [];
     return seen[role];
+  }
+  /** Is the e-mail opt-out of a person hidden from this user? Only a description that was read can say so. */
+  async function hidesOptOut(s: Session | null) {
+    for (const role of leadPeople ? ["person", "lead"] : ["person"]) {
+      const shown = await shownOf(role, s).catch(() => null);
+      if (shown && !shown.includes(O[role].optional.no_email)) return true;
+    }
+    return false;
   }
   const locator = (after: string) => {
     if (!LOCATOR_RE.test(after)) throw new ConnectorError("invalid", "after is not a cursor this connector answered");
@@ -611,8 +625,9 @@ export function createSalesforce({
         const given = keyInUse();
         return !given || !("origin" in held(given));
       },
-      /* A new access token, then what the copy cannot do without, then whose account it is. An accepted key is kept in memory for the calls
-         that follow; a refused one leaves the key in use as it was. With no key at all the recorded replies answer. */
+      /* A new access token, then what the copy cannot do without, then whose account it is and whether the
+         e-mail opt-out is hidden. An accepted key is kept in memory for the calls that follow; a refused one leaves the key in
+         use as it was. With no key at all the recorded replies answer. */
       async test({ key: given }: ConnectTestInput = {}): Promise<ConnectTestOutput> {
         const tested = given || keyInUse();
         const k = tested ? held(tested) : null;
@@ -630,9 +645,10 @@ export function createSalesforce({
               read
             };
           const account = s ? await accountOf(s) : {};
+          const hidden = (await hidesOptOut(s)) ? { hidden: [OPT_OUT] } : {};
           if (given) typedKey = given;
           if (keyInUse() === tested) inUse = s;
-          return { state: "connected", ...account };
+          return { state: "connected", ...account, ...hidden };
         } catch (e) {
           if (!(e instanceof ConnectorError)) return { state: "failed", reason: "The test did not finish." };
           const code = TOLD.find(word => word === e.code);

@@ -42,9 +42,10 @@ const STEPS = {
         { copy: "Account: Read", permission: true },
         { copy: "Opportunity: Read", permission: true },
         { copy: "Access Activities", permission: true },
-        /* a field, hidden in many organisations: the copy works without it, and then nobody is known to have opted out */
-        { copy: "Email Opt Out", permission: true },
-        { press: "Save" }
+        { press: "Save" },
+        /* a field, not a right, and hidden from the Run As user by default. One line is all a laptop has room for: the way
+           in full is in README.md */
+        { say: "Object Manager › Contact: show Email Opt Out" }
       ]
     },
     {
@@ -66,6 +67,12 @@ const MARKS = {
   /* the same answer when the flow is off in step 5: naming Run As alone would send that person to the wrong line */
   "run-as": { step: 5, words: "In step 5, tick the flow and fill in Run As." },
   "no-api": { words: "This Salesforce gives no access to its API." }
+};
+
+/* What it costs that Salesforce hides a field the copy can do without, by the name index.ts gives it. */
+const HIDDEN = {
+  "Email Opt Out":
+    'Salesforce hides Email Opt Out, so nobody will show as "No e-mail". Make it visible to this user, then copy again.'
 };
 
 /** The rule of address.ts once more, as a browser cannot read that file: it helps the person who types, and the server
@@ -130,9 +137,9 @@ export default function mount(kit, ctx) {
   frame.body.prepend(steps.el);
   frame.side.append(boxes.el, failed.el, test.el);
   const whole = [...frame.body.children];
-  /** @param {{ account?: string | null, testAccount?: boolean }} answer */
+  /** @param {Parameters<typeof kit.connected>[0]} answer */
   function reached(answer) {
-    const panel = kit.connected(answer, { again: () => frame.body.replaceChildren(...whole) });
+    const panel = kit.connected(answer, { again: () => frame.body.replaceChildren(...whole), hidden: HIDDEN });
     frame.body.replaceChildren(panel.el);
     panel.focus();
   }

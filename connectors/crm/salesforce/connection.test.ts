@@ -242,11 +242,20 @@ async function testOf(
 
 test("the test reads people, clients and needs with the fields of the copy, then the account; no row is no failure", async () => {
   const { answer, asked, needsKey } = await testOf();
-  assert.deepEqual(asked, ["token", CONTACT, ACCOUNT, OPPORTUNITY, ORGANIZATION]);
+  assert.deepEqual(asked, ["token", CONTACT, ACCOUNT, OPPORTUNITY, ORGANIZATION, describeOf("Contact")]);
   assert.deepEqual(answer, { state: "connected", account: HOST });
   assert.equal(needsKey, false, "the key is kept");
   const withLeads = await testOf({}, { own: { lead_people: true } });
-  assert.deepEqual(withLeads.asked, ["token", CONTACT, ACCOUNT, OPPORTUNITY, LEAD, ORGANIZATION]);
+  assert.deepEqual(withLeads.asked, [
+    "token",
+    CONTACT,
+    ACCOUNT,
+    OPPORTUNITY,
+    LEAD,
+    ORGANIZATION,
+    describeOf("Contact"),
+    describeOf("Lead")
+  ]);
 });
 
 test("an object that cannot be read is named as a right, and the others are still asked", async () => {
@@ -445,6 +454,37 @@ test("a connected account shows its name and whether it is a test account; the a
     "n".repeat(119),
     "cut to the 120 characters of a card, never in a sign"
   );
+});
+
+test("an e-mail opt-out Salesforce hides is named and the key still passes; what cannot be read is not called hidden", async () => {
+  const OPT_OUT = "HasOptedOutOfEmail";
+  const contact = describeOf("Contact"),
+    lead = describeOf("Lead");
+  const shown = shows(...CONTACT_FIELDS, OPT_OUT, "DoNotCall"),
+    without = shows(...CONTACT_FIELDS);
+  const of = async (answers: { [asked: string]: Reply | null }, own?: Own) => {
+    const { answer, needsKey } = await testOf(answers, { own });
+    assert.deepEqual([answer.state, needsKey], ["connected", false], "the key is kept");
+    return "hidden" in answer ? answer.hidden : "not said";
+  };
+  assert.deepEqual(await of({ [contact]: without }), ["Email Opt Out"]);
+  assert.equal(await of({ [contact]: shown }), "not said");
+  assert.equal(await of({ [contact]: shows(...CONTACT_FIELDS, OPT_OUT) }), "not said", "Do Not Call blocks nothing");
+  const unread = [
+    refusal(404, "NOT_FOUND"),
+    refusal(403, "REQUEST_LIMIT_EXCEEDED"),
+    refusal(503, "SERVER_UNAVAILABLE"),
+    { status: 200, body: { odd: 1 } },
+    null
+  ];
+  for (const reply of unread) assert.equal(await of({ [contact]: reply }), "not said", JSON.stringify(reply));
+
+  const people = { lead_people: true };
+  assert.deepEqual(await of({ [contact]: shown, [lead]: without }, people), ["Email Opt Out"]);
+  assert.deepEqual(await of({ [contact]: without, [lead]: without }, people), ["Email Opt Out"], "said once");
+  assert.deepEqual(await of({ [contact]: null, [lead]: without }, people), ["Email Opt Out"]);
+  assert.equal(await of({ [contact]: shown, [lead]: shown }, people), "not said");
+  assert.equal(await of({ [contact]: shown, [lead]: without }), "not said", "Leads are not read");
 });
 
 test("a failed test of a typed key leaves the key in use and its token as they were, even while it runs", async () => {
