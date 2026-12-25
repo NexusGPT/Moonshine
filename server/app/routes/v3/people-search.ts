@@ -19,7 +19,7 @@ import type { Ctx } from "../../router.ts";
 import type { Database } from "../../db/database.ts";
 import type { Criteria, CriteriaField as Field } from "../../../connectors/contracts/people-search.ts";
 /** One clause of the vendor's query. */
-export type Clause = { [key: string]: string | number | string[] | Clause | Clause[] };
+export type Clause = import("../../../connectors/contracts/_shapes.ts").JsonObject;
 export type Query = { bool: { must: Clause[]; should?: Clause[]; must_not?: Clause[] } };
 export type Fields = { [id: string]: Field };
 /** A list value of the app as the vendor holds it: one of three kinds. */
@@ -220,7 +220,7 @@ export const degreeLevel = (v: unknown) => {
 export const exactOnlyOf = (c: { fields?: unknown }) => wildPlan(c).exactOnly;
 /** A company or past company (Z5): its exact name or its name followed by more words, lower case (live: "accenture" 869 exact, 525 followed
     by more words, 1,394 together of the 1,435 that contain the word; "proximus" 1 exact, 12,912 followed by more words). */
-const nameClauses = (field: string, name: unknown) => {
+const nameClauses = (field: string, name: unknown): Clause[] => {
   const l = String(name).trim().toLowerCase();
   return [{ term: { [field]: l } }, { prefix: { [field]: l + " " } }];
 };
@@ -1249,7 +1249,7 @@ export function buildQuery(c: Criteria, placeClauses = anyPlaceField): Query {
   }
   {
     const fn = split("func", inc("func")),
-      or = [
+      or: Clause[] = [
         ...(fn.roles.length ? [{ terms: { job_title_role: fn.roles } }] : []),
         ...(fn.subroles.length ? [{ terms: { job_title_sub_role: fn.subroles } }] : [])
       ];

@@ -96,7 +96,8 @@ test("what cannot be searched is named with why; nothing to search is refused, n
       ["Locations", ["Ghent, Flemish Region"], true]
     ]
   );
-  for (const none of [{ loc: f(["Other"]) }, { work: f(["Remote"]) }])
+  const unsearchable: Criteria["fields"][] = [{ loc: f(["Other"]) }, { work: f(["Remote"]) }];
+  for (const none of unsearchable)
     await assert.rejects(c.searchCriteria({ criteria: criteria(none) }), { code: "invalid" });
 });
 
