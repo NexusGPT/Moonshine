@@ -106,16 +106,6 @@
 :where(.o01nl-table) .c-day {
   white-space: nowrap;
 }
-/* the first visit */
-.o01nl-ways {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.o01nl-new {
-  margin-top: 14px;
-  color: var(--ink);
-}
 
 @container (max-width: 1080px) {
   :where(.o01nl-table) :is(.c-more, .c-own) {

@@ -65,7 +65,15 @@
   line-height: 1.5;
 }
 :where(.ms-sky.first) button:not(.astryx-card button) {
-  justify-self: start;
+  color: var(--ink);
+}
+.ms-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+:where(.ms-sky.first) > .astryx-card {
+  margin-top: 14px;
   color: var(--ink);
 }
 @media (max-width: 760px) {

@@ -2457,7 +2457,7 @@ function build() {
       return `<a data-go="o01-needs">Needs</a>${K.ic("chevron-right")}${n.client && n.client !== "No client" ? `<a data-go="o01-client" data-arg="client=${K.esc(encodeURIComponent(n.client))}" data-tip="Open the page of the client">${K.esc(n.client)}</a>${K.ic("chevron-right")}` : ""}<b>${K.esc(n.need)}</b>`;
     },
     acts: (K: App) =>
-      `<button class="btn" data-go="o01-criteria">${K.ic("sliders-horizontal")}<span class="lbl">Calibrate</span></button><button class="btn pri" data-go="o01-search">${K.ic("plus")}<span class="lbl">New search</span></button>`,
+      `${data(K).open ? `<button class="btn" data-go="o01-criteria">${K.ic("sliders-horizontal")}<span class="lbl">Calibrate</span></button>` : ""}<button class="btn pri" data-go="o01-search">${K.ic("plus")}<span class="lbl">New search</span></button>`,
     view: () => import("./need/need.tsx"),
     esc(K: App) {
       if (Q.rs) {

@@ -4,14 +4,12 @@ import { useEffect } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { Heading } from "@astryxdesign/core/Heading";
 import { List, ListItem } from "@astryxdesign/core/List";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import type { App, Needs, ScreenView } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
-import { Head, Title, plus } from "../../_kit/react/page.tsx";
-import { Sky } from "../../_kit/react/sky.tsx";
+import { Blank, Head, plus, Title } from "../../_kit/react/page.tsx";
 import { SaidLine } from "../missing.tsx";
 import { Logo } from "../need-parts.tsx";
 import * as list from "../needs-list.ts";
@@ -190,14 +188,13 @@ function First({ K }: { K: App }) {
     list.readNewest(K);
   }, [K]);
   return (
-    <div className="ms-screen o01nl" data-e29-needs="">
-      <Sky className="first">
-        <Heading level={1}>No need yet</Heading>
-        <p>
-          A need is a role a client asks you to fill. {APPBRAND.name} finds the people for it, scores them and follows
-          your messages.
-        </p>
-        <div className="o01nl-ways">
+    <Blank
+      className="o01nl"
+      data-e29-needs=""
+      title="No need yet"
+      said={`A need is a role a client asks you to fill. ${APPBRAND.name} finds the people for it, scores them and follows your messages.`}
+      does={
+        <>
           {notReady("crm") ? null : (
             <Button
               label="Start from a CRM request"
@@ -213,43 +210,42 @@ function First({ K }: { K: App }) {
             onClick={() => list.startFromText(K)}
           />
           <Button label="Start empty" data-e29-blank="" onClick={() => list.startNeed(K)} />
-        </div>
-        {rows.length ? (
-          <Card className="o01nl-new" data-e29-rq="">
-            <Title
-              said={`${total} open`}
-              end={
-                <Button size="sm" variant="ghost" label="See all" data-e29-all="" onClick={() => list.startNeed(K)} />
-              }
-            >
-              From the CRM
-            </Title>
-            <List hasDividers>
-              {rows.map(r => (
-                <ListItem
-                  key={r.id}
-                  label={r.t || "Untitled request"}
-                  description={[r.c || "No client in the CRM", r.day ? `received ${r.day}` : ""]
-                    .filter(Boolean)
-                    .join(" · ")}
-                  endContent={
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      label={`Start ${r.t}`}
-                      data-e29-start=""
-                      onClick={() => list.startNeed(K, r)}
-                    >
-                      Start
-                    </Button>
-                  }
-                />
-              ))}
-            </List>
-          </Card>
-        ) : null}
-      </Sky>
-    </div>
+        </>
+      }
+    >
+      {rows.length ? (
+        <Card data-e29-rq="">
+          <Title
+            said={`${total} open`}
+            end={<Button size="sm" variant="ghost" label="See all" data-e29-all="" onClick={() => list.startNeed(K)} />}
+          >
+            From the CRM
+          </Title>
+          <List hasDividers>
+            {rows.map(r => (
+              <ListItem
+                key={r.id}
+                label={r.t || "Untitled request"}
+                description={[r.c || "No client in the CRM", r.day ? `received ${r.day}` : ""]
+                  .filter(Boolean)
+                  .join(" · ")}
+                endContent={
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    label={`Start ${r.t}`}
+                    data-e29-start=""
+                    onClick={() => list.startNeed(K, r)}
+                  >
+                    Start
+                  </Button>
+                }
+              />
+            ))}
+          </List>
+        </Card>
+      ) : null}
+    </Blank>
   );
 }
 

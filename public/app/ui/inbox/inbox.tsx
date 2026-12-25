@@ -4,17 +4,16 @@ import { useEffect } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { Heading } from "@astryxdesign/core/Heading";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import type { App, ScreenView } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
-import { Head, plus } from "../../_kit/react/page.tsx";
-import { Sky } from "../../_kit/react/sky.tsx";
+import { Blank, Head, plus } from "../../_kit/react/page.tsx";
 import { Logo } from "../need-parts.tsx";
 import { INBOX } from "../screen-inbox.ts";
+import { ServiceMark } from "../service-mark.tsx";
 import { APPSERVICE } from "../words.ts";
 import { Threads } from "./list.tsx";
 import { Profile } from "./profile.tsx";
@@ -118,25 +117,23 @@ function First({ K }: { K: App }) {
     all = on.network && on.email,
     state = INBOX.reading();
   return (
-    <div className="ms-screen" data-e29-empty="inbox">
-      <Sky className="first">
-        <Heading level={1}>No conversation yet</Heading>
-        <p>
-          The replies to your messages arrive here, from {APPSERVICE.network} and from your mailbox
-          {all ? ". Both are connected." : "."}
-        </p>
-        {state === "fail" ? (
-          <Banner
-            status="error"
-            title="Your replies could not be read"
-            endContent={<Button size="sm" label="Try again" onClick={() => INBOX.readAgain(K)} />}
-          />
-        ) : (
-          <div className="o01ib-connect">
+    <Blank
+      data-e29-empty="inbox"
+      title="No conversation yet"
+      said={`The replies to your messages arrive here, from ${APPSERVICE.network} and from your mailbox.${all ? " Both are connected." : ""}`}
+      does={
+        state === "fail" || all ? null : (
+          <>
             {on.network ? null : (
               <Button
                 label={`Connect ${APPSERVICE.network}`}
-                icon={<Icon name="share-2" />}
+                icon={
+                  APPSERVICE.networkLogo ? (
+                    <ServiceMark {...APPSERVICE.networkLogo} size={16} />
+                  ) : (
+                    <Icon name="share-2" />
+                  )
+                }
                 data-go="o01-connections"
                 data-e29-conn="network"
               />
@@ -149,10 +146,18 @@ function First({ K }: { K: App }) {
                 data-e29-conn="email"
               />
             )}
-          </div>
-        )}
-      </Sky>
-    </div>
+          </>
+        )
+      }
+    >
+      {state === "fail" ? (
+        <Banner
+          status="error"
+          title="Your replies could not be read"
+          endContent={<Button size="sm" label="Try again" onClick={() => INBOX.readAgain(K)} />}
+        />
+      ) : null}
+    </Blank>
   );
 }
 /** the app's own conversations are being read: the shape of the list, never "nothing here" too early */

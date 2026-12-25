@@ -1,6 +1,6 @@
 /* What every React screen is laid out with. The screen's own parts stand between these; nothing here knows what it shows. */
 import "./page.css";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Heading } from "@astryxdesign/core/Heading";
 import { Sky } from "./sky.tsx";
 
@@ -13,6 +13,25 @@ export const Head = (props: { title: ReactNode; said?: ReactNode; className?: st
     </div>
     {props.children ? <div className="ms-bar">{props.children}</div> : null}
   </Sky>
+);
+
+/** A page with nothing to show: the painting alone, with why, and what to do. `does` is a row of buttons. */
+export const Blank = ({
+  title,
+  said,
+  does,
+  children,
+  className = "",
+  ...rest
+}: Omit<ComponentProps<"div">, "title"> & { title: ReactNode; said?: ReactNode; does?: ReactNode }) => (
+  <div className={`ms-screen ${className}`} {...rest}>
+    <Sky className="first">
+      <Heading level={1}>{title}</Heading>
+      {said ? <p>{said}</p> : null}
+      {does ? <div className="ms-ways">{does}</div> : null}
+      {children}
+    </Sky>
+  </div>
 );
 
 /** The heading of a section, a few words beside it and what can be done to it at the end of the line. */
