@@ -254,7 +254,10 @@ test("a CRM that loses its key half-way stops the run at its place, marks nobody
   const before = await removedLines();
 
   let lost = true;
-  const connector = () => (lost ? { ...fx.connector, listClients: notConnected } : fx.connector);
+  const connector: typeof fx.connector = {
+    ...fx.connector,
+    listClients: input => (lost ? notConnected() : fx.connector.listClients(input))
+  };
   const copy = createContractCopy({ db, name: "fixture", connector, log });
   const first = await copy.start({ kind: "manual" });
   assert.ok(first.started);
@@ -319,4 +322,36 @@ test("a run a restart left behind is taken up at its place by the next start; on
   assert.equal((await runOf(foreign)).state, "stopped");
   assert.deepEqual((await runOf(own.id)).cursor, { object: "people", after: null, pages: 0 });
   await other.stop();
+});
+
+const emptied = () =>
+  db.query("truncate crm_person, crm_company, crm_opportunity, crm_contact, crm_sync_run, crm_sync_error");
+test("the CRM, or its key, changes during a copy: the copy ends, and no page of the other one is written", async () => {
+  await emptied();
+  const one = createFixtureCrm({ people: PEOPLE, pageSize: 1 }),
+    two = createFixtureCrm({ people: PEOPLE.map(p => ({ ...p, name: "Osmund Tarrowby" })), pageSize: 1 });
+  let inUse = one.connector;
+  const said: string[] = [];
+  const listPeople: typeof inUse.listPeople = async input => {
+    const page = await one.connector.listPeople(input);
+    if (input.after) inUse = two.connector;
+    return page;
+  };
+  inUse = { ...one.connector, listPeople };
+  const copy = createContractCopy({ db, name: "fixture", connector: () => inUse, log: l => said.push(l) });
+  const s = await copy.start({ kind: "manual" });
+  assert.ok(s.started);
+  await copy.idle();
+  const run = await runOf(s.id);
+  assert.deepEqual([run.state, run.progress.error, run.progress.objects.people.read], ["failed", "changed", 2]);
+  assert.deepEqual(
+    (await people()).map(p => p.firstName),
+    ["Ines", "Quillon"],
+    "the page read before the change is kept, the next one is not"
+  );
+  assert.ok(said.includes("[crm-copy] run: changed"));
+  const again = await copy.start({ kind: "manual" });
+  assert.ok(again.started);
+  assert.notEqual(again.id, s.id, "it is never gone on with");
+  await copy.idle();
 });

@@ -18,7 +18,8 @@ import { onceWhole } from "./whole-copy.ts";
 /** The CRM connector the copy reads, with its name. */
 export type CrmSource = {
   name: string;
-  connector: () => Promise<CrmConnector>;
+  /** the connector now; null once another CRM took its place */
+  connector: () => Promise<CrmConnector | null>;
   /** why the connector may not answer now, or null (server/connectors/gate.ts) */
   refused?: () => Promise<ConnectorError | null>;
 };
@@ -37,9 +38,14 @@ export const setSyncClockForTests = (clock: Clock | null) => {
 /** The CRM connector the settings name, as the registry loaded it (a key typed on Connections reaches it there): { name, connector, refused }. */
 const fromSettings = async () => {
   const now = async () => (await currentConnectors(loadSettings())).crm;
+  const { name } = await now();
   return {
-    name: (await now()).name,
-    connector: async () => (await now()).connector,
+    name,
+    /* never the connector of another CRM under this name: one may be picked between two calls */
+    connector: async () => {
+      const crm = await now();
+      return crm.name === name ? crm.connector : null;
+    },
     refused: async () => (await (await now()).refused?.()) ?? null
   };
 };

@@ -22,6 +22,8 @@
                object. A run that read nothing and had a failed page ends "failed" with a plain reason; it never loops on a page.
      no key    a page that answers not-connected ends the run "stopped" before anything is counted: no other list is asked, no line is
                marked removed, and the cursor stays where it is for the next start.
+     changed   a loop keeps the connector object of its first page. Another object in its place is another CRM or another key: the run
+               ends "failed" with the code changed, its next page is not asked, and no later start goes on with it.
      progress  crm_sync_run.progress = { engine: "connector", connector, objects: { people, clients, needs: { read, written, failed,
                pagesFailed, removed } }, error?, reason? }; cursor = { object, after, pages }.
      steps     one step = one page: its lines, the cursor and the progress are written in ONE transaction, so a stop or a crash never
@@ -232,7 +234,8 @@ const REASON: Record<string, string> = {
   unavailable: "the CRM did not answer",
   invalid: "the CRM's answer was not in the contract's shape",
   internal: "the CRM connector failed",
-  "not-wired": "no CRM connector is loaded"
+  "not-wired": "no CRM connector is loaded",
+  changed: "the CRM or its key was changed during the copy"
 };
 
 export function createContractCopy({
@@ -316,8 +319,11 @@ export function createContractCopy({
     );
   }
 
-  /** One step: one page of the cursor's object, or the end. Answers { ended, state }. */
-  async function step(id: string): Promise<StepEnd> {
+  /**
+   * One step: one page of the cursor's object, or the end. Answers { ended, state }.
+   * @param from what the loop keeps between its steps: the connector object of its first page
+   */
+  async function step(id: string, from: { connector?: Partial<CrmLists> | null } = {}): Promise<StepEnd> {
     const run = await loadRun(db, id);
     if (!run) throw new Error("no such run");
     if (run.state !== "running") return { ended: true, state: run.state };
@@ -337,11 +343,19 @@ export function createContractCopy({
     const object = cursor.object,
       p = progress.objects[object];
     const nextObject = (): Cursor => ({ object: OBJECTS[OBJECTS.indexOf(object) + 1] ?? "end", after: null, pages: 0 });
-    let c: Partial<CrmLists> | null;
+    let c: Partial<CrmLists> | null,
+      changed = false;
     try {
       c = await getConnector();
+      if (from.connector === undefined) from.connector = c;
+      changed = c !== from.connector;
     } catch (e) {
       c = null;
+    }
+    if (changed) {
+      lg("run", "changed");
+      await finish(id, "failed", { ...progress, error: "changed", reason: REASON.changed });
+      return { ended: true, state: "failed" };
     }
     const read = c?.[LISTS[object].fn];
     const got =
@@ -414,6 +428,7 @@ export function createContractCopy({
     });
     const rec = { stop: false, done };
     active.set(id, rec);
+    const from = {};
     let steps = 0;
     try {
       for (;;) {
@@ -429,7 +444,7 @@ export function createContractCopy({
         if (steps >= maxSteps) return { ended: false, state: "running", steps };
         let r;
         try {
-          r = await step(id);
+          r = await step(id, from);
         } catch (e) {
           lg("run", "step-failed", {});
           const run = await loadRun(db, id).catch(() => null);
