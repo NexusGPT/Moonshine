@@ -29,7 +29,7 @@ import { O01LOGOS } from "./logos/index.ts";
 import { O01NEEDPPL } from "./screen-need.ts";
 import { O01SEQSAMPLE } from "./screen-sequences.ts";
 import { APP } from "../_kit/app.ts";
-import { shared } from "./shared.ts";
+import { TYPED, shared } from "./shared.ts";
 import { answerOf } from "./read-ahead.ts";
 import { NOAI, UNREAD, mustRank, noScore, profileReader, verdictOf } from "./verdicts.ts";
 import { nothingConnected, notReady } from "./not-connected.ts";
@@ -380,7 +380,7 @@ export function start() {
     const NOCRM = "The CRM is not connected",
       noCrmWhy = () => (REAL ? (MODE.reason ? String(MODE.reason) : NOCRM) : MODE.reason || null);
     if (REAL && !O01OWN()) {
-      const keepP = K.P.filter(p => p && (p.src === "crm" || p.pdl));
+      const keepP = K.P.filter(p => p && (p.src === "crm" || p.pdl || String(p.id).startsWith(TYPED)));
       K.P.length = 0;
       keepP.forEach(p => K.P.push(p));
     } /* K.P is the kit's D.people: emptied in place of its invented people */

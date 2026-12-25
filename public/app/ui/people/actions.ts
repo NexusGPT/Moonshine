@@ -6,7 +6,7 @@ import { O01CLOCK } from "../data.ts";
 import { webLink } from "../dom.ts";
 import { O01REASON } from "../reason.ts";
 import { O01SEQ } from "../screen-sequences.ts";
-import { noDetails, shared } from "../shared.ts";
+import { TYPED, noDetails, shared } from "../shared.ts";
 import { AppStore } from "../store.ts";
 import { APPBRAND, APPSERVICE, plural } from "../words.ts";
 import { CP, byRecord, forgetLinks } from "./copy.ts";
@@ -112,7 +112,7 @@ export function addPerson(K: App) {
   if (f.link.trim() && !link) return K.toast("The link is not a web address");
   const p: Person = {
     ...noDetails(),
-    id: `app-${Date.now().toString(36)}`,
+    id: `${TYPED}${Date.now().toString(36)}`,
     name,
     short: name,
     initials: name

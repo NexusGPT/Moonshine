@@ -7,6 +7,9 @@ export const shared: import("../../../src/screen-types.ts").Shared = {};
 /** A search still being written: kept with the searches, never run. */
 export const DRAFT = { draft: true, sched: "", found: 0, fresh: 0, state: "" };
 
+/** The start of the id of a person typed in by hand on People. */
+export const TYPED = "app-";
+
 /** What a person typed in by hand does not have yet. */
 export const noDetails = (): Pick<
   import("../../../src/screen-types.ts").Person,
