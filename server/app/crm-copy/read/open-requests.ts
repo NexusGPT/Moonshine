@@ -1,5 +1,5 @@
 /* POST /api/v3/copy/requests: the requests (CRM "opportunities") of every client, read from the copy only, for the Needs list.
-   A line is the client page's need line (client.ts needLine: one computation for both pages) with its client { id, crmNumber, name }.
+   A line is the client page's need line (client.ts needLine: one computation for both pages) with its client { id, crmNumber, name }, or null for a request the CRM ties to no client.
    Never listed, never counted: a removed request, a request of a removed client, a request whose client the copy does not hold, a request named in `exclude`.
    `q`: every word must be found, without case or accent, in the title, the reference, the client's name or the team (the department of the request's contact).
    The one-request read (one-request.ts) builds its line with lineColumns, LINE_FROM and linesOf: one computation for the list and the detail.
@@ -15,8 +15,8 @@ export type Params = import("./common.ts").Params;
 export type OpenRequestsBody = import("./requests.ts").OpenRequestsBody;
 /** A row of lineColumns. */
 export type RequestRow = import("./client.ts").NeedRow & {
-  clientId: string;
-  clientName: string;
+  clientId: string | null;
+  clientName: string | null;
   ctRole: string | null;
   ctDepartment: string | null;
   ctRemovedAt: string | null;
@@ -28,7 +28,7 @@ const FIND = "lower(unaccent(concat_ws(' ', o.title, o.reference, c.name, ct.dep
 const SORTS: Record<OpenRequestsBody["sort"], (d: string) => string> = {
   received: d => `o.crm_created_at ${d} nulls last, o.crm_id ${d}`,
   title: d => `lower(unaccent(o.title)) ${d}, o.crm_id ${d}`,
-  client: d => `c.name_search ${d}, c.crm_id ${d}, o.crm_created_at desc nulls last, o.crm_id desc`,
+  client: d => `c.name_search ${d} nulls last, c.crm_id ${d}, o.crm_created_at desc nulls last, o.crm_id desc`,
   answerDue: d => `o.answer_date ${d} nulls last, o.crm_id ${d}`
 };
 
@@ -37,8 +37,9 @@ const SORTS: Record<OpenRequestsBody["sort"], (d: string) => string> = {
 const HAS_TEXT =
   "(coalesce(o.description, '') ~ '\\S' or coalesce(o.raw #>> '{information,attributes,criteria}', '') ~ '\\S')"; /* \S: a character that is not white space */
 
-/** The requests a line may show: not removed, of a client the copy holds and has not removed (aliases o, c, ct). */
-export const LINE_FROM = `from crm_opportunity o join crm_company c on c.crm_id = o.company_id and c.removed_at is null ${NEED_CONTACT_JOIN}`;
+/** The requests a line may show: not removed, with no client in the CRM or one the copy holds and has not removed (aliases o, c, ct). More conditions follow with "and". */
+export const LINE_FROM = `from crm_opportunity o left join crm_company c on c.crm_id = o.company_id and c.removed_at is null ${NEED_CONTACT_JOIN}
+  where o.removed_at is null and (o.company_id is null or c.crm_id is not null)`;
 /** The columns of a line, their parameters added to P. */
 export const lineColumns = (P: Params) =>
   `${needColumns(P.add(NO_TEAM))}, c.crm_id as client_id, c.name as client_name, ct.role as ct_role, ct.department as ct_department, ct.removed_at as ct_removed_at, ${HAS_TEXT} as has_text`; /* newneed-fixes N1: has_text, read by linesOf */
@@ -77,7 +78,7 @@ export async function linesOf(db: Queryable, rows: RequestRow[]) {
       id,
       reference,
       title,
-      client: { id: `company:${r.clientId}`, crmNumber: r.clientId, name: r.clientName },
+      client: r.clientId ? { id: `company:${r.clientId}`, crmNumber: r.clientId, name: r.clientName } : null,
       ...rest,
       contact: contactOf(r) /* in place: the key keeps its order */,
       hasText: r.hasText === true
@@ -85,14 +86,14 @@ export async function linesOf(db: Queryable, rows: RequestRow[]) {
   });
 }
 
-/** The condition of a checked request (requests.ts parseOpenRequests), its parameters added to P. */
+/** The conditions of a checked request, each after " and " (requests.ts parseOpenRequests), its parameters added to P. */
 function conditionOf(P: Params, req: OpenRequestsBody) {
-  const c = ["o.removed_at is null"];
+  const c: string[] = [];
   if (req.open) c.push(`o.state = any(${P.add(OPEN_OPPORTUNITY_STATES)}::int[])`);
   if (req.client) c.push(`o.company_id = ${P.add(req.client)}`);
   if (req.exclude.length) c.push(`o.crm_id <> all(${P.add(req.exclude)}::text[])`);
   for (const w of req.words) c.push(`${FIND} like ${P.add(`%${w}%`)}`);
-  return c.join(" and ");
+  return c.map(x => ` and ${x}`).join("");
 }
 
 /** { total, offset, limit, tookMs, requests } for a checked request. */
@@ -100,9 +101,8 @@ export async function readOpenRequests(db: Queryable, req: OpenRequestsBody) {
   const started = performance.now();
   const P = params(),
     Q = params();
-  const pageSql = `select ${lineColumns(P)} ${LINE_FROM}
-    where ${conditionOf(P, req)} order by ${SORTS[req.sort](req.dir === "desc" ? "desc" : "asc")} limit ${P.add(req.limit)} offset ${P.add(req.offset)}`;
-  const countSql = `select count(*) as n ${LINE_FROM} where ${conditionOf(Q, req)}`;
+  const pageSql = `select ${lineColumns(P)} ${LINE_FROM}${conditionOf(P, req)} order by ${SORTS[req.sort](req.dir === "desc" ? "desc" : "asc")} limit ${P.add(req.limit)} offset ${P.add(req.offset)}`;
+  const countSql = `select count(*) as n ${LINE_FROM}${conditionOf(Q, req)}`;
   const page: Promise<import("../../db/database.ts").Rows<RequestRow>> = db.query(pageSql, P.list);
   const [{ rows }, total] = await Promise.all([page, countOf(db, countSql, Q.list)]);
   const requests = await linesOf(db, rows);

@@ -44,6 +44,7 @@ export type NeedRow = Pick<
   | "closingDate"
   | "crmCreatedAt"
 > & {
+  ownerName: string | null;
   ctId: string | null;
   ctFirst: string | null;
   ctLast: string | null;
@@ -87,7 +88,7 @@ export async function findClient(
  */
 export const needColumns = (
   noTeam: string
-) => `o.crm_id, o.reference, o.title, o.state, o.contact_id, o.main_manager_id, o.place, o.start_date, o.end_date, o.answer_date, o.closing_date, o.crm_created_at,
+) => `o.crm_id, o.reference, o.title, o.state, o.contact_id, o.main_manager_id, o.place, o.start_date, o.end_date, o.answer_date, o.closing_date, o.crm_created_at, o.raw ->> 'owner' as owner_name,
   ct.crm_id as ct_id, ct.first_name as ct_first, ct.last_name as ct_last, coalesce(nullif(btrim(ct.department), ''), ${noTeam}::text) as team`;
 export const NEED_CONTACT_JOIN =
   "left join crm_contact ct on ct.crm_id = o.contact_id and ct.company_id = o.company_id";
@@ -120,7 +121,8 @@ export function needLine(n: NeedRow, byNeed: Map<string, Outcomes>, names: Names
     open: OPEN_OPPORTUNITY_STATES.includes(n.state),
     team: n.team,
     contact: n.ctId ? { id: `contact:${n.ctId}`, name: fullName(n.ctFirst, n.ctLast) } : null,
-    manager: personRef(names, n.mainManagerId),
+    /* a CRM read through the contract gives the owner's name and no number */
+    manager: personRef(names, n.mainManagerId) ?? (text(n.ownerName) ? { id: null, name: text(n.ownerName) } : null),
     place: text(n.place),
     start: n.startDate,
     end: n.endDate,

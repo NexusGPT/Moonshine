@@ -240,3 +240,49 @@ test("a reply beyond the thread's first page is found page after page; one not f
     "the second page was read"
   );
 });
+
+test("a reply says the files sent with it: a CV with no words is never an empty message", async () => {
+  const sent = (id: string, text: string | null, files: string[]) => ({
+    id: null,
+    message_id: id,
+    direction: "inbound",
+    text,
+    sent_at: "2026-12-18T09:00:00.000Z",
+    intent: null,
+    attachments: files.map(name => ({ name, mime_type: "application/pdf", size_bytes: 1200 }))
+  });
+  const said = [sent("tmg_1", null, ["CV.pdf"]), sent("tmg_2", "Both here.", ["CV.pdf", "Letter.pdf"])];
+  reply = x => {
+    if (x.path === "/events")
+      return [
+        200,
+        {
+          data: said.map((m, i) => ({
+            id: `evt_${i}`,
+            type: "message.received",
+            created_at: "2026-12-18T10:00:00.000Z",
+            data: { account_id: "acc_1", thread_id: "thr_1", message_id: m.message_id }
+          })),
+          has_more: false
+        }
+      ];
+    const [first] = said;
+    const thread = {
+      id: "thr_1",
+      account_id: "acc_1",
+      participant: { name: "Ines Vandaal", profile_url: null, member_id: null, person: TO },
+      last_message: { ...first, at: first.sent_at, from: "them" },
+      updated_at: "2026-12-18T10:00:00.000Z"
+    };
+    if (x.path === "/threads") return [200, { data: [thread], next_cursor: null }];
+    if (x.path === "/threads/thr_1") return [200, thread];
+    return [200, { data: said, next_cursor: null }];
+  };
+  const { events } = await live().events({});
+  assert.deepEqual(
+    events.map(e => (e.type === "reply" ? e.text : e.type)),
+    ["Sent a file: CV.pdf", "Both here.\n\nSent 2 files: CV.pdf, Letter.pdf"]
+  );
+  const { threads } = await live().listThreads({});
+  assert.equal(threads[0].last.text, "Sent a file: CV.pdf");
+});

@@ -2,7 +2,7 @@
    undefined, never a refusal). */
 
 import { z } from "zod";
-import { bool, maybe, num, raw, str, text } from "../../../_lib/outside.ts";
+import { asText, bool, maybe, num, raw, str, text } from "../../../_lib/outside.ts";
 
 export const Account = z.object({ id: str, status: raw, daily_limit: raw, message_daily_limit: raw }).catch({});
 /** Anything made or changed: its id and its status, with why a send failed. */
@@ -15,8 +15,27 @@ export const Link = z.object({ id: str, url: str, expires_at: text, status: str,
 export const Page = z.object({ data: maybe(z.array(z.unknown())), next_cursor: str, has_more: bool }).catch({});
 
 export const Message = z
-  .object({ message_id: str, from: str, at: raw, sent_at: raw, direction: str, text: raw, intent: str })
+  .object({
+    message_id: str,
+    from: str,
+    at: raw,
+    sent_at: raw,
+    direction: str,
+    text: raw,
+    intent: str,
+    attachments: maybe(z.array(z.object({ name: str }).catch({})))
+  })
   .catch({});
+/** What a message says: its words, then the files sent with it by name (the service gives no file itself). */
+export const wordsOf = (m: z.infer<typeof Message>) => {
+  const files = (m.attachments ?? []).map(f => f.name?.trim() || "no name");
+  return [
+    asText(m.text) ?? "",
+    files.length ? `Sent ${files.length === 1 ? "a file" : `${files.length} files`}: ${files.join(", ")}` : ""
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+};
 const Participant = z.object({ name: str, person: str, profile_url: str });
 export const Thread = z
   .object({
