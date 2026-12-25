@@ -3,7 +3,7 @@
 
    answer(records, { method, path, query, body }) -> { status, json }      in process (loaded without settings)
      POST /person/search   body { query, size, scroll_token? }: the records the query matches (bool must / filter /
-                           should / must_not, term, terms, match, match_phrase, prefix, exists, range on dotted paths),
+                           should / must_not, term, terms, match, match_phrase, prefix, wildcard, exists, range on dotted paths),
                            `size` at a time; { status: 200, data, total, scroll_token } or the recorded 404
      GET  /person/enrich   ?pdl_id=<id>: { status: 200, likelihood, data } or the recorded 404
    serve({ records, key, force }) -> { base, seen, close() }   the same on http://127.0.0.1:<port 0>/v5, for tests:
@@ -51,6 +51,11 @@ const words = (v: Json) =>
 const one = (clause: Json | undefined) => Object.entries(mapOf(clause))[0];
 /** The text a match clause looks for: the value, or the "query" of an object value. */
 const textOf = (want: Json) => (typeof want === "object" ? mapOf(want).query : want);
+/* The vendor's mapping: a text is searched by its words, every other field holds whole values, found only by the whole value as the
+   vendor writes it. A phrase on a whole-value field finds that value alone. */
+const TEXTS = ["job_title.text", "experience.title.name.text", "summary", "experience.summary"];
+/** A list holds another one, its values next to each other. */
+const holds = (xs: string[], ys: string[]) => xs.some((_, i) => ys.every((y, j) => xs[i + j] === y));
 
 export function matches(rec: Json, q: Json): boolean {
   const [kind, arg] = one(q);
@@ -64,15 +69,17 @@ export function matches(rec: Json, q: Json): boolean {
     return !should.length || should.filter(c => matches(rec, c)).length >= min;
   }
   const [field, want] = one(arg);
-  const vals = valuesAt(rec, field).filter(v => typeof v !== "object" && v !== true);
-  if (kind === "term") return vals.some(v => low(v) === low(want));
-  if (kind === "terms") return vals.some(v => listOf(want).map(low).includes(low(v)));
-  if (kind === "match") {
-    const w = words(textOf(want));
-    return vals.some(v => words(v).some(x => w.includes(x)));
+  const vals = valuesAt(rec, field.replace(/\.text$/, "")).filter(v => typeof v !== "object" && v !== true);
+  if (kind === "term") return vals.some(v => v === want);
+  if (kind === "terms") return vals.some(v => listOf(want).includes(v));
+  if (kind === "match" || kind === "match_phrase") {
+    const asked = textOf(want);
+    if (!TEXTS.includes(field)) return vals.some(v => v === asked);
+    const w = words(asked);
+    return vals.some(v => (kind === "match" ? words(v).some(x => w.includes(x)) : holds(words(v), w)));
   }
-  if (kind === "match_phrase") return vals.some(v => low(v).includes(low(textOf(want))));
-  if (kind === "prefix") return vals.some(v => low(v).startsWith(low(want)));
+  if (kind === "prefix") return vals.some(v => String(v).startsWith(String(want)));
+  if (kind === "wildcard") return vals.some(v => String(v).includes(String(want).replaceAll("*", "")));
   if (kind === "exists") {
     const f = mapOf(arg).field;
     if (typeof f !== "string") throw new TypeError("the field of an exists clause is not a text");
