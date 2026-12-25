@@ -1,5 +1,6 @@
 /* The frame of the app: the side bar, the top bar, the search box (mod K), the keyboard shortcuts, the message at the foot, and the
    moves between the screens of shared.SCREENS. K is what each screen is handed. */
+import { drawIcons } from "./icons.ts";
 import type { App, AppData, AppState, Person, Screen } from "../../../src/screen-types.ts";
 import { liveScreen } from "../ui/live-screen.ts";
 import { APPWORDS } from "../ui/words.ts";
@@ -123,7 +124,7 @@ export function start() {
       toastT = setTimeout(() => el.classList.remove("on"), 2600);
     }
     /* ---------- draw ---------- */
-    const icons = () => window.lucide && window.lucide.createIcons({ attrs: { "stroke-width": 1.75 } });
+    const icons = () => drawIcons();
     const LIVE = liveScreen();
     function drawView() {
       const sc = SC[S.view];

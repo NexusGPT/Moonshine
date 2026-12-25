@@ -16,6 +16,7 @@ import { Brief } from "./brief.tsx";
 import { KeepDocument } from "./document.tsx";
 import { factOf, requestOf, startOf } from "./facts.ts";
 import { Notes } from "./notes.tsx";
+import { noteCount } from "./notes-of.ts";
 import { ClientLink, many, noClient, type PartOf } from "./parts.tsx";
 import { People } from "./people.tsx";
 import { PersonPanel } from "./person.tsx";
@@ -171,7 +172,7 @@ const NeedPage: ScreenView = ({ K, state }) => {
   const count: { [tab: string]: number } = {
       people: P.peopleCount(n),
       searches: P.searchesOf(n).length,
-      notes: P.noteCount(n)
+      notes: noteCount(n)
     },
     beside = tab === "people" && person != null ? K.P[person] : null,
     part: PartOf = { K, n, bump };

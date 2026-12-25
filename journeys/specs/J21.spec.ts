@@ -620,6 +620,29 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
       brief.buffer.length
     );
     expect(await needdoc(), m + " (needdoc.<N4> lists the file)").toContain("kadenwyck-brief.pdf");
+    // an old Word file, which the viewer cannot draw: Download under its name, and Expand from the keyboard
+    await hit(page.locator(sel("editor")).last(), m, "click");
+    await page.keyboard.press("End");
+    await page.keyboard.type("/file");
+    const [chooser3] = await Promise.all([page.waitForEvent("filechooser"), page.keyboard.press("Enter")]);
+    await chooser3.setFiles({
+      name: "kadenwyck-old.doc",
+      mimeType: "application/msword",
+      buffer: Buffer.from("invented old Word file")
+    });
+    await hit(page.locator(sel("fileBlock")).filter({ hasText: "kadenwyck-old.doc" }), m, "click");
+    const downloads: string[] = [];
+    page.on("download", d => downloads.push(d.suggestedFilename()));
+    await hit(page.locator(".ned-vm [data-vd]"), m, "click");
+    await expect.poll(() => downloads.length, m + " (the file is downloaded)").toBeGreaterThan(0);
+    await page.waitForTimeout(500);
+    expect(downloads, m + " (one click downloads once)").toEqual(["kadenwyck-old.doc"]);
+    await page.locator(sel("viewerFull")).press("Enter");
+    await expect(page.locator(".ned-v.ned-vfull"), m + " (Enter on Expand opens the full window)").toBeVisible();
+    await page.locator(".ned-v.ned-vfull [data-vx]").press("Enter");
+    await expect(page.locator(".ned-v.ned-vfull"), m + " (Enter again goes back beside the document)").toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(sel("viewer")), m).toHaveCount(0);
   });
 
   await step("J21#10", async () => {

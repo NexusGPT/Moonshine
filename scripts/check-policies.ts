@@ -61,7 +61,7 @@ function renderKit({
   );
   const w = dom.window;
   if (app) w.APPBOOT = { app };
-  w.lucide = { createIcons() {} };
+  w.lucide = { icons: {} };
   for (const f of [
     "public/app/_data/data.ts",
     "public/app/ui/words.ts",

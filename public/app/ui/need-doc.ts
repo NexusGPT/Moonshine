@@ -14,6 +14,7 @@
    are not in that document (a stored document stays under 1 MB): each file is cut into pieces of 600 000 characters kept under
    "needdoc-f.<need id>.<file id>.<n>". Sample mode (nostore=1) keeps everything in memory and writes nothing.
    Motion: transform and opacity only, one easing, nothing re-animates on a redraw (only the element that changed plays). */
+import { linkFiles } from "./note-files.ts";
 import type { App, Criterion, Need, Needs, ReadNeedAnswer } from "../../../src/screen-types.ts";
 /** one line of a job text: the line, the paragraph it came from, where it starts in it */
 export type DocLine = { x: string; s: number; o: number };
@@ -314,8 +315,8 @@ import { shared } from "./shared.ts";
 
 export let O01NEEDDOC: NeedDoc;
 
-/** What this file did when the page loaded: main.ts calls it once, in the page's order. */
-export function start() {
+/** Runs as the file loads, which is with the first page that shows a document or a file: every screen has started by then. */
+function start() {
   (() => {
     const SRC = (document.currentScript instanceof HTMLScriptElement && document.currentScript.src) || location.href;
     const ST = AppStore || null;
@@ -1201,20 +1202,8 @@ export function start() {
     }
     /* the markup of one note: the Notes part of the document and the Notes tab of the page draw it with this one function */
     const noteSig = (n: DocNote) => n.id + ":" + (n.todos || []).map(t => (t.c ? 1 : 0)).join("");
-    const linkFiles = (text: unknown, files: DocFile[]) => {
-      let h = esc(text);
-      files
-        .slice()
-        .sort((a, b) => b.name.length - a.name.length)
-        .forEach(f => {
-          const n = esc(f.name);
-          if (n && h.includes(n))
-            h = h.split(n).join(`<a class="ned-nf" data-ned-nfile="${esc(f.id)}" tabindex="0">${n}</a>`);
-        });
-      return h;
-    };
     const noteMarkup = (n: DocNote, files: DocFile[], me: string) =>
-      `<div class="ned-note" data-nid="${esc(n.id)}" data-nsig="${esc(noteSig(n))}"><span class="ned-av${n.who === me ? " me" : n.tag === "Client" ? " cl" : ""}">${esc(initials(n.who))}</span><div class="ned-nb"><div class="who"><b>${esc(n.who)}</b>${n.title ? `<b class="ttl">${esc(n.title)}</b>` : ""}${n.tag === "Client" ? `<span class="ned-tag">Client</span>` : ""}<small>${esc(when(n.at))}</small></div><p>${linkFiles(n.text, files)}</p>${n.recorder ? `<div class="ned-recn">${ic("mic")}<span>Written by the meeting recorder from the call. ${esc(n.who)} checked it.</span>${n.link ? `<a class="ned-nlink" data-ned-nrec="${esc(n.id)}" tabindex="0" role="button">Open the recording</a>` : ""}</div>` : ""}${(n.todos || []).map((t, i) => `<div class="ned-td${t.c ? " done" : ""}" data-nt="${i}"><button class="ned-ck${t.c ? " on" : ""}" data-ned-nck role="checkbox" aria-checked="${!!t.c}" aria-label="Done">${ic("check")}</button><span>${esc(t.x)}</span></div>`).join("")}</div></div>`;
+      `<div class="ned-note" data-nid="${esc(n.id)}" data-nsig="${esc(noteSig(n))}"><span class="ned-av${n.who === me ? " me" : n.tag === "Client" ? " cl" : ""}">${esc(initials(n.who))}</span><div class="ned-nb"><div class="who"><b>${esc(n.who)}</b>${n.title ? `<b class="ttl">${esc(n.title)}</b>` : ""}${n.tag === "Client" ? `<span class="ned-tag">Client</span>` : ""}<small>${esc(when(n.at))}</small></div><p>${linkFiles(n.text, files, esc)}</p>${n.recorder ? `<div class="ned-recn">${ic("mic")}<span>Written by the meeting recorder from the call. ${esc(n.who)} checked it.</span>${n.link ? `<a class="ned-nlink" data-ned-nrec="${esc(n.id)}" tabindex="0" role="button">Open the recording</a>` : ""}</div>` : ""}${(n.todos || []).map((t, i) => `<div class="ned-td${t.c ? " done" : ""}" data-nt="${i}"><button class="ned-ck${t.c ? " on" : ""}" data-ned-nck role="checkbox" aria-checked="${!!t.c}" aria-label="Done">${ic("check")}</button><span>${esc(t.x)}</span></div>`).join("")}</div></div>`;
     const notesOf = (id: unknown) => {
       const c = anyCtx(id),
         d = docFor(id, c && c.need, c ? !(c.X && c.X.real) : sampleNow());
@@ -3885,27 +3874,16 @@ export function start() {
         fire("viewer", { mode: "closed" });
       }
       on(document, "click", e => {
-        /* the viewer may sit outside the document (beside the notes of the page): the document listens */
-        if (!V || V.pop) return;
-        if (!inside(V.el, e)) return;
+        /* the viewer may sit outside the document (beside the notes of the page): the document listens, once for both forms,
+           since Expand and Collapse move the button from one to the other during the click */
+        if (!V || !inside(V.pop || V.el, e)) return;
         const b = closest(e, "button");
         if (!b) return;
         if (b.hasAttribute("data-vc")) closeV();
-        else if (b.hasAttribute("data-vx")) setMode(V.mode === "full" ? "beside" : "full");
+        else if (b.hasAttribute("data-vx")) setMode(V.pop || V.mode === "full" ? "beside" : "full");
         else if (b.hasAttribute("data-vp")) stepV(-1);
         else if (b.hasAttribute("data-vn")) stepV(1);
         else if (b.hasAttribute("data-vd")) download();
-      });
-      on(document, "click", e => {
-        if (V && V.pop && inside(V.pop, e)) {
-          const b = closest(e, "button");
-          if (!b) return;
-          if (b.hasAttribute("data-vc")) closeV();
-          else if (b.hasAttribute("data-vx")) setMode("beside");
-          else if (b.hasAttribute("data-vp")) stepV(-1);
-          else if (b.hasAttribute("data-vn")) stepV(1);
-          else if (b.hasAttribute("data-vd")) download();
-        }
       });
       on(
         document,
@@ -3990,8 +3968,6 @@ export function start() {
         if (it.rec) {
           body.appendChild(apBlock(it.rec));
         }
-        const dv: HTMLElement | null = body.querySelector("[data-vd]");
-        if (dv) dv.onclick = download;
       }
       function viewText(v: Viewer, body: HTMLElement, f: DocFile) {
         const u = bytesOf(id, f) || new Uint8Array(0);
@@ -4235,8 +4211,7 @@ export function start() {
           doc = await lib.openPdf(new Uint8Array(bytesOf(id, f) || []));
         } catch (e) {
           if (!dead())
-            (body.innerHTML = `<div class="ned-vm"><b>This PDF could not be opened</b><small>Download it to read it elsewhere.</small><button class="ned-btn pri" data-vd>${ic("download")}Download</button></div>`),
-              (hold(body, "[data-vd]").onclick = download);
+            body.innerHTML = `<div class="ned-vm"><b>This PDF could not be opened</b><small>Download it to read it elsewhere.</small><button class="ned-btn pri" data-vd>${ic("download")}Download</button></div>`;
           return;
         }
         if (dead()) {
@@ -4536,7 +4511,6 @@ export function start() {
       /* A file the viewer cannot draw (an old binary form, a broken file): one plain line and Download, never a blank or an error text */
       function viewNot(v: Viewer, body: HTMLElement, it: ViewItem, line: string) {
         body.innerHTML = `<div class="ned-vm"><span class="ned-fi big k-${it.kind}">${ic(KIC[it.kind] || "file")}</span><b>${esc(it.name)}</b><small>${KIND[it.kind]} · ${fmtSize(it.size ?? 0)}</small><p class="ned-vline">${esc(line)}</p><button class="ned-btn pri" data-vd>${ic("download")}Download</button></div>`;
-        hold(body, "[data-vd]").onclick = download;
         v.el.dataset.ready = "1";
         v.el.dataset.cannot = "1";
       }
@@ -4554,7 +4528,6 @@ export function start() {
       function viewBig(v: Viewer, body: HTMLElement, it: ViewItem) {
         const sz = fmtSize(officeSize(it));
         body.innerHTML = `<div class="ned-vm"><span class="ned-fi big k-${it.kind}">${ic(KIC[it.kind] || "file")}</span><b>${esc(it.name)}</b><small>${KIND[it.kind]} · ${sz}</small><p class="ned-vline">This file is large (${sz}). It is drawn here only when you ask: the page may be busy a few seconds.</p><span class="ned-vacts"><button class="ned-btn" data-vshow>Show it here</button><button class="ned-btn pri" data-vd>${ic("download")}Download</button></span></div>`;
-        hold(body, "[data-vd]").onclick = download;
         v.el.dataset.ready = "1";
         hold(body, "[data-vshow]").onclick = () => {
           if (V !== v) return;
@@ -5460,3 +5433,4 @@ export function start() {
     });
   })();
 }
+start();

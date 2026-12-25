@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { type Detail, O01NEEDDOC } from "../need-doc.ts";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
 import { isReal } from "./facts.ts";
+import { docId } from "./notes-of.ts";
 import type { PartOf } from "./parts.tsx";
 import * as requests from "./requests.ts";
 
@@ -30,7 +31,7 @@ export function KeepDocument({ K, n, bump }: PartOf) {
         bump();
       }
     };
-    const key = [X.needs.indexOf(n), P.docId(n), n.boId || ""].join("|"),
+    const key = [X.needs.indexOf(n), docId(n), n.boId || ""].join("|"),
       { model } = X,
       weights = P.critOwn(n) ? JSON.stringify([model.crit.map(c => c.id), model.S.w]) : "";
     if (held && held.key !== key) {
@@ -65,7 +66,7 @@ export function KeepDocument({ K, n, bump }: PartOf) {
 export function Document({ n }: PartOf) {
   const box = useRef<HTMLDivElement>(null),
     [viewer, setViewer] = useState(false),
-    said = O01NEEDDOC.state(P.docId(n));
+    said = O01NEEDDOC.state(docId(n));
   useLayoutEffect(() => {
     onViewer = setViewer;
     if (held && held.el.parentElement !== box.current) box.current?.append(held.el);

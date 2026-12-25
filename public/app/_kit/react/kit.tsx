@@ -6,14 +6,12 @@ import { createElement, memo, useLayoutEffect, useRef } from "react";
 import { Avatar } from "@astryxdesign/core/Avatar";
 import { AvatarGroup } from "@astryxdesign/core/AvatarGroup";
 import { Button, type ButtonProps } from "@astryxdesign/core/Button";
+import { partsOf } from "../icons.ts";
 import type { Member, Person } from "../../../../src/screen-types.ts";
-
-/** "file-check-2" as the icon set names it: FileCheck2 */
-const pascal = (name: string) => name.replace(/(?:^|-)(\w)/g, (_, c: string) => c.toUpperCase());
 
 /** One icon of the app's set (_vendor/lucide.min.js), drawn by React: K.icons() replaces its own <i>, which React cannot follow. */
 export function Icon({ name, size = 14, className = "" }: { name: string; size?: number; className?: string }) {
-  const parts = window.lucide?.icons?.[pascal(name)]?.[2] ?? [];
+  const parts = partsOf(name);
   return (
     <svg
       className={`ic ${className}`}

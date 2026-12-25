@@ -8,19 +8,19 @@ import { Html, Icon } from "../../_kit/react/kit.tsx";
 import { Title } from "../../_kit/react/page.tsx";
 import { near } from "../dom.ts";
 import { O01NEEDDOC } from "../need-doc.ts";
-import { O01NEEDPAGE as P } from "../screen-need.ts";
 import { Client } from "./client.tsx";
 import { isReal } from "./facts.ts";
+import { docId, noteList } from "./notes-of.ts";
 import type { PartOf } from "./parts.tsx";
 
 export function Notes(part: PartOf) {
   const { n, bump } = part,
-    id = P.docId(n),
+    id = docId(n),
     slot = useRef<HTMLDivElement>(null),
     [which, setWhich] = useState("all"),
     [text, setText] = useState(""),
     [forClient, setForClient] = useState(false),
-    list = P.noteList(n).filter(o => which === "all" || o.tag === "Client"),
+    list = noteList(n).filter(o => which === "all" || o.tag === "Client"),
     add = () => {
       if (!text.trim()) return;
       O01NEEDDOC.addNote(id, text.trim(), forClient ? "Client" : "");

@@ -244,6 +244,21 @@ describe("the job registry", () => {
     assert.ok((await getDoc(db, "x.searches")).value[0].ranAt);
   });
 
+  it("a job that fails says why in the log, in one line", async () => {
+    const lines: string[] = [];
+    const down = {
+      ...peopleSearch,
+      refused: async () => Promise.reject(new Error("the people search is down\nat line 2"))
+    };
+    const run = createRunner({
+      ...deps(),
+      connectors: { ...connectors(), "people-search": down },
+      log: l => void lines.push(l)
+    });
+    assert.deepEqual(await run("searches"), { ok: false, note: "the people search is down" });
+    assert.deepEqual(lines, ["[app:schedule] searches failed: the people search is down"]);
+  });
+
   it("a sequence step due now writes one dry-run send and moves its enrolment", async () => {
     await startSchedule({ ...deps(), now: () => SEQ_NOW });
     const before = await getDoc(db, "x.sequences");

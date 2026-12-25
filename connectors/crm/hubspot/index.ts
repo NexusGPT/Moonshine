@@ -368,12 +368,17 @@ export function createHubspot({
     own: N.own.has(String(o.id))
   });
 
+  /* A company deleted since is named as one with no name, so its deal stays and the list goes on. Any other failure ends the
+     reading: the copy would else write "company 5" over a real name. */
   const companyNames: Map<string, string> = new Map();
   async function companyName(id: string) {
     if (!companyNames.has(id)) {
       const o = await call("GET", route(N.object_client, id), {
         query: { properties: CLIENT_PROPS },
         scope: SCOPE.companies
+      }).catch(e => {
+        if (codeOf(e) === "not-found") return { id };
+        throw e;
       });
       companyNames.set(id, client(o).name);
     }

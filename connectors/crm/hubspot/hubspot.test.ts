@@ -416,7 +416,11 @@ function dealRoutes(pipelinesStatus = 200) {
 }
 
 /** HubSpot on any version of its API: answers by the family of the address and what follows the version. */
-function anyVersion(owner: object = { id: "91001", firstName: "Ysolde", lastName: "Vantreck" }, ownerStatus = 200) {
+function anyVersion(
+  owner: object = { id: "91001", firstName: "Ysolde", lastName: "Vantreck" },
+  ownerStatus = 200,
+  companyStatus = 200
+) {
   const note = {
     id: "71001",
     properties: { hs_note_body: "Invented note.", hs_timestamp: "2026-11-01T09:00:00.000Z" }
@@ -434,6 +438,8 @@ function anyVersion(owner: object = { id: "91001", firstName: "Ysolde", lastName
   };
   return routeFetch((method, p) => {
     if (/\/owners\//.test(p)) return [ownerStatus, owner];
+    if (companyStatus !== 200 && /\/companies\/61001/.test(p))
+      return [companyStatus, { status: "error", message: "Invented.", correlationId: "invented-c" }];
     if (/\/stages$/.test(p)) return [200, STAGES_77001];
     if (/\/pipelines\//.test(p)) return [200, PIPELINES];
     const records = /\/contacts/.test(p) ? contact : /\/companies/.test(p) ? company : /\/deals/.test(p) ? need : note;
@@ -501,6 +507,20 @@ test("an owner that could not be read never costs a need, and is asked again onl
     }
     assert.equal(f.seen.filter(s => /\/owners\//.test(s.path)).length, asked, `status ${status}`);
   }
+});
+
+test("a deleted company never costs a need; one HubSpot is too busy for ends the reading, so no wrong name is copied", async () => {
+  const { items } = await createHubspot({ key: INVENTED_KEY, fetch: anyVersion(undefined, 200, 404) }).listNeeds({
+    state: "all"
+  });
+  assert.deepEqual(
+    items.map(n => [n.id, n.client]),
+    [["81001", { id: "61001", name: "company 61001" }]]
+  );
+  await assert.rejects(
+    createHubspot({ key: INVENTED_KEY, fetch: anyVersion(undefined, 200, 429) }).listNeeds({ state: "all" }),
+    isError("rate-limited")
+  );
 });
 
 test("two readings of the needs at once ask for the pipelines once", async () => {

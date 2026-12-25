@@ -6,6 +6,7 @@
     "server/connectors/fixtures/*/index.mjs",
     "connectors/*/*/index.ts",
     "connectors/*/*/connect-window.js",
+    "connectors/file-reading/builtin/worker.ts",
     "public/app/ui/main.ts",
     "public/app/ui/lists.ts",
     "public/app/_kit/connect-kit.js",
