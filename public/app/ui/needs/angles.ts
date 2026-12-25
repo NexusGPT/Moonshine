@@ -21,18 +21,22 @@ export function byWeek(days: string[], now = Date.now(), weeks = 8): number[] {
   return by;
 }
 
-const more = (v: number) => (v ? `+${v}` : "0");
-/** Which way it goes, in words; null when there was nothing in these weeks. */
-export function pace(by: number[], none = "Nobody added"): { icon: string; now: number; said: string } | null {
+/** Which way it goes, in words; null when there was nothing in these weeks. What is added to a total has a plus, what is sent has none. */
+export function pace(
+  by: number[],
+  none = "Nobody added",
+  sign = "+"
+): { icon: string; now: number; said: string } | null {
   const last = by.findLastIndex(v => v > 0);
   if (last < 0) return null;
   const now = by[by.length - 1],
     before = by[by.length - 2],
-    quiet = by.length - 1 - last;
+    quiet = by.length - 1 - last,
+    said = (v: number) => (v ? `${sign}${v}` : "0");
   return {
     now,
     icon: now > before ? "trending-up" : now < before || quiet > 1 ? "trending-down" : "arrow-right",
-    said: quiet > 1 ? `${none} for ${quiet} weeks` : `${more(now)} this week, ${more(before)} last`
+    said: quiet > 1 ? `${none} for ${quiet} weeks` : `${said(now)} this week, ${said(before)} last`
   };
 }
 

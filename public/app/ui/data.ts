@@ -668,7 +668,7 @@ export function start() {
       ? []
       : [
           {
-            t: `Review ${N0.new || 5} new people`,
+            t: "Review the new people",
             s: N0.need || "",
             due: "Today",
             tone: "info",

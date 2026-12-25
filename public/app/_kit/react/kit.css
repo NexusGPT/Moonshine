@@ -97,6 +97,7 @@ input:not(:checked) + span > .astryx-radio-indicator,
 /* ---- a figure over the last weeks: small bars, the newest last, and which way it goes ---- */
 .ms-pace {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   color: var(--sub);
