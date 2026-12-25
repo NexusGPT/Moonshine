@@ -237,6 +237,18 @@ test("with another CRM in the settings, its step is done when its first copy is 
     );
     const later = await read();
     assert.deepEqual([later.copy.state, later.steps.crm], ["stopped", true], "a later copy takes nothing back");
+    assert.equal(later.copy.whole, now.copy.at, "and it says when the last whole one ended");
+
+    const failed = { test: { state: "failed", code: "refused", at: "2026-03-02T09:00:00.000Z" } };
+    await raw.query("update app_state set value = $2 where key = $1", [KEYS_DOC, { "crm/fixture": failed }]);
+    assert.equal((await read()).copy, null, "a key that fails its test says nothing of the copy");
+    await raw.query(`update crm_sync_run set progress = progress || '{"lastCode":"refused"}' where id = 'later'`);
+    const refused = await read();
+    assert.deepEqual(
+      [refused.copy?.state, refused.steps.crm],
+      ["refused", false],
+      "but Home still says it was refused"
+    );
   } finally {
     await useSettings();
   }

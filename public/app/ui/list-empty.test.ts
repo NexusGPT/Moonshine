@@ -12,6 +12,7 @@ import type { PartState } from "./not-connected.ts";
 import { readAnew, SETUP_URL } from "./read-ahead.ts";
 import { askedOf, blocked, missing, sourceWords, unread } from "./search-asked.ts";
 import { APPBOOT, start as startStore, startAddresses } from "./store.ts";
+import { when } from "./when.ts";
 import { APPSERVICE, start as startWords } from "./words.ts";
 
 const ready = { state: "ready", label: "Folio", admin: true } satisfies PartState;
@@ -70,6 +71,7 @@ test("a copy that did not end well stands above the rows it brought, and in the 
   const cases: [EmptyGiven["copy"], string, string][] = [
     [copyIs("partial", 9), "Copied in part", "Copy now"],
     [copyIs("stopped", 9), "The copy stopped.", "Copy now"],
+    [copyIs("waiting", 9), "Trying again.", "Copy now"],
     [copyIs("refused", 9), "Key refused", "Reconnect"],
     ["unread", "The app did not answer.", "Try again"]
   ];
@@ -215,7 +217,10 @@ test("a copy that ended in part while the list was left: the rows are read again
   Object.assign(h.server, { state: "partial", at: "2026-12-24T11:00:00Z", rows: 4 });
   h.open();
   await h.pass();
-  assert.deepEqual([h.body(), h.above(), h.ended()], ["4 rows", "Copied in partCopy now", 1]);
+  assert.deepEqual(
+    [h.body(), h.above(), h.ended()],
+    ["4 rows", `Copied in part ${when("2026-12-24T11:00:00Z")}Copy now`, 1]
+  );
   await h.pass(60_000);
   assert.equal(h.asked.length, 2, "an ended copy is not asked about again");
 });

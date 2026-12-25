@@ -22,7 +22,8 @@ const progressSchema = z.object({
   objects: z.record(z.string(), z.object({ read: figure, failed: figure, pagesFailed: figure })).default({}),
   details: z.record(z.string(), z.object({ failed: figure })).default({}),
   lastCode: z.string().optional(),
-  error: z.string().optional()
+  error: z.string().optional(),
+  retryAt: z.string().optional()
 });
 type Kept = z.infer<typeof progressSchema>;
 
@@ -47,7 +48,8 @@ export function copyStateOf(
     const kept = progressSchema.safeParse(r?.progress);
     if (!r || !kept.success || kept.data.connector !== connector) continue;
     const people = PEOPLE.reduce((n, list) => n + (kept.data.objects[list]?.read ?? 0), 0);
-    return { state: stateOf(r, kept.data, now), people, at: r.endedAt };
+    const state = stateOf(r, kept.data, now);
+    return { state, people, at: r.endedAt, ...(state === "waiting" ? { why: whyOf(kept.data) } : {}) };
   }
   return { state: "none", people: 0, at: null };
 }
@@ -59,10 +61,13 @@ export const sinceTest = (copy: CopyState, testedAt: string | null | undefined):
     ? { ...copy, state: "stopped" }
     : copy;
 
+/** A busy CRM asks to wait too. */
+const whyOf = ({ lastCode }: Kept) => (lastCode === "unavailable" ? "unavailable" : "rate-limited");
 function stateOf(run: Run, kept: Kept, now: Date): CopyState["state"] {
   const alive = now.getTime() - Date.parse(run.heartbeatAt) <= STALE_HEARTBEAT_SECONDS * 1000;
   if (run.state === "running" && alive) return "copying";
   if ((kept.lastCode ?? kept.error) === "refused") return "refused";
+  if (run.state === "stopped" && kept.retryAt) return "waiting";
   if (run.state !== "done") return "stopped";
   return readWhole(kept) ? "whole" : "partial";
 }

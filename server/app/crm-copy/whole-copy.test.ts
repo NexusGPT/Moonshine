@@ -1,4 +1,4 @@
-/* Whether a CRM was ever copied whole (whole-copy.ts), from the runs kept: a later run that did less takes nothing back.
+/* When a CRM was last copied whole (whole-copy.ts), from the runs kept: a later run that did less takes nothing back.
    Makes a scratch database on the server DATABASE_URL names, and drops it at the end. Invented figures only.
    Run: DATABASE_URL=... node --test server/app/crm-copy/whole-copy.test.ts */
 import assert from "node:assert/strict";
@@ -9,7 +9,7 @@ import type { Queryable } from "../db/database.ts";
 import { createDatabase } from "../db/index.ts";
 import { testDatabaseUrl } from "../db/test-server.ts";
 import { ensureCrmCopy } from "./schema.ts";
-import { onceWhole } from "./whole-copy.ts";
+import { lastWhole } from "./whole-copy.ts";
 
 const NAME = `ms_scratch_whole_copy_t${process.pid}_${randomBytes(3).toString("hex")}`;
 const admin = new pg.Client({ connectionString: testDatabaseUrl("postgres") });
@@ -67,51 +67,68 @@ async function ran(state: "running" | "done" | "failed" | "stopped", kept: unkno
 const whole = (connector = "invented") => ran("done", progress(connector));
 const partial = () => ran("done", progress("invented", 1));
 
+/** when the nth run ended */
+const end = (n: number) => new Date(Date.UTC(2026, 2, 1, n, 30)).toISOString();
+const when = async (connector = "invented") => {
+  const at = await lastWhole(db, connector);
+  return at && new Date(at).toISOString();
+};
+
 for (const [then, more] of [
   ["running", () => ran("running", progress("invented"))],
   ["partial", partial],
   ["stopped", () => ran("stopped", progress("invented"))]
 ] as const)
-  test(`whole, then ${then}: it was copied whole`, async () => {
+  test(`whole, then ${then}: the whole one is the last`, async () => {
     await whole();
     await more();
-    assert.equal(await onceWhole(db, "invented"), true);
+    assert.equal(await when(), end(1));
   });
+
+test("whole twice, with one in part between and after: the later whole one", async () => {
+  for (const run of [whole, partial, whole, partial]) await run();
+  assert.equal(await when(), end(3));
+});
 
 test("whole on another CRM only: this one was not", async () => {
   await whole("another");
   await partial();
-  assert.equal(await onceWhole(db, "invented"), false);
-  assert.equal(await onceWhole(db, "another"), true);
+  assert.equal(await when(), null);
+  assert.equal(await when("another"), end(1));
 });
 
 test("never whole: not copied, stopped, failed, in part", async () => {
-  assert.equal(await onceWhole(db, "invented"), false);
+  assert.equal(await when(), null);
   await ran("stopped", progress("invented"));
   await ran("failed", progress("invented", 1));
   await partial();
-  assert.equal(await onceWhole(db, "invented"), false);
+  assert.equal(await when(), null);
 });
 
 test("runs whose progress cannot be read take nothing from a whole one", async () => {
   await ran("done", "damaged");
   await ran("done", { ...progress("invented"), objects: "damaged" });
-  assert.equal(await onceWhole(db, "invented"), false);
+  assert.equal(await when(), null);
   await whole();
   await ran("done", { ...progress("invented"), objects: "damaged" });
-  assert.equal(await onceWhole(db, "invented"), true);
+  assert.equal(await when(), end(3));
 });
 
 test("hundreds of runs: a few rows a statement, each run once, and a whole one that comes later is seen", async () => {
   for (let i = 0; i < 130; i++) await partial();
-  assert.equal(await onceWhole(db, "invented"), false);
+  assert.equal(await when(), null);
   assert.ok(Math.max(...read) <= 20, `rows a statement: ${read}`);
+  assert.equal(
+    read.reduce((n, rows) => n + rows, 0),
+    130
+  );
   read = [];
-  assert.equal(await onceWhole(db, "invented"), false);
+  assert.equal(await when(), null);
   assert.deepEqual(read, [0], "the runs judged before are not read again");
   await whole();
-  assert.equal(await onceWhole(db, "invented"), true);
+  assert.equal(await when(), end(131));
+  await partial();
   read = [];
-  assert.equal(await onceWhole(db, "invented"), true);
-  assert.deepEqual(read, [], "a whole copy stays one: nothing is asked");
+  assert.equal(await when(), end(131));
+  assert.deepEqual(read, [1], "only the new one is judged, and the whole one is remembered");
 });

@@ -87,7 +87,7 @@ export function setupOf(given: {
   cards: Card[];
   docs: Docs;
   skipped: Skippable[];
-  copy: { now: CopyState; onceWhole: boolean } | null;
+  copy: CopyState | null;
   logos: Logos;
 }): Extract<SetupAnswer, { admin: true }> {
   const { connectors, cards, docs, copy } = given;
@@ -106,7 +106,7 @@ export function setupOf(given: {
   return {
     admin: true,
     steps: {
-      crm: real("crm") && copy?.onceWhole === true,
+      crm: real("crm") && !!copy?.whole,
       search: real("people-search"),
       messaging: real("messaging"),
       ai: real("ai-steps"),
@@ -119,7 +119,7 @@ export function setupOf(given: {
       messaging: part("messaging"),
       "ai-steps": part("ai-steps")
     },
-    copy: copy?.now ?? null,
+    copy,
     sample: holdsSample(docs)
   };
 }
@@ -131,15 +131,16 @@ async function servicesNow(ctx: RouterCtx) {
   const connectors = await currentConnectors(settings);
   const cards = await readCards({ db: ctx.db, connectors });
   const crm = cards.find(c => c.kind === "crm");
-  const copy = stepDone(connectors.crm.connector, crm) ? await copyNow(ctx.db) : null;
+  const real = connectors.crm.connector.sample !== true,
+    now = real && (crm?.state === STATE_WORDS.connected || crm?.state === STATE_WORDS.failed);
+  const read = now ? await copyNow(ctx.db) : null;
+  /* a key that failed its test says nothing of the copy, but that the copy was refused stays true */
+  const copy = stepDone(connectors.crm.connector, crm) || read?.state === "refused" ? read : null;
   return { settings, connectors, cards, copy };
 }
 
 /** What a member's Home says of the copy. */
-export const memberSetup = ({ copy }: { copy: { now: CopyState } | null }): Extract<SetupAnswer, { admin: false }> => ({
-  admin: false,
-  copy: copy?.now ?? null
-});
+export const memberSetup = (copy: CopyState | null): Extract<SetupAnswer, { admin: false }> => ({ admin: false, copy });
 
 /** Everything the answer needs, read for an administrator. */
 async function setupNow(ctx: RouterCtx) {
@@ -175,7 +176,7 @@ export const routes = [
     handler: async (ctx: RouterCtx): Promise<SetupAnswer> => {
       const { admin } = adminOf(await reader(ctx));
       usable(ctx);
-      return admin ? setupNow(ctx) : memberSetup(await servicesNow(ctx));
+      return admin ? setupNow(ctx) : memberSetup((await servicesNow(ctx)).copy);
     }
   },
   {

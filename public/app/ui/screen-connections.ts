@@ -57,6 +57,7 @@ import { shared } from "./shared.ts";
 import { connectorChoices } from "./connector-pick.ts";
 import { connectionsDoc, ownOf, signInPage, signInWindow } from "./connect-part.ts";
 import { copyFollower, type CopyView, lineView } from "./crm-copy-state.ts";
+import { when } from "./when.ts";
 import { accountSaid, type MeData } from "./own-account.ts";
 import { safeWords } from "./safe-words.ts";
 
@@ -347,6 +348,13 @@ function model() {
   const COPY = copyFollower({ redraw, here });
   /** how the copy of this CRM stands; null for a connector that copies nothing */
   const copyOf = (c: Card): CopyView | null => (canCopy(c) && !OFFLINE ? lineView(COPY.now(), APPBRAND.name) : null);
+  /** a refused key says it in the state of the row; when the last whole copy was goes under it */
+  const lastFull = (c: Card) => {
+    const copy = c.kind === "crm" && c.state === "failed" && COPY.now();
+    return copy && copy !== "unread" && copy.state === "refused" && copy.whole
+      ? `Last full copy ${when(copy.whole)}.`
+      : "";
+  };
   const readChoices = () => connectorChoices({ reload: () => location.reload(), say: safeMsg });
   let CHOICES = readChoices();
   /** a service is in use, though a member may still have to sign in to it */
@@ -495,15 +503,6 @@ function model() {
       ? r
       : { ...r, who: `${left.toLocaleString("en-US")} ${left === 1 ? "credit" : "credits"} left` };
   };
-  const when = (v: string | null | undefined) => {
-    const d = v ? new Date(v) : null;
-    if (!d || Number.isNaN(d.getTime())) return "";
-    const t = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-    return d.toDateString() === new Date().toDateString()
-      ? t
-      : `${d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} ${t}`;
-  };
-
   /* on a phone the history is below the connectors: the top bar's button goes to it */
   const toHistory = () => {
     const h = document.getElementById("o01cx-history");
@@ -581,6 +580,7 @@ function model() {
     COPY,
     canCopy,
     copyOf,
+    lastFull,
     here,
     open,
     load,

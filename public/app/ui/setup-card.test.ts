@@ -7,6 +7,7 @@ import type { CopyState, SetupAnswer, SetupPart } from "../../../src/contracts/s
 import { readAnew, SETUP_URL } from "./read-ahead.ts";
 import { clearSample, copyLine, doWithout, followCopy, openHome, SETUP, type Seen, setup } from "./setup-card.ts";
 import * as store from "./store.ts";
+import { when } from "./when.ts";
 import { start as startWords } from "./words.ts";
 
 startWords();
@@ -248,7 +249,7 @@ test("an empty list, copied again from Home's line: its progress shows there, an
   await h.wait(1000);
   assert.deepEqual(
     [copyLine()?.words, copyLine()?.act?.says],
-    ["Copied in part", "Copy now"],
+    [`Copied in part ${when("2026-03-02T09:00:00.000Z")}`, "Copy now"],
     "pressed here, told here"
   );
   h.at.sync = ended("whole", 248);

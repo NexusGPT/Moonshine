@@ -248,7 +248,7 @@ test("T11 GET with CRM wired: the shape of the spec, then through a whole run", 
   assert.deepEqual(done.counts, fake.totals());
   assert.deepEqual(done.counts, await copyCounts(db));
   const people = SMALL.candidates + SMALL.resources;
-  assert.deepEqual(done.copy, { state: "whole", people, at: done.last.endedAt });
+  assert.deepEqual(done.copy, { state: "whole", people, at: done.last.endedAt, whole: done.last.endedAt });
 });
 
 test("T11 the app's own token is accepted (a person is still checked for the group)", async () => {

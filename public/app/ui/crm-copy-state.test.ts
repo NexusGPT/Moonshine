@@ -12,6 +12,11 @@ const seen = (copy: CopyState | "unread" | null) => {
   return [v.icon, v.tone, v.words, v.act, v.main];
 };
 const does = { start() {}, again() {} };
+/** today at this hour, and yesterday */
+const today = (h: number, days = 0) => {
+  const d = new Date();
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - days, h, 10).toISOString();
+};
 
 test("each state of a copy has its icon, its tone, its words and the one thing to do", () => {
   assert.deepEqual(seen(copyIs("none")), ["database", "", "", "copy", true]);
@@ -56,6 +61,23 @@ test("who the copy kept is one line on the CRM's row, with an administrator's bu
   assert.equal(line({ hold }, true, "copying")[2], "Copying 3 people");
   assert.equal(line({ hold }, true, "refused")[2], "Key refused");
   assert.equal(copyView({ ...copyIs("whole", 3), hold }, "The app").words, "Copied");
+});
+
+test("a copy that is not whole never shows the check, and ends with the last full copy when there was one", () => {
+  const now = { at: today(6), whole: today(6, 1) },
+    last = "Last full copy yesterday 06:10.";
+  const view = (state: CopyState["state"], more: Partial<CopyState> = now) => {
+    const v = copyView({ ...copyIs(state, 9), ...more }, "The app");
+    return [v.icon, v.words];
+  };
+  assert.deepEqual(view("whole"), ["check", "Copied 06:10"]);
+  assert.deepEqual(view("partial"), ["circle-alert", `Copied in part 06:10. ${last}`]);
+  assert.deepEqual(view("partial", { at: today(6) }), ["circle-alert", "Copied in part 06:10"]);
+  assert.deepEqual(view("stopped"), ["circle-alert", `The copy stopped. ${last}`]);
+  assert.deepEqual(view("refused"), ["key-round", `Key refused. ${last}`]);
+  assert.deepEqual(view("waiting", { ...now, why: "unavailable" }), ["cloud-off", `Trying again. ${last}`]);
+  assert.deepEqual(view("waiting", { ...now, why: "rate-limited" }), ["clock", `Trying again. ${last}`]);
+  assert.deepEqual(view("waiting", { why: "unavailable" }), ["cloud-off", "Trying again."]);
 });
 
 test("Stop is offered to who may stop the copy: the night's is the administrator's", () => {
@@ -296,4 +318,17 @@ test("what the last copy read of each list is kept for the History, once it ende
     how: "copied in part",
     lists: "People: 3 read, 2 written, 1 failed. Clients: 1,240 read, 0 written, 0 failed."
   });
+});
+
+test("a paused copy is known to every page, and looked at each minute until it went on", async t => {
+  const f = followed(t);
+  f.at.answer = answer("waiting", 200);
+  f.copy.follow();
+  await f.pass(0);
+  assert.deepEqual([f.now(), f.asked.length], [["waiting", 200], 1]);
+  await f.pass(59_000);
+  assert.equal(f.asked.length, 1);
+  f.at.answer = answer("whole", 248);
+  await f.pass(1000);
+  assert.deepEqual([f.now(), f.asked.length], [["whole", 248], 2]);
 });

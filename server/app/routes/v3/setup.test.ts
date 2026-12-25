@@ -38,7 +38,11 @@ const answer = ({ cards = [], ...given }: Partial<Given> = {}) =>
   });
 const CRM = { kind: "crm", state: "connected", account: "Invented Agency", testAccount: true, logo: LOGO };
 const stands = (state: CopyState["state"]): CopyState => ({ state, people: 12, at: null });
-const copy = (state: CopyState["state"], onceWhole = state === "whole") => ({ now: stands(state), onceWhole });
+const WHOLE = "2026-03-01T04:10:00.000Z";
+const copy = (state: CopyState["state"], wasWhole = state === "whole"): CopyState => ({
+  ...stands(state),
+  ...(wasWhole ? { whole: WHOLE } : {})
+});
 
 test("nothing connected: five steps not done, in the order of the page, and nothing skipped or copied", () => {
   const a = answer();
@@ -77,7 +81,7 @@ test("the CRM step is done once a copy was whole; a later one that did less show
     assert.equal(answer({ cards: [CRM], copy: copy(state) }).steps.crm, state === "whole", state);
   for (const state of ["copying", "partial", "stopped", "refused"] as const) {
     const a = answer({ cards: [CRM], copy: copy(state, true) });
-    assert.deepEqual([a.steps.crm, a.copy], [true, stands(state)]);
+    assert.deepEqual([a.steps.crm, a.copy], [true, copy(state, true)]);
   }
   assert.equal(answer({ copy: copy("whole") }).steps.crm, false, "a CRM that is not connected now");
 });
@@ -85,8 +89,8 @@ test("the CRM step is done once a copy was whole; a later one that did less show
 test("a member is told how the copy stands, who it kept included, and nothing else", () => {
   const at = "2026-03-02T09:00:00.000Z",
     held: CopyState = { state: "whole", people: 3, at, hold: { people: 245, clients: 0 } };
-  assert.deepEqual(memberSetup({ copy: { now: held } }), { admin: false, copy: held });
-  assert.deepEqual(memberSetup({ copy: null }), { admin: false, copy: null });
+  assert.deepEqual(memberSetup(held), { admin: false, copy: held });
+  assert.deepEqual(memberSetup(null), { admin: false, copy: null });
 });
 
 test("AI is one step: the service picked is connected", () => {

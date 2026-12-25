@@ -113,6 +113,21 @@ const CASES: Case[] = [
     { run: null, last: ended("stopped", kept(PEOPLE)) },
     { state: "stopped", people: 1240, at: ENDED }
   ],
+  ...(["unavailable", "rate-limited", "busy"] as const).map(
+    (lastCode): Case => [
+      `paused: ${lastCode}`,
+      {
+        run: null,
+        last: ended("stopped", kept(PEOPLE, { lastCode, tries: 4, retryAt: "2026-03-02T09:15:00.000Z" }))
+      },
+      { state: "waiting", people: 1240, at: ENDED, why: lastCode === "unavailable" ? lastCode : "rate-limited" }
+    ]
+  ),
+  [
+    "asked to wait too long: nobody goes on with it",
+    { run: null, last: ended("stopped", kept(PEOPLE, { lastCode: "rate-limited", tries: 1 })) },
+    { state: "stopped", people: 1240, at: ENDED }
+  ],
   [
     "stopped because the CRM has no key",
     { run: null, last: ended("stopped", kept(PEOPLE, { lastCode: "not-connected" })) },

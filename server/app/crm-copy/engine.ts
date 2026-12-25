@@ -5,6 +5,7 @@
    made by choosing. */
 
 import { crmMode, wiredCrmExecute } from "../../../src/contracts/crm-connector.ts";
+import type { CopyState } from "../../../src/contracts/setup.ts";
 import type { CrmConnector } from "../../connectors/contracts/crm.ts";
 import type { ConnectorError } from "../../connectors/errors.ts";
 import { currentConnectors } from "../../connectors/registry.ts";
@@ -13,10 +14,11 @@ import { createContractCopy } from "./contract-copy.ts";
 import { readDoc } from "../usecases/connections/connector-keys.ts";
 import { now as serverNow } from "../test-hooks/hooks.ts";
 import { BUILT_IN, copyStateOf, sinceTest } from "./copy-state.ts";
+import { isLate } from "./due.ts";
 import { holdOf } from "./hold.ts";
 import { createSyncEngine } from "./run.ts";
 import { type Database, ensureCrmCopy } from "./schema.ts";
-import { onceWhole } from "./whole-copy.ts";
+import { lastWhole } from "./whole-copy.ts";
 
 /** The CRM connector the copy reads, with its name. */
 export type CrmSource = {
@@ -115,15 +117,16 @@ export async function statusOf(db: Database, s: Wired) {
   /* housekeeping on a GET: create-if-not-exists of the copy's tables; no row, no sync, no call */
   await ensureCrmCopy(db);
   const { run, last, counts } = await engineFor(db, s).status();
-  let copy = copyStateOf({ run, last }, s.crm?.name ?? BUILT_IN, new Date());
+  const name = s.crm?.name ?? BUILT_IN;
+  let copy = copyStateOf({ run, last }, name, new Date());
   if (copy.state === "refused") copy = sinceTest(copy, await passedAt(db, s));
+  const whole = await lastWhole(db, name);
+  if (whole) copy = { ...copy, whole };
+  if (isLate(whole, copy.state === "copying", serverNow())) copy = { ...copy, late: true };
   return { copy: s.crm ? { ...copy, ...(await holdOf(db, s.crm.name)) } : copy, run, last, counts };
 }
-/** How the copy of the CRM in use stands now, and whether it was whole once, for a route that answers it among other things; null
-    when no CRM can be copied. */
-export async function copyNow(db: Database) {
+/** How the copy of the CRM in use stands now, for a route that answers it among other things; null when no CRM can be copied. */
+export async function copyNow(db: Database): Promise<CopyState | null> {
   const s = await source();
-  if (s.stop) return null;
-  const { copy } = await statusOf(db, s);
-  return { now: copy, onceWhole: copy.state === "whole" || (await onceWhole(db, s.crm?.name ?? BUILT_IN)) };
+  return s.stop ? null : (await statusOf(db, s)).copy;
 }

@@ -4,12 +4,19 @@
 /** How the copy of the CRM in use stands (server/app/crm-copy/copy-state.ts). */
 export type CopyState = {
   /** none: never copied; whole: every page of every list was read; partial: it ended and a page could not be read;
-      stopped: it ended before its lists did, or a restart left it behind; refused: the CRM refused the key */
-  state: "none" | "copying" | "whole" | "partial" | "stopped" | "refused";
+      stopped: it ended before its lists did, or a restart left it behind; waiting: it stopped at its place and goes on by
+      itself; refused: the CRM refused the key */
+  state: "none" | "copying" | "whole" | "partial" | "stopped" | "waiting" | "refused";
+  /** with waiting: the CRM did not answer, or asked to wait */
+  why?: "unavailable" | "rate-limited";
   /** the people read by the run now, else by the last one */
   people: number;
   /** when it ended, null while it has not */
   at: string | null;
+  /** when the last whole copy of this CRM ended; absent when there never was one */
+  whole?: string;
+  /** a whole day passed since then, and none runs */
+  late?: true;
   /** how many the CRM no longer lists and nobody removed: a list was suddenly much shorter. An administrator decides */
   hold?: { people: number; clients: number };
   /** how many were kept of each list that the CRM answered empty. There is no hold then */
