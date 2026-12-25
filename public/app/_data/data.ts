@@ -1633,7 +1633,7 @@ export function start() {
       { "name": "Certifications", "level": "Ignored" }
     ],
     "home": {
-      "member": "Lena",
+      "member": "Aline Dorsaert",
       "replies_waiting": 1,
       "inbox_waiting": 8,
       "campaigns": [

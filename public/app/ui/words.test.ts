@@ -11,12 +11,18 @@ import type { BootConnector } from "./store.ts";
 const FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), "words.ts");
 /** The names a page reads once the start answer said this of its people search and its messaging. */
 function names(search: BootConnector, messaging: BootConnector) {
-  const page: { [name: string]: unknown } = {
-    APPBOOT: { app: { connectors: { "people-search": search, messaging } } }
-  };
-  vm.runInContext(scriptOf(FILE), vm.createContext({ window: page, console }));
-  const { search: s, searchHead, messaging: m, messagingHead } = Object(page.APPSERVICE);
+  const {
+    search: s,
+    searchHead,
+    messaging: m,
+    messagingHead
+  } = read({ connectors: { "people-search": search, messaging } });
   return [s, searchHead, m, messagingHead];
+}
+function read(app: object) {
+  const page: { [name: string]: unknown } = { APPBOOT: { app } };
+  vm.runInContext(scriptOf(FILE), vm.createContext({ window: page, console }));
+  return Object(page.APPSERVICE);
 }
 const search = { name: "sample", label: "Sample people search" };
 const messaging = { name: "dry-run", label: "Practice" };
@@ -36,4 +42,17 @@ test("a service in use is named, the sample agency's too, and one that waits for
     "Harbour",
     "a start answer with no state"
   );
+});
+
+test("a channel labelled with the plain word itself has no name to say, so nobody reads Email from E-mail", () => {
+  const labelled = (email: string, network: string) => {
+    const channels = [
+        { id: "email", label: email },
+        { id: "network", label: network }
+      ],
+      { email: e, network: n, networkHead } = read({ messaging: { channels } });
+    return [e, n, networkHead];
+  };
+  assert.deepEqual(labelled("E-mail", "Network"), ["e-mail", "the network", "Network"]);
+  assert.deepEqual(labelled("Postbox", "Linkhall"), ["Postbox", "Linkhall", "Linkhall"]);
 });

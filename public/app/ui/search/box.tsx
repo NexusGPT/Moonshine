@@ -10,6 +10,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { ToggleButton } from "@astryxdesign/core/ToggleButton";
 import type { App, Needs } from "../../../../src/screen-types.ts";
 import { Icon, Press } from "../../_kit/react/kit.tsx";
+import { inDemo } from "../demo.ts";
 import { AppStore } from "../store.ts";
 import { Pill } from "../table/cells.tsx";
 import { SaidLine } from "../missing.tsx";
@@ -132,7 +133,7 @@ function Menu({ K, X }: { K: App; X: Needs }) {
 }
 
 /** the words under the text: what a search can say, with a check once it is said, and one quiet line on what just happened */
-function Words({ K, X }: { K: App; X: Needs }) {
+function Words({ K }: { K: App }) {
   if (!M.q.trim()) return null;
   const said = new Set(
       piecesOf(M.q)
@@ -169,9 +170,8 @@ function Words({ K, X }: { K: App; X: Needs }) {
             Reading
           </span>
         ) : null}
-        {X.real ? null : <Pill tone="mute" icon="flask-conical" label="Sample" />}
       </div>
-      {M.svcNo ? (
+      {M.svcNo && !inDemo() ? (
         <small className="sch-ln" data-s-noans="">
           The reading service did not answer: these marks are a first reading by this page
         </small>
@@ -376,7 +376,7 @@ export function Box({ K, state }: { K: App; state: string }) {
       {file ? (
         <FileInBox K={K} narrow={v => narrow([M.fq.replace(/[\s,]+$/, ""), v].filter(Boolean).join(", "))} />
       ) : (
-        <Words K={K} X={X} />
+        <Words K={K} />
       )}
       <div className="sch-bar">
         <IconButton

@@ -63,6 +63,7 @@ function renderKit({
   if (app) w.APPBOOT = { app };
   w.lucide = { icons: {} };
   for (const f of [
+    "public/app/ui/need-dates.ts",
     "public/app/_data/data.ts",
     "public/app/ui/words.ts",
     "public/app/_kit/brand.ts",

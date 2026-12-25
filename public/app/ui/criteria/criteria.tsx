@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { Token } from "@astryxdesign/core/Token";
 import type { App, Criterion, Needs, ScreenView } from "../../../../src/screen-types.ts";
 import { Icon, Press } from "../../_kit/react/kit.tsx";
 import { Blank, Head, plus, Title } from "../../_kit/react/page.tsx";
@@ -13,6 +12,7 @@ import { usePhone } from "../table/table.tsx";
 import { APPBRAND, APPSERVICE } from "../words.ts";
 import { HowScored } from "./score.tsx";
 import { C, arrive, calibrate, confirm, editOne, enter, hasOwn, host, openLine, stop, weightsFrom } from "./state.ts";
+import { valuesSaid } from "./values.ts";
 import { share, total } from "./weights.ts";
 import { CriterionWindow } from "./window.tsx";
 import { openList } from "./window.ts";
@@ -37,16 +37,7 @@ function SearchCriteria({ X }: { X: Needs }) {
               <Icon name={g.ic} />
               {g.l}
             </dt>
-            {g.inc.map(v => (
-              <dd key={v}>
-                <Token size="sm" label={v} />
-              </dd>
-            ))}
-            {g.exc.map(v => (
-              <dd key={v}>
-                <Token size="sm" icon={<Icon name="ban" size={12} />} label={`not ${v}`} />
-              </dd>
-            ))}
+            <dd>{valuesSaid(g.inc, g.exc)}</dd>
           </div>
         ))}
         {rest > 0 ? (

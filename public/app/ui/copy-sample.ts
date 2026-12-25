@@ -5,6 +5,7 @@
    Each call answers the shape of the server's route of the same name (server/app/routes/v3/crm-copy.ts), with mode "sample".
    States of the drawings: "synced" (the default), "importing" (a run is reading), "noanswer" (the copy does not answer), "empty" (no import yet). */
 import type { CopyQuery } from "../../../src/screen-types.ts";
+import { CLIENTS_ROWS, type SampleContactRow, type SampleRequestRow } from "./copy-sample-clients.ts";
 import { shared } from "./shared.ts";
 
 export type SampleJob = [title: string, company: string, from: string, to: string | null];
@@ -19,32 +20,6 @@ export type SamplePersonRow = [
   free: string | null,
   code: number,
   jobs: SampleJob[]
-];
-export type SampleContactRow = [
-  id: string,
-  first: string,
-  last: string,
-  role: string,
-  team: string | null,
-  mail: string
-];
-export type SampleRequestRow = [
-  id: string,
-  reference: string | null,
-  title: string,
-  contact: string | null,
-  place: string | null,
-  received: string
-];
-export type SampleClientRow = [
-  cid: string,
-  name: string,
-  town: string | null,
-  country: string | null,
-  website: string | null,
-  sector: string | null,
-  contacts: SampleContactRow[],
-  needs: SampleRequestRow[]
 ];
 export type FacetRows = { code: number; kind: string; label: string; n: number }[] | { v: string; n: number }[];
 
@@ -254,75 +229,6 @@ export function start() {
     const line = (p: SamplePerson) => Object.fromEntries(Object.entries(p).filter(([k]) => k[0] !== "_"));
 
     /* the clients: [crm id, name, town, country, website, sector, contacts [crm id, first, last, role, team, mail], requests [crm id, reference, title, contact, place, received]] */
-    const CLIENTS_ROWS: SampleClientRow[] = [
-      [
-        "client-brivane",
-        "Brivane Group",
-        "Lyon",
-        "France",
-        "https://brivane.example.test",
-        "Data and software",
-        [
-          [
-            "sample-contact-1",
-            "Maelis",
-            "Drovanek",
-            "Head of data",
-            "Team North",
-            "maelis.drovanek@brivane.example.test"
-          ],
-          [
-            "sample-contact-2",
-            "Oskarn",
-            "Telbrisse",
-            "Talent partner",
-            "Team North",
-            "oskarn.telbrisse@brivane.example.test"
-          ]
-        ],
-        [["need-brivane-1", "REQ-0001", "Data engineer", "sample-contact-1", "Belgium", "2026-11-02"]]
-      ],
-      [
-        "client-lumenhal",
-        "Lumenhal SAS",
-        "Nantes",
-        "France",
-        "https://lumenhal.example.test",
-        "Construction",
-        [
-          [
-            "sample-contact-3",
-            "Ferelith",
-            "Ambrecourt",
-            "Works director",
-            "Works",
-            "ferelith.ambrecourt@lumenhal.example.test"
-          ]
-        ],
-        [["need-lumenhal-1", "REQ-0002", "Site works manager", "sample-contact-3", "Nantes", "2026-11-20"]]
-      ],
-      [
-        "client-ostrelle",
-        "Ostrelle SA",
-        "Lille",
-        "France",
-        null,
-        "Engineering",
-        [["sample-contact-4", "Joryn", "Kastelvar", "Hiring desk", null, "hiring.ostrelle@example.test"]],
-        [["need-ostrelle-1", null, "Quantity surveyor", null, null, "2026-11-15"]]
-      ],
-      ["client-talmerei", "Talmerei", null, null, "https://talmerei.example.test", null, [], []],
-      [
-        "client-kadenwyck",
-        "Kadenwyck",
-        null,
-        null,
-        null,
-        null,
-        [],
-        [["need-kadenwyck-1", null, "Safety engineer for a food plant", null, null, "2026-10-28"]]
-      ]
-    ];
     const CLIENTS = CLIENTS_ROWS.map(([cid, name, town, country, website, sector, contacts, needs], i) => ({
       cid,
       name,
@@ -335,7 +241,6 @@ export function start() {
       since: iso(Date.UTC(2023 + (i % 3), i * 2, 12))
     }));
     const NO_TEAM = "No team stated";
-    const NONE_REL = () => ({ level: "none", requests12: 0, filled12: 0, points: 0, place: null, of: 0 });
     const byOutcome = () => ({
       idea: 0,
       sent: 0,
@@ -346,6 +251,15 @@ export function start() {
       unknown: 0
     });
     type SampleClient = (typeof CLIENTS)[number];
+    /** the open requests are all the year holds: two make a strong relationship here, one an average one */
+    const relationOf = (c: SampleClient) => ({
+      level: ["none", "average"][c.needs.length] ?? "strong",
+      requests12: c.needs.length,
+      filled12: 0,
+      points: c.needs.length,
+      place: null,
+      of: 0
+    });
     const domainOf = (w: string | null) =>
       w
         ? String(w)
@@ -524,7 +438,7 @@ export function start() {
       sent: 0,
       accepted: 0,
       placedNow: 0,
-      relationship: NONE_REL(),
+      relationship: relationOf(c),
       logo: null
     });
     function clientRecord(c: SampleClient) {
@@ -592,7 +506,7 @@ export function start() {
           sent: 0,
           accepted: 0,
           placedNow: 0,
-          relationship: NONE_REL()
+          relationship: relationOf(c)
         },
         contacts: c.contacts.map(k => contactOf(c, k)),
         teams: [...teams.values()].sort(
@@ -776,14 +690,14 @@ export function start() {
             words.every(w => plain(c.name).includes(w)) &&
             (!q.withOpenNeeds || c.needs.length) &&
             (!Array.isArray(q.owners) || !q.owners.length) &&
-            (!Array.isArray(q.levels) || !q.levels.length || q.levels.includes("none")) &&
+            (!Array.isArray(q.levels) || !q.levels.length || q.levels.includes(relationOf(c).level)) &&
             (!Array.isArray(q.states) || !q.states.length || q.states.includes(1))
         ).map(clientLine);
         const keys: { [sort: string]: (c: ReturnType<typeof clientLine>) => number } = {
           openNeeds: c => c.openNeeds,
           proposals: c => c.proposals,
           lastContact: () => 0,
-          relationship: () => 0
+          relationship: c => c.relationship.points
         };
         const key = q.sort ? keys[q.sort] : undefined;
         L.sort(
