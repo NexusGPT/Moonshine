@@ -56,6 +56,12 @@ const CLIENTS = [
   { id: "client-1", name: "Brivane", site: null, own: true },
   { id: "client-2", name: "Lumenhal", site: null, own: false }
 ];
+/* Two invented groups: the first holds one person, the second nobody. */
+/** @type {{ id: string, label: string, people: string[] }[]} */
+const GROUPS = [
+  { id: "group-1", label: "Candidates", people: ["person-2"] },
+  { id: "group-2", label: "Newsletter", people: [] }
+];
 /* Two invented saved views: views() answers their id and label, viewPeople({ id }) the people each holds. */
 /** @type {{ id: string, label: string, test: (p: (typeof PEOPLE)[number]) => boolean }[]} */
 const VIEWS = [
@@ -112,8 +118,16 @@ const connector = {
   },
   listNeeds: async ({ state = "open" } = {}) => page(NEEDS.filter(n => state === "all" || n.state === "open")),
   getNeed: async ({ id }) => one(NEEDS, id),
-  listPeople: async ({ query } = {}) =>
-    page(PEOPLE.filter(p => !query || p.name.toLowerCase().includes(query.toLowerCase()))),
+  listPeople: async ({ query, group } = {}) => {
+    const only = group ? one(GROUPS, group).people : null;
+    return page(
+      PEOPLE.filter(
+        p => (!only || only.includes(p.id)) && (!query || p.name.toLowerCase().includes(query.toLowerCase()))
+      )
+    );
+  },
+  groups: async () =>
+    GROUPS.map(({ id, label, people }) => ({ id, label, people: PEOPLE.filter(p => people.includes(p.id)).length })),
   getPerson: async ({ id }) => one(PEOPLE, id),
   listClients: async () => page(CLIENTS),
   views: async () => VIEWS.map(({ id, label }) => ({ id, label })),
