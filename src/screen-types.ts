@@ -178,6 +178,8 @@ export interface Person {
   berr?: string;
   /** where the person stands in each need, by the need's key */
   o01st?: { [needKey: string]: number };
+  /** the day they first reached each step, by the need's key (step-days.ts); none from before it was kept */
+  o01on?: { [needKey: string]: { [step: number]: string } };
   o01skip?: { [needKey: string]: PersonMark };
   o01seq?: { [needKey: string]: PersonMark };
   o01bd?: { [needKey: string]: PersonMark };

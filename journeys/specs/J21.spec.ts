@@ -216,7 +216,7 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
   const card = () => page.locator(sel("needCard")).filter({ hasText: "Field sales lead" }).first();
   // status home: the people document `data`, the person's marks per need ("o01st"); never the table pipeline_entry.
   // A person the search found is kept there under the page's id of a found person: "pdl-" + the people search's id (searches/person.ts pdlPerson)
-  const stepHome = async p => {
+  const personHome = async p => {
     const d = (await plant.sql("select value from app_state where key = 'data'"))[0]?.value;
     const find = o => {
       if (o && typeof o === "object") {
@@ -228,8 +228,12 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
       }
       return null;
     };
-    const person = find(d);
-    return person ? Object.values(person.o01st ?? {}).filter(Number.isFinite) : [];
+    return find(d);
+  };
+  const stepHome = async p => Object.values((await personHome(p))?.o01st ?? {}).filter(Number.isFinite);
+  const dayHome = async (p, step: number) => {
+    const [days] = Object.values<{ [step: number]: string }>((await personHome(p))?.o01on ?? {});
+    return days?.[step]?.slice(0, 10);
   };
   const SIXTH = STAGES[5]; // the sixth step of the funnel ("Submitted"); the plan says "Placed"
   const hasFilter = async loc =>
@@ -541,6 +545,9 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
       await stepHome(worked),
       m + " (status home: the people document holds the person at the sixth step, 5)"
     ).toContain(5);
+    expect(await dayHome(worked, 5), m + " (and the day that step was reached)").toBe(
+      new Date().toISOString().slice(0, 10)
+    );
     expect(
       JSON.stringify((await plant.sql("select value from app_state where key like 'own/%/ui.table'"))[0]?.value),
       m + " (ui.table holds the picked view)"

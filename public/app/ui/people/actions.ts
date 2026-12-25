@@ -7,6 +7,7 @@ import { webLink } from "../dom.ts";
 import { O01REASON } from "../reason.ts";
 import { O01SEQ } from "../screen-sequences.ts";
 import { TYPED, noDetails, shared } from "../shared.ts";
+import { reached } from "../step-days.ts";
 import { AppStore } from "../store.ts";
 import { APPBRAND, APPSERVICE, plural } from "../words.ts";
 import { CP, byRecord, forgetLinks } from "./copy.ts";
@@ -175,13 +176,14 @@ export async function addToNeed(K: App) {
     if (!said) return again();
     for (const r of said) O01REASON.save(n, r.person, "yes", r.reason);
   }
-  const at = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long" }),
+  const at = new Date().toISOString(),
     /* the step is kept on the person too, by the need's key, as the need page keeps it */
     key = String(n.id ?? X.needs.indexOf(n));
   n.added = n.added ?? [];
   for (const p of fresh) {
     n.added.push({ id: p.id, s: st, sc: null, at });
     p.o01st = { ...p.o01st, [key]: st };
+    reached(p, key, st);
   }
   X.save("needs");
   X.save("data");

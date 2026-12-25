@@ -88,6 +88,7 @@ import { O01FIG } from "./screen-dash.ts";
 import { APP } from "../_kit/app.ts";
 import { FRAME } from "./shell/frame.ts";
 import { shared } from "./shared.ts";
+import { reached } from "./step-days.ts";
 import { dayFull, daysLeft, lastRunAt } from "./need-dates.ts";
 import { copySource, fromCrm, inTheCrm, isReal, requestOf, snapshot, startOf } from "./need/facts.ts";
 import { resetRequests } from "./need/requests.ts";
@@ -746,6 +747,7 @@ function build() {
     X.save("needs");
   };
   const setStat = (K: App, ids: number[], s: number) => {
+    if (!OFF) for (const i of ids) if (K.P[i]) reached(K.P[i], nkey(K), s);
     pput(K, ids, "o01st", s);
     if (s === STEPS.length - 1 && ids.length && !OFF) fillNeed(K);
   };
@@ -992,11 +994,7 @@ function build() {
       tellFits(K, ids, s < 0 ? false : s > 0 ? true : null);
     }
   };
-  const mine = (K: App) => {
-    const n = data(K).open || {},
-      m = members(K, n);
-    return m.map(i => K.P[i]);
-  };
+  const mine = (K: App) => members(K, data(K).open || {}).map(i => K.P[i]);
   /* 4 Dec 14:10: the people figure of a need, the first figure of its funnel: its people on the page, or its saved figure for a sample
      need with no people of its own. The left menu (shell.ts line 14) shows it under the open need. */
   const peopleCount = (n: Need) => needPeople(APP, n).count;

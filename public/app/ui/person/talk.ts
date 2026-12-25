@@ -79,9 +79,12 @@ export type Did = { icon: string; what: string; sub: string; day: string };
 export function activityOf(K: App, p: Person, places: Place[]): Did[] {
   const real = isReal(K),
     said = real ? messagesWith(K, idx(K, p)) : [],
-    /* the day a contact (2) or a reply (3) came is that of its message in this need; no other step keeps its day */
+    /* the day a contact (2) or a reply (3) came is that of its message in this need, else the day the step was set */
     stepDay = (m: Place) =>
-      dayTime(said.findLast(x => x.need === m.n && (m.s === 3 ? x.them : m.s === 2 && !x.them))?.at),
+      dayTime(
+        said.findLast(x => x.need === m.n && (m.s === 3 ? x.them : m.s === 2 && !x.them))?.at ||
+          p.o01on?.[String(needOf(K, m).id ?? m.n)]?.[m.s]
+      ),
     addedOn = (m: Place) => {
       const a = (needOf(K, m).added ?? []).find(x => typeof x === "object" && x.id === p.id);
       return typeof a === "object" ? a.at : "";
