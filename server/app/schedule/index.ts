@@ -1,6 +1,6 @@
 /* The job registry: the six jobs both the timer and the outside caller run.
 
-     crm-copy   the CRM copy's tick (crm-copy.ts)
+     crm-copy   goes on with a copy of the CRM that a restart or an outage left at its place (crm-copy.ts)
      searches   the scheduled searches of x.searches start their runs (searches.ts)
      sequences  the due steps of x.sequences go through the messaging connector, or wait with a reason (sequences.ts)
      connections-hourly-check   each connected own account of x.connections is tested; a failed one is written down (connections-check.ts)
@@ -81,7 +81,7 @@ export function createRunner({
     (await connectors?.[kind]?.refused?.()) ? { ok: true, note } : null;
   const unsent = () => idle("messaging", "messaging is not connected: nothing sent");
   const JOBS: { [name: string]: () => Promise<{ ok: boolean; note?: string }> } = {
-    "crm-copy": () => runCrmCopy({ db, crm }),
+    "crm-copy": () => runCrmCopy({ db, crm, now: now() }),
     searches: async () => {
       const no = await idle("people-search", "no people search is connected: nothing searched");
       if (no) return no;

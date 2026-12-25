@@ -10,6 +10,7 @@ import type { ConnectorError } from "../../connectors/errors.ts";
 import { currentConnectors } from "../../connectors/registry.ts";
 import { loadSettings } from "../../settings/load.ts";
 import { createContractCopy } from "./contract-copy.ts";
+import { now as serverNow } from "../test-hooks/hooks.ts";
 import { BUILT_IN, copyStateOf } from "./copy-state.ts";
 import { holdOf } from "./hold.ts";
 import { createSyncEngine } from "./run.ts";
@@ -89,7 +90,13 @@ export function engineFor(
         env: process.env,
         ...(syncClock ? { now: syncClock.now, sleep: syncClock.sleep } : {})
       })
-    : createContractCopy({ db, name: s.crm.name, connector: s.crm.connector });
+    : createContractCopy({
+        db,
+        name: s.crm.name,
+        connector: s.crm.connector,
+        now: () => serverNow().getTime(),
+        ...syncClock
+      });
   engines.set(db, { with: with_, engine });
   return engine;
 }

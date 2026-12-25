@@ -1,31 +1,31 @@
-/* The crm-copy job: the CRM copy's own tick (crm-copy/run.ts tick({ nightly: true })): it resumes a run whose
-   heartbeat stopped and starts the nightly run when none started in the last 20 hours. In sample mode, or with
-   no CRM call wired in this server, it copies nothing and says so. */
+/* The crm-copy job: the tick of the same engine the "Copy now" button uses (crm-copy/engine.ts). It goes on with a run a restart
+   left behind, and with a paused one whose time came. The built-in copy also starts its nightly run here, when none started in the
+   last 20 hours; the copy of a connector is only gone on with. A sample CRM, or one without its key, is left alone. */
 
-import { crmMode, wiredCrmExecute } from "../../../src/contracts/crm-connector.ts";
-import { createSyncEngine } from "../crm-copy/run.ts";
+import type { Execute } from "../crm-copy/call.ts";
+import { engineFor, source } from "../crm-copy/engine.ts";
+import type { Database } from "../db/database.ts";
 
 export const SAMPLE_NOTE = "the CRM is in sample mode: nothing is copied";
 export const NOT_WIRED_NOTE = "the CRM is not connected on this server: nothing is copied";
-const engines = new WeakMap(); /* database -> { execute, engine } */
 
 export async function runCrmCopy({
   db,
-  crm = {}
+  crm = {},
+  now
 }: {
-  db: import("../db/database.ts").Database;
-  crm?: { mode?: string; execute?: import("../crm-copy/call.ts").Execute | null };
+  db: Database;
+  crm?: { mode?: string; execute?: Execute | null };
+  now: Date;
 }) {
-  const mode = crm.mode ?? crmMode();
-  if (mode !== "real") return { ok: true, note: SAMPLE_NOTE };
-  const execute = crm.execute ?? wiredCrmExecute();
-  if (typeof execute !== "function") return { ok: true, note: NOT_WIRED_NOTE };
-  let held = engines.get(db);
-  if (!held || held.execute !== execute) {
-    held = { execute, engine: createSyncEngine({ db, execute }) };
-    engines.set(db, held);
+  if ((crm.mode ?? "real") !== "real") return { ok: true, note: SAMPLE_NOTE };
+  const s = crm.execute ? { execute: crm.execute, crm: undefined, stop: undefined } : await source();
+  if (s.stop) return { ok: true, note: NOT_WIRED_NOTE };
+  if (s.crm) {
+    if ((await s.crm.connector())?.sample === true) return { ok: true, note: SAMPLE_NOTE };
+    if (await s.crm.refused?.()) return { ok: true, note: NOT_WIRED_NOTE };
   }
-  const out = await held.engine.tick({ nightly: true });
+  const out = await engineFor(db, s).tick({ nightly: true, at: now.getTime() });
   return {
     ok: true,
     note: out.resumed ? `run ${out.resumed} resumed` : out.started ? `nightly run ${out.started} started` : "no run due"
