@@ -146,7 +146,7 @@ test("8 real mode, the tables exist and hold nothing: every list empty, every co
     "the logos (lane copy-logos) are counted: nothing yet"
   );
   assert.deepEqual([s.available, s.run, s.lastFailed, s.crm], [true, null, null, "not-wired"]);
-  assert.ok(Object.values(s.counts).every(n => n === 0) && Object.keys(s.counts).length === 8);
+  assert.ok(Object.values(s.counts).every(n => n === 0) && Object.keys(s.counts).length === 9);
   const p = await call(empty, "POST", `${BASE}/people`, {
     body: { counts: true, facets: ["state", "skill", "town", "owner"] }
   });

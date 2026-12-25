@@ -21,7 +21,13 @@ export function undoneSaid({ removed, stay }: Pick<ImportUndone, "removed" | "st
 }
 
 const saved = () =>
-  Promise.race([AppStore.flush().then(() => true), new Promise<boolean>(no => setTimeout(no, SAVED, false))]);
+  new Promise<boolean>(end => {
+    const late = setTimeout(end, SAVED, false);
+    void AppStore.flush().then(() => {
+      clearTimeout(late);
+      end(true);
+    });
+  });
 
 /** Undoes it. `failed` is what stopped it, in words; `over`: it cannot be undone any more, so nothing is to press again. */
 export async function undoImport(id: string): Promise<{ said: string } | { failed: string; over: boolean }> {

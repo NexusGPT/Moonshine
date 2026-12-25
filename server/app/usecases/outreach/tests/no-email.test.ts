@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { after, before, beforeEach, test } from "node:test";
+import { linkKeys } from "../../../crm-copy/file-opt-outs.ts";
 import { PREFIX as FILE_LINK } from "../../../crm-copy/person-linkedin.ts";
 import { putDoc, scratchDatabase } from "../../../schedule/tests/_scratch.ts";
 import { OPTED_OUT, OPTED_OUT_IN_FILE, noEmail, whyNoEmail } from "../no-email.ts";
@@ -88,7 +89,8 @@ test("an imported file says it: by their record, a page's id, an address or a ha
   await line("1", { emails: ["ada@example.com", "ada.home@example.com"], noEmail: false });
   await line("2", { emails: ["bea@example.com"] });
   const told = (key: string) => s.db.query("insert into file_opt_out (import_id, key) values ('0a1b2c3d', $1)", [key]);
-  for (const key of ["copy:candidate:1", "app:pdl-7", "mail:cy@example.com", "link:josé-invented"]) await told(key);
+  for (const key of ["copy:candidate:1", "app:pdl-7", "mail:cy@example.com", ...linkKeys("josé-invented")])
+    await told(key);
   for (const who of [
     { crmId: "candidate:1" },
     { mails: ["ADA.HOME@example.com"] },
