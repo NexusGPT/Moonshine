@@ -699,20 +699,9 @@ test("the work made no table and no column, changed no line of the copy, and kee
   assert.deepEqual(
     names.filter(
       t =>
-        ![
-          "app_state",
-          ...[
-            "crm_company",
-            "crm_contact",
-            "crm_opportunity",
-            "crm_person",
-            "crm_positioning",
-            "crm_action",
-            "crm_sync_run",
-            "crm_sync_error",
-            "file_opt_out"
-          ]
-        ].includes(t)
+        !/^(app_state|file_opt_out|crm_(company|contact|opportunity|person|positioning|action|sync_run|sync_error))$/.test(
+          t
+        )
     ),
     []
   );
