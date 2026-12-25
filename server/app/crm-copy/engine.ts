@@ -40,6 +40,8 @@ const fromSettings = async () => {
   };
 };
 let settingsCrm: () => Promise<CrmSource | null> = fromSettings;
+/** The CRM connector in use, with its name, or null. */
+export const crmInUse = () => settingsCrm();
 /** Tests: the CRM connector of the copy (a function answering { name, connector } or null); no argument puts back the settings'. */
 export const wireCrmSyncConnector = (fn: (() => Promise<CrmSource | null>) | null | undefined) => {
   settingsCrm = typeof fn === "function" ? fn : fromSettings;

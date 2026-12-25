@@ -52,7 +52,7 @@ the people of the CRM, a page at a time; query filters by name.
 
 ### getPerson()
 
-one person by id, with the history of the CRM; an unknown id throws ConnectorError not-found.
+one person by id, with the history of the CRM (asked when a page opens the person: a list may leave it empty); an unknown id throws ConnectorError not-found.
 
 - input: `{ id: text }`
 - answer: `{ id: text, name: text, headline: text or null, email: text or null, location: text or null, skills: array of text, positions: array of { title: text, company: text or null, from: day or null, to: day or null }, history: array of { at: time, kind: text, text: text } }`

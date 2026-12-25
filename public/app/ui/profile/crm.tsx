@@ -87,7 +87,11 @@ export function Crm({ K, p }: Of) {
         {past.length ? <Events xs={past} /> : null}
         {!past.length && read?.st !== "off" ? (
           <p className="z">
-            {read?.st === "loading" ? "Reading the history in the CRM" : "No history in the CRM for this person"}
+            {read?.past === "loading"
+              ? "Reading the history in the CRM"
+              : read?.past === "off"
+                ? read.why
+                : "No history in the CRM for this person"}
           </p>
         ) : null}
       </Part>

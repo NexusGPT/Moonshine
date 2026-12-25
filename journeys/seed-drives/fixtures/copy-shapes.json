@@ -51,7 +51,7 @@
   ],
   "facets": ["state?", "skill?", "town?", "owner?"],
   "views": ["all", "consultants", "bench", "free60", "notcontacted"],
-  "personAnswer": ["mode", "available", "person", "history", "syncedAt", "detailSyncedAt"],
+  "personAnswer": ["mode", "available", "person", "history", "historyIn", "syncedAt", "detailSyncedAt"],
   "person": [
     "id",
     "kind",

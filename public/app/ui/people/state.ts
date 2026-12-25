@@ -25,7 +25,7 @@ import {
   ranked,
   table
 } from "./members.ts";
-import type { CopyRecord, Row, Sheet } from "./types.ts";
+import type { CopyEvent, CopyRecord, Row, Sheet } from "./types.ts";
 
 /** the record of the CRM of the open person: null for a person only the app holds */
 export const beside: { id: string; record: CopyRecord | null } = { id: "", record: null };
@@ -35,7 +35,16 @@ export function readRecord(id: string, redraw = again) {
   O01COPY.person(id).then((r: (CopyRecord & { available?: boolean; reason?: string }) | null) => {
     if (beside.id !== id) return;
     beside.record = r && r.available !== false ? r : { fail: r?.reason || "The copy did not answer", id };
+    if (beside.record.historyIn === "crm") readHistory(id, beside.record, redraw);
     redraw();
+  });
+}
+function readHistory(id: string, record: CopyRecord, redraw: () => void) {
+  record.historyRead = { loading: true };
+  O01COPY.history(id).then((a: { available?: boolean; reason?: string; history?: CopyEvent[] }) => {
+    record.history = a.history ?? [];
+    record.historyRead = a.available === false ? { why: a.reason || "The CRM did not answer" } : {};
+    if (beside.record === record) redraw();
   });
 }
 /** opens the person of a line beside the table; the same line again closes them */

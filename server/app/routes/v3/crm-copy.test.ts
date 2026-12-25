@@ -236,8 +236,8 @@ test("8 the router loads the file: its routes are registered (nine read routes +
     assert.deepEqual(r.failed, [], "the router refused the file");
     assert.equal(
       r.registered,
-      12 + 3 + 2 + 1 + 1 + 1 + 1
-    ); /* + a stored file's text (lane parser-connect); + a person's CV records (lane person-cv); + the team from the copy (lane team-copy); + the person's picture (lane person-photos); the nine read routes (the open requests and one request since lane copy-requests), the logos route, the client picture and the kept list routes (lane client-logos-server), the three doubles routes, a person's files and one file (lane person-files) */
+      12 + 3 + 2 + 1 + 1 + 1 + 1 + 1
+    ); /* + a person's history from the CRM itself; + a stored file's text (lane parser-connect); + a person's CV records (lane person-cv); + the team from the copy (lane team-copy); + the person's picture (lane person-photos); the nine read routes (the open requests and one request since lane copy-requests), the logos route, the client picture and the kept list routes (lane client-logos-server), the three doubles routes, a person's files and one file (lane person-files) */
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

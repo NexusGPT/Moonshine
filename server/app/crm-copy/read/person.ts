@@ -28,8 +28,8 @@ export type HistoryRow = {
 };
 export type HistoryItem = { kind: string; at: string | null; h: HistoryRow | null };
 
-const MAX_HISTORY = 100,
-  MAX_TEXT = 2000;
+export const MAX_HISTORY = 100;
+const MAX_TEXT = 2000;
 /** The raw characters of a history body read from the copy: room for the markup around 2,000 characters of text. */
 const MAX_BODY = 10000;
 
@@ -178,7 +178,8 @@ const historyItem = (it: HistoryItem, names: import("./common.ts").Names, kindOf
   };
 };
 
-/** { person, history, syncedAt, detailSyncedAt } of a person id, or null when the copy does not hold it. */
+/** { person, history, historyIn, syncedAt, detailSyncedAt } of a person id, or null when the copy does not hold it. historyIn "crm": a CRM
+    connector copied this person, and the history is asked of the CRM (live-history.ts); the copy holds none. */
 export async function readPerson(db: Queryable, id: string) {
   const {
     rows: [r]
@@ -197,19 +198,18 @@ export async function readPerson(db: Queryable, id: string) {
         | "source"
         | "hrManagerId"
         | "detailSyncedAt"
-      > &
-      Record<"fullReferences" | "listReferences" | "numberOfResumes", unknown>
+      > & { connector: string | null } & Record<"fullReferences" | "listReferences" | "numberOfResumes", unknown>
   > = await db.query(
     withFileLink(
       `select ${LINE_COLUMNS}, p.crm_id, p.emails, p.phones, p.summary, p.training, p.diplomas, p.expertise_areas, p.mobility_areas, p.source,
     p.hr_manager_id, p.detail_synced_at, p.raw_technical #> '{attributes,references}' as full_references, p.raw_list #> '{attributes,references}' as list_references,
-    p.raw_list #> '{attributes,numberOfResumes}' as number_of_resumes from crm_person p where p.id = $1`,
+    p.raw_list #> '{attributes,numberOfResumes}' as number_of_resumes, p.raw_list ->> 'connector' as connector from crm_person p where p.id = $1`,
       stateIsMade(db)
     ),
     [id]
   ); /* lane person-linkedin: + the file link, by key */
   if (!r) return null;
-  const [syncedAt, items] = await Promise.all([syncedAtOf(db), historyOf(db, r)]);
+  const [syncedAt, items] = await Promise.all([syncedAtOf(db), r.connector ? [] : historyOf(db, r)]);
   const names = await namesOf(db, [r.mainManagerId, r.hrManagerId, ...items.map(i => i.h?.createdBy)]);
   const line = personLine(r, names);
   const person = {
@@ -233,5 +233,11 @@ export async function readPerson(db: Queryable, id: string) {
     source: text(at(r.source, "detail")),
     hrManager: personRef(names, r.hrManagerId)
   };
-  return { person, history: items.map(i => historyItem(i, names, r.kind)), syncedAt, detailSyncedAt: r.detailSyncedAt };
+  return {
+    person,
+    history: items.map(i => historyItem(i, names, r.kind)),
+    historyIn: r.connector ? "crm" : "copy",
+    syncedAt,
+    detailSyncedAt: r.detailSyncedAt
+  };
 }

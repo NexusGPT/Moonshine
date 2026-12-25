@@ -378,6 +378,7 @@ test("L9 display only: the store is imported only by the copy's read modules and
     rel,
     [
       "crm-copy/doubles.ts",
+      "crm-copy/read/live-history.ts",
       "crm-copy/read/people.ts",
       "crm-copy/read/person-line.ts",
       "crm-copy/read/person.ts",
