@@ -13,6 +13,7 @@ import { type CrmLists, createContractCopy } from "./contract-copy.ts";
 import { eraseGone } from "./erase.ts";
 import { PREFIX as LINKEDIN } from "./person-linkedin.ts";
 import { PREFIX as PHOTO, photoStamps } from "./person-photos.ts";
+import { keptValue } from "./read/kept.ts";
 import { readMarks } from "./read/marks.ts";
 import { readPeople } from "./read/people.ts";
 import { parsePeople } from "./read/requests.ts";
@@ -434,6 +435,24 @@ test("listed again before the erasing: untouched. After it: back under the same 
   assert.deepEqual([gone.id, "daysLeft" in gone && gone.daysLeft], ["candidate:3", 29]);
   await dropped(31 * DAY);
   assert.deepEqual(await eraseGone(db(), later), { people: 1, clients: 0 });
+});
+
+test("someone in use whose 30 days are over costs a tick nothing: no document is locked, and the kept figures stay", async () => {
+  await person("candidate:1");
+  await putDoc(db(), "x.needs", { v: 1, d: [{ people: ["bo:candidate:1"] }] });
+  const version = { version: "1", running: false };
+  let counted = 0;
+  const count = () => keptValue(db(), version, "people", async () => ++counted);
+  await count();
+  await db().transaction(async tx => {
+    await tx.query("select 1 from app_state where key = 'x.needs' for update");
+    const waited = new Promise((_, no) => setTimeout(() => no(new Error("the tick waits for the page")), 3000).unref());
+    assert.deepEqual(await Promise.race([eraseGone(db(), NOW), waited]), { people: 0, clients: 0 });
+  });
+  assert.equal(await count(), 1);
+  await person("candidate:2");
+  assert.deepEqual(await eraseGone(db(), NOW), { people: 1, clients: 0 });
+  assert.equal(await count(), 2, "somebody went: counted again");
 });
 
 test("a line a copy is writing at that moment is left alone", async () => {

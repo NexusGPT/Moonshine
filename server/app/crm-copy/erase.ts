@@ -48,19 +48,47 @@ const [PEOPLE, CLIENTS, CONTACTS, REQUESTS, PROPOSALS, ACTIONS] = LINES;
 /** A line of a CRM whose 30 days are over; $1 is the moment before which they are. */
 const over = (line: (typeof LINES)[number]) => `removed_at < $1::timestamptz and ${ofACrm(line)}`;
 
-/** The keys of the lines of a table that go now, locked. $2 holds what `free` spares. A line a copy is writing is left for later. */
+/** The keys of the lines of each table that go now, for who is in use. `lock`: the lines are locked, and one a copy is writing is left
+    for later. The lines that hang on someone, a client or a request have days of their own; those of one in use stay with them. */
 async function due(
-  tx: Queryable,
-  line: (typeof LINES)[number],
-  { key = "crm_id", free, args }: { key?: string; free: string; args: unknown[] }
-): Promise<string[]> {
-  const { rows }: Rows<{ id: string }> = await tx.query(
-    `select ${key} as id from ${line.table} where ${over(line)} and ${free}
-     order by removed_at, ${key} limit ${BATCH} for update skip locked`,
-    args
-  );
-  return rows.map(r => r.id);
+  db: Queryable,
+  used: Awaited<ReturnType<typeof inUse>>,
+  before: Date,
+  { lock = false, most = BATCH }: { lock?: boolean; most?: number } = {}
+) {
+  const people = [...used.people],
+    clients = [...used.clients],
+    requests = [...used.requests];
+  const keys = async (line: (typeof LINES)[number], free: string, args: unknown[], key = "crm_id") => {
+    const { rows }: Rows<{ id: string }> = await db.query(
+      `select ${key} as id from ${line.table} where ${over(line)} and ${free}
+       order by removed_at, ${key} limit ${most}${lock ? " for update skip locked" : ""}`,
+      [before, ...args]
+    );
+    return rows.map(r => r.id);
+  };
+  return {
+    people: await keys(PEOPLE, `id <> all($2::text[]) and not ${emptied()}`, [people], "id"),
+    clients: await keys(CLIENTS, "crm_id <> all($2::text[])", [clients]),
+    requests: await keys(REQUESTS, "crm_id <> all($2::text[])", [requests]),
+    contacts: await keys(
+      CONTACTS,
+      "not exists (select 1 from crm_opportunity o where o.crm_id = any($2::text[]) and o.contact_id = crm_contact.crm_id)",
+      [requests]
+    ),
+    proposals: await keys(
+      PROPOSALS,
+      "coalesce(person_id <> all($2::text[]), true) and coalesce(opportunity_id <> all($3::text[]), true)",
+      [people, requests]
+    ),
+    actions: await keys(
+      ACTIONS,
+      "coalesce(about_kind || ':' || about_id <> all($2::text[]), true) and coalesce(company_id <> all($3::text[]), true)",
+      [[...people, ...clients.map(id => `company:${id}`), ...requests.map(id => `opportunity:${id}`)], clients]
+    )
+  };
 }
+const nobody = (lines: Awaited<ReturnType<typeof due>>) => Object.values(lines).every(ids => !ids.length);
 
 /** What hangs on the keys of these people in app_state: photo, link, files with their pieces and texts, links and waiting pairs. */
 async function dropKept(tx: Queryable, ids: string[]) {
@@ -149,58 +177,33 @@ export async function eraseGone(db: Pick<Database, "query" | "transaction">, now
     [before]
   );
   if (!first[0].due) return none;
+  /* someone in use stays for as long as they are: their being over is no reason to lock a document at every tick */
+  if (nobody(await due(db, await inUse(db), before, { most: 1 }))) return none;
 
   const erased = await db.transaction(async tx => {
     /* the lock every writer of these tables takes, before the documents': the clearing of the sample takes the two in this order */
     await tx.query(`lock table ${LINES.map(l => l.table).join(", ")} in row exclusive mode`);
     const used = await inUse(tx, { lock: true });
-    const people = await due(tx, PEOPLE, {
-      key: "id",
-      free: `id <> all($2::text[]) and not ${emptied()}`,
-      args: [before, [...used.people]]
-    });
-    const clients = await due(tx, CLIENTS, { free: "crm_id <> all($2::text[])", args: [before, [...used.clients]] });
-    if (people.length) await erasePeople(tx, people, now);
-    if (clients.length) await eraseClients(tx, clients, now);
-
-    /* the lines that hang on them have days of their own; those of someone, a client or a request in use stay with them */
-    const requests = await due(tx, REQUESTS, { free: "crm_id <> all($2::text[])", args: [before, [...used.requests]] });
-    const contacts = await due(tx, CONTACTS, {
-      free: `not exists (select 1 from crm_opportunity o where o.crm_id = any($2::text[]) and o.contact_id = crm_contact.crm_id)`,
-      args: [before, [...used.requests]]
-    });
-    const proposals = await due(tx, PROPOSALS, {
-      free: "coalesce(person_id <> all($2::text[]), true) and coalesce(opportunity_id <> all($3::text[]), true)",
-      args: [before, [...used.people], [...used.requests]]
-    });
-    const actions = await due(tx, ACTIONS, {
-      free: `coalesce(about_kind || ':' || about_id <> all($2::text[]), true) and coalesce(company_id <> all($3::text[]), true)`,
-      args: [
-        before,
-        [
-          ...used.people,
-          ...[...used.clients].map(id => `company:${id}`),
-          ...[...used.requests].map(id => `opportunity:${id}`)
-        ],
-        [...used.clients]
-      ]
-    });
+    const lines = await due(tx, used, before, { lock: true });
+    if (lines.people.length) await erasePeople(tx, lines.people, now);
+    if (lines.clients.length) await eraseClients(tx, lines.clients, now);
     for (const [{ table }, ids] of [
-      [REQUESTS, requests],
-      [CONTACTS, contacts],
-      [PROPOSALS, proposals],
-      [ACTIONS, actions]
+      [REQUESTS, lines.requests],
+      [CONTACTS, lines.contacts],
+      [PROPOSALS, lines.proposals],
+      [ACTIONS, lines.actions]
     ] as const)
       if (ids.length)
         await tx.query(`delete from ${table} where crm_id = any($1::text[]) and removed_at < $2::timestamptz`, [
           ids,
           before
         ]);
-    return { people: people.length, clients: clients.length };
+    return lines;
   });
+  if (nobody(erased)) return none;
   /* no run of a copy tells these that its lines changed */
   forgetStamps(db);
   forgetKept(db);
   forgetIndex();
-  return erased;
+  return { people: erased.people.length, clients: erased.clients.length };
 }
