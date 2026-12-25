@@ -166,7 +166,7 @@ export async function startProviders() {
     });
     req.on("end", () => {
       const u = new URL(req.url ?? "/", "http://127.0.0.1");
-      const who = u.pathname.endsWith("/people/search")
+      const who = /\/(people|skills)\/search$/.test(u.pathname)
         ? "renidly"
         : u.pathname.endsWith("/person/search")
           ? "pdl"

@@ -3,7 +3,8 @@
    a birth date or an age (the contract test "private-part" fails when an answer carries one). Its picture, summary, total
    years, position descriptions and fit are optional: a connector gives them when its service does.
    search() takes the values of the seven sections of "Select manually", as public/app/ui/lists.ts lists them
-   (SECTIONS below); the contract test "section-values" sends one value of each.
+   (SECTIONS below); the contract test "section-values" sends one value of each (of the
+   places, Belgium). A value the service has no filter for ("Africa") is refused with invalid, never dropped.
    searchCriteria() takes a need's criteria themselves (CRITERIA below, as criteriaOf of server/app/routes/v3/people-search.ts
    cleans them); a connector that has it is asked through it for a need's search and a run, one without it through search().
    A page of either is a whole number, or a cursor: a text the connector named as next and gets back as page (the core keeps it

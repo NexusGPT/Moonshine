@@ -84,6 +84,11 @@ test("the key: from the environment, a key typed in the window wins; none: not-c
   const typed = KEY.replace("9041", "7720");
   assert.deepEqual(await c.connect.test({ key: typed }), { state: "connected" });
   assert.equal(S.calls[S.calls.length - 1].key, typed);
+  assert.match(
+    S.calls[S.calls.length - 1].path,
+    /\/skills\/search$/,
+    "the key test costs no credit; a people search does"
+  );
   const none = await create({ settings: {}, env: { [BASE_VAR]: S.base, ...ON } });
   await assert.rejects(none.search({ sections: {}, keywords: "planner" }), { code: "not-connected" });
   const t = await none.connect.test({});

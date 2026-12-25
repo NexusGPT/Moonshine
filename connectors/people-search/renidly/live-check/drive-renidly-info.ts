@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Live check (seed drive drive-renidly-info: what the Connections card and the "Get full info" button rely on): the key
-   test (a title nobody has: free by the provider's notes), a wrong key refused with a reason that does not hold it, the cost
+   test (the skill names: no credit), a wrong key refused with a reason that does not hold it, the cost
    words. Runs only with APP_RENIDLY_API_KEY set (live-check/_live.ts); never in the public checks.
    Run: node connectors/people-search/renidly/live-check/drive-renidly-info.ts */
 

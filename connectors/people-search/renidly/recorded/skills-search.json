@@ -1,0 +1,9 @@
+{
+  "_recorded": "Invented reply written by hand in the provider's shape: the names of skills (the key test). Nothing here comes from a live call.",
+  "success": true,
+  "statusCode": 200,
+  "message": "OK",
+  "errors": null,
+  "data": [{ "id": "skl_inv1", "name": "python" }],
+  "pagination": { "page": 1, "limit": 1, "total": 1 }
+}

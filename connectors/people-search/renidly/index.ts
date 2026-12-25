@@ -35,7 +35,7 @@ import { keyFor } from "../../../server/connectors/keys.ts";
 import { renidlyGet } from "./lib/connector/call.ts";
 import { toPerson } from "./lib/connector/person.ts";
 import { queriesOf } from "./lib/connector/sections.ts";
-import { replayFetch, NOBODY } from "./recorded/replay.ts";
+import { replayFetch } from "./recorded/replay.ts";
 import { nextOf } from "./lib/answers.ts";
 import { renidlyPlan } from "./lib/plan.ts";
 import { advanceRenidly, runState, hasMore } from "./lib/run.ts";
@@ -211,7 +211,8 @@ export default async function create({
         const k = (typeof key === "string" && key.trim()) || (await keyNow());
         if (!k) return { state: "failed", reason: `no key: type the key here, or set ${KEY_VAR} on the server` };
         try {
-          await get("/people/search", { title: NOBODY, limit: 1 }, k);
+          /* the skill names cost no credit; a search costs one even when it finds nobody, and this runs every hour */
+          await get("/skills/search", { name: "python", limit: 1 }, k);
           return { state: "connected" };
         } catch (e) {
           return { state: "failed", reason: e instanceof ConnectorError ? e.message : "the test could not be made" };

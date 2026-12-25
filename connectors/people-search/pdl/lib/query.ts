@@ -23,7 +23,7 @@ import { readFileSync } from "node:fs";
 import { ConnectorError } from "../../../../server/connectors/errors.ts";
 import { type Criteria, SECTIONS } from "../../../../server/connectors/contracts/people-search.ts";
 import { buildQuery, keyClauses, keyCondition, notSearchedOf } from "../../../../server/app/routes/v3/people-search.ts";
-import { listsOf } from "./lists.ts";
+import { listsOf } from "../../../_lib/screen-lists.ts";
 import { languagesOf, placeOf } from "./places.ts";
 
 const MAP: Record<"level" | "csize" | "ind", Record<string, string>> & {

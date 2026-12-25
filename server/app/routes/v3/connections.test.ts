@@ -161,7 +161,7 @@ test("V3b PUT a key: one test call; a refused key is not kept and says why; a go
   assert.equal(P.calls.at(-1).path, "/api/v1/accounts");
   const r = await ask(base, "PUT", "/api/v3/connections/renidly/key", { body: { key: INVENTED.renidly } });
   assert.equal(r.status, 200, r.text);
-  assert.equal(P.calls.at(-1).query.limit, "1");
+  assert.equal(P.calls.at(-1).path, "/api/data/v1/skills/search", "the key test costs no credit");
   for (const t of [bad.text, good.text, u.text, r.text, ...lines]) noKeyIn(t);
   for (const p of ["hubspot", "crm"])
     assert.equal((await ask(base, "PUT", `/api/v3/connections/${p}/key`, { body: { key: "x" } })).status, 422);

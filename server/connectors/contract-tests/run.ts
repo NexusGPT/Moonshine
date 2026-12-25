@@ -34,14 +34,18 @@ export const PAGE_TEXT = "page-never-named";
 
 /** The first value of each section of the kept page file lists.ts: { ind: { label, value }, ... }. */
 export function sectionFirstValues(sections: readonly string[], file = LISTS_FILE) {
-  const ctx: { window: { O01LISTS?: { [section: string]: { label?: string; values?: { v?: string }[] } } } } = {
+  const ctx: {
+    window: { O01LISTS?: { [section: string]: { label?: string; values?: { v?: string }[] } } };
+  } = {
     window: {}
   };
   vm.runInNewContext(readFileSync(file, "utf8"), ctx, { filename: file });
   return Object.fromEntries(
     sections.map(s => {
       const L = ctx.window.O01LISTS?.[s];
-      return [s, { label: L?.label ?? s, value: L?.values?.[0]?.v ?? null }];
+      /* of the places a country: a service may have no filter for the list's first, a continent */
+      const first = L?.values?.find(v => v.v === "Belgium") ?? L?.values?.[0];
+      return [s, { label: L?.label ?? s, value: first?.v ?? null }];
     })
   );
 }

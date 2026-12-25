@@ -1,7 +1,6 @@
 /*
-     renidly  GET <APP_RENIDLY_BASE>/people/search?title=<a title nobody has>&limit=1, header X-renidly-apikey. By the code's own cost note
-              (adapters/renidly/client.mjs:3: "one credit a successful call (Validation errors, empty results, and cache hits are free)")
-              this costs nothing when nobody matches, and at most 1 credit.
+     renidly  GET <APP_RENIDLY_BASE>/skills/search?name=python&limit=1, header X-renidly-apikey: the names of skills, which cost no
+              credit by the provider's price list. A people search costs one even when it finds nobody.
      pdl      POST <APP_PDL_BASE>/person/search { query: a title nobody has, size: 1 }, header X-Api-Key. By the code's own cost note
               ("People Data Labs bills 1 credit for each person found"; people-search.ts answers a 404 as
               "nobody found") this costs nothing when nobody matches, and at most 1 credit.
@@ -37,8 +36,8 @@ const set = (env: { [name: string]: string | undefined }, name: string, fallback
 /** The one request of a provider's test: { url, init } (no network). Every address comes from the server's settings. */
 export function requestOf(provider: string, key: string, { env = process.env } = {}): { url: URL; init: RequestInit } {
   if (provider === "renidly") {
-    const url = new URL(set(env, "APP_RENIDLY_BASE", RENIDLY_BASE) + "/people/search");
-    url.searchParams.set("title", NOBODY);
+    const url = new URL(set(env, "APP_RENIDLY_BASE", RENIDLY_BASE) + "/skills/search");
+    url.searchParams.set("name", "python");
     url.searchParams.set("limit", "1");
     return { url, init: { method: "GET", headers: { "X-renidly-apikey": key, accept: "application/json" } } };
   }
