@@ -472,8 +472,8 @@
   flex: none;
   display: inline-grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   border-radius: 5px;
   color: var(--sub);
   cursor: pointer;
@@ -772,6 +772,18 @@
   .ck-close {
     width: 44px;
     height: 44px;
+  }
+  /* the way out stays in sight while the steps scroll under it */
+  .ck-wide > .ck-head {
+    position: sticky;
+    top: -20px;
+    z-index: 1;
+    margin: -8px -20px 0;
+    padding: 8px 20px 4px;
+    background: var(--canvas);
+  }
+  .ck-wide {
+    scroll-padding-top: 64px;
   }
   /* one column: the steps, then the boxes, with the button always at the bottom of the sheet */
   .ck-wide .ck-body {
