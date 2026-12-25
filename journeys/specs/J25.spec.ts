@@ -329,7 +329,12 @@ test("J25: Know everything about one client", async ({ page, app, ids, plant }) 
     // the planted client is in the table (red today: the page draws its own sample)
     await expect(at(page, "rows").filter({ hasText: names.a }), MSG).toHaveCount(1);
     // signed J25.1: the table's columns name, Relationship, Open needs, Placed now, Accepted, Last contact, Owner
-    for (const h of ["Relationship", "Open needs", "Placed now", "Accepted", "Last contact", "Owner"])
+    // a column no client has a value in waits for its first one: no client here has an owner
+    await expect(
+      at(page, "page").locator("thead").getByText("Owner", { exact: true }),
+      "J25: expected: the client opens beside the list (no owner anywhere: no column of owners)"
+    ).toHaveCount(0);
+    for (const h of ["Relationship", "Open needs", "Placed now", "Accepted", "Last contact"])
       await expect(
         at(page, "page").locator("thead").getByText(h, { exact: true }).first(),
         "J25: expected: the client opens beside the list (column " + h + ")"

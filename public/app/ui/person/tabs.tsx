@@ -1,4 +1,5 @@
 /* The parts of the page of a person beside the profile: the CRM record, the conversations, the notes, the activity. */
+import { hueOf } from "../../_kit/mark.ts";
 import { useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
@@ -227,7 +228,13 @@ export function Notes({ K, p }: Of) {
       <ol className="pe-lines">
         {list.map(n => (
           <li key={`${n.at}${n.t}`} data-pn-said="">
-            <Avatar name={n.w.n} size={24} tooltip={false} className={n.w.me ? "ms-me" : ""} />
+            <Avatar
+              name={n.w.n}
+              size={24}
+              tooltip={false}
+              className={n.w.me ? "ms-me" : ""}
+              data-hue={n.w.me ? undefined : hueOf(n.w.n)}
+            />
             <div>
               <b>
                 {n.w.n}

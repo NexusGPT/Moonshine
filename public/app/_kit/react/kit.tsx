@@ -1,5 +1,6 @@
 /* The small parts every React screen shares: the app's icons, the logos drawn as text by the older code, a count that
    runs up, the team's faces and a person's score. Everything else a screen needs comes from Astryx. */
+import { hueOf } from "../mark.ts";
 import "@astryxdesign/core/astryx.css";
 import "./kit.css";
 import { createElement, memo, useLayoutEffect, useRef } from "react";
@@ -68,7 +69,16 @@ export function Count({ n, run }: { n: number; run: number }) {
 }
 
 export function Face({ who, size = 24 }: { who: Member; size?: 20 | 24 | 28 | 36 }) {
-  return <Avatar name={who.n} size={size} tooltip={false} className={who.me ? "ms-me" : ""} data-tip={who.n} />;
+  return (
+    <Avatar
+      name={who.n}
+      size={size}
+      tooltip={false}
+      className={who.me ? "ms-me" : ""}
+      data-hue={who.me ? undefined : hueOf(who.n)}
+      data-tip={who.n}
+    />
+  );
 }
 
 export function Faces({ who, size = 24 }: { who: Member[]; size?: 20 | 24 }) {

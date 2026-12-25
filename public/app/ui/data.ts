@@ -3,6 +3,7 @@
    REAL: need 0 (the need of data.ts), its four criteria, its ten people.
    Sources of a search: the people search and the CRM. Earlier searches are always included.
    SAMPLE: every other need, every team of a client, every search, week figure, task, CRM record and filter value. */
+import { hueOf, markOf } from "../_kit/mark.ts";
 import type {
   App,
   CrmLine,
@@ -2400,12 +2401,10 @@ export function start() {
     };
     return { host, src, img, box: (d: unknown) => (src(d) ? ' style="position:relative"' : "") };
   })();
-  /* The tile of a company: its first letter, with the icon of its website over it when there is one. */
-  O01CO = (K: App, name, site) => {
-    const c = String(name || "").trim();
-    return `<i class="o01ct"${O01ICON.box(site)}>${K.esc((c[0] || "?").toUpperCase())}${O01ICON.img(site, 1)}</i>`;
-  }; /* edge 1: the icon covers the 1 px border of .o01ct */
-  /* The logo of a client: the file read from its domain, or a letter tile (with the icon of its domain over it) when no file exists. size: "", "sm", "xs", "lg". */
+  /* The tile of a company: its mark, with the icon of its website over it when there is one. */
+  O01CO = (_K: App, name, site) =>
+    `<i class="o01ct" data-hue="${hueOf(name)}"${O01ICON.box(site)}>${markOf(name)}${O01ICON.img(site, 1)}</i>`; /* edge 1: the icon covers the 1 px border of .o01ct */
+  /* The logo of a client: the file read from its domain, or its mark (with the icon of its domain over it) when no file exists. size: "", "sm", "xs", "lg". */
   /*
    really important"). The server keeps one picture per client: GET /api/v3/copy/logos/kept answers { kept: [[clientId, at, name], ...] } and
    GET /api/v3/copy/logo?client=<clientId>&v=<at> the picture. Real mode with the store on only: the list is asked ONCE per page load, after
@@ -2552,7 +2551,7 @@ export function start() {
     }
     return { find, img, attrs, url, state: () => K.state, size: () => byId.size };
   })();
-  O01LOGO = (K: App, n, size = "") => {
+  O01LOGO = (_K: App, n, size = "") => {
     if (!n) return ""; /* real mode on the first day: no need yet */
     const L = O01KEPT,
       id = n.clientId != null ? String(n.clientId) : "",
@@ -2560,12 +2559,12 @@ export function start() {
     if (e) {
       const h = L.img(e);
       if (h)
-        return `<span class="tile letter ${size} t-${n.tone || "ink"} o01lg"${L.attrs(id, n.client)}>${K.esc((String(n.client || "?")[0] || "?").toUpperCase())}${h}</span>`;
+        return `<span class="tile ${size} o01lg" data-hue="${hueOf(n.client)}"${L.attrs(id, n.client)}>${markOf(n.client)}${h}</span>`;
     }
     const f = n.domain ? (O01LOGOS || {})[n.domain] : undefined;
     return f
       ? `<span class="o01lgo ${size}"><img src="logos/${f}" alt=""></span>`
-      : `<span class="tile letter ${size} t-${n.tone || "ink"}"${O01ICON.box(n.domain)}${L.attrs(id, n.client)}>${K.esc((String(n.client || "?")[0] || "?").toUpperCase())}${O01ICON.img(n.domain)}</span>`;
+      : `<span class="tile ${size}" data-hue="${hueOf(n.client)}"${O01ICON.box(n.domain)}${L.attrs(id, n.client)}>${markOf(n.client)}${O01ICON.img(n.domain)}</span>`;
   };
 
   /* One marked block;
