@@ -3,8 +3,7 @@
 import type { App, Needs, Shared } from "../../../../src/screen-types.ts";
 import { shared } from "../shared.ts";
 import { forgetRequests, pickPool, pickRequest, pickSample } from "./copy.ts";
-import { S, addTeam, clearDraft, offered, putText, quietly, restart, restore, teamsOf } from "./state.ts";
-import { guessTitle } from "./text.ts";
+import { S, addTeam, clearDraft, offered, quietly, restart, restore, teamsOf } from "./state.ts";
 import { takeOver } from "./weights.ts";
 
 type Pick = NonNullable<Shared["O01NNPICK"]>;
@@ -24,15 +23,17 @@ function take(X: Needs, p: Pick) {
   }
   if (!X.real && p.sample != null && X.crm[p.sample]) return pickSample(X, p.sample);
   if (p.pool) return pickPool();
-  const client = p.from === "jd" ? p.client : p.client || p.c;
+  if (p.from === "jd") {
+    S.tab = "paste";
+    return;
+  }
+  const client = p.client || p.c;
   if (client && p.team) addTeam(X, client, p.team);
   Object.assign(S, {
     client: client || null,
     pool: !client,
     team: p.team || null,
-    tab: "paste",
-    /* its first request is not picked over what was handed over */
-    picked: p.from === "jd" ? client || null : null
+    tab: "paste"
   });
   if (p.id && p.t && client) {
     /* a request of the sample's copy: it has no text here, so the person pastes it */
@@ -44,13 +45,6 @@ function take(X: Needs, p: Pick) {
       title: p.t,
       titled: true
     });
-  } else if (p.from === "jd") {
-    if (p.file) S.file = { name: p.file.name || "Job description", text: p.file.text };
-    if (p.jd) {
-      putText(p.jd);
-      S.typed = true;
-      S.title = guessTitle(X, p.jd);
-    } else if (S.file) S.tab = "upload";
   }
   takeOver();
 }
@@ -75,8 +69,8 @@ export function enter(K: App): Needs {
   if (picked) {
     shared.O01NNPICK = null;
     restart();
-    /* a draft of before is offered beside it; a text that was handed over is kept at once */
-    if (picked.from !== "jd") S.offer = offered();
+    /* a draft of before is offered beside it */
+    S.offer = offered();
     quietly(() => take(X, picked));
   }
   return X;

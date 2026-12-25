@@ -44,7 +44,6 @@ import { demoLine, keepDemoLocal } from "./demo.ts";
 import { safeWords } from "./safe-words.ts";
 import * as shell from "./shell.ts";
 import * as crmWrite from "./crm-write.ts";
-import * as emptyPopups from "./empty-popups.ts";
 import { APPBOOT, AppStore } from "./store.ts";
 import { APPBRAND } from "./words.ts";
 import { O01MODE } from "./data.ts";
@@ -91,8 +90,7 @@ const modules = [
   screenClients,
   kitApp,
   shell,
-  crmWrite,
-  emptyPopups
+  crmWrite
 ];
 window.moonshine = new Proxy(Object.create(null), {
   get: (_, name) => Reflect.get(name in shared ? shared : (modules.find(m => name in m) ?? {}), name),
@@ -183,4 +181,3 @@ mountNotConnected({
 shell.start();
 demoLine();
 crmWrite.start();
-emptyPopups.start();

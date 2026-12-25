@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
+import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
 import { FileInput } from "@astryxdesign/core/FileInput";
 import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
@@ -11,10 +12,12 @@ import type { App, Needs } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
 import { SaidLine } from "../missing.tsx";
 import { Logo } from "../need-parts.tsx";
+import { APPBRAND } from "../words.ts";
 import {
   crmClients,
   find,
   loadRequests,
+  mineOnly,
   noRequests,
   pickRequest,
   pickSample,
@@ -24,7 +27,8 @@ import {
   textOf
 } from "./copy.ts";
 import { S, asked, clientOf, request } from "./state.ts";
-import type { Brief, Request } from "./types.ts";
+import { type Listed, listed } from "./listed.ts";
+import type { Brief } from "./types.ts";
 
 export function ClientLogo({ K, X, name, size }: { K: App; X: Needs; name: string; size: string }) {
   const picture = X.real ? crmClients.list.find(c => c.name === name)?.picture : null,
@@ -71,22 +75,6 @@ export const Sample = () => (
 
 /* ---- the open requests of the CRM ---- */
 
-type Listed = Request & { at: number };
-/** the requests that are no need yet, the picked one among them */
-export function listed(X: Needs): Listed[] {
-  if (!X.real)
-    return X.crm.flatMap((r, at) =>
-      r.on ? [] : [{ id: null, t: r.t, c: r.c, d: r.d, place: null, team: "", noText: false, at }]
-    );
-  const held = new Set(X.needs.map(n => n.boId).filter(Boolean)),
-    list = requests.list.map((r, at) => ({ ...r, at })).filter(r => !held.has(r.id));
-  return S.reqObj && !requests.q && !list.some(r => r.id === S.reqObj?.id) ? [{ ...S.reqObj, at: -1 }, ...list] : list;
-}
-/** how many there are, less those that are needs already */
-export const waiting = (X: Needs) =>
-  X.real
-    ? Math.max(0, requests.total - (requests.list.length - listed(X).filter(r => r.at >= 0).length))
-    : listed(X).length;
 const keyOf = (r: Listed) => r.id ?? String(r.at);
 /** "24 Nov" */
 const day = (d: string) =>
@@ -96,17 +84,20 @@ const day = (d: string) =>
     .replace(/([A-Z][a-z]{2})[a-z]+/, "$1");
 
 export const FindRequest = () => (
-  <TextInput
-    size="sm"
-    label="Find a request by its title"
-    isLabelHidden
-    placeholder="Find a request by its title"
-    startIcon={<Icon name="search" />}
-    hasClear
-    value={requests.q}
-    onChange={q => find("requests", q)}
-    data-s-rq=""
-  />
+  <>
+    <TextInput
+      size="sm"
+      label="Find a request by its title or its client"
+      isLabelHidden
+      placeholder="Find a request by its title or its client"
+      startIcon={<Icon name="search" />}
+      hasClear
+      value={requests.q}
+      onChange={q => find("requests", q)}
+      data-s-rq=""
+    />
+    <CheckboxInput size="sm" label="Mine only" value={requests.mine} onChange={mineOnly} data-s-rmine="" />
+  </>
 );
 
 export function Requests({ K, X }: { K: App; X: Needs }) {
@@ -126,9 +117,13 @@ export function Requests({ K, X }: { K: App; X: Needs }) {
   if (!list.length)
     return (
       <Line icon="inbox">
-        {requests.q
-          ? `No open request in the CRM matches "${requests.q}"`
-          : "No open request in the CRM. Pick a client and paste the job description."}
+        {requests.mine
+          ? X.teamMe?.()
+            ? "No open request in the CRM is yours."
+            : `${APPBRAND.name} does not know yet which requests are yours.`
+          : requests.q
+            ? `No open request in the CRM matches "${requests.q}"`
+            : "No open request in the CRM. Pick a client and paste the job description."}
       </Line>
     );
   return (
@@ -217,8 +212,8 @@ export function BriefFile({ of, keep, hook }: { of: Brief | null; keep: (b: Brie
       size="sm"
       label="Attach a client brief"
       isLabelHidden
-      placeholder="Attach a client brief"
-      accept=".txt,.md,.pdf,.doc,.docx"
+      placeholder="Attach a client brief (.txt or .md)"
+      accept=".txt,.md,.text"
       value={null}
       onChange={async f => {
         if (!(f instanceof File)) return;

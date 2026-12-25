@@ -316,6 +316,16 @@ html.still .o01 * {
 .o01cl-k b.b {
   color: var(--blue-ink);
 }
+/* the side bar of a first day: no client with a need yet */
+.e29-nocl {
+  color: var(--faint);
+  font-size: 12px;
+  padding: 4px 8px 8px;
+  line-height: 1.45;
+}
+.app.collapsed .e29-nocl {
+  display: none;
+}
 .o01cl-e {
   margin: 2px 0 4px 20px;
   padding: 6px 8px;

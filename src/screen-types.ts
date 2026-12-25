@@ -730,10 +730,8 @@ export interface Shared {
     team?: string | null;
     pool?: boolean;
     sample?: number;
-    /** the popup "From a job description" of the empty Needs screen: a client, a text and a file's name */
-    from?: string;
-    jd?: string;
-    file?: { name: string; text: boolean } | null;
+    /** "jd": a button "From a job description", which opens that step */
+    from?: "jd";
   } | null;
   /** when the person pressed the button that leads to calibration */
   O01CRGO?: number;

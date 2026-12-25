@@ -33,10 +33,6 @@ export type SeqApi = {
 };
 
 export let O01SEQ: SeqApi;
-export let O01SEQNEW: {
-  ready(): { id: string; name: string; line: string }[];
-  create(K: App, pick: string | null | undefined, name: string): Seq;
-};
 export let O01SEQSAMPLE: (id: string) => { steps: string; state: string; people: number } | null;
 /** the screen's state, rules and controls, for sequences/*.tsx */
 export let SEQ: ReturnType<typeof model>;
@@ -495,28 +491,9 @@ function model() {
   }
   const made = (s: Seq) =>
     `Draft made from ${s.ready === "blank" ? "a blank start" : s.ready}. Check each step, then add people`;
-  /** opens New sequence; `pick` is a ready one the empty screen offers */
-  const startNew = (K: App, pick = "r1") => set(K, { over: "new", way: "ready", pick });
-  O01SEQNEW = {
-    ready: () =>
-      READY.map(r => ({
-        id: r.id,
-        name: r.name,
-        line: `${r.steps.length} steps · ${r.steps.map(x => CH[x.ch].word).join(", then ")}`
-      })),
-    create(K, pick, name) {
-      if (!Q.seqs) reset(K, "loaded");
-      Object.assign(Q, pick === "blank" ? { way: "blank", name } : { way: "ready", pick });
-      const s = make(K);
-      s.name = name;
-      save();
-      Object.assign(Q, { K, sel: s.id, mode: "open", over: "", tab: "steps" });
-      K.toast(made(s));
-      if (document.body.dataset.cur === VIEW) K.redraw();
-      else K.go(VIEW);
-      return s;
-    }
-  };
+  /** opens New sequence; `pick` is what the empty screen offers: a ready one, or "blank" */
+  const startNew = (K: App, pick = "r1") =>
+    set(K, { over: "new", ...(pick === "blank" ? { way: "blank", pick: "" } : { way: "ready", pick }) });
 
   /* ---------- the state of the address ---------- */
   const contacted = (K: App, p: Person) => K.stage(p) === REPLIED || K.stage(p) === "Interview";
@@ -801,7 +778,7 @@ function model() {
           : null;
     if (!t || !K || document.body.dataset.cur !== VIEW) return;
     e.preventDefault();
-    if (t.dataset.sqNew != null) startNew(K);
+    if (t.dataset.sqNew != null) startNew(K, t.dataset.sqPick);
     else if (t.dataset.sqList != null) toList(K);
     else does.askPeople(K);
   });

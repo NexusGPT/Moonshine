@@ -204,8 +204,8 @@ const Dashboard: ScreenView = ({ K, state }) => {
             <Button
               label="Start from a CRM request"
               icon={<Icon name="database" />}
-              aria-haspopup="dialog"
               data-e29-dcrm=""
+              data-go="o01-newneed"
             />
           ) : (
             <Button label="Create your first need" icon={<Icon name="plus" />} data-go="o01-newneed" />

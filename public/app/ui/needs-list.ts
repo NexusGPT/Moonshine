@@ -209,6 +209,12 @@ export function startNeed(K: App, r?: CopyLine) {
     : null;
   K.go("o01-newneed");
 }
+/** New need, on its job description step: paste a text or choose a file */
+export function startFromText(K: App) {
+  shared.O01NNPICK = { from: "jd" };
+  K.go("o01-newneed");
+  K.setState("jd");
+}
 
 /* ---- what a control does ---- */
 function set(K: App, to: Partial<NeedsUi>) {
