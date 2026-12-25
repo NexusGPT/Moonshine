@@ -96,8 +96,9 @@ export async function crmsHere(db: Queryable): Promise<(string | null)[]> {
   const { rows: made } = await db.query("select 1 as made where to_regclass('crm_person') is not null");
   if (!made.length) return [];
   const [people, clients] = LINES;
+  /* the clients first, as ensureCrmCopy takes the tables: the other way round, the two can wait for each other */
   const { rows }: Rows<{ name: string | null }> = await db.query(
-    `select name from (${[people, clients]
+    `select name from (${[clients, people]
       .map(l => `select ${l.raw} ->> 'connector' as name from ${l.table} where removed_at is null and ${ofACrm(l)}`)
       .join(" union all ")}) l group by name order by count(*) desc, name`
   );
