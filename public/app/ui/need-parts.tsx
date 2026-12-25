@@ -17,13 +17,15 @@ export const Logo = ({
   size: string;
 }) => <Html html={O01LOGO(K, n, size)} />;
 
-export function NeedState({ n }: { n: Need }) {
+/** @param quiet in a list of open needs "Open" goes without saying */
+export function NeedState({ n, quiet }: { n: Need; quiet?: boolean }) {
   const closed = O01NEEDCLOSE.said(n);
   if (n.state === "filled")
     return <Badge className="ms-ink" label="Filled" icon={<Icon name="party-popper" size={12} />} />;
   if (closed) return <Badge className={closed.ours ? "ms-ink" : ""} label={closed.label} />;
   if (n.state === "paused") return <Badge label="Paused" icon={<Icon name="pause" size={12} />} />;
   if (O01NEED.running(n)) return <Badge variant="success" label="Searching" icon={<i className="live" />} />;
+  if (quiet) return null;
   return <Badge variant="success" label="Open" icon={<Icon name="briefcase" size={12} />} />;
 }
 

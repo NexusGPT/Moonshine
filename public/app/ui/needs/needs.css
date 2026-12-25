@@ -97,14 +97,12 @@
 }
 
 /* the needs as a table */
-:where(.o01nl-table) .c-5 {
-  padding-right: 32px;
-}
 :where(.o01nl-table) .c-need {
   width: 24%;
 }
 :where(.o01nl-table) .c-day {
   white-space: nowrap;
+  padding-left: 32px;
 }
 
 @container (max-width: 1080px) {

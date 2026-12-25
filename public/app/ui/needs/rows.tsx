@@ -9,8 +9,8 @@ import { Faces, Icon } from "../../_kit/react/kit.tsx";
 import { closesIn, dayFull, daysLeft } from "../need-dates.ts";
 import { Logo, NeedState, Ribbon } from "../need-parts.tsx";
 import * as list from "../needs-list.ts";
-import { O01NEEDLIST as need } from "../screen-need.ts";
-import { APPBRAND, APPWORDS } from "../words.ts";
+import { O01NEED, O01NEEDLIST as need } from "../screen-need.ts";
+import { APPWORDS } from "../words.ts";
 
 type Of = { K: App; X: Needs; n: Need };
 const STEPS = APPWORDS.stages.map((_, i) => APPWORDS.short(i));
@@ -50,19 +50,18 @@ function Actions({ K, X, n }: Of) {
 /** its closing day in words, also when it is stored as "2027-03-31" */
 const dayOf = (n: Need) => dayFull(n.closes) || n.closes || "";
 
-/** its closing date: amber in the last ten days and once it has passed, quiet on a closed need */
+/** amber in the last ten days and once the day has passed, quiet on a closed need */
+const dayLeft = (n: Need) => (need.shut(n) ? null : daysLeft(n.closes));
+const soon = (d: number | null) => (d != null && d <= 10 ? "w" : "");
+
+/** its closing date, when it has one */
 function Closing({ n }: { n: Need }) {
-  const d = need.shut(n) ? null : daysLeft(n.closes),
-    day = dayOf(n),
-    text = !day
-      ? "No closing date"
-      : d == null
-        ? day
-        : d < 0
-          ? `Was due ${day}`
-          : `${day} · ${closesIn(d).toLowerCase()}`;
+  const d = dayLeft(n),
+    day = dayOf(n);
+  if (!day) return null;
+  const text = d == null ? day : d < 0 ? `Was due ${day}` : `${day} · ${closesIn(d).toLowerCase()}`;
   return (
-    <span className={d != null && d <= 10 ? "w" : ""} data-tip="Closing date">
+    <span className={soon(d)} data-tip="Closing date">
       <Icon name="calendar" />
       {text}
     </span>
@@ -113,7 +112,7 @@ function NeedCard({ K, X, n, teams }: Of & { teams: boolean }) {
             {n.clientTeam ? ` · ${n.clientTeam}` : ""}
           </small>
         </div>
-        <NeedState n={n} />
+        <NeedState n={n} quiet />
         <Actions K={K} X={X} n={n} />
       </header>
       <div className="o01nl-six">
@@ -159,10 +158,12 @@ function NeedCard({ K, X, n, teams }: Of & { teams: boolean }) {
       <footer className="o01nl-line">
         <Faces who={need.owners(n)} size={24} />
         {n.team && teams ? <span>{n.team} team</span> : null}
-        <span>
-          <Icon name={need.fromCrm(n) ? "database" : "pen-line"} />
-          {need.fromCrm(n) ? "Synced from the CRM" : `Made in ${APPBRAND.name}`}
-        </span>
+        {need.fromCrm(n) ? (
+          <span>
+            <Icon name="database" />
+            From the CRM
+          </span>
+        ) : null}
         {crm && !shut ? <span data-tip="The CRM request of this need">{crm}</span> : null}
         <Closing n={n} />
       </footer>
@@ -214,7 +215,10 @@ function Ticked({ K, X }: { K: App; X: Needs }) {
 }
 
 export function Table({ K, X, ns, closed }: { K: App; X: Needs; ns: Need[]; closed: boolean }) {
-  const on = new Set(list.ticked(X));
+  const on = new Set(list.ticked(X)),
+    /* a column nobody has anything in is not drawn */
+    states = ns.some(n => need.shut(n) || n.state === "paused" || O01NEED.running(n)),
+    dated = ns.some(n => n.closes);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: Escape on a tick box clears the ticks, as it does on the page
     <div
@@ -245,8 +249,9 @@ export function Table({ K, X, ns, closed }: { K: App; X: Needs; ns: Need[]; clos
                 {s}
               </th>
             ))}
-            <th className="c-day">Closes</th>
-            <th>Status</th>
+            {closed ? null : <th className="r c-new">To review</th>}
+            {dated ? <th className="c-day">{closed ? "Closing date" : "Closes"}</th> : null}
+            {states ? <th>Status</th> : null}
             <th aria-label="Actions" />
           </tr>
         </thead>
@@ -293,10 +298,17 @@ export function Table({ K, X, ns, closed }: { K: App; X: Needs; ns: Need[]; clos
                     {v}
                   </td>
                 ))}
-                <td className={`c-day ${n.closes ? "" : "z"}`}>{dayOf(n) || "No date"}</td>
-                <td>
-                  <NeedState n={n} />
-                </td>
+                {closed ? null : (
+                  <td className={`r num c-new ${need.review(n) ? "" : "z"}`}>
+                    {need.review(n) ? <b>{need.review(n)}</b> : 0}
+                  </td>
+                )}
+                {dated ? <td className={`c-day ${soon(dayLeft(n))}`}>{dayOf(n)}</td> : null}
+                {states ? (
+                  <td>
+                    <NeedState n={n} quiet />
+                  </td>
+                ) : null}
                 <td>
                   <Actions K={K} X={X} n={n} />
                 </td>
