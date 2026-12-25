@@ -3,7 +3,7 @@
    Run: node --test server/app/crm-copy/copy-state.test.ts */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BUILT_IN, copyStateOf, type Run } from "./copy-state.ts";
+import { BUILT_IN, copyStateOf, endedOf, type Run } from "./copy-state.ts";
 
 const NOW = new Date("2026-03-02T09:10:00.000Z");
 const FRESH = "2026-03-02T09:09:30.000Z";
@@ -199,3 +199,26 @@ for (const [what, status, expected] of BUILT_IN_CASES)
   test(`the built-in copy, ${what}: ${expected.state}`, () => {
     assert.deepEqual(copyStateOf(status, BUILT_IN, NOW), expected);
   });
+
+test("a copy that ended says what it did with each list: a page that was not read is no record that failed", () => {
+  const people = { ...counts(248, 1, 3), removed: 2 };
+  assert.deepEqual(endedOf(ended("done", kept({ people })), "invented"), {
+    at: ENDED,
+    state: "partial",
+    objects: {
+      people: { read: 248, gone: 2, failed: 2, cut: true },
+      clients: { read: 0, gone: 0, failed: 0 },
+      requests: { read: 0, gone: 0, failed: 0 }
+    }
+  });
+  const refused = endedOf(ended("failed", kept({}, { lastCode: "refused", missing: ["deals.read"] })), "invented");
+  assert.deepEqual([refused?.state, refused?.missing], ["refused", ["deals.read"]]);
+  const builtIn = endedOf(ended("done", keptBuiltIn(BOTH)), BUILT_IN);
+  assert.deepEqual(builtIn?.objects, {
+    people: { read: 460, gone: 0, failed: 0 },
+    clients: { read: 5, gone: 0, failed: 0 }
+  });
+  const paused = kept(PEOPLE, { lastCode: "unavailable", retryAt: "2026-03-02T09:15:00.000Z" });
+  assert.equal(endedOf(ended("stopped", paused), "invented"), null, "a paused copy goes on");
+  assert.equal(endedOf(ended("done", kept(PEOPLE, other)), "invented"), null);
+});

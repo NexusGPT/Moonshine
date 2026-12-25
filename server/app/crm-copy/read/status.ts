@@ -5,9 +5,12 @@
 import { inUse } from "../in-use.ts";
 import { emptied } from "../removed.ts";
 import { syncedAtOf } from "./common.ts";
+import { LINE_FROM } from "./open-requests.ts";
+import { OPEN_OPPORTUNITY_STATES } from "../../../../src/contracts/crm-connector.ts";
 import { countsOf } from "../schema.ts";
-import { VERSION_SQL, keptValue } from "./kept.ts";
+import { VERSION_SQL, copyVersion, keptValue } from "./kept.ts";
 
+import type { CopyState } from "../../../../src/contracts/setup.ts";
 import type { Rows } from "../../db/database.ts";
 import type { SyncRunRow } from "../schema.ts";
 
@@ -34,6 +37,25 @@ const counted = (db: import("../schema.ts").Queryable) =>
       union all select 'action', count(*) from crm_action where removed_at is null
       union all select 'removedPeople', count(*) from crm_person where removed_at is not null and not ${emptied()}`
   );
+
+/** What People, Clients and Home list of one CRM (BUILT_IN: of the built-in copy): its lines alone, not a file's nor the sample's. */
+export async function linesOfCrm(
+  db: import("../schema.ts").Queryable,
+  connector: string
+): Promise<NonNullable<CopyState["lines"]>> {
+  const of = (raw: string) => `removed_at is null and ${raw} ->> 'connector' is not distinct from $1`;
+  return keptValue(db, await copyVersion(db), `crm-lines ${connector}`, async () => {
+    const {
+      rows: [lines]
+    }: Rows<NonNullable<CopyState["lines"]>> = await db.query(
+      `select (select count(*)::int from crm_person where ${of("raw_list")}) as people,
+         (select count(*)::int from crm_company where ${of("raw")}) as clients,
+         (select count(*)::int ${LINE_FROM} where o.${of("o.raw")} and o.state = any($2::int[])) as requests`,
+      [connector || null, OPEN_OPPORTUNITY_STATES]
+    );
+    return lines;
+  });
+}
 
 /** Who the CRM no longer lists and is still in a need, a conversation or a sequence: the screens mark them. Nobody while it cannot
     be told. */

@@ -3,8 +3,17 @@
 import assert from "node:assert/strict";
 import { mock, test, type TestContext } from "node:test";
 import { JSDOM } from "jsdom";
-import type { CopyState } from "../../../src/contracts/setup.ts";
-import { copyFollower, copySaid, copyView, homeSaid, keepRefusedStart, lineView, mayStop } from "./crm-copy-state.ts";
+import type { CopyEnded, CopyState } from "../../../src/contracts/setup.ts";
+import {
+  copyFollower,
+  copySaid,
+  copyView,
+  homeSaid,
+  keepRefusedStart,
+  lineView,
+  mayStop,
+  pastCopy
+} from "./crm-copy-state.ts";
 
 const copyIs = (state: CopyState["state"], people = 0): CopyState => ({ state, people, at: null });
 const seen = (copy: CopyState | "unread" | null) => {
@@ -101,6 +110,48 @@ test("a copy that is not whole never shows the check, and ends with the last ful
   assert.deepEqual(view("waiting", { ...now, why: "unavailable" }), ["cloud-off", `Trying again. ${last}`]);
   assert.deepEqual(view("waiting", { ...now, why: "rate-limited" }), ["clock", `Trying again. ${last}`]);
   assert.deepEqual(view("waiting", { why: "unavailable" }), ["cloud-off", "Trying again."]);
+});
+
+test("a whole copy says what it brought, one and many, and nobody; the first words alone take the tone", () => {
+  const said = (people: number, clients: number, requests: number) =>
+    copySaid(
+      lineView({ ...copyIs("whole", 9), at: today(6), lines: { people, clients, requests } }, "The app"),
+      true,
+      does
+    );
+  assert.equal(said(1248, 6, 6).words, "Copied 06:10. 1,248 people, 6 clients, 6 requests.");
+  assert.equal(said(1, 1, 1).words, "Copied 06:10. 1 person, 1 client, 1 request.");
+  assert.equal(said(0, 0, 0).words, "Copied 06:10. 0 people, 0 clients, 0 requests.");
+  assert.equal(said(2, 2, 2).lead, "Copied 06:10");
+  const partial = { ...copyIs("partial", 9), at: today(6), whole: today(6, 1) };
+  assert.equal(copySaid(copyView(partial, "The app"), true, does).lead, "Copied in part 06:10");
+});
+
+test("a past copy says how it ended and what it did with each list", () => {
+  const past = (state: CopyEnded["state"], more: Partial<CopyEnded> = {}) => {
+    const { how, more: said } = pastCopy({ at: today(6), state, objects: {}, ...more });
+    return [how, said];
+  };
+  const none = { read: 0, gone: 0, failed: 0 };
+  const objects = { people: { read: 248, gone: 2, failed: 1 }, clients: { ...none, read: 1 }, requests: none };
+  assert.deepEqual(past("whole", { objects }), [
+    "copied",
+    "248 people, 2 gone, 1 could not be read. 1 client. 0 requests."
+  ]);
+  assert.deepEqual(past("partial", { objects: { ...objects, clients: { ...none, cut: true } } }), [
+    "copied in part",
+    "248 people, 2 gone, 1 could not be read. 0 clients, and the rest was not read."
+  ]);
+  assert.deepEqual(past("stopped", { objects: { people: { ...none, read: 120 }, clients: none } }), [
+    "the copy stopped",
+    "120 people."
+  ]);
+  assert.deepEqual(past("refused", { objects: { people: none } }), [
+    "the copy was refused",
+    "The CRM refused the key."
+  ]);
+  assert.equal(past("refused", { missing: ["a.read", "b.read"] })[1], "The key had no permission for a.read, b.read.");
+  assert.deepEqual(past("group-gone"), ["the copy stopped", "The list to copy was no longer in the CRM."]);
 });
 
 test("Home says one line: a refused key, then who was kept, then a day with no whole copy; an outage before that is no news", () => {
@@ -365,22 +416,14 @@ test("a copy that runs already is followed, and a start that works makes an earl
   assert.deepEqual(f.now(), ["whole", 9]);
 });
 
-test("what the last copy read of each list is kept for the History, once it ended", async t => {
+test("the copies that ended are there for the History while another runs", async t => {
   const f = followed(t);
+  const history = [{ at: "2026-12-24T10:00:00Z", state: "partial", objects: {} }];
+  assert.deepEqual(f.copy.history(), []);
+  f.at.answer = answer("copying", 3, { history });
   f.copy.follow();
   await f.pass(0);
-  assert.equal(f.copy.last(), null);
-  f.at.answer = {
-    available: true,
-    copy: { state: "partial", people: 3, at: "2026-12-24T10:00:00Z" },
-    last: { progress: { objects: { people: { read: 3, written: 2, failed: 1 }, clients: { read: 1240 }, odd: "x" } } }
-  };
-  await f.pass(1000);
-  assert.deepEqual(f.copy.last(), {
-    at: "2026-12-24T10:00:00Z",
-    how: "copied in part",
-    lists: "People: 3 read, 2 written, 1 failed. Clients: 1,240 read, 0 written, 0 failed."
-  });
+  assert.deepEqual(f.copy.history(), history);
 });
 
 test("a paused copy is known to every page, and looked at each minute until it went on", async t => {

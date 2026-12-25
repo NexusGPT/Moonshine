@@ -1,10 +1,12 @@
 /* The CRM copy: start, stop, follow and resume the import of CRM into Moonshine's own tables (server/app/crm-copy/).
 
-     GET  /api/v3/crm-sync        { mode, available, copy, run, last, counts }
+     GET  /api/v3/crm-sync        { mode, available, copy, run, last, history, counts }
             copy   how the copy stands, for a screen to draw: { state: "none" | "copying" | "whole" | "partial" | "stopped" | "waiting"
-                   | "refused" | "group-gone", people, at, why?, missing?, group?, whole?, late?, hold?, empty? } (src/contracts/setup.ts, CopyState). A run that ended "done" with a page not read is "partial", not "whole"
+                   | "refused" | "group-gone", people, at, lines?, why?, missing?, group?, whole?, late?, hold?, empty? } (src/contracts/setup.ts, CopyState). A run that ended "done" with a page not read is "partial", not "whole"
             run    the running run, or null: { id, kind, state, startedAt, endedAt, heartbeatAt, progress }
             last   the last run that ended (done, failed or stopped), same fields, or null
+            history the last ten copies that ended, the newest first: { at, state, missing?, objects: { people, clients, requests:
+                   { read, gone, failed, cut? } } }, figures only (CopyEnded)
             counts the lines of the copy not marked removed: { company, contact, opportunity, candidate, resource, positioning, action }
      POST /api/v3/crm-sync/start  body { kind: "first" | "manual" }  -> { started: true, id } or { started: false, reason }
             reason "already-running" while a run runs, "not-connected" while the CRM waits for its key (nothing is written then).
@@ -36,6 +38,7 @@ import { BUILT_IN, copyForMember } from "../../crm-copy/copy-state.ts";
 import { engineFor, source, statusOf } from "../../crm-copy/engine.ts";
 import { heldNames, removeHeld } from "../../crm-copy/hold.ts";
 import { ensureCrmCopy } from "../../crm-copy/schema.ts";
+import { lastCopies } from "../../crm-copy/whole-copy.ts";
 import { tickAllowed } from "../_tick-guard.ts";
 import { z } from "zod";
 import { bodyOf, objectOf } from "../_body.ts";
@@ -95,7 +98,8 @@ export const routes = [
         mode: s.mode,
         available: true,
         ...(s.crm ? { connector: s.crm.name } : {}),
-        ...(admin ? status : statusForMember(status))
+        ...(admin ? status : statusForMember(status)),
+        history: await lastCopies(ctx.db, s.crm?.name ?? BUILT_IN)
       };
     }
   },

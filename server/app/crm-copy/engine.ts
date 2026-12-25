@@ -16,6 +16,7 @@ import { now as serverNow } from "../test-hooks/hooks.ts";
 import { BUILT_IN, copyStateOf, sinceTest } from "./copy-state.ts";
 import { isLate } from "./due.ts";
 import { holdOf } from "./hold.ts";
+import { linesOfCrm } from "./read/status.ts";
 import { createSyncEngine } from "./run.ts";
 import { consoleLog, makeLog } from "./log.ts";
 import { type Database, ensureCrmCopy, type Queryable } from "./schema.ts";
@@ -134,6 +135,7 @@ export async function statusOf(db: Database, s: Wired) {
   if (copy.state === "refused") copy = sinceTest(copy, await passedAt(db, s));
   const whole = await lastWhole(db, name);
   if (whole) copy = { ...copy, whole };
+  if (copy.state === "whole") copy = { ...copy, lines: await linesOfCrm(db, name) };
   if (isLate(whole, copy.state === "copying", serverNow())) copy = { ...copy, late: true };
   return { copy: s.crm ? { ...copy, ...(await holdOf(db, s.crm.name)) } : copy, run, last, counts };
 }

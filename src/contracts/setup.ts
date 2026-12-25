@@ -18,6 +18,8 @@ export type CopyState = {
   people: number;
   /** when it ended, null while it has not */
   at: string | null;
+  /** with whole: how many of this CRM are in the lists now. Not a file's people, nor the sample's, nor another CRM's */
+  lines?: { people: number; clients: number; requests: number };
   /** when the last whole copy of this CRM ended; absent when there never was one */
   whole?: string;
   /** a whole day passed since then, and none runs */
@@ -26,6 +28,14 @@ export type CopyState = {
   hold?: { people: number; clients: number };
   /** how many were kept of each list that the CRM answered empty. There is no hold then */
   empty?: { people: number; clients: number; requests: number };
+};
+/** A copy that ended, for the History (GET /api/v3/crm-sync, history): how, and what it did with each list. Figures only. */
+export type CopyEnded = Pick<CopyState, "state" | "missing"> & {
+  at: string;
+  objects: {
+    /** cut: a page was not read, so the list has more; failed: the records that could not be read */
+    [list in "people" | "clients" | "requests"]?: { read: number; gone: number; failed: number; cut?: true };
+  };
 };
 /** The question before those on hold are removed: GET /api/v3/crm-sync/held. The names are three at most; the token stands for
     exactly these lines. */

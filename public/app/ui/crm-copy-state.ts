@@ -2,7 +2,7 @@
    lists them (lineView, for the CRM's row and Home), and starting and following one (copyFollower). The server judges the state (GET /api/v3/crm-sync, its copy field:
    server/app/crm-copy/copy-state.ts); nothing here works it out, so no two screens can say something else. No screen is imported:
    the page hands over how it is drawn again and whether it is still on screen. */
-import type { CopyState } from "../../../src/contracts/setup.ts";
+import type { CopyEnded, CopyState } from "../../../src/contracts/setup.ts";
 import type { Said } from "./not-connected.ts";
 import { APPBOOT, AppStore } from "./store.ts";
 import { when } from "./when.ts";
@@ -19,6 +19,8 @@ export type CopyView = {
   tone: "" | "good" | "warn" | "bad";
   /** what the eye reads beside the icon; "" when the icon says it all */
   words: string;
+  /** the beginning of the words, in the colour of the icon */
+  lead?: string;
   /** what the icon says, for who cannot see it; "" when the words say it */
   said: string;
   /** a copy runs: its button waits, and keeps the focus */
@@ -40,15 +42,23 @@ export const COPY_ACTS = {
   remove: "Remove them",
   read: "Try again"
 };
-const counted = (n: number, one: string, many: string) =>
-  n ? `${n.toLocaleString("en")} ${n === 1 ? one : many}` : "";
+const figure = (n: number, one: string, many: string) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
+const counted = (n: number, one: string, many: string) => (n ? figure(n, one, many) : "");
 const peopleWords = (n: number) => counted(n, "person", "people");
+const LISTS = [
+  ["people", "person", "people"],
+  ["clients", "client", "clients"],
+  ["requests", "request", "requests"]
+] as const;
 /** "245 people and 12 clients" */
 export const holdWords = ({ people, clients }: Hold) =>
   [peopleWords(people), counted(clients, "client", "clients")].filter(Boolean).join(" and ");
 
 const QUIET: CopyView = { icon: "database", tone: "", words: "", said: "", busy: false, act: null, main: false };
 const sentence = (words: string) => words.slice(0, 1).toUpperCase() + words.slice(1);
+/** What a copy brought is said after when it was. */
+const withFigures = (words: string, lines: CopyState["lines"]) =>
+  lines ? `${words}. ${LISTS.map(([list, one, many]) => figure(lines[list], one, many)).join(", ")}.` : words;
 /** The words of a copy that is not whole, then when the last whole one was; without it when there never was one. */
 const sinceWhole = (words: string, { whole }: CopyState) =>
   whole ? `${words.replace(/\.$/, "")}. Last full copy ${when(whole)}.` : words;
@@ -60,36 +70,36 @@ const lacking = ({ missing = [] }: CopyState, service: string) =>
 const at = (words: string, hour: string | null) => [words, when(hour)].filter(Boolean).join(" ");
 /** What to draw for a state of the copy. service: the CRM, in the middle of a sentence. */
 export function copyView(copy: CopySeen, product: string, service = "the CRM"): CopyView {
-  const wait = (icon: string, words: string, act: CopyView["act"]): CopyView => ({
+  if (!copy) return QUIET;
+  /* what happened, then the last whole copy */
+  const wait = (icon: string, lead: string, act: CopyView["act"]): CopyView => ({
     ...QUIET,
     icon,
     tone: "warn",
-    words,
+    lead,
+    words: copy === "unread" ? lead : sinceWhole(lead, copy),
     act,
     main: true
   });
-  if (!copy) return QUIET;
   if (copy === "unread") return wait("cloud-off", `${product} did not answer.`, "read");
   switch (copy.state) {
     case "none":
       return { ...QUIET, said: "Nothing copied yet", act: "copy", main: true };
     case "copying":
       return { ...QUIET, icon: "loader", words: peopleWords(copy.people), said: "Copying", busy: true, act: "copy" };
-    case "whole":
-      return { ...QUIET, icon: "check", tone: "good", words: at("Copied", copy.at), act: "copy" };
+    case "whole": {
+      const lead = at("Copied", copy.at);
+      return { ...QUIET, icon: "check", tone: "good", lead, words: withFigures(lead, copy.lines), act: "copy" };
+    }
     case "partial":
-      return wait("circle-alert", sinceWhole(at("Copied in part", copy.at), copy), "copy");
+      return wait("circle-alert", at("Copied in part", copy.at), "copy");
     case "stopped":
-      return wait("circle-alert", sinceWhole("The copy stopped.", copy), "copy");
+      return wait("circle-alert", "The copy stopped.", "copy");
     case "waiting":
-      return wait(copy.why === "rate-limited" ? "clock" : "cloud-off", sinceWhole("Trying again.", copy), "copy");
+      return wait(copy.why === "rate-limited" ? "clock" : "cloud-off", "Trying again.", "copy");
     case "refused":
       return {
-        ...wait(
-          copy.missing ? "lock" : "key-round",
-          sinceWhole(lacking(copy, service) ?? "Key refused", copy),
-          "reconnect"
-        ),
+        ...wait(copy.missing ? "lock" : "key-round", lacking(copy, service) ?? "Key refused", "reconnect"),
         tone: "bad",
         admins: true
       };
@@ -98,7 +108,7 @@ export function copyView(copy: CopySeen, product: string, service = "the CRM"): 
       const words = copy.group
         ? `The list ${copy.group} is no longer in ${service}.`
         : `The list to copy is no longer in ${service}. An administrator chooses another one.`;
-      return { ...wait("circle-alert", sinceWhole(words, copy), "change"), tone: "bad", admins: true };
+      return { ...wait("circle-alert", words, "change"), tone: "bad", admins: true };
     }
   }
 }
@@ -140,7 +150,7 @@ export function copySaid(
   does: { start: () => void; again: () => void; change?: () => void }
 ): CopySaid {
   const words = v.busy ? ["Copying", v.words].filter(Boolean).join(" ") : v.words || v.said;
-  const said: Said = { icon: v.icon, tone: v.tone, words };
+  const said: Said = { icon: v.icon, tone: v.tone, words, lead: v.busy ? undefined : v.lead };
   if (!v.act || (v.admins && !admin)) return said;
   /* the other way out is to mend the list in the CRM, and then to copy again */
   if (v.act === "remove") return { ...said, hold: v.hold, act: { says: COPY_ACTS.copy, press: does.start } };
@@ -168,9 +178,10 @@ export function homeSaid(
   if (!copy) return null;
   const now = copy === "unread" ? null : copy;
   if (now?.state === "refused") {
-    const words = sinceWhole(lacking(now, service) ?? `${sentence(service)} refused the key.`, now);
+    const lead = lacking(now, service) ?? `${sentence(service)} refused the key.`,
+      words = sinceWhole(lead, now);
     return copySaid(
-      { ...copyView(now, service), words: admin ? words : `${words} An administrator connects it.` },
+      { ...copyView(now, service), lead, words: admin ? words : `${words} An administrator connects it.` },
       admin,
       does
     );
@@ -195,15 +206,41 @@ export const mayStop = (run: { kind?: string | null }, admin = APPBOOT?.app?.adm
   admin || run.kind !== "nightly";
 
 /* ---------- what the server answers ---------- */
-type Listed = { read?: number; written?: number; failed?: number };
 type CopyAnswer = {
   available?: boolean;
   copy?: (Partial<Omit<CopyState, "state">> & { state?: string }) | null;
-  last?: { progress?: { objects?: { [list: string]: Listed | string | null } } | null } | null;
+  history?: CopyEnded[];
 } | null;
-/** The last copy that ended, for the History: when, how, and what it did with each list, in words. */
-type LastCopy = { at: string; how: string; lists: string };
-const HOW: { [state: string]: string } = { whole: "copied", partial: "copied in part", waiting: "the copy paused" };
+/** A copy that ended, as the History says it: how, then why and what it did with each list. It stays as it was said, whatever
+    follows: nothing here is about now. */
+export function pastCopy({ state, missing = [], objects }: CopyEnded): { how: string; more: string } {
+  const why =
+    state === "group-gone"
+      ? "The list to copy was no longer in the CRM."
+      : state !== "refused"
+        ? ""
+        : missing.length
+          ? `The key had no permission for ${missing.join(", ")}.`
+          : "The CRM refused the key.";
+  const lists = LISTS.flatMap(([list, one, many]) => {
+    const o = objects[list];
+    /* a copy that ended before its lists did never asked for the others */
+    if (!o || (!o.read && !o.cut && state !== "whole")) return [];
+    const said = [
+      figure(o.read, one, many),
+      o.gone ? `${o.gone.toLocaleString("en")} gone` : "",
+      o.failed ? `${o.failed.toLocaleString("en")} could not be read` : "",
+      o.cut ? "and the rest was not read" : ""
+    ];
+    return `${said.filter(Boolean).join(", ")}.`;
+  });
+  return { how: HOW[state] ?? "the copy stopped", more: [why, ...lists].filter(Boolean).join(" ") };
+}
+const HOW: { [state in CopyEnded["state"]]?: string } = {
+  whole: "copied",
+  partial: "copied in part",
+  refused: "the copy was refused"
+};
 
 const COPY_URL = "/api/v3/crm-sync";
 const COPY_STATES = ["none", "copying", "whole", "partial", "stopped", "waiting", "refused", "group-gone"] as const;
@@ -213,15 +250,6 @@ function stateIn(j: CopyAnswer): CopyState | null | undefined {
   const state = COPY_STATES.find(s => s === j?.copy?.state),
     people = j?.copy?.people;
   return state && typeof people === "number" ? { ...j?.copy, state, people, at: j?.copy?.at ?? null } : undefined;
-}
-function listsIn(j: CopyAnswer) {
-  const lists: string[] = [];
-  for (const [name, l] of Object.entries(j?.last?.progress?.objects ?? {})) {
-    if (!l || typeof l !== "object") continue;
-    const figures = (["read", "written", "failed"] as const).map(f => `${Number(l[f] ?? 0).toLocaleString("en")} ${f}`);
-    lists.push(`${name.slice(0, 1).toUpperCase()}${name.slice(1)}: ${figures.join(", ")}.`);
-  }
-  return lists.join(" ");
 }
 
 /* ---------- a start that was refused ---------- */
@@ -264,7 +292,7 @@ const EACH = 1000,
  */
 export function copyFollower(page: { redraw: () => void; here: () => boolean }) {
   let copy: CopySeen = null,
-    last: LastCopy | null = null,
+    history: CopyEnded[] = [],
     following = false,
     mine = false,
     /* the answer of an earlier turn is not listened to */
@@ -319,14 +347,16 @@ export function copyFollower(page: { redraw: () => void; here: () => boolean }) 
     if (c?.state === "copying") {
       startRefused = false;
       next = setTimeout(ask, EACH);
-    } else if (c?.at) last = { at: c.at, how: HOW[c.state] ?? "the copy stopped", lists: listsIn(j) };
+    }
+    history = j?.history ?? [];
     if (c && startRefused) c = { ...c, state: "stopped" };
     if (c?.state === "waiting") next = setTimeout(ask, PAUSED);
     show(c);
   }
   return {
     now: () => copy,
-    last: () => last,
+    /** the last copies that ended, the newest first */
+    history: () => history,
     /** whether the copy it follows was started by this page */
     mine: () => mine,
     /** Copies now. A start that was refused reads as a copy that stopped. */

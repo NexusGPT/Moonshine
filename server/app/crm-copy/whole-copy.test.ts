@@ -9,7 +9,7 @@ import type { Queryable } from "../db/database.ts";
 import { createDatabase } from "../db/index.ts";
 import { testDatabaseUrl } from "../db/test-server.ts";
 import { ensureCrmCopy } from "./schema.ts";
-import { lastWhole } from "./whole-copy.ts";
+import { lastCopies, lastWhole } from "./whole-copy.ts";
 
 const NAME = `ms_scratch_whole_copy_t${process.pid}_${randomBytes(3).toString("hex")}`;
 const admin = new pg.Client({ connectionString: testDatabaseUrl("postgres") });
@@ -131,4 +131,19 @@ test("hundreds of runs: a few rows a statement, each run once, and a whole one t
   read = [];
   assert.equal(await when(), end(131));
   assert.deepEqual(read, [1], "only the new one is judged, and the whole one is remembered");
+});
+
+test("the last ten copies of this CRM that ended, the newest first, each as it ended", async () => {
+  for (let i = 0; i < 9; i++) await whole();
+  await partial();
+  await whole("another");
+  await ran("stopped", progress("invented"));
+  await ran("stopped", { ...progress("invented"), lastCode: "unavailable", retryAt: end(20) });
+  await ran("running", progress("invented"));
+  const copies = await lastCopies(db, "invented");
+  assert.deepEqual(
+    copies.map(c => c.state),
+    ["stopped", "partial", ...Array(8).fill("whole")]
+  );
+  assert.deepEqual(new Date(copies[0].at).toISOString(), end(12));
 });

@@ -16,15 +16,21 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.nc-line b {
+  font-weight: inherit;
+}
 .nc-line.good > .ic,
+.nc-line.good b,
 .nc-block.good .ic {
   color: var(--good);
 }
 .nc-line.warn > .ic,
+.nc-line.warn b,
 .nc-block.warn .ic {
   color: var(--warn);
 }
 .nc-line.bad > .ic,
+.nc-line.bad b,
 .nc-block.bad .ic {
   color: var(--bad);
 }

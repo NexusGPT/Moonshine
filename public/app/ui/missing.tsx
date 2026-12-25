@@ -39,7 +39,10 @@ export const SaidLine = ({ said, children }: { said: Said | null; children?: Rea
   said ? (
     <div className={`nc-line ${said.tone ?? ""}`} data-nc="">
       <Icon name={said.kind ? "unplug" : said.icon} className={said.icon === "loader" ? "nc-spin" : ""} />
-      <span id={said.kind ? `nc-line-${said.kind}` : undefined}>{said.words}</span>
+      <span id={said.kind ? `nc-line-${said.kind}` : undefined}>
+        {said.lead ? <b>{said.lead}</b> : null}
+        {said.words.slice(said.lead?.length ?? 0)}
+      </span>
       {said.act ? <Do act={said.act} small /> : null}
       {children}
     </div>

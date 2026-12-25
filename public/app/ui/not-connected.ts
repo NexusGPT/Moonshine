@@ -14,6 +14,8 @@ export type Said = {
   icon: string;
   tone?: "" | "good" | "warn" | "bad";
   words: string;
+  /** the beginning of the words, which takes the colour of the tone */
+  lead?: string;
   /** the part that is not connected: its line has the id nc-line-<kind>, for the aria-describedby of the action that waits */
   kind?: string;
   act?: Act;

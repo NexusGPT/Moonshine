@@ -196,8 +196,8 @@ test("T11 GET with CRM wired: the shape of the spec, then through a whole run", 
   wireCrmExecute(fake.execute);
   delete process.env.CRM_SYNC_PARALLEL;
   const idle = await call("GET", BASE);
-  assert.deepEqual(Object.keys(idle).sort(), ["available", "copy", "counts", "last", "mode", "run"]);
-  assert.deepEqual([idle.mode, idle.available, idle.run, idle.last], ["real", true, null, null]);
+  assert.deepEqual(Object.keys(idle).sort(), ["available", "copy", "counts", "history", "last", "mode", "run"]);
+  assert.deepEqual([idle.mode, idle.available, idle.run, idle.last, idle.history], ["real", true, null, null, []]);
   assert.deepEqual(Object.keys(idle.counts).sort(), [...OBJECTS].sort());
   assert.ok(Object.values(idle.counts).every(n => n === 0));
   assert.deepEqual(idle.copy, { state: "none", people: 0, at: null });
@@ -248,7 +248,12 @@ test("T11 GET with CRM wired: the shape of the spec, then through a whole run", 
   assert.deepEqual(done.counts, fake.totals());
   assert.deepEqual(done.counts, await copyCounts(db));
   const people = SMALL.candidates + SMALL.resources;
-  assert.deepEqual(done.copy, { state: "whole", people, at: done.last.endedAt, whole: done.last.endedAt });
+  const { lines, ...copy } = done.copy;
+  assert.deepEqual(copy, { state: "whole", people, at: done.last.endedAt, whole: done.last.endedAt });
+  assert.deepEqual([lines.people, lines.clients], [people, SMALL.companies]);
+  const { objects, ...ended } = done.history[0];
+  assert.deepEqual([done.history.length, ended], [1, { at: done.last.endedAt, state: "whole" }]);
+  assert.deepEqual(objects.people, { read: people, gone: 0, failed: 0 });
 });
 
 test("T11 the app's own token is accepted (a person is still checked for the group)", async () => {
@@ -399,6 +404,49 @@ test("the group a copy reads is named to an administrator, and to nobody else", 
     if (mode !== undefined) process.env.CRM_MODE = mode;
     if (admins === undefined) delete process.env.APP_ADMIN_USERS;
     else process.env.APP_ADMIN_USERS = admins;
+  }
+});
+
+test("what a whole copy brought is this CRM's lines alone: not a file's, the sample's, another CRM's, nor who left", async () => {
+  await scratch.empty();
+  const { CRM_MODE: mode } = process.env;
+  delete process.env.CRM_MODE;
+  const { connector } = createFixtureCrm();
+  wireCrmSyncConnector(async () => ({ name: "fixture", connector: async () => connector }));
+  try {
+    const progress = { engine: "connector", connector: "fixture", objects: { people: { read: 1, removed: 2 } } };
+    await db.query(
+      `insert into crm_sync_run (id, kind, state, ended_at, progress) values ('l1', 'manual', 'done', now(), $1::jsonb)`,
+      [JSON.stringify(progress)]
+    );
+    for (const [n, from] of ["fixture", "@file", "sample", "another", "fixture"].entries()) {
+      const raw = JSON.stringify({ connector: from }),
+        left = n === 4 ? "now()" : "null";
+      await db.query(
+        `insert into crm_person (id, kind, crm_id, raw_list, removed_at) values ('candidate:' || $1, 'candidate', $1, $2, ${left})`,
+        [`l${n}`, raw]
+      );
+      await db.query(`insert into crm_company (crm_id, name, raw, removed_at) values ($1, 'Invented', $2, ${left})`, [
+        `l${n}`,
+        raw
+      ]);
+    }
+    /* an open one, a closed one, and one whose client is in no list: Home and Needs list the first alone */
+    for (const [id, state, client] of [
+      ["l0", 5, "l0"],
+      ["l1", 2, "l0"],
+      ["l2", 5, "l4"]
+    ])
+      await db.query(
+        `insert into crm_opportunity (crm_id, title, state, company_id, raw) values ($1, 'Invented', $2, $3, '{"connector":"fixture"}')`,
+        [id, state, client]
+      );
+    const { copy, history } = await call("GET", BASE);
+    assert.deepEqual(copy.lines, { people: 1, clients: 1, requests: 1 });
+    assert.deepEqual(history, [{ at: copy.at, state: "whole", objects: { people: { read: 1, gone: 2, failed: 0 } } }]);
+  } finally {
+    wireCrmSyncConnector(async () => null);
+    if (mode !== undefined) process.env.CRM_MODE = mode;
   }
 });
 
