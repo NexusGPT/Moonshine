@@ -52,7 +52,7 @@ const SERVICES = [
 const PLAIN = /LinkedIn Recruiter|Recruiter seat|Found by |Contacted (by the firm|in the last)/g;
 
 /** What each screen draws of them on opening. at: where, when it is not the screen's own part. */
-const SCREENS: { q: string; says: (w: typeof PRODUCT) => string[]; at?: string; press?: string; click?: string }[] = [
+const SCREENS: { q: string; says: (w: typeof PRODUCT) => string[]; at?: string; press?: string }[] = [
   { q: "view=o01-home", says: w => [w.stages[3], w.search] },
   { q: "view=o01-home", says: w => [w.recruiter], at: ".side" },
   { q: "view=o01-needs", says: w => [w.stages[0]] },
@@ -67,7 +67,7 @@ const SCREENS: { q: string; says: (w: typeof PRODUCT) => string[]; at?: string; 
   { q: "view=o01-search&state=manual", says: w => [w.search] },
   { q: "view=o01-sequences", says: w => [w.stages[3], w.email] },
   { q: "view=o01-inbox", says: w => [w.search] },
-  { q: "view=o01-inbox", says: w => [w.stages[3]], click: "[data-s-prof]", at: "[data-ib-needs]" },
+  { q: "view=o01-inbox&state=thread", says: w => [w.stages[3]], at: "[data-ib-needs]" },
   { q: "view=o01-team", says: w => [w.lead], at: "[data-ta-rolew]" },
   { q: "view=o01-team", says: w => [w.recruiter], press: "i", at: "[data-tm-roles]" },
   { q: "view=o01-dash", says: w => [w.stages[2]] }
@@ -96,7 +96,6 @@ test("J33: The words a person reads", async ({ page, app }: Fixtures) => {
     for (const s of SCREENS) {
       await open(s.q);
       if (s.press) await page.keyboard.press(s.press);
-      if (s.click) await page.locator(s.click).first().click();
       const place = page.locator(s.at ?? "#view");
       for (const w of s.says(say))
         await expect

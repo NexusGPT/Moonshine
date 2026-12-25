@@ -3,8 +3,8 @@ import type { App, Needs } from "../../../../src/screen-types.ts";
 import type { Thread } from "./types.ts";
 
 type Words = { networkHead: string; emailHead: string; search: string };
-/** today, some minutes before now but not before that hour of the morning; how long ago that is */
-export type Today = (minutesAgo: number, place: number) => { time: string; age: string };
+/** today, some minutes before now but not before that hour of the morning; how many minutes ago that is */
+export type Today = (minutesAgo: number, place: number) => { time: string; ago: number };
 
 export function sampleThreads(K: App, X: Needs, me: string, words: Words, brand: string, today: Today): Thread[] {
   const P = K.P,
@@ -60,7 +60,7 @@ export function sampleThreads(K: App, X: Needs, me: string, words: Words, brand:
       wait: true,
       unread: false,
       time: "Thursday",
-      age: "2 days",
+      ago: 2880,
       msgs: [
         { day: "March 2025" },
         ours(
@@ -256,7 +256,7 @@ export function sampleThreads(K: App, X: Needs, me: string, words: Words, brand:
       wait: true,
       unread: false,
       time: "Yesterday",
-      age: "1 day",
+      ago: 1440,
       lang: "Dutch",
       msgs: [
         { day: "Monday 30 November" },
@@ -292,7 +292,7 @@ export function sampleThreads(K: App, X: Needs, me: string, words: Words, brand:
       wait: true,
       unread: false,
       time: "Yesterday",
-      age: "1 day",
+      ago: 1440,
       msgs: [
         { day: "Monday 30 November" },
         ours(

@@ -2,7 +2,7 @@
    conversation is named only after the person whose own id it stored; a stored place in the list names nobody. */
 import type { App, Needs, Person } from "../../../../src/screen-types.ts";
 import type { Who } from "../inbox-team.ts";
-import { ageOf, dayLabel, hhmm, msOf, timeOf } from "./times.ts";
+import { dayLabel, hhmm, msOf, timeOf } from "./times.ts";
 import type { Entry, InboxDoc, Made, Msg, ServerThread, Thread } from "./types.ts";
 
 /** the person's own id as a conversation stores it: "bo:<CRM id>" of a person read from the firm's database, else "id:<id>" */
@@ -95,7 +95,6 @@ function saved(K: App, X: Needs, doc: InboxDoc, channels: { [channel: string]: u
       wait,
       unread: !!e.unread,
       time: last ? timeOf(last.ms, last.m) : "",
-      age: wait ? ageOf(since) : "",
       since,
       msgs,
       why: why(Number.isFinite(since), need?.need),
@@ -133,7 +132,6 @@ function received(K: App, it: ServerThread, me: Who): Thread | null {
     wait,
     unread: wait,
     time: lm ? timeOf(ms) : "",
-    age: wait ? ageOf(ms) : "",
     since: theirs ? ms : Number.NaN,
     msgs: [
       ...(lm ? [{ day }, { by: theirs ? "them" : (own ?? 0), at: hhmm(ms), ms, t: lm.text }] : []),
