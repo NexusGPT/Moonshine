@@ -3,6 +3,7 @@
 
      GET  /api/v3/copy                    what the copy holds: { mode, available, crm, run, lastFailed, counts }
      POST /api/v3/copy/people             find and page people: { total, offset, limit, tookMs, people, facets?, views? }
+     POST /api/v3/copy/marks              body { ids } (500 at most) -> { version, marks: { [id]: { doNotContact, noEmail, noCalls } } }: who has a mark (read/marks.ts)
      GET  /api/v3/copy/person?id=         candidate:<n> | resource:<n> -> { person, history, detailSyncedAt }
      GET  /api/v3/copy/team               the firm's members and their teams (lane team-copy, crm-copy/team.ts): { people, teams, total, at }, the shapes of the live
                                                 GET /api/v3/crm/team; no email in the answer; an empty copy: { people: [], teams: [], total: 0, at: null }
