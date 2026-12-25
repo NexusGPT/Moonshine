@@ -255,6 +255,20 @@ test("a key typed on this connector's card wins over the server's setting", asyn
   assert.equal(calls[0].auth, `Bearer ${typed}`);
 });
 
+test("a key typed for the people search that cannot be read is not replaced by the server's own", async () => {
+  routes({ "GET /accounts": () => [200, { data: [] }] });
+  const { fakeDb } = await import(
+    new URL("../../../server/app/adapters/providers/fixtures/fakes.ts", import.meta.url).href
+  );
+  const db = fakeDb();
+  const c = create({ settings: {}, env: env(), db });
+  assert.equal((await c.connect.test({})).state, "connected", "no key typed: the server's own is used");
+  calls = [];
+  db.broken = true;
+  await assert.rejects(c.listPeople({ campaignId: "cmp_1" }), { code: "not-connected" });
+  assert.equal(calls.length, 0, "nothing is asked with a key that may open another account");
+});
+
 test("listThreads: one page of threads, newest first, in the contract's shape", async () => {
   routes({
     "GET /threads": () => [
