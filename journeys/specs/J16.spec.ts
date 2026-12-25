@@ -1,4 +1,4 @@
-/* J16: Answer in the Inbox (docs/JOURNEYS.md J16; rows: docs/test-plan/tests-outreach-team.md).
+/* J16: Answer in the Inbox.
    Written before sign-in exists: today no one is signed in, the state routes answer 401 and the page draws its own sample,
    so the first assertion on the planted waiting rows is red (J16#1). Every locator carries its source line. */
 import { test, expect, step } from "../lib/journey.ts";

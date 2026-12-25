@@ -22,7 +22,7 @@ const START = Date.parse("2026-12-03T10:00:00Z");
 
 export const SCRATCH_PREFIX = "zz_crm_";
 
-// Invented values only (docs/DIGEST.md "Every test value is invented").
+// Invented values only.
 const NEW_PERSON = { id: "person-contract-noor", first: "Noor", last: "Vandeplasse" };
 const NEED = { id: "need-contract-1", unit: "Projects unit" };
 

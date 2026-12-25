@@ -8,9 +8,11 @@
 
 import type { Database, Rows } from "../../db/database.ts";
 import { ME_CTE, accessOf } from "./me.ts";
-import { ONBOARDING_STEPS } from "./constants.ts";
 
-export const SIGNIN_SQL = `${ME_CTE}
+/** The first sign-in steps (onboarding_step.step, 1 to 3). */
+const ONBOARDING_STEPS = 3;
+
+const SIGNIN_SQL = `${ME_CTE}
 select me.id as member_id, me.name, me.team_id,
        (select count(*)::int from onboarding_step s where s.member_id = me.id and s.status <> 'open') as finished_steps
   from me`;
@@ -20,7 +22,7 @@ export const signedOut = () => ({
   name: null,
   email: null,
   next: null,
-  openSteps: ONBOARDING_STEPS.length
+  openSteps: ONBOARDING_STEPS
 });
 
 export const noAccess = (email: string | null) => ({
@@ -28,14 +30,14 @@ export const noAccess = (email: string | null) => ({
   name: null,
   email,
   next: null,
-  openSteps: ONBOARDING_STEPS.length
+  openSteps: ONBOARDING_STEPS
 });
 
 export async function readSignin(db: Database, caller: { userId: string | null; email: string | null }) {
   const { rows }: Rows<{ memberId: string | null; teamId: string | null; name: string; finishedSteps: number }> =
     await db.query(SIGNIN_SQL, [caller.userId]);
   const row = rows[0] ?? null;
-  const openSteps = ONBOARDING_STEPS.length - Math.min(row?.finishedSteps ?? 0, ONBOARDING_STEPS.length);
+  const openSteps = ONBOARDING_STEPS - Math.min(row?.finishedSteps ?? 0, ONBOARDING_STEPS);
   return {
     access: accessOf(row),
     name: row?.name ?? null,

@@ -18,7 +18,7 @@
    other keyword group and each other language), and the budget of calls: renidlyBudget(page x PAGE) calls in all, the people asked so
    far standing for the run's max. One page is the calls in order until one keeps somebody (so it holds at most PAGE people and
    no rest of a provider page is left over), or until every query is read or the budget is spent (next null). The state of each
-   criteria after each page is kept in memory (MEMO_MAX searches) so page n+1 goes on where page n stopped; page n+1 before page n is
+   criteria after each page is kept (lib/pages.ts) so page n+1 goes on where page n stopped, after a restart too; page n+1 before page n is
    refused. notSearched is the plan's; filtered the rows of this page the after-checks left out. Same key as search().
 
    What a raw record keeps: the contract's person only (lib/connector/person.ts, an allow-list); the private part
@@ -40,6 +40,7 @@ import { nextOf } from "./lib/answers.ts";
 import { renidlyPlan } from "./lib/plan.ts";
 import { advanceRenidly, runState, hasMore } from "./lib/run.ts";
 import { mapSearchRow } from "./lib/map.ts";
+import { pageStore } from "./lib/pages.ts";
 
 export const KEY_VAR = "APP_RENIDLY_API_KEY";
 export const KEY_FILE_VAR = "APP_RENIDLY_KEY_FILE";
@@ -49,8 +50,6 @@ export const BASE = "https://renidly.com/api/data/v1";
 export const PAGE = 50;
 /** One credit a search call that finds people, one a full record (lib/client.ts SEARCH_PRICE, CONTACT_PRICES.record). */
 export const COSTS = Object.freeze({ search: 1, profile: 1 });
-/** The criteria searches whose reading state is kept for their next page; the oldest goes first. */
-export const MEMO_MAX = 200;
 
 export type PeopleSearchConnector =
   import("../../../server/connectors/contracts/people-search.ts").PeopleSearchConnector;
@@ -95,11 +94,11 @@ export default async function create({
     return renidlyGet({ base, key: key ?? (await keyNow()), route, query, fetch });
   };
   /* the cursor of each page after the first, by query: the provider pages by cursor, the contract by number */
-  const cursors: Map<string, string> = new Map();
+  const cursors = pageStore<{ cursor: string }>(db);
 
   async function searchOne(params: import("./lib/plan.ts").Params, page: number) {
     const at = JSON.stringify(params);
-    const cursor = page > 1 ? cursors.get(`${at}#${page}`) : null;
+    const cursor = page > 1 ? (await cursors.get(`${at}#${page}`))?.cursor : null;
     if (page > 1 && !cursor)
       throw new ConnectorError(
         "invalid",
@@ -110,7 +109,7 @@ export default async function create({
       throw new ConnectorError("unavailable", "the people search answered without a list of people");
     const after = nextOf(r.pagination, r.data.length),
       next = after.more ? after.next : null;
-    if (next) cursors.set(`${at}#${page + 1}`, next);
+    if (next) await cursors.set(`${at}#${page + 1}`, { cursor: next });
     return { rows: r.data, next: next ? page + 1 : null };
   }
 
@@ -120,15 +119,7 @@ export default async function create({
     seen: string[];
     notSearched: ReturnType<typeof renidlyPlan>["notSearched"];
   };
-  const reads: Map<string, Reading> = new Map();
-  const keep = (k: string, v: Reading) => {
-    reads.delete(k);
-    reads.set(k, v);
-    for (const oldest of reads.keys()) {
-      if (reads.size <= MEMO_MAX) break;
-      reads.delete(oldest);
-    }
-  };
+  const reads = pageStore<Reading>(db);
   async function searchCriteria({ criteria, page = 1 }: CriteriaInput) {
     if (typeof page !== "number" || !Number.isInteger(page) || page < 1)
       throw new ConnectorError("invalid", "page is a whole number from 1");
@@ -144,13 +135,13 @@ export default async function create({
         notSearched: plan.notSearched
       };
     } else {
-      const kept = reads.get(`${at}#${page}`);
+      const kept = await reads.get(`${at}#${page}`);
       if (!kept)
         throw new ConnectorError(
           "invalid",
           `page ${page} of this search was not reached yet: ask page ${page - 1} first`
         );
-      st = structuredClone(kept);
+      st = kept;
     }
     const { run, notSearched } = st,
       seen = new Set(st.seen),
@@ -178,7 +169,7 @@ export default async function create({
     const got: { raw: unknown }[] = [];
     while (!got.length && run.status === "running") got.push(...(await advanceRenidly(run, 1, deps)));
     const next = hasMore(run) && !run.budgetStop ? page + 1 : null;
-    if (next) keep(`${at}#${next}`, structuredClone({ run, seen: [...seen], notSearched }));
+    if (next) await reads.set(`${at}#${next}`, { run, seen: [...seen], notSearched });
     return {
       people: got.map(p => toPerson(p.raw)),
       total: null,

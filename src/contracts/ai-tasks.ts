@@ -2,13 +2,13 @@
 // Names are the ruling's; do not rename.
 // Every task output is external input: parse it with these schemas before storing (never coerce).
 import { z } from "zod";
-import { idSchema, isoDateSchema, filledTextSchema, factorSchema, CRITERION_PRIORITIES } from "./base.ts";
+import { idSchema, isoDateSchema, filledTextSchema, factorSchema, CRITERION_PRIORITIES, LANGUAGES } from "./base.ts";
 import { markSchema, traitSchema, factorMarksSchema } from "./records.ts";
 
 const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
 
 /* Length limits of the AI tasks' free text. TARGET = what the task's prompt asks and what its eval scores
-   (docs/ai-tasks/eval). REFUSE = what this contract refuses at run time: twice the target, a guard against a runaway
+  . REFUSE = what this contract refuses at run time: twice the target, a guard against a runaway
    answer only. A strict limit at the target made "Read the need" fail on the hosted app for a correct answer. */
 export const AI_TEXT_LIMITS = Object.freeze({
   criterionWords: { target: 9, refuse: 18 },
@@ -126,3 +126,8 @@ export const marksCoverCriteria = (
   const have = output.marks.map(m => m.criterionId).sort();
   return want.length === have.length && want.every((id, i) => id === have[i]);
 };
+
+/** What the write-message task answers: its text, without the signature. */
+export const writeMessageOutputSchema = z
+  .object({ language: z.enum(LANGUAGES), subject: z.string().nullable(), text: filledTextSchema })
+  .strict();

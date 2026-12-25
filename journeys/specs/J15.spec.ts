@@ -1,4 +1,4 @@
-/* J15: Follow up with a sequence (docs/JOURNEYS.md J15; rows: docs/test-plan/tests-outreach-team.md).
+/* J15: Follow up with a sequence.
    Written before sign-in exists: today no one is signed in, the state routes answer 401 and the page draws its own sample,
    so the first assertion on the planted sequence is red (J15#1). Every locator below carries its source line (rule: nothing is a guess). */
 import { test, expect, step } from "../lib/journey.ts";
@@ -449,7 +449,7 @@ const LOC = {
   },
   signInNotBuilt: {
     sel: "app.signIn",
-    src: "not built: sign-in (runner part L3, docs/TEST-PLAN.md)",
+    src: "not built: sign-in (runner part L3)",
     screen: "none",
     pre: []
   }

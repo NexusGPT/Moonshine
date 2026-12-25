@@ -14,7 +14,7 @@ import { KEEP_EVENTS, RETRY_MS } from "../constants.ts";
 import { serve, openStream, sleep, until } from "./_client.ts";
 
 const ROUTES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "routes", "stream");
-const SAMPLE = n => ({ event: "record.changed", payload: { record: "need", id: `need-${n}`, screens: ["need"] } });
+const SAMPLE = n => ({ event: "record.changed", payload: { record: "need", id: `need-${n}`, screens: ["inbox"] } });
 
 let twin, plain;
 const open: Awaited<ReturnType<typeof openStream>>[] = [];

@@ -2,7 +2,7 @@
    Who may call: as POST /api/v3/copy/people (routes/v3/crm-copy.ts caller and gate): a signed-in
    person of the app's group or the app's own token; the copy is read whatever CRM_MODE says; a copy with no
    tables answers { mode, available: false, empty: true, reason }. The pieces are imported from where crm-copy.ts imports them (its
-   `gate` is not exported: WIRING.md).
+   `gate` is not exported).
    Body { title (1 to 300 characters, required), text (job text, up to 20,000), spec (the keyword writer's stored answer, an object),
           date (ISO, default now), companyId, managerId, needId (the CRM request's id: its own proposals never count), withCv (boolean,
           default false: only people with a shown CV record), kind ("candidate" | "consultant"), exceptIds (up to 500), limit (1 to 200, 50) }

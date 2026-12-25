@@ -1,5 +1,4 @@
-/* The runner's parts that hang off the fixture `app` (docs/TEST-PLAN.md, "What the runner lacks" and
-   "The names a test calls"). A test asks whether a part exists with `typeof app.restart === "function"`;
+/* The runner's parts that hang off the fixture `app`. A test asks whether a part exists with `typeof app.restart === "function"`;
    a part that is not there stays absent, never a function that pretends.
 
      L1 app.restart()                         the run's app stopped and started again on the same address and

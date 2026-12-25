@@ -1,4 +1,4 @@
-/* J22: Give a reason with each Select and each Skip (docs/JOURNEYS.md; rows in docs/test-plan/tests-needs.md).
+/* J22: Give a reason with each Select and each Skip.
    Written before the parts it needs exist: today it is red at J22#1 ("J22: expected: a choice per person and the status kept").
    Invented data only: people from sample/roster.json (P01 to P10 in its order), clients from sample/invented-names.json.
    Sign-in (runner part L3) does not exist yet: as rule T4 says, the test opens the app as it is today.
@@ -223,7 +223,7 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     ).flatMap(r => (Array.isArray(r.value?.d) ? r.value.d : []).map(c => ({ key: r.key, value: c })));
   // waits until the database holds n choices: the page's store writes 0.4 s after the last change (store.ts:7)
   const stored = (n, msg) => expect.poll(async () => (await choices()).length, { message: msg }).toBe(n);
-  // status home (docs/DATA-MAP.md, rule T7): the people document `data`, the person's marks per need ("o01st"); never the table pipeline_entry
+  // status home: the people document `data`, the person's marks per need ("o01st"); never the table pipeline_entry
   const stepHome = async p => {
     const d = (await plant.sql("select value from app_state where key = 'data'"))[0]?.value;
     const find = o => {

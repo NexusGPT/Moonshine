@@ -27,7 +27,7 @@ export const dryWithId: Message = { ...msg, direction: "out", sendMode: "dry run
 // @ts-expect-error a screen change carries the value before
 export const noBefore: ScreenChange = {
   id: "s",
-  screen: "people",
+  screen: "inbox",
   what: "x",
   after: 1,
   undone: false,
@@ -38,8 +38,8 @@ export const noBefore: ScreenChange = {
   sample: true
 };
 
-// @ts-expect-error a send carries the confirm of a person
-export const sendNoConfirm: ActionInput<"send-message"> = { draftIds: ["d1"], sendMode: "dry run" };
+// @ts-expect-error a reply carries the key that stops a second send
+export const replyNoKey: ActionInput<"reply-message"> = { threadId: "t1", text: "hi" };
 
 // @ts-expect-error a test event carries its detail
 export const testNoDetail: ConnectionEvent = {

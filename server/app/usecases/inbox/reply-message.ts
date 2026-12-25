@@ -35,8 +35,7 @@ import { faultOf } from "../../db/database.ts";
 import { messageIdFor } from "./ids.ts";
 import messaging from "../../../connectors/contracts/messaging.ts";
 import { ruleSql, saidNoSql, blockOf } from "../outreach/block-sql.ts";
-import { SAY, SAID_NO_MONTHS } from "../outreach/constants.ts";
-import { monthsBefore } from "../outreach/language.ts";
+import { SAY, SAID_NO_MONTHS, monthsBefore } from "../outreach/constants.ts";
 import { isSampleText } from "../outreach/sample-text.ts";
 import { handleSql } from "../../found/identity.ts";
 

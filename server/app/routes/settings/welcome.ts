@@ -20,7 +20,7 @@ import { resolveCaller } from "../../identity/index.ts";
 import { unauthenticatedWords } from "../../identity/gate.ts";
 import { loadSettings } from "../../../settings/load.ts";
 import { signInInUse, accountOfRequest } from "../../identity/signin.ts";
-import { SettingsRefusal } from "../../usecases/settings/index.ts";
+import { SettingsRefusal } from "../../usecases/settings/refusal.ts";
 import { createFirstTeam, firstAccountOpen } from "../../usecases/settings/welcome.ts";
 import { SIGN_UP_CLOSED } from "../../identity/invitations.ts";
 import { listenPlan } from "../../identity/listen.ts";

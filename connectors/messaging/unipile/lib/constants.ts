@@ -5,6 +5,10 @@ export const DSN_VAR = "APP_UNIPILE_DSN";
 export const KEY_VAR = "APP_UNIPILE_API_KEY";
 export const ALL_VARS = Object.freeze([DSN_VAR, KEY_VAR]);
 
+/** The setting of the address of Unipile's API v2, and the address used without it. */
+export const BASE_VAR = "APP_UNIPILE_BASE";
+export const DEFAULT_BASE = "https://api.unipile.com/v2";
+
 /** The live-send switch of the installation (plan choice 2). Off unless the value is exactly LIVE_SWITCH_ON.
     It is off unless the installation sets it. */
 export const LIVE_SWITCH_VAR = "APP_LIVE_SENDS";

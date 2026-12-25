@@ -1,4 +1,4 @@
-/* J28: See my true clients in the side bar (docs/JOURNEYS.md J28; rows: docs/test-plan/tests-outreach-team.md).
+/* J28: See my true clients in the side bar.
    Written before sign-in and the match by e-mail exist: today no one is signed in, the state routes answer 401 and the side bar
    lists the clients of the page's own sample needs, so J28#1 is red. Every locator carries its source line. */
 import { test, expect, step } from "../lib/journey.ts";
@@ -64,13 +64,13 @@ const LOC = {
   },
   secondSignIn: {
     sel: "app.secondPerson",
-    src: "not built: a second signed-in browser context (runner part L3, docs/TEST-PLAN.md)",
+    src: "not built: a second signed-in browser context (runner part L3)",
     screen: "none",
     pre: []
   },
   signInNotBuilt: {
     sel: "app.signIn",
-    src: "not built: sign-in (runner part L3, docs/TEST-PLAN.md)",
+    src: "not built: sign-in (runner part L3)",
     screen: "none",
     pre: []
   }

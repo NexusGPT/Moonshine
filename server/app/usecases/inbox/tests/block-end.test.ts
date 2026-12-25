@@ -1,19 +1,19 @@
-/* The end of a refused contact's block ("no" + noBlockMonths months) on the screens equals the send rule's end
-   (contact-rule.ts addMonths, months added in UTC) to the second, also when the months cross a summer or winter
-   time change. The reads run on a connection whose time zone has such changes, so a sum done in local time shows.
+/* The end of a refused contact's block on the inbox screen is the "no" + noBlockMonths months, added in UTC, to the
+   second, also when the months cross a summer or winter time change. The reads run on a connection whose time zone
+   has such changes, so a sum done in local time shows.
    Run: DATABASE_URL="postgres://app@127.0.0.1:54329/app_test" node --test server/app/usecases/inbox/tests/block-end.test.ts */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { scratch, addThread, addMessage, addPerson } from "./_harness.ts";
 import { createDatabase } from "../../../db/index.ts";
-import { addMonths, contactBlock, readInbox, readConversation, DEFAULT_LIMITS } from "../index.ts";
+import { readInbox, DEFAULT_LIMITS } from "../index.ts";
 
 const LENA = "member-lena";
 const LENA_MAIL = "conn-member-lena-out";
 const ZONE = "Europe/Paris";
 const Z = ms => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
 
-describe("inbox block end: the screens and the send rule give one instant", () => {
+describe("inbox block end: months added in UTC", () => {
   let s;
   let local;
   let n = 0;
@@ -51,10 +51,10 @@ describe("inbox block end: the screens and the send rule give one instant", () =
       at: noAt,
       text: "No thank you."
     });
-    return { person, thread };
+    return { thread };
   }
 
-  it("24 dates over 2027 (the 1st and the 16th of each month, 09:00Z), read in a zone with time changes: the conversation and the inbox pane end where the send rule ends", async () => {
+  it("24 dates over 2027 (the 1st and the 16th of each month, 09:00Z), read in a zone with time changes: the inbox pane ends the block at the no + the months, in UTC", async () => {
     assert.equal(
       (await local.query("show timezone")).rows[0].TimeZone ??
         (await local.query("select current_setting('timezone') as z")).rows[0].z,
@@ -65,23 +65,18 @@ describe("inbox block end: the screens and the send rule give one instant", () =
       for (const d of [1, 16]) {
         const noAt = Z(Date.UTC(2027, m, d, 9));
         const now = Z(Date.UTC(2027, m, d + 1, 9));
-        const want = addMonths(noAt, DEFAULT_LIMITS.noBlockMonths);
-        const { person, thread } = await refusedAt(noAt);
-        const rule = (await contactBlock(local, { personId: person, now, limits: DEFAULT_LIMITS })).blockedUntil;
-        const conv = (
-          await readConversation({ db: local }, { memberId: LENA, now, limits: DEFAULT_LIMITS, personId: person })
-        ).contact.blockedUntil;
+        const want = Z(Date.UTC(2027, m + DEFAULT_LIMITS.noBlockMonths, d, 9));
+        const { thread } = await refusedAt(noAt);
         const pane = (
           await readInbox(
             { db: local },
             { memberId: LENA, now, limits: DEFAULT_LIMITS, threadId: thread, applicationId: null }
           )
         ).openThread?.contact.blockedUntil;
-        if (rule !== want || conv !== want || pane !== want)
-          differ.push(`${noAt}: rule ${want}, send check ${rule}, conversation ${conv}, inbox ${pane}`);
+        if (pane !== want) differ.push(`${noAt}: want ${want}, inbox ${pane}`);
       }
     }
     assert.equal(n, 24);
-    assert.deepEqual(differ, [], "dates where a screen and the rule disagree");
+    assert.deepEqual(differ, [], "dates where the screen and the rule disagree");
   });
 });

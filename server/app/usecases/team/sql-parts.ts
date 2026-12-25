@@ -1,5 +1,5 @@
-/* SQL pieces shared by the four screen reads of the team part. Each read stays ONE statement:
-   these are CTE texts the reads put in front of their own select.
+/* SQL pieces of the team read (read-team.ts), which stays ONE statement: these are CTE texts it puts in
+   front of its own select.
 
    Time zone of the week: Europe/Brussels (the preference record holds no time zone; question in the
    handoff). The week runs Monday 00:00 to Sunday 24:00 there (shared number interviews-this-week). */

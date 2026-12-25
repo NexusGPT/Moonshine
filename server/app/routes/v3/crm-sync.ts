@@ -13,7 +13,7 @@
             { stopped: false, reason: "not-running" }
      POST /api/v3/crm-sync/tick   body { nightly?: true } -> { resumed: <run id>|null, started: <run id>|null }
             the scheduler's call: it resumes a run whose heartbeat is older than 60 s; with { nightly: true } it starts a nightly run when no run
-            started in the last 20 hours. While the CRM waits for its key it does neither, and writes nothing. Guarded like routes/campaigns/_tick-guard.ts (the app token + the tick secret; else the router's 404).
+            started in the last 20 hours. While the CRM waits for its key it does neither, and writes nothing. Guarded like routes/_tick-guard.ts (the app token + the tick secret; else the router's 404).
 
    Every route but tick needs a signed-in person or the app's own token (401 otherwise, like routes/v3/crm.ts).
    The engine: with CRM_MODE "real" and a CRM call wired in this server, the built-in copy (crm-copy/run.ts, mode "real"); else the
@@ -46,7 +46,7 @@ import { ensureCrmCopy } from "../../crm-copy/schema.ts";
 import { onceWhole } from "../../crm-copy/whole-copy.ts";
 import { currentConnectors } from "../../../connectors/registry.ts";
 import { loadSettings } from "../../../settings/load.ts";
-import { tickAllowed } from "../campaigns/_tick-guard.ts";
+import { tickAllowed } from "../_tick-guard.ts";
 import { z } from "zod";
 import { bodyOf, objectOf } from "../_body.ts";
 

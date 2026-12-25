@@ -1223,7 +1223,7 @@ test("a proposal built on an order written in an asked-for entry is dropped as a
   assert.deepEqual([v.added.length, v.dropped.instruction, v.dropped.tooFew], [0, 1, 0]);
 });
 
-/* the nine phrases taken out and the eight put in (SAFE-PHRASES.md, "Round five") */
+/* the nine phrases taken out and the eight put in */
 test("the safe list holds 114 phrases (108 of round five + 6 of round six); the nine taken out are not in it and are hits again", () => {
   assert.equal(M.SAFE_COMPOUNDS.length, 114);
   const have = new Set(M.SAFE_COMPOUNDS.map(plain));

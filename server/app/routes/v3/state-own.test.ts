@@ -238,3 +238,17 @@ test("a new need being written is its writer's alone", async () => {
   assert.ok(ana && "docs" in ana);
   assert.deepEqual(ana.docs["ui.newneed"], draft("Ana's need").value, "Bo's draft leaves Ana's as it was");
 });
+
+test("the filters, the ticked people, the views and the search being written are each person's own", async () => {
+  for (const key of ["ui.needs", "ui.home", "ui.table", "ui.search"]) {
+    const of = (who: string) => ({ value: { v: 1, d: { who } }, base: null, gen: 2 });
+    await PUT(ctxOf(ANA, { key, body: of("Ana") }));
+    const before = await GET(ctxOf(BO));
+    assert.ok(before && "docs" in before);
+    assert.equal(before.docs[key], undefined, `${key}: Bo never reads Ana's`);
+    await PUT(ctxOf(BO, { key, body: of("Bo") }));
+    const ana = await GET(ctxOf(ANA));
+    assert.ok(ana && "docs" in ana);
+    assert.deepEqual(ana.docs[key], of("Ana").value, `${key}: Bo's leaves Ana's as it was`);
+  }
+});

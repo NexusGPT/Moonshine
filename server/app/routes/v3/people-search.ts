@@ -262,7 +262,7 @@ export const FIELD_MAP: FieldMap = {
   func: { label: "Function", vendor: ["job_title_role (44)", "job_title_sub_role (45)"] },
   lang: { label: "Spoken languages", vendor: ["languages.name (503-505)"] },
   skills: { label: "Skills and assessments", vendor: ["skills (131)"] },
-  /* search-groups: a keyword is looked for in the five fields of KEY_FIELDS (the vendor's field list, evidence/pdl-fields.md lines in KEY_FIELDS) */
+  /* search-groups: a keyword is looked for in the five fields of KEY_FIELDS (the vendor's field list) */
   key: {
     label: "Keywords",
     vendor: [
@@ -1022,7 +1022,7 @@ export const WHEN_FIELDS = ["titles", "comp"];
 export const whenOf = (v: unknown) => (v === "past" || v === "any" ? v : "current");
 /* fields.key may carry `groups`: a list of groups, each a list of words or phrases. Each group is ONE must
    condition ("at least one word of this group"), so a person matches every group. Without groups, inc keeps its meaning (one group).
-   Limits (docs/CONSTANTS.md row 16): at most KEY_GROUPS_MAX groups, KEY_GROUP_WORDS_MAX words a group, KEY_WORD_CHARS_MAX characters a
+   Limits: at most KEY_GROUPS_MAX groups, KEY_GROUP_WORDS_MAX words a group, KEY_WORD_CHARS_MAX characters a
    word; a word over a limit is dropped and counted (the answer's keywordsCut, as excludeCut); an empty word or group is dropped silently,
    as list() drops an empty value. Words are compared in lower case; doubles are removed inside a group. */
 export const KEY_GROUPS_MAX = 8;
@@ -1389,7 +1389,7 @@ export function notSearchedOf(
    company, industry, place, title: the search's own criteria with that field's included values replaced by the value (its left-out values stay);
    school: the criteria plus that school, exact name (term), the search's own included schools replaced; similar: a query from the profile only. */
 export const WIDEN_KINDS: unknown[] = ["company", "school", "industry", "place", "title", "similar"];
-export const EXCLUDE_MAX = 1000; /* results.md: a request cannot hold a list of more than 1,000 values (E2-none) */
+export const EXCLUDE_MAX = 1000; /* a request cannot hold a list of more than 1,000 values (E2-none) */
 export const SIMILAR_SKILLS = 5;
 /** The widen of a body checked: { kind, value, industry?, profile? }, or { error } in plain words. Nothing of the profile goes in an error. */
 export function widenOf(w: unknown): Widen | { error: string } {

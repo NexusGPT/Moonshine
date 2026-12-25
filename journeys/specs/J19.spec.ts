@@ -1,4 +1,4 @@
-/* J19: Read the team dashboard (docs/JOURNEYS.md J19; rows: docs/test-plan/tests-outreach-team.md).
+/* J19: Read the team dashboard.
    Signed in as L1; the Dashboard reads the planted needs, their added people and the conversations of x.inbox.
    Every locator carries its source line. */
 import { test, expect, step } from "../lib/journey.ts";
@@ -76,7 +76,7 @@ const LOC = {
   },
   signInNotBuilt: {
     sel: "app.signIn",
-    src: "not built: sign-in (runner part L3, docs/TEST-PLAN.md)",
+    src: "not built: sign-in (runner part L3)",
     screen: "none",
     pre: []
   }

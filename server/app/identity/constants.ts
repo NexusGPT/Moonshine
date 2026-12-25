@@ -2,7 +2,7 @@
 
 import { ROLES, WORDS, TWIN_API, twinSignInResponseSchema } from "../../../src/contracts/index.ts";
 
-/* The three edge headers the platform writes on every allowed request (edge-identity.md).
+/* The three edge headers the platform writes on every allowed request.
    No other x-vibe-* header is ever read: a name the edge does not write is client-controlled. */
 export const EDGE_AUTH_VIA_HEADER = "x-vibe-auth-via";
 export const EDGE_USER_ID_HEADER = "x-vibe-user-id";

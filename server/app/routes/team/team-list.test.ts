@@ -139,7 +139,7 @@ test("a team of one lead, one recruiter and one invited person: three lines, eac
   assert.equal(up.status, 200, JSON.stringify(up.body));
   rex = sessionPair(up.setCookie);
   assert.equal(
-    (await call("GET", "/api/screens/settings", { cookie: rex })).status,
+    (await call("GET", "/api/screens/team", { cookie: rex })).status,
     200,
     "the first request binds the account"
   );
@@ -176,7 +176,7 @@ test("a team of one lead, one recruiter and one invited person: three lines, eac
 test("the invited person becomes active after the sign-up; an invitation whose code ran out reads ended", async () => {
   const up = await signUp("ida.invited@example.com", "Ida Invited", ida.body.once?.code);
   assert.equal(up.status, 200, JSON.stringify(up.body));
-  assert.equal((await call("GET", "/api/screens/settings", { cookie: sessionPair(up.setCookie) })).status, 200);
+  assert.equal((await call("GET", "/api/screens/team", { cookie: sessionPair(up.setCookie) })).status, 200);
   assert.equal(line(await team(), "Ida Invited").access, "active");
   const old = await invite("otto.old@example.com", "Otto Old");
   assert.equal(old.status, 200);
@@ -248,7 +248,7 @@ test("a recruiter and a team lead of another team are refused by the server; a c
   const o = await invite("olga.other@example.com", "Olga Other");
   const up = await signUp("olga.other@example.com", "Olga Other", o.body.once?.code);
   const olga = sessionPair(up.setCookie);
-  assert.equal((await call("GET", "/api/screens/settings", { cookie: olga })).status, 200);
+  assert.equal((await call("GET", "/api/screens/team", { cookie: olga })).status, 200);
   const oid = o.body.changes[0].id;
   await raw.query(
     "insert into team (id, name, entity_id, partner_id, sample) values ('team-other-7', 'Other Invented Team', 'entity-other-7', $1, false)",

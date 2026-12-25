@@ -21,7 +21,7 @@ export type SearchFieldValues = {
 import { KEY_GROUP_WORDS_MAX, KEY_WORD_CHARS_MAX } from "./people-search.ts";
 
 export const WIDER_LABEL = "Wider terms (left out of the core)";
-/** The most offered groups in key.more (docs/CONSTANTS.md row 19). */
+/** The most offered groups in key.more. */
 export const KEY_MORE_MAX = 12;
 
 const LANGS: readonly ("fr" | "nl" | "en")[] = Object.freeze(["fr", "nl", "en"]);

@@ -16,6 +16,7 @@ import { pathToFileURL } from "node:url";
 import { faultOf } from "../db/database.ts";
 import { DEFAULT_ROUTE_ROOTS } from "../router.ts";
 import { loadSettings } from "../../settings/load.ts";
+import { NOTIFY_PATH, STATUS_PATH } from "../usecases/connections/constants.ts";
 import { resolveCaller } from "./caller.ts";
 import { hooksOn, forwarded } from "../test-hooks/hooks.ts";
 
@@ -27,7 +28,14 @@ export const AUTH_PREFIX = "/api/auth/";
 export const SCHEDULE_PREFIX = "/api/schedule/";
 /* The routes answered before a sign-in. Each connector assignment that needs an address an outside service calls (a timer,
    a webhook) adds it here with its own secret check and its own test; until then those addresses stay closed. */
-export const OPEN_ROUTES = new Set(["GET /api/health", "GET /api/v3/boot/app", "GET /api/welcome"]);
+export const OPEN_ROUTES = new Set([
+  "GET /api/health",
+  "GET /api/v3/boot/app",
+  "GET /api/welcome",
+  /* Unipile's own calls: no session and no page behind them; the route checks the token the app signed into the address */
+  `POST ${NOTIFY_PATH}`,
+  `POST ${STATUS_PATH}`
+]);
 /** The 401 words, with the product's name from the settings (a copy renamed by its settings says its own name). */
 export const unauthenticatedWords = (productName: string) => `sign in to use ${productName}`;
 

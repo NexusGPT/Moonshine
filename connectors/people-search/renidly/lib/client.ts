@@ -15,7 +15,7 @@
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
-import { isRecord, records } from "../../../_lib/outside.ts";
+import { isRecord } from "../../../_lib/outside.ts";
 import { typedNow } from "../../../_lib/typed-now.ts";
 import { Answer, nextOf } from "./answers.ts";
 import { codeOf, messageOf } from "../../../../server/connectors/errors.ts";
@@ -29,7 +29,7 @@ export const RENIDLY_KEY_FILE_VAR = "APP_RENIDLY_KEY_FILE";
 export const RENIDLY_KEY_VAR = "APP_RENIDLY_API_KEY";
 /** People a call: the vendor's own most ("limit must be at most 50", shapes.json). */
 export const RENIDLY_PAGE = 50;
-/** The longest wait on a 429 before the one retry (docs/CONSTANTS.md row 21). */
+/** The longest wait on a 429 before the one retry. */
 export const RETRY_WAIT_MAX_MS = 5000;
 const TIMEOUT_MS = 25000;
 const LOG = "[app:v3-renidly]";
@@ -122,14 +122,6 @@ const faultOf = (err: unknown) => {
 };
 
 /** One vendor answer: { ok: true, data, pagination } or { ok: false, kind, status, reason }. Never throws. */
-/**
- * The address of a route: "/people/..." under the database base; "/emails/..." and "/phones/..." under the base less its "/data/v1"
- * (renidly's own layout: https://renidly.com/api/data/v1, /api/emails/v1, /api/phones/v1).
- */
-export function addressOf(route: string) {
-  const base = setting(RENIDLY_BASE_VAR, RENIDLY_BASE).replace(/\/+$/, "");
-  return /^\/(emails|phones)\//.test(route) ? base.replace(/\/data\/v1$/, "") + route : base + route;
-}
 async function once(
   key: string,
   route: string,
@@ -143,7 +135,7 @@ async function once(
      when it returns false the claim was taken over: no call is made. Nothing is written to the store between it and the fetch. */
   if (attempt && !(await attempt()))
     return { ok: false, kind: "lost", status: null, reason: "the claim of this part was taken over" };
-  const url = new URL(addressOf(route));
+  const url = new URL(setting(RENIDLY_BASE_VAR, RENIDLY_BASE).replace(/\/+$/, "") + route);
   for (const [k, v] of Object.entries(query))
     if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, String(v));
   const scrub = (t: unknown) => String(t).split(key).join("[key]");
@@ -232,60 +224,12 @@ async function call(key: string, route: string, query: Query, opts: CallOptions)
   }
   return r;
 }
-/* (get full info or something)"): the contact finders, asked
-   ONLY by POST people-search/person with contact: true. Prices of renidly's price list (docs/CONSTANTS.md row 22). */
+/** What a full record costs, and what renidly's contact finders do, by its price list. */
 export const CONTACT_PRICES = Object.freeze({ record: 1, email: 5, phone: 5 });
-/** S19: a search call that returned rows costs 1 credit (docs/CONSTANTS.md row 21: the database search's price). */
+/** S19: a search call that returned rows costs 1 credit. */
 export const SEARCH_PRICE = 1;
-const PRICE_OF = { search: SEARCH_PRICE, ...CONTACT_PRICES };
-const KIND_OF = (route: string): keyof typeof PRICE_OF =>
-  route.startsWith("/emails/")
-    ? "email"
-    : route.startsWith("/phones/")
-      ? "phone"
-      : route === "/people/profile"
-        ? "record"
-        : "search";
-/** The email finder: { ok, found, email, confidence, catchAll } or a failure. A not-found answer (found false) gives email null. */
-export async function emailFind(key: string, url: string, opts: CallOptions) {
-  const r = await call(key, "/emails/v1/find/linkedin", { url }, opts);
-  if (!r.ok) return r;
-  const d = isRecord(r.data) ? r.data : null;
-  if (!d) return { ok: false, kind: "failed", status: r.res.status, reason: "answered without a result" };
-  const email = d.found === true && typeof d.email === "string" && d.email.includes("@") ? d.email.trim() : null;
-  return {
-    ok: true,
-    found: !!email,
-    email,
-    confidence: email && typeof d.confidence === "string" ? d.confidence : null,
-    catchAll: email && typeof d.catch_all === "boolean" ? d.catch_all : null
-  };
-}
-/** The phones of a phone answer, best first: not shared before shared, a mobile line before others, then the vendor's order. */
-export function phonesOf(list: unknown) {
-  const ps = records(list)
-    .flatMap(({ phone, ...p }) => (typeof phone === "string" && phone.trim() ? [{ phone: phone.trim(), ...p }] : []))
-    .map((p: Record<string, unknown> & { phone: string }, i) => ({
-      number: p.phone,
-      type: typeof p.type === "string" ? p.type : null,
-      lineType: typeof p.line_type === "string" ? p.line_type : null,
-      country: typeof p.country === "string" ? p.country : null,
-      shared: typeof p.is_shared === "boolean" ? p.is_shared : null,
-      i
-    }));
-  const rank = (p: { shared: boolean | null; lineType: string | null }) =>
-    (p.shared === true ? 2 : 0) + (/mobile/i.test(p.lineType || "") ? 0 : 1);
-  return ps.sort((a, b) => rank(a) - rank(b) || a.i - b.i).map(({ i, ...p }) => p);
-}
-/** The phone finder: { ok, found, phones } or a failure. The answer's `person` (with picture addresses) is never read or kept. */
-export async function phoneFind(key: string, url: string, opts: CallOptions) {
-  const r = await call(key, "/phones/v1/find", { url }, opts);
-  if (!r.ok) return r;
-  const d = isRecord(r.data) ? r.data : null;
-  if (!d) return { ok: false, kind: "failed", status: r.res.status, reason: "answered without a result" };
-  const phones = d.found === true ? phonesOf(d.phones) : [];
-  return { ok: true, found: phones.length > 0, phones };
-}
+const PRICE_OF = { search: SEARCH_PRICE, record: CONTACT_PRICES.record };
+const KIND_OF = (route: string): keyof typeof PRICE_OF => (route === "/people/profile" ? "record" : "search");
 
 /** One page of the database search: { ok, rows, next, more } or a failure. A 200 without a data list is a failure, never an empty page. */
 export async function searchPage(

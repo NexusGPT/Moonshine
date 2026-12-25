@@ -1,4 +1,4 @@
-/* The read routes over the CRM copy (PLAN.md section 1): Moonshine's own tables of CRM (server/app/crm-copy/), read for the People page and the client page.
+/* The read routes over the CRM copy: Moonshine's own tables of CRM (server/app/crm-copy/), read for the People page and the client page.
    Reads only: no route here writes a line, makes a table or calls CRM.
 
      GET  /api/v3/copy                    the state of the copy: { mode, available, crm, syncedAt, run, lastFailed, counts }

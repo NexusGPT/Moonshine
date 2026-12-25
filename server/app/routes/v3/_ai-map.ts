@@ -1,5 +1,5 @@
 /* Pure functions of the three v3 AI routes (routes/v3/ai.ts): screen body -> task input, task output -> the
-   answer of COMMON.md "AI". No I/O, no clock (the day is passed in), no log. The router skips this file (leading _).
+   answer. No I/O, no clock (the day is passed in), no log. The router skips this file (leading _).
 
    read-need     { text }                       -> task read-need     { needText, today }
    score-person  { person, criteria }           -> task judge-profile { asOf, needTitle, criteria, profileLines }

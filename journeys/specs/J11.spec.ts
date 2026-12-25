@@ -1,4 +1,4 @@
-/* J11: the searches of a need, with a schedule (docs/test-plan/tests-search.md, rows J11#1 to J11#6).
+/* J11: the searches of a need, with a schedule (J11#1 to J11#6).
    Invented data only: the need is the invented "Data engineer" at Brivane Group (sample/invented-names.json);
    the people of the planted runs are the invented roster of sample/roster.json.
    Red first: J11#1 "J11: expected: the state shows Paused, then Running" (Searches does not draw the planted x.searches today).

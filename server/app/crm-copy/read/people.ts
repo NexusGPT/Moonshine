@@ -1,4 +1,4 @@
-/* POST /api/v3/copy/people (PLAN.md 1.2): find and page the people of the copy. One page, the count of the same filter, and (when asked) the counts
+/* POST /api/v3/copy/people: find and page the people of the copy. One page, the count of the same filter, and (when asked) the counts
    of the views and the facets, in parallel on the same WHERE (people-sql.ts).
    A START ask (no words, no filter: only a view, the removed choice, the days of free60 and the ids to leave out) takes its total and its view
    counts from the kept counts (kept.ts): counted once per version of the copy, then zero counting statements. Any filter counts as before. */

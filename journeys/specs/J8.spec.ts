@@ -1,4 +1,4 @@
-/* J8: Work the people table my way (docs/JOURNEYS.md; rows in docs/test-plan/tests-needs.md).
+/* J8: Work the people table my way.
    Written before the parts it needs exist: today it is red at J8#1 ("J8: expected: the table with the new columns").
    Invented data only: people from sample/roster.json (P01 to P10 in its order), clients from sample/invented-names.json.
    Sign-in (runner part L3) does not exist yet: as rule T4 says, the test opens the app as it is today.
@@ -153,7 +153,6 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
       }
     ])
   );
-  await plant.doc("ui.table", { views: ["All people", "Best matches", "To contact", "By status"] });
   // P01 to P06 hold the must-have, P07 to P10 do not; "Cloud platforms" gives the score: 100, then three at 70 (P01 to P04 stand in
   // "Best matches", 70 or more), then 30 (P07 and P08 tie), then 0
   const CLOUD = ["met", ...Array(3).fill("probable"), ...Array(4).fill("not_stated"), "not_met", "not_met"];
@@ -169,7 +168,7 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
     }))
   });
   const rows = () => page.locator(sel("row"));
-  // status home (docs/DATA-MAP.md, rule T7): the people document `data`, the person's marks per need ("o01st"); never the table pipeline_entry
+  // status home: the people document `data`, the person's marks per need ("o01st"); never the table pipeline_entry
   const stepHome = async p => {
     const d = (await plant.sql("select value from app_state where key = 'data'"))[0]?.value;
     const find = o => {
@@ -402,7 +401,8 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
     await expect(tab, m + " (the tab is still there after a reload)").toHaveCount(1);
     await expect
       .poll(
-        async () => JSON.stringify((await plant.sql("select value from app_state where key = 'ui.table'"))[0]?.value),
+        async () =>
+          JSON.stringify((await plant.sql("select value from app_state where key like 'own/%/ui.table'"))[0]?.value),
         { message: m + " (ui.table holds the view)" }
       )
       .toContain("Python yes, top four"); // the page's store writes a moment after the change: read until it has

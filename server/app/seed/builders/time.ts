@@ -14,10 +14,3 @@ export function todayAt(now: Moment, hhmm: string) {
   const t = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h, m);
   return iso(Math.min(t, d.getTime() - 60_000));
 }
-/** The first minute of the calendar month of now (UTC), never later than now. */
-export function monthStart(now: Moment) {
-  const d = new Date(now);
-  return iso(Math.min(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1, 0, 1), d.getTime()));
-}
-/** YYYY-MM-DD of a moment. */
-export const dayOf = (t: string) => iso(t).slice(0, 10);

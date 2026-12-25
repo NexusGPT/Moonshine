@@ -191,7 +191,7 @@ test("with e-mail on, the invitation sends one e-mail with the code and the app'
   const m = standIn.received[0];
   assert.equal(m.to, to);
   assert.equal(m.from, FROM);
-  const body = Buffer.from(m.data.split("\r\n\r\n")[1].replace(/\r\n/g, ""), "base64").toString("utf8");
+  const body = m.data.replace(/=\r\n/g, ""); // a long line is sent in pieces that end with "="
   assert.ok(body.includes(code), "the e-mail holds the code");
   assert.ok(body.includes(`${base}/`), "the e-mail holds the app's own address");
   const kept = (await raw.query("select value from verification where identifier = $1", [INVITE_PREFIX + to])).rows[0]

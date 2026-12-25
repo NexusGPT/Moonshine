@@ -47,7 +47,7 @@ test("opening on: GET /api/test-hooks from this machine with no session answers 
     const fwd = await get("/api/test-hooks", { "x-forwarded-for": "203.0.113.9" });
     assert.equal(fwd.status, 403, JSON.stringify(fwd.body));
     assert.equal((await get("/api/test-hooks/journal")).status, 200);
-    assert.equal((await get("/api/screens/settings")).status, 401);
+    assert.equal((await get("/api/screens/team")).status, 401);
   });
 });
 

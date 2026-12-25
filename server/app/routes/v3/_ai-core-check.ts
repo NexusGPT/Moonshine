@@ -32,8 +32,7 @@ import { KEY_GROUP_WORDS_MAX, KEY_WORD_CHARS_MAX } from "./people-search.ts";
 
 /** The AI step of the check (ai-steps/check-keywords/). */
 export const CORE_CHECK_STEP = "check-keywords";
-/** The check's own time limit, the margin it leaves to the caller's limit, and the least time left for it to be called (docs/CONSTANTS.md
-    row 20). Tests shorten them. */
+/** The check's own time limit, the margin it leaves to the caller's limit, and the least time left for it to be called. Tests shorten them. */
 export const CORE_CHECK_TIMING = { timeoutMs: 8000, marginMs: 500, minLeftMs: 1500 };
 /** The most added terms taken; the most words of one added term; the most terms sent (the limit of a searched group, row 16). */
 export const ADD_MAX = 8;

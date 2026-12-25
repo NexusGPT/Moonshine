@@ -49,8 +49,8 @@ const [select, constants, codes, common, person, team, ids, v3, tool, wiring] = 
   load("lib/nexus/crm-wiring.ts")
 ]);
 
-// lib/select.ts: the mode, the port, the wired tool call
-export const { crmMode, wireCrmExecute, wiredCrmExecute, createCrmPort, decodeCrmRecordId } = select;
+// lib/select.ts: the mode, the wired tool call
+export const { crmMode, wireCrmExecute, wiredCrmExecute } = select;
 // lib/constants.ts
 export const { MAX_PAGE, SOON_DAYS } = constants;
 // lib/v3/codes.ts: the CRM's coded values

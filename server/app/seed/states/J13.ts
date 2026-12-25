@@ -1,3 +1,9 @@
-/* J13: J1's state (see J4.ts). */
+/* J13: Lena owns the Hollisant need with its 12 judged
+   people; Mathéo and Inès are Kept and stand under Sourced; Zoë is ruled out; Lucien is skipped.
+   Lena's interviews this week: 0 of 5 (J5). CRM is the sample of base (C6). */
 
-export { build } from "./J4.ts";
+import type { Moment } from "../builders/time.ts";
+import { journeyBase } from "./common.ts";
+import { eliaJudged } from "../builders/judged.ts";
+
+export const build = (now: Moment) => [...journeyBase(now), ...eliaJudged(now)];

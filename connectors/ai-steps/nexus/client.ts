@@ -83,7 +83,8 @@ export async function callTasks(
       method,
       headers: { "api-key": key, ...(body === undefined ? {} : { "content-type": "application/json" }) },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs)
+      signal: AbortSignal.timeout(timeoutMs),
+      redirect: "error" // a redirect would carry the key to another address
     });
   } catch {
     throw new ConnectorError("unavailable", `the task API did not answer ${what}`);

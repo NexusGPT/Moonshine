@@ -206,3 +206,23 @@ test("a failed call keeps the page as it was: the same page asked again reads fr
   const p2 = await c.searchCriteria({ criteria: crit, page: 2 });
   assert.deepEqual([p2.people.map(p => p.id), searches().map(x => x.cursor)], [["rn-inv-c51"], ["f2", "f2"]]);
 });
+
+test("a restarted server goes on from the page the search had reached, by its database", async () => {
+  const rows = new Map<string, string>();
+  const query: import("../../../server/app/db/database.ts").Queryable["query"] = async (sql, params = []) => {
+    const key = String(params[0]);
+    if (sql.startsWith("insert into app_state")) rows.set(key, String(params[1]));
+    const held = sql.startsWith("select value from app_state") ? rows.get(key) : undefined;
+    return held === undefined ? { rows: [], rowCount: 0 } : { rows: [JSON.parse(`{"value":${held}}`)], rowCount: 1 };
+  };
+  const db = { configured: true, query, transaction: async fn => fn({ query }), close: async () => {} };
+  const started = () => create({ settings: {}, db, env: { [KEY_VAR]: KEY, [BASE_VAR]: S.base, ...ON } });
+  const crit = criteria({ titles: ["Restarted planner"] });
+  S.script.push(pageOf([row(60)], "r2"));
+  await (await started()).searchCriteria({ criteria: crit });
+  S.calls.length = 0;
+  S.script.push(pageOf([row(60), row(61)]));
+  const p2 = await (await started()).searchCriteria({ criteria: crit, page: 2 });
+  assert.deepEqual([p2.people.map(p => p.id), searches().map(x => x.cursor)], [["rn-inv-c61"], ["r2"]]);
+  assert.ok([...rows.keys()].every(k => /^@server\/renidly-page\.[0-9a-f]{64}$/.test(k)));
+});

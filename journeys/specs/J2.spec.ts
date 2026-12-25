@@ -1,6 +1,6 @@
-/* J2 · Run it on my agency's CRM. Rows: docs/test-plan/tests-builders.md (J2#1 to J2#10).
+/* J2 · Run it on my agency's CRM.
    Invented data only: the agency Talmerei Systems, three invented people, the key invented-key-J2-7f3a.
-   Runner parts this journey waits for (docs/TEST-PLAN.md, "What the runner lacks"):
+   Runner parts this journey waits for:
      L2 start an app from a copy, L3 a signed-in person by cast account, L5 a stand-in of the agency's CRM on 127.0.0.1.
    Written before the parts exist: a missing part shows as its own message, never as an exception. */
 
@@ -270,7 +270,7 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
   await step("J2#4", async () => {
     const msg = 'J2: expected: pass or fail per contract test, then "all pass" and the settings key to set';
     expect(typeof app.standIn?.service, `J2#4: needs the runner part L5: ${L5}`).toBe("function");
-    // The command is read from connectors/crm/talmerei/README.md > "Test it" (the row); that file is made by the builder of the connector folder, not by the sample copy (finding 16 of HANDOFF.md).
+    // The command is read from connectors/crm/talmerei/README.md > "Test it" (the row); that file is made by the builder of the connector folder, not by the sample copy.
     // The real command: package.json scripts["test:connector"] = node scripts/test-connector.ts; it prints "pass  <test>" or "FAIL  <test>: <detail>" per test, then "all pass" and
     // "set in moonshine.settings.yaml, under connectors:   crm: talmerei", exit 0, or "<n> of <m> fail", exit 1 (scripts/test-connector.ts:19-24).
     const readmeOfFolder = path.join(folder, "README.md");

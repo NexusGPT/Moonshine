@@ -1,6 +1,6 @@
-/* SQL pieces shared by the three screen reads. Each read is ONE statement that returns one row
+/* SQL pieces of the inbox read. The read is ONE statement that returns one row
    with one json column `data`; keys inside are the wire (camelCase) names of the payload schema.
-   Parameters common to every read: $1 the caller's member id, $2 now (ISO), $3 silenceCount, $4 noBlockMonths. */
+   Its parameters: $1 the caller's member id, $2 now (ISO), $3 silenceCount, $4 noBlockMonths. */
 
 /** A timestamptz as ISO UTC with Z (the contract's moment). */
 export const iso = (expr: string) => `to_char((${expr}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
@@ -28,12 +28,11 @@ export const VISIBLE_THREADS = `
     select distinct on (m.thread_id) m.thread_id, m.text, m.at, m.direction, m.send_mode
       from message m join vt on vt.id = m.thread_id order by m.thread_id, m.at desc, m.id desc)`;
 
-/** The end of a refusal's block: the "no" plus $4 months, counted in UTC as contact-rule.ts addMonths does (the send
-    rule is the reference), so a summer or winter time change between the two never moves the end by an hour. */
+/** The end of a refusal's block: the "no" plus $4 months, counted in UTC, so a summer or winter time change between the two never moves the end by an hour. */
 export const blockEnd = (noAt: string) =>
   `(((${noAt}) at time zone 'UTC') + make_interval(months => $4::int)) at time zone 'UTC'`;
 
-/** The contact state of thread alias `vt` with stats alias `s` (same rule as contact-rule.ts). */
+/** The contact state of thread alias `vt` with stats alias `s`: the messages without an answer, the warning and the end of a refusal's block. */
 export const contactJson = `json_build_object('unanswered', coalesce(s.unanswered, 0),
   'silenceWarning', coalesce(s.unanswered, 0) >= $3::int,
   'blockedUntil', case when vt.status = 'refused' and s.last_in_at is not null

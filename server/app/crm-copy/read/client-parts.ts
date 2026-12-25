@@ -1,4 +1,4 @@
-/* The two long lists of one client: its proposals and its activity (PLAN.md 1.5), each with its own paging route. Lines CRM no longer lists are left out. */
+/* The two long lists of one client: its proposals and its activity, each with its own paging route. Lines CRM no longer lists are left out. */
 
 import { ACTION_TYPE, POSITIONING_CLASS, coded } from "../../../../src/contracts/crm-connector.ts";
 import { text } from "../../../../src/contracts/crm-connector.ts";
