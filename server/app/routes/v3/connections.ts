@@ -16,6 +16,7 @@ import type { Caller } from "../../identity/caller.ts";
 import { resolveCaller } from "../../identity/caller.ts";
 import { faultOf } from "../../db/database.ts";
 import { ensureState } from "../../crm-copy/schema.ts";
+import { crmsHere } from "../../crm-copy/sources.ts";
 import { crmMode, wiredCrmExecute } from "../../../../src/contracts/crm-connector.ts";
 import {
   masterSecret,
@@ -38,7 +39,7 @@ import { renidlySettingKey } from "../../../../connectors/people-search/renidly/
 import { pdlSettingKey } from "./people-search.ts";
 import { unipileSettingKey, unipileSettingDsn } from "../../../../connectors/messaging/unipile/lib/client.ts";
 import { loadSettings, productName } from "../../../settings/load.ts";
-import { currentConnectors, installed } from "../../../connectors/registry.ts";
+import { currentConnectors, installed, tryConnector } from "../../../connectors/registry.ts";
 import { KINDS } from "../../../connectors/kinds.ts";
 import { readCards, windowCall, ConnectionRefusal } from "../../usecases/connections/connector-keys.ts";
 import { choicesOf, choose } from "../../usecases/connections/connector-choice.ts";
@@ -57,6 +58,8 @@ import { bodyOf, objectOf } from "../_body.ts";
 /* The cards of the connectors of the settings (usecases/connections/connector-keys.ts), next to the providers above:
    GET  /api/v3/connections                       -> also { cards: [Card] }, Card = { kind, kindWords, name, label,
           state: "connected" | "waits for its key" | "failed", reason?, source: "typed" | "environment" | null, last4, can }
+          and, for an administrator, { leaves: { crms: [{ name, label }] } }: the CRMs whose people or clients are in the lists. A window
+          says who leaves once its own CRM is copied, so the one in use is among them; name is null for the built-in copy
    POST /api/v3/connections/:kind/:name/:fn       test without a key: every signed-in person (card can ["test"]); a typed key
           or any other function: admin (card can ["test", "put-key"]); a call of a Connect window (public/app/_kit/connect-kit.js ctx.call),
           forwarded to connect[fn] of the connector the settings chose for that kind; any other connector or kind answers
@@ -389,6 +392,24 @@ async function cardsOf(ctx: Ctx, a: { admin: boolean }) {
     ctx.fail("unavailable", "the stored keys could not be read: the database did not answer");
   }
 }
+/** Who the lists hold now, for the window that connects another CRM. */
+async function leavesOf(ctx: Ctx) {
+  try {
+    const names = dbUsable(ctx) ? await crmsHere(ctx.db) : [];
+    const settings = loadSettings();
+    return {
+      crms: await Promise.all(
+        names.map(async name => ({
+          name,
+          label: name === null ? "your former CRM" : ((await tryConnector("crm", name, { settings })).label ?? name)
+        }))
+      )
+    };
+  } catch (err) {
+    console.error(`${LOG} req=${ctx.requestId} the lines of the CRMs were not read (${faultOf(err).code ?? "fault"})`);
+    return { crms: [] };
+  }
+}
 async function one(ctx: Ctx, id: string, a: { admin: boolean }) {
   const st = storeReady(ctx),
     row = await rowOf(ctx, st);
@@ -422,6 +443,7 @@ export const routes = [
       return {
         providers,
         cards: await cardsOf(ctx, a),
+        ...(a.admin ? { leaves: await leavesOf(ctx) } : {}),
         defaults: { people: people ?? null },
         store: { ...st, ...(def.note ? { peopleSetting: def.note } : {}) },
         me: a

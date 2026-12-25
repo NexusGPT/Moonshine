@@ -705,6 +705,14 @@
   font-weight: 600;
   line-height: 1.25;
 }
+.ck-leaves {
+  max-width: 44ch;
+  margin: 0;
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.45;
+  text-wrap: balance;
+}
 .ck-account > .ck-actions {
   margin-top: 8px;
 }

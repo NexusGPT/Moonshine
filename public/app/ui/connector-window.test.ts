@@ -588,3 +588,28 @@ test("a password manager leaves every secret box alone, and no other box is mark
       secret.includes(box) ? ["", "true", "", "other"] : [null, null, null, null]
     );
 });
+
+test("the window of a CRM says who leaves: the people of another one, not its own", async () => {
+  const crms = [
+    { name: "folio", label: "Folio" },
+    { name: null, label: "your former CRM" }
+  ];
+  const saidIn = async (name: string, given: typeof crms) => {
+    const w = await opened({}, { crms: given }, { state: "connected", account: "Invented Agency" });
+    try {
+      if (name !== "folio") await w.press(`[data-ck-service="${name}"]`);
+      for (const box of w.doc.querySelectorAll("input")) box.value = "invented-key-0002";
+      await w.press(".ck-test");
+      return w.doc.querySelector(".ck-leaves")?.textContent;
+    } finally {
+      w.restore();
+    }
+  };
+  assert.equal(await saidIn("hubspot", crms), "The people and clients of Folio leave once The hubspot is copied.");
+  assert.equal(
+    await saidIn("hubspot", [crms[1]]),
+    "The people and clients of your former CRM leave once The hubspot is copied."
+  );
+  assert.equal(await saidIn("hubspot", [{ name: "hubspot", label: "HubSpot" }]), undefined);
+  assert.equal(await saidIn("hubspot", []), undefined);
+});

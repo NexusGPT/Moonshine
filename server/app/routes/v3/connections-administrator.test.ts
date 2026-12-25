@@ -91,6 +91,7 @@ test("the administrator's session may type a key: the list says so and the key i
   const list = await ask("GET", "/api/v3/connections", { session: "inv-session-administrator" });
   assert.equal(list.status, 200);
   assert.equal(list.body.me.admin, true, "the first account is the administrator, with nobody named in the setting");
+  assert.deepEqual(list.body.leaves, { crms: [] }, "and is told whose people a new CRM would replace");
   const put = await ask("PUT", "/api/v3/connections/pdl/key", {
     session: "inv-session-administrator",
     body: { key: INVENTED.pdl }
@@ -106,6 +107,7 @@ test("a recruiter's session is refused, whatever the request says about itself",
   const list = await ask("GET", "/api/v3/connections", { session: "inv-session-recruiter" });
   assert.equal(list.status, 200, "everyone signed in reads the list");
   assert.equal(list.body.me.admin, false);
+  assert.equal(list.body.leaves, undefined);
   const forged = { "x-administrator": "true", "x-vibe-auth-via": "session", "x-vibe-user-id": "acc-inv-1" };
   const attempts: [string, string, unknown?][] = [
     ["PUT", "/api/v3/connections/pdl/key", { key: INVENTED.pdl, administrator: true }],

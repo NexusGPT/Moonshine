@@ -42,6 +42,9 @@ export type Doc = { accounts: { [id: string]: Account }; log: LogLine[]; range: 
 /** connected, failed (the window stays open), closed or unopened; changed: another service is in use now; copy: "Copy now" was
     pressed, so the page starts the copy (crm-copy-state.ts) */
 export type AfterConnect = { result: string; changed: boolean; copy: boolean };
+/** The CRMs whose people are in the lists now, as the server says it to an administrator. */
+type CrmsHere = { name: string | null; label: string }[];
+type Connections = { cards?: Card[]; me?: { admin?: boolean } | null; leaves?: { crms: CrmsHere } };
 export type ConnectPage = {
   /** draws the screen again; what a box of it holds must still be there after */
   redraw: () => void;
@@ -50,7 +53,7 @@ export type ConnectPage = {
   /** the button that was pressed: it has the focus again when the window closes */
   opener?: HTMLElement | null;
   /** a screen that holds the cards, and reads them again itself */
-  held?: { card: Card; admin: boolean; choices: ReturnType<typeof connectorChoices> };
+  held?: { card: Card; admin: boolean; choices: ReturnType<typeof connectorChoices>; crms?: CrmsHere };
 };
 
 /* a person's own accounts (li: messaging, pd: people search) start not connected; the sample of ?nostore=1 draws messaging connected */
@@ -175,19 +178,26 @@ const copyRefused = () =>
       () => false
     );
 
+const readConnections = () =>
+  fetch("/api/v3/connections").then((r): Promise<Connections> => {
+    if (!r.ok) throw new Error(`the connections answered ${r.status}`);
+    return r.json();
+  });
+/** Who is in the lists, for a page that holds the cards: a copy may have ended since it read them. No answer: nothing is said. */
+const crmsNow = () =>
+  readConnections().then(
+    j => j.leaves?.crms,
+    () => undefined
+  );
+
 /** The card of a part and the services to pick from, for a screen that does not hold them. */
 async function readPart(kind: string, page: ConnectPage): Promise<ConnectPage["held"]> {
   const choices = connectorChoices({ reload() {}, say: page.say });
-  const answer = fetch("/api/v3/connections").then(
-    (r): Promise<{ cards?: Card[]; me?: { admin?: boolean } | null }> => {
-      if (!r.ok) throw new Error(`the connections answered ${r.status}`);
-      return r.json();
-    }
-  );
+  const answer = readConnections();
   const [j, refused] = await Promise.all([choices.with(answer), kind === "crm" && copyRefused()]);
   const card = j.cards?.find(c => c.kind === kind);
   if (!card) throw new Error(`no card of ${kind}`);
-  return { card: refused ? refusedCard(card) : card, admin: j.me?.admin === true, choices };
+  return { card: refused ? refusedCard(card) : card, admin: j.me?.admin === true, choices, crms: j.leaves?.crms };
 }
 
 /** What the start answer says of the services, read again, with their names. */
@@ -261,6 +271,7 @@ export async function connectPart(kind: string, page: ConnectPage): Promise<void
     const held = page.held ?? (await readPart(kind, page));
     if (!held) return;
     const { card, admin, choices } = held;
+    const crms = page.held && admin && kind === "crm" ? await crmsNow() : held.crms;
     /* "Stop using it" reads the whole page again, so it is offered on Connections only */
     const words = page.held ? choices.leave(kind) : null;
     await openConnector(card, {
@@ -271,6 +282,7 @@ export async function connectPart(kind: string, page: ConnectPage): Promise<void
       admin,
       choices: choices.of(kind),
       leave: words ? { words, go: () => choices.stop(kind) } : null,
+      crms: kind === "crm" ? crms : undefined,
       say: page.say,
       importFile: () => void openImport(true),
       answered: async a => {

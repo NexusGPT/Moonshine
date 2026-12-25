@@ -7,7 +7,8 @@
                     -> { el, set(answer), clear() }
      connected({ account, testAccount }, { again })
                     the account that was reached, in place of the steps and the boxes, and "Copy now". A real account has no
-                    mark of its own: the service may not say. -> { el, focus() }
+                    mark of its own: the service may not say. Above "Copy now", who leaves once it is copied
+                    (ctx.state.leaves.former, another CRM's label). -> { el, focus() }
    The sentences are here and come from the code of the answer, never from the service's own words. */
 /**
  * @typedef {import("../../../server/connectors/contracts/_shapes.ts").KitTools} Tools
@@ -123,6 +124,7 @@
       /* a key that was just accepted needs no other one, nor another service */
       const found = ctx.state?.state === "connected" && !last.passed;
       const actions = ctx.mayType === false ? [] : found ? [copy, other] : [copy];
+      const former = actions.length ? ctx.state?.leaves?.former : null;
       const panel = el(
         "div",
         { class: found ? "ck-account" : "ck-account ck-new" },
@@ -130,9 +132,17 @@
         el("div", { class: "ck-face" }, mine?.logo ? logoOf(mine.logo) : letter(mine?.label ?? ctx.name)),
         account ? el("b", { class: "ck-whose", id: "ck-whose", title: account, text: account }) : null,
         testAccount ? el("span", { class: "ck-pill" }, icon("flask"), "Test account") : null,
+        former
+          ? el("p", {
+              class: "ck-leaves",
+              id: "ck-leaves",
+              text: `The people and clients of ${former} leave once ${mine?.label ?? ctx.name} is copied.`
+            })
+          : null,
         actions.length ? el("div", { class: "ck-actions" }, ...actions) : null
       );
-      if (account) copy.setAttribute("aria-describedby", "ck-whose");
+      const described = [account && "ck-whose", former && "ck-leaves"].filter(Boolean).join(" ");
+      if (described) copy.setAttribute("aria-describedby", described);
       const focus = () => {
         const to = actions[0] ?? panel.closest(".ck-card")?.querySelector(".ck-close");
         if (to && "focus" in to && typeof to.focus === "function") to.focus();

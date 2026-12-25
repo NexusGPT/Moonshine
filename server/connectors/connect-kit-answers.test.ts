@@ -585,3 +585,24 @@ test("a key that connected is not kept for a visit to another service, though it
   pick("three");
   assert.equal(doc.querySelector(".ck-key"), null, "the kit adds no box of its own to the panel");
 });
+
+test("above Copy now, the panel says whose people leave, only when another CRM's are here", async () => {
+  const connected: Partial<WindowAnswer> = { state: "connected", account: "Invented Agency" };
+  const p = page([connected], { state: { state: "not-connected", leaves: { former: "Former" } } });
+  p.fill();
+  await p.connect();
+  const said = el(p.doc, ".ck-leaves");
+  assert.equal(said.textContent, "The people and clients of Former leave once Invented is copied.");
+  assert.ok(said.nextElementSibling?.classList.contains("ck-actions"), "just above the button");
+  assert.equal(el(p.doc, ".ck-actions .ck-leads").getAttribute("aria-describedby"), "ck-whose ck-leaves");
+
+  for (const given of [
+    { state: { state: "connected" } },
+    { state: { state: "connected", leaves: { former: "Former" } }, mayType: false }
+  ])
+    assert.equal(
+      page([], given).doc.querySelector(".ck-leaves"),
+      null,
+      "nobody leaves, or a member, who copies nothing"
+    );
+});

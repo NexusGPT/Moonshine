@@ -27,7 +27,7 @@ An ES module whose default export is `mount(kit, ctx)`:
   - `good(text)`: what works now, with a tick. `action(text, onPress, leads)`: another button, black when it leads. `row(...els)`: buttons side by side.
   - `cost(text)`: one line above the button that says what a use of the service costs. A key is all a paid service needs: once it is connected, it may be used.
   - `help: { words, url }` on a box draws "Where do I find this?" under it. With `action`, the words and a button to that page stand above the box: for what a person has to do there first.
-- `ctx.state`: the connector's state as the core knows it (`{ state, last4, account, reason }`), with what its last test found: `code`, `missing`, `read`, `mark`, `retryAfter`, `testAccount`. Give it to `failed(...).set` and the window opens on the same mark.
+- `ctx.state`: the connector's state as the core knows it (`{ state, last4, account, reason }`), with what its last test found: `code`, `missing`, `read`, `mark`, `retryAfter`, `testAccount`; for a CRM also `leaves.former`, another CRM whose people leave once this one is copied: `connected` says it above "Copy now". Give it to `failed(...).set` and the window opens on the same mark.
 - `ctx.kept`: true when it is set up already, here or on the server, so it can be tested as it is.
 - `ctx.brand`: the brand styles of the settings (`{ name, colour, accent }`).
 - `ctx.call(path, body)`: the only way to reach the server. It calls `/api/v3/connections/<kind>/<name>/<path>`; the core forwards it to the connector's connect functions (`connect.test` and the others the connector defines).

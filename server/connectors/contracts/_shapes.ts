@@ -189,12 +189,14 @@ export type WindowKit = {
   row: (...els: HTMLElement[]) => { el: HTMLElement };
   good: (text: string) => { el: HTMLElement };
 };
+/** What leaves the lists once the CRM of this window is copied: the people of another CRM, named by its label. Absent when nobody does. */
+export type Leaves = { former: string };
 /** What connect-kit-answers.js draws with: parts of connect-kit.js, made for one window. */
 export type KitTools = {
   ctx: {
     name: string;
     brand?: { name?: string };
-    state?: { state?: string };
+    state?: { state?: string; leaves?: Leaves };
     services?: { name: string; label: string; logo?: WindowLogo }[];
     mayType?: boolean;
     done?: (answer: { result: "connected"; next: "copy" }) => void;
@@ -227,7 +229,7 @@ export type KitTools = {
 };
 /** What a window is opened with (docs/connectors/connect-window.md). */
 export type WindowCtx = {
-  state: TestFacts & { state?: string; last4?: string; reason?: string; account?: string };
+  state: TestFacts & { state?: string; last4?: string; reason?: string; account?: string; leaves?: Leaves };
   brand: { colour?: string };
   call: (path: string, body: object) => Promise<WindowAnswer>;
   /** false for a member, who tests what an administrator set up */
