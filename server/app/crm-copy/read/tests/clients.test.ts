@@ -40,7 +40,7 @@ const oracle = async () => {
   (select count(*) from crm_opportunity o where o.company_id = c.crm_id and o.removed_at is null and o.state in ${open}) as open_needs,
   (select count(*) from crm_positioning p join crm_opportunity o on o.crm_id = p.opportunity_id where o.company_id = c.crm_id and o.removed_at is null and p.removed_at is null) as proposals,
   (select max(a.action_date) from crm_action a where a.removed_at is null and (a.company_id = c.crm_id or (a.about_kind = 'opportunity' and a.about_id in (select o3.crm_id from crm_opportunity o3 where o3.company_id = c.crm_id)))) as last_contact
-  from crm_company c`);
+  from crm_company c where c.removed_at is null`);
   return rows;
 };
 
@@ -48,7 +48,7 @@ test("6 a page of clients: the keys of the shapes file, the counts of every line
   const a = await clients({ limit: 200 });
   assertShape(assert, a, "clientsPage");
   assert.deepEqual([a.mode, a.available, a.offset, a.limit, a.clients.length], ["real", true, 0, 200, 200]);
-  assert.equal(a.total, (await db.query("select count(*) as n from crm_company")).rows[0].n);
+  assert.equal(a.total, (await db.query("select count(*) as n from crm_company where removed_at is null")).rows[0].n);
   const want = new Map((await oracle()).map(r => [r.id, r]));
   for (const c of a.clients) {
     assertShape(assert, c, "clientLine", c.id);
@@ -90,16 +90,17 @@ test("6 a page of clients: the keys of the shapes file, the counts of every line
     ]
   );
   assert.deepEqual(Object.keys(big.owner).sort(), ["id", "name"]);
-  const gone = (await clients({ q: "removed planted", limit: 5 })).clients.find(
-    c => c.id === `company:${WORLD.removedClient}`
+  assert.deepEqual(
+    (await clients({ q: "removed planted", limit: 5 })).total,
+    0,
+    "a client the CRM no longer lists is in no list"
   );
-  assert.ok(gone && typeof gone.removedAt === "string", "a removed client is in the page, marked");
 });
 
 test("6 sort, paging, filters", async () => {
   const names = await clients({ limit: 100 });
   const { rows } = await db.query(
-    "select 'company:' || crm_id as id from crm_company order by name_search, crm_id limit 100"
+    "select 'company:' || crm_id as id from crm_company where removed_at is null order by name_search, crm_id limit 100"
   );
   assert.deepEqual(
     names.clients.map(c => c.id),
@@ -128,19 +129,21 @@ test("6 sort, paging, filters", async () => {
     (await clients({ withOpenNeeds: true })).total,
     (
       await db.query(
-        `select count(distinct company_id) as n from crm_opportunity where removed_at is null and state in ${open} and company_id in (select crm_id from crm_company)`
+        `select count(distinct company_id) as n from crm_opportunity where removed_at is null and state in ${open} and company_id in (select crm_id from crm_company where removed_at is null)`
       )
     ).rows[0].n
   );
   assert.equal(
     (await clients({ states: [1] })).total,
-    (await db.query("select count(*) as n from crm_company where state = 1")).rows[0].n
+    (await db.query("select count(*) as n from crm_company where removed_at is null and state = 1")).rows[0].n
   );
   assert.equal(
     (await clients({ owners: ["5", "6"] })).total,
-    (await db.query("select count(*) as n from crm_company where main_manager_id in ('5', '6')")).rows[0].n
+    (await db.query("select count(*) as n from crm_company where removed_at is null and main_manager_id in ('5', '6')"))
+      .rows[0].n
   );
-  assert.equal((await clients({ offset: 5000 })).clients.length, 0);
+  const past = await clients({ offset: 5000 });
+  assert.deepEqual([past.clients.length, past.total], [0, names.total], "a page past the end counts the same clients");
 });
 
 test("6 find: a client is found by a part of its name, any case, any accent, words in any order", async () => {
@@ -162,7 +165,7 @@ test("6 find: a client is found by a part of its name, any case, any accent, wor
   }
   assert.equal((await clients({ q: "TWIN" })).total, 2);
   assert.equal((await clients({ q: "firm twin name" })).total, 2);
-  assert.equal((await clients({ q: "Plánted" })).total, 2, "no accent: the big client and the removed one");
+  assert.equal((await clients({ q: "Plánted" })).total, 1, "no accent: the big client, and not the removed one");
   assert.equal((await clients({ q: "BÍG plánted" })).total, 1);
   assert.equal((await clients({ q: "no such client" })).total, 0);
   for (const q of ["a'b", "100%", "x_y", "\\", "'; drop table crm_company; --"])
@@ -488,7 +491,7 @@ test("R the relationship of a client: levels, counts, place on the curve of the 
       `every line of the list holds a relationship (${c.id})`
     );
   assert.deepEqual(
-    (await clients({ q: "removed planted" })).clients[0].relationship,
+    (await client(`id=company:${WORLD.removedClient}`)).client.relationship,
     none(active),
     "a client with no request in the window has none, even when removed or old"
   );
@@ -570,7 +573,10 @@ test("R every client of the copy, page after page: the oracle's relationship, or
   const seen: { id: string; relationship: { level: string; of: number } }[] = [];
   for (let offset = 0; offset < 1700; offset += 200) seen.push(...(await clients({ offset, limit: 200 })).clients);
   assert.equal(new Set(seen.map(c => c.id)).size, seen.length, "a client repeated");
-  assert.equal(seen.length, (await db.query("select count(*) as n from crm_company")).rows[0].n);
+  assert.equal(
+    seen.length,
+    (await db.query("select count(*) as n from crm_company where removed_at is null")).rows[0].n
+  );
   for (const c of seen)
     assert.deepEqual(c.relationship, out.get(c.id.replace("company:", "")) ?? none(active), `relationship of ${c.id}`);
   assert.equal(
@@ -588,7 +594,7 @@ test("R every client of the copy, page after page: the oracle's relationship, or
 test("R filter `levels` and sort `relationship` (by place)", async () => {
   const { out, active } = await relationshipOracle();
   const { rows: counted }: import("../../../db/database.ts").Rows<{ n: number }> = await db.query(
-    "select count(*) as n from crm_company"
+    "select count(*) as n from crm_company where removed_at is null"
   );
   const total = counted[0].n;
   let sum = 0;

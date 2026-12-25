@@ -186,8 +186,8 @@ const years = (f: TFilter) => {
 };
 
 function questionOf(K: App, s: Question): CopyQuestion {
-  /* someone gone from the CRM is found by a search and is in no count */
-  const q: CopyQuestion = { removed: s.q ? "with" : "without" };
+  /* someone the CRM no longer lists is only in the needs they stand in, and under "Removed people" */
+  const q: CopyQuestion = { removed: s.view === "inneed" || s.f.some(f => f.c === "needs") ? "with" : "without" };
   if (["consultants", "bench", "free60"].includes(s.view)) {
     q.view = s.view;
     if (s.view === "free60") q.withinDays = 60;

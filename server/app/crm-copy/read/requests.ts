@@ -93,7 +93,7 @@ export const peopleBodySchema = bodyWith({
   exceptIds: list("exceptIds", 500, textItem("exceptIds", 60)),
   minYears: whole("minYears", 0, 100, null),
   maxYears: whole("maxYears", 0, 100, null),
-  removed: choice("removed", ["with", "without", "only"]).transform(v => v ?? "with"),
+  removed: choice("removed", ["with", "without", "only"]).transform(v => v ?? "without"),
   dir: choice("dir", ["asc", "desc"]),
   offset: whole("offset", 0, 1000000, 0),
   limit: whole("limit", 0, 200, 50),
