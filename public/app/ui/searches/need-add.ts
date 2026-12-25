@@ -12,6 +12,7 @@ import type {
 import { O01ME } from "../data.ts";
 import { O01REASON } from "../reason.ts";
 import { O01NEEDPPL } from "../screen-need.ts";
+import { reached } from "../step-days.ts";
 import { HELD, MY, R, ST, again, svcId, data, per, pid, privOf, pst, shown, str } from "./base.ts";
 import { APPWORDS, plural } from "../words.ts";
 import { model } from "./model.ts";
@@ -144,9 +145,10 @@ export function addPeople(K: App, n: Need, qs: Person[], meta: AddMeta | undefin
     );
     if (a) Object.assign(a, { s, status: "Kept", at, by });
     else nAdded.push({ who: w, id: q.id, mode: "real", status: "Kept", s, search: meta.search || null, at, by });
+    reached(q, key, s);
+    dch = true;
     if (q.o01st && typeof q.o01st === "object" && q.o01st[key] != null && +q.o01st[key] < s) {
       q.o01st[key] = s;
-      dch = true;
     }
     return true;
   };
@@ -178,6 +180,10 @@ export function addPeople(K: App, n: Need, qs: Person[], meta: AddMeta | undefin
         at,
         by
       });
+      if (s >= 1) {
+        reached(q, key, s);
+        dch = true;
+      }
       ch = true;
       added++;
     } else if (back) added++;
