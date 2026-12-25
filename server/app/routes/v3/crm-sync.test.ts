@@ -7,6 +7,7 @@ import { Socket } from "node:net";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import type { Ctx } from "../../router.ts";
 import path from "node:path";
+import { setSyncClockForTests, wireCrmSyncConnector } from "../../crm-copy/engine.ts";
 import { createFakeCrm } from "../../crm-copy/tests/fake-crm.ts";
 import { makeScratch, captureConsole } from "../../crm-copy/tests/scratch-db.ts";
 import { copyCounts, OBJECTS, virtualClock } from "../../crm-copy/tests/_helpers.ts";
@@ -24,10 +25,8 @@ try {
   loadErr = e instanceof Error ? e : null;
 }
 const clock = virtualClock(); /* the pace of the engine and the quota of the fake run on this clock: no real waiting */
-if (M) {
-  M.setSyncClockForTests(clock);
-  M.wireCrmSyncConnector(async () => null);
-} /* no CRM connector of the settings: the built-in wiring only */
+setSyncClockForTests(clock);
+wireCrmSyncConnector(async () => null); /* no CRM connector of the settings: the built-in wiring only */
 const need = () => {
   if (!M) throw new Error("routes/v3/crm-sync.ts is missing: " + (loadErr && loadErr.message));
   return M;

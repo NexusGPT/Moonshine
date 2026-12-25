@@ -23,6 +23,7 @@ import { currentConnectors, installed, tryConnector } from "../../../connectors/
 import { loadSettings, ROOT } from "../../../settings/load.ts";
 import type { Settings } from "../../../settings/schema.ts";
 import { sinceTest } from "../../crm-copy/copy-state.ts";
+import { copyNow } from "../../crm-copy/engine.ts";
 import { ensureState } from "../../crm-copy/schema.ts";
 import type { Ctx as RouterCtx } from "../../router.ts";
 import { readCards, STATE_WORDS } from "../../usecases/connections/connector-keys.ts";
@@ -30,7 +31,6 @@ import { clearSample, type Docs, holdsSample } from "../../usecases/setup/clear-
 import { skipPart, skippedParts } from "../../usecases/setup/start.ts";
 import { bodyOf, objectOf } from "../_body.ts";
 import { adminOf, reader, writer } from "./connections.ts";
-import { copyNow } from "./crm-sync.ts";
 
 export type AppDb = import("../../usecases/connections/connector-choice.ts").Db & {
   configured?: boolean;
@@ -144,7 +144,7 @@ async function setupNow(ctx: RouterCtx) {
     cards,
     docs,
     skipped: await skippedParts(ctx.db),
-    copy: stepDone(connectors.crm.connector, crm) ? await copyNow(ctx) : null,
+    copy: stepDone(connectors.crm.connector, crm) ? await copyNow(ctx.db) : null,
     logos: await logosOf(settings)
   });
 }
