@@ -39,7 +39,7 @@
  * @typedef {{ [name: string]: string | Style | ((e: Event) => void) }} Attrs
  * @typedef {{ name?: string, colour?: string }} Brand
  * @typedef {{ name: string, label: string, loads: boolean, current: boolean, idle?: boolean, needsKey?: boolean, logo?: Logo,
- *   keyed?: boolean }} Service
+ *   keyed?: boolean, preferred?: string[] }} Service
  * @typedef {import("../../../server/connectors/contracts/_shapes.ts").WindowHelp} Help
  * @typedef {import("../../../server/connectors/contracts/_shapes.ts").WindowLogo} Logo
  * @typedef {import("../../../server/connectors/contracts/_shapes.ts").WindowField} Field
@@ -293,10 +293,27 @@
           );
           b.disabled = !s.loads;
           b.append(s.logo ? logoOf(s.logo) : letter(s.label), el("span", { text: s.label }));
-          const note = !s.loads ? "needs setting up on the server" : s.current ? "In use" : "";
+          const note = !s.loads
+            ? "needs setting up on the server"
+            : s.current
+              ? "In use"
+              : s.preferred
+                ? "Preferred"
+                : "";
           if (note) b.append(" ", el("small", { text: note }));
           return b;
         })
+      );
+    }
+
+    /** Why the service shown is the preferred one, until it is in use. */
+    function reasons() {
+      if (!mayType || !mine?.preferred || mine.current) return null;
+      return el(
+        "div",
+        { class: "ck-why-this" },
+        el("p", { text: `Why we prefer ${mine.label}` }),
+        el("ul", { role: "list" }, ...mine.preferred.map(text => el("li", { text })))
       );
     }
 
@@ -399,6 +416,7 @@
           el("button", { class: "ck-close", type: "button", "aria-label": "Close", text: "×", onclick: close })
         ),
         list,
+        reasons(),
         body,
         leaving()
       );

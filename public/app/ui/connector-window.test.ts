@@ -154,6 +154,36 @@ test("a service connected in a window that stays open is the one in use, whateve
   }
 });
 
+test("where nothing real is in use, the window opens on the preferred service, with why, and the others beside it", async () => {
+  const reasons = ["Invented reason one.", "Invented reason two."];
+  const people = (current: string) => ({
+    current,
+    file: "sample",
+    options: [option("sample", true), option("pdl"), option("prism", false, { preferred: reasons })]
+  });
+  const said = (doc: Document) => [...doc.querySelectorAll(".ck-why-this li")].map(li => li.textContent);
+  const shown = (doc: Document) =>
+    doc.querySelector("[data-ck-service][aria-pressed=true]")?.getAttribute("data-ck-service");
+  const card: Partial<Card> = { kind: "people-search", state: "not connected", source: null, last4: null };
+  const w = await opened({ ...card, name: "sample" }, { leave: null, choices: people("sample") });
+  try {
+    assert.equal(shown(w.doc), "prism");
+    assert.match(w.doc.querySelector('[data-ck-service="prism"]')?.textContent ?? "", /Preferred/);
+    assert.deepEqual(said(w.doc), reasons);
+    await w.press('[data-ck-service="pdl"]');
+    assert.equal(shown(w.doc), "pdl", "another one is one press away");
+    assert.deepEqual(said(w.doc), []);
+  } finally {
+    w.restore();
+  }
+  const used = await opened({ ...card, name: "pdl", state: "connected" }, { choices: people("pdl") });
+  try {
+    assert.equal(shown(used.doc), "pdl", "a service in use is never set aside for the preferred one");
+  } finally {
+    used.restore();
+  }
+});
+
 test("a failure stays in the window, with its reason", async () => {
   const w = await opened({}, {}, { state: "failed", reason: "the key was refused" });
   try {

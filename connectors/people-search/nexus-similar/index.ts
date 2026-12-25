@@ -18,6 +18,7 @@
    refuses it then, so no invented person is shown as found. Errors are ConnectorError words; no message carries a key,
    a name or the vendor's own words. */
 
+import { NEXUS_LOGO } from "../../_lib/logos.ts";
 import { typedNow } from "../../_lib/typed-now.ts";
 import { ConnectorError } from "../../../server/connectors/errors.ts";
 import { keyFor } from "../../../server/connectors/keys.ts";
@@ -173,6 +174,7 @@ export default function create({
 
   const connector = {
     label: "Nexus similar people",
+    logo: NEXUS_LOGO,
     connect: {
       needsKey: async () => !setup(await keyNow()).tool,
       async test({ key } = {}) {

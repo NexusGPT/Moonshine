@@ -14,6 +14,7 @@
    Every call goes through the writes switch: a read passes, a change of the CRM only with the switch on, a send never.
    The product's name stays in this folder: the label says "CRM". */
 
+import { NEXUS_LOGO } from "../../_lib/logos.ts";
 import type { Signal } from "./lib/connector/reads.ts";
 import { crmExecuteFromEnv } from "./lib/nexus/crm-wiring.ts";
 import { FIRM_KEY_VAR, firmKey } from "../../_lib/nexus-client/config.ts";
@@ -103,6 +104,7 @@ export default function create({
 
   return {
     label: LABEL,
+    logo: NEXUS_LOGO,
     example: true,
     mode,
     writes,

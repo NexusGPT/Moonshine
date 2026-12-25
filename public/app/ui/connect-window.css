@@ -226,7 +226,9 @@
   stroke: currentColor;
   stroke-width: 0;
 }
-.ck-tile path[fill="none"] {
+.ck-tile path[fill="none"],
+.ck-service path[fill="none"] {
+  stroke: currentColor;
   stroke-width: 1.6;
   stroke-linejoin: round;
 }
@@ -887,4 +889,21 @@
     position: absolute;
     inset: 0;
   }
+}
+
+.ck-why-this {
+  margin-bottom: 16px;
+  font-size: 13px;
+}
+.ck-why-this p {
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+.ck-why-this ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--sub);
+  font-size: inherit;
 }

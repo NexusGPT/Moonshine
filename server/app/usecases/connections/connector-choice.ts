@@ -113,9 +113,10 @@ export async function choicesOf(settings: Settings, db: Db | null = null) {
           const waits = !!loaded && (await needsKey(loaded));
           const keyed = !waits || !!(await connectorKey(db, kind, name, { doc })).key;
           const example = loaded?.connector.example === true;
+          const preferred = loaded?.connector.preferred;
           return {
-            /* the one in use first, then the services with a logo, which people know; an example last */
-            rank: name === current ? 0 : example ? 3 : loaded?.connector.logo ? 1 : 2,
+            /* the one in use first, the preferred one, then the services with a logo, which people know; an example last */
+            rank: name === current ? 0 : preferred ? 1 : example ? 4 : loaded?.connector.logo ? 2 : 3,
             option: {
               name,
               label: label ?? name,
@@ -125,6 +126,7 @@ export async function choicesOf(settings: Settings, db: Db | null = null) {
               needsKey: waits,
               keyed,
               example,
+              preferred,
               logo: loaded?.connector.logo
             }
           };

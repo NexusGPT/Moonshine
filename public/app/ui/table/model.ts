@@ -27,6 +27,10 @@ export type Col<R> = Values<R> & {
   quick?: boolean;
   /** the lines can be grouped by it */
   group?: boolean;
+  /** whether a line has something to show in it: the column stands once a line read has, or once it sorts or filters */
+  full?(r: R): boolean;
+  /** takes the room of the columns left out */
+  grow?: boolean;
   /** the words of its two sort orders, the high end first */
   dir?: [string, string];
 };
@@ -245,12 +249,17 @@ export function tableModel<R>(spec: Spec<R>) {
       });
   }
 
+  /** the columns a line had something in: once drawn, a column stays, whatever is searched next */
+  const had = new Set<string>();
+  const ROOM = 200;
+
   /** what is on screen now: worked out once per drawing */
   function look() {
     const C = cols(),
       all = remote ? remote.rows() : spec.rows(),
       rows = remote ? all : lines(C, all),
       part = remote?.parts() ?? null,
+      bare = new Set<string>(),
       groupCol: Col<R> | undefined = part
         ? { id: "part", l: "", g: "", w: 0, v: part.of }
         : S.group
@@ -269,6 +278,16 @@ export function tableModel<R>(spec: Spec<R>) {
       }
       for (const k of [...by.keys()].sort((a, b) => place(a) - place(b))) groups.set(k, by.get(k) ?? []);
     }
+    for (const c of C) {
+      if (!c.full || had.has(c.id)) continue;
+      if (all.some(c.full)) had.add(c.id);
+      else if (all.length && !S.f.some(f => f.c === c.id) && !S.sort.some(s => s.k === c.id)) bare.add(c.id);
+    }
+    const mine = C.filter(c => !S.hide.has(c.id)),
+      room = Math.min(
+        ROOM,
+        mine.reduce((sum, c) => sum + (bare.has(c.id) ? c.w : 0), 0)
+      );
     shown = groupCol ? [...groups].flatMap(([k, rs]) => (S.coll.has(k) ? [] : rs)) : rows;
     return {
       C,
@@ -283,7 +302,9 @@ export function tableModel<R>(spec: Spec<R>) {
       groupCol,
       groups,
       shown,
-      vis: C.filter(c => !S.hide.has(c.id)),
+      vis: mine.filter(c => !bare.has(c.id)).map(c => (c.grow ? { ...c, w: c.w + room } : c)),
+      /** the columns left out while no line has anything in them */
+      bare,
       rank: new Map(remote ? [] : [...all].sort(spec.tie ?? (() => 0)).map((r, i) => [spec.key(r), i + 1])),
       changed: viewKey(snap()) !== viewKey(viewOf(S.view).st)
     };

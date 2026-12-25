@@ -17,6 +17,7 @@
    take whatever headers a caller typed, so until the switch says otherwise nobody is signed in (never open by absence).
    Set it only on a copy every request of which comes through the Nexus edge. */
 
+import { NEXUS_LOGO } from "../../_lib/logos.ts";
 import { personOfHeaders } from "./lib/edge.ts";
 
 export const BEHIND_EDGE_VAR = "MOONSHINE_BEHIND_NEXUS_EDGE";
@@ -45,6 +46,7 @@ function publicOrigin(env: Env | undefined) {
 export default function create({ env = process.env }: Given = {}) {
   return {
     label: "Nexus sign-in",
+    logo: NEXUS_LOGO,
 
     connect: {
       async test(): Promise<import("../../../server/connectors/contracts/_shapes.ts").ConnectTestOutput> {
