@@ -6,6 +6,8 @@
                    fill given (white on a dark picture). The same drawings as brand/mark-24.svg and brand/mark-16.svg
                    (brand/tests/brand.test.ts keeps them equal).
      lockup(fill)  the whole logo of brand/lockup.svg: the mark and the word in its own lettering, in a box cut to the drawing.
+     named()       the brand where the page names the product: the logo of the settings, else the mark, and the typed name beside
+                   it; the product's own name with no logo of the settings is the whole logo, with no typed name.
      draw(root)    fills every empty [data-brand-mark] under root with the mark ([data-brand-mark="16"]: the small form) and
                    every empty [data-brand-lockup] with the whole logo.
      apply()       the page: its title is the brand's name; the brand's colour is the kit's accent (--brand, --blue and
@@ -21,6 +23,7 @@ export type Mark = {
   MOON: string;
   svg(size: number | string, fill?: string): string;
   lockup(fill?: string): string;
+  named(): string;
   draw(where?: Element | Document): void;
   apply(): void;
 };
@@ -44,6 +47,15 @@ export function start() {
     const lockup = (fill?: string) =>
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 190 512 132" aria-hidden="true">${fill ? LOCKUP.split('fill="#000"').join(`fill="${fill}"`) : LOCKUP}</svg>`;
     const brand = () => APPBRAND || { name: "", logo: null, colour: null, accent: null, chart: null };
+
+    const ESCAPES: { [c: string]: string } = { "&": "&amp;", "<": "&lt;", '"': "&quot;" };
+    function named() {
+      const { logo, name } = brand(),
+        said = String(name).replace(/[&<"]/g, c => ESCAPES[c]);
+      if (!logo && name === "Moonshine")
+        return `<span class="lockup" data-brand-lockup role="img" aria-label="${said}"></span>`;
+      return `${logo ? `<img class="logo" src="${String(logo).replace(/[&<"]/g, c => ESCAPES[c])}" alt="${said}">` : '<span class="logo mark" data-brand-mark aria-hidden="true"></span>'}<span class="prod" data-brand-name>${said}</span>`;
+    }
 
     function draw(where?: Element | Document) {
       const doc = root.document;
@@ -118,7 +130,7 @@ export function start() {
       draw();
     }
 
-    APPMARK = { INK, MOON, svg, lockup, draw, apply };
+    APPMARK = { INK, MOON, svg, lockup, named, draw, apply };
     if (!root.document) return;
     apply();
     /* the kit draws its screens after this file runs, and draws them again: the mark goes into each new empty place */

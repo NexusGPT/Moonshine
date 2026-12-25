@@ -1,0 +1,363 @@
+/* The side bar and the phone's bar and sheets. In no layer, so its looks win over Astryx's own. */
+#side {
+  grid-area: side;
+  min-height: 0;
+  background: #f7f8fa;
+  border-right: 1px solid var(--line);
+}
+.side.astryx-side-nav {
+  width: calc(var(--side-w) - 1px);
+  padding: 10px 12px 8px;
+  color: var(--side-fg);
+}
+.side.astryx-side-nav > div {
+  padding-inline: 0;
+  padding-block: 0;
+  background: none;
+}
+.side.astryx-side-nav > div:first-child {
+  gap: 8px;
+  padding-bottom: 8px;
+}
+.side.astryx-side-nav > div:nth-child(2) {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.side.astryx-side-nav > div:last-child {
+  padding-top: 8px;
+}
+.side .brand {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 2px 0 6px;
+}
+.side .brand .ib {
+  margin-left: auto;
+}
+.side .prod {
+  font-size: 11px;
+  line-height: 1;
+  color: var(--sub);
+  white-space: nowrap;
+}
+.side .sfield {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  padding: 0 7px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--faint);
+  font: 400 12.5px var(--font);
+  box-shadow: var(--sh-xs);
+  white-space: nowrap;
+}
+.side .sfield:hover {
+  border-color: #d5d9e0;
+}
+.side .sfield > span:first-of-type {
+  flex: 1;
+  text-align: left;
+}
+.side .nav {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  scrollbar-width: none;
+}
+.side .nav > * {
+  flex: none;
+}
+.side .grp,
+.side .grp > div {
+  margin: 0;
+  padding: 0;
+  gap: 1px;
+}
+.side .grp > div:first-child:not(:only-child) {
+  min-height: 0;
+  padding: 14px 8px 6px;
+}
+.side .grp > div:first-child span {
+  font: 500 11px / 1 var(--font);
+  color: var(--faint);
+}
+.side .ni {
+  position: relative;
+  gap: 9px;
+  height: 32px;
+  min-height: 0;
+  padding: 0 8px;
+  border-radius: 9px;
+  color: var(--side-fg);
+  font-size: var(--fs);
+  font-weight: 500;
+}
+.side .ni .ic {
+  width: 16px;
+  height: 16px;
+  color: var(--side-ic, #6b7280);
+}
+.side .ni.on {
+  --side-ic: currentColor;
+  background: var(--side-on-bg);
+  color: var(--side-on-fg);
+  box-shadow: var(--side-on-sh, none);
+}
+.side .ni.on .cnt {
+  color: inherit;
+  opacity: 0.8;
+}
+.side :is(button, a):focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+
+/* the person, and the head of the menu above */
+.me-mh {
+  min-width: 0;
+  padding: 6px 8px 7px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--text);
+}
+.me-mh :is(b, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.me-mh b {
+  font-weight: 600;
+}
+.me-mh small {
+  font-size: 11.5px;
+  color: var(--sub);
+}
+.me-mh .ns {
+  display: block;
+  padding-top: 8px;
+}
+.side .me {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 10px;
+  text-align: left;
+}
+.side button.me:hover {
+  background: var(--side-hover, rgba(16, 24, 40, 0.05));
+}
+.side .me .av {
+  --s: 28px;
+}
+.side .me .t {
+  flex: 1;
+  min-width: 0;
+}
+.side .me :is(b, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.side .me b {
+  font: 500 12px / 1.35 var(--font);
+  color: var(--text);
+}
+.side .me small {
+  font-size: 11px;
+  color: var(--sub);
+}
+.side .me .ic {
+  color: var(--faint);
+}
+.me-menu [role="menuitem"] {
+  font-size: 12.5px;
+}
+.me-menu .spin {
+  animation: ms-turn 1s linear infinite;
+}
+@keyframes ms-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* folded to its icons */
+.collapsed .side.astryx-side-nav {
+  width: 61px;
+}
+.collapsed .side :is(.prod, .logo, .kbds, .sfield > span, .me .t, .me .ic) {
+  display: none;
+}
+.collapsed .side .lockup {
+  width: 28px;
+  overflow: hidden;
+}
+.collapsed .side .lockup svg {
+  flex: none;
+}
+.collapsed .side :is(.brand, .nav, .nav > *, .grp > div) {
+  width: 100%;
+}
+.collapsed .side .ni {
+  justify-content: center;
+  width: 100%;
+  height: 32px;
+  padding: 0;
+}
+.collapsed .side .sfield {
+  justify-content: center;
+  padding: 0;
+}
+.collapsed .side .ni :is(.cnt, .sbt) {
+  position: absolute;
+  top: 1px;
+  right: 5px;
+  height: 15px;
+  font-size: 10.5px;
+  line-height: 13px;
+  color: var(--blue-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .me-menu .spin {
+    animation: none;
+  }
+}
+
+/* the phone: a bar of five places of equal width, an icon over its label */
+@media (max-width: 760px) {
+  #side {
+    border: 0;
+  }
+  .o01bb {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    height: var(--o01bb-h);
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--canvas);
+    border-top: 1px solid var(--line-2);
+  }
+  .o01bb .o01bb-i {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    height: 56px;
+    color: var(--sub);
+    font: 500 11px / 1 var(--font);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .o01bb .o01bb-i.on {
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .o01bb-ic {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+  }
+  .o01bb .ic {
+    width: 22px;
+    height: 22px;
+  }
+  .o01bb .cnt {
+    position: absolute;
+    top: 2px;
+    left: 26px;
+    font-weight: 600;
+  }
+  .o01bb-t {
+    max-width: 100%;
+    padding: 0 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* the two sheets */
+  dialog:has(.ms-sheet)::backdrop {
+    background: rgba(15, 17, 21, 0.5);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+  .ms-more,
+  .ms-more > * {
+    background: #f7f8fa;
+  }
+  .ms-sheet .side {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    color: var(--side-fg);
+  }
+  .ms-sheet .sfield {
+    height: 44px;
+    margin-bottom: 6px;
+    font-size: 16px;
+  }
+  .ms-sheet .side .nav {
+    flex: none;
+    gap: 2px;
+    overflow: visible;
+  }
+  .ms-sheet .ni {
+    height: 44px;
+    font-size: 15px;
+  }
+  .ms-sheet .o01cl-scr {
+    overflow: visible;
+  }
+  .ms-sheet :is(.o01cl-c, .o01cl-n) {
+    min-height: 44px;
+  }
+  .ms-sheet .me {
+    min-height: 52px;
+    margin-top: 6px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line-2);
+    border-radius: 0;
+  }
+  .ms-sheet .o01ps-i {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 48px;
+    padding: 0 10px;
+    border-radius: var(--r-md);
+    color: var(--text);
+    font: 500 15px / 1.2 var(--font);
+    text-align: left;
+  }
+  .ms-sheet .o01ps-i:is(:hover, :focus-visible) {
+    background: var(--hover);
+  }
+  .ms-sheet .o01ps-i .ic,
+  .ms-sheet .o01ps-i svg {
+    width: 18px;
+    height: 18px;
+    color: var(--sub);
+  }
+  .me-menu [role="menuitem"] {
+    min-height: 44px;
+  }
+}

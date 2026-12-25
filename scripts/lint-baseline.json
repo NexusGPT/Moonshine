@@ -21,10 +21,10 @@
     "server/app/schedule/sequences.test.ts": 1
   },
   "lint/complexity/noImportantStyles": {
-    "public/app/_kit/base.css": 5,
+    "public/app/_kit/base.css": 4,
     "public/app/ui/lane-need-doc.css": 4,
-    "public/app/ui/phone.css": 8,
-    "public/app/ui/screen.css": 8
+    "public/app/ui/phone.css": 3,
+    "public/app/ui/screen.css": 5
   },
   "lint/complexity/useArrowFunction": {
     "public/app/_kit/app.ts": 1,
@@ -36,7 +36,7 @@
     "public/app/ui/copy.ts": 1,
     "public/app/ui/flow.ts": 1,
     "public/app/ui/place-pick.ts": 1,
-    "public/app/ui/shell.ts": 4,
+    "public/app/ui/shell.ts": 1,
     "public/app/ui/store.ts": 1,
     "public/app/ui/words.ts": 1,
     "public/app/welcome/welcome.ts": 1,
@@ -81,9 +81,9 @@
     "public/app/ui/reason.ts": 1,
     "public/app/ui/screen-connections.ts": 10,
     "public/app/ui/screen-dash.ts": 2,
-    "public/app/ui/screen-need.ts": 28,
+    "public/app/ui/screen-need.ts": 27,
     "public/app/ui/screen-team.ts": 6,
-    "public/app/ui/shell.ts": 19,
+    "public/app/ui/shell.ts": 2,
     "public/app/ui/similar-seeds.test.ts": 2,
     "public/app/ui/store-outbox.test.ts": 2,
     "public/app/ui/store.ts": 6,
@@ -216,7 +216,7 @@
     "public/app/ui/screen-connections.ts": 3,
     "public/app/ui/screen-need.ts": 9,
     "public/app/ui/screen-team.ts": 1,
-    "public/app/ui/shell.ts": 12,
+    "public/app/ui/shell.ts": 2,
     "public/app/ui/store.ts": 13,
     "public/app/ui/words.ts": 1,
     "public/app/ui/writer-wait.ts": 2,
@@ -243,10 +243,10 @@
     "connectors/crm/boond/lib/v3/tests/team.test.ts": 1
   },
   "lint/style/noDescendingSpecificity": {
-    "public/app/_kit/base.css": 62,
+    "public/app/_kit/base.css": 15,
     "public/app/ui/lane-need-doc.css": 38,
-    "public/app/ui/lane-need.css": 5,
-    "public/app/ui/screen.css": 12,
+    "public/app/ui/lane-need.css": 4,
+    "public/app/ui/screen.css": 3,
     "public/app/welcome/welcome.css": 4
   },
   "lint/style/useConst": {
@@ -270,7 +270,7 @@
     "journeys/lib/sql-errors.ts": 1,
     "journeys/seed-drives/drive-job-width.mjs": 1,
     "journeys/seed-drives/needs-pointer-property.test.ts": 3,
-    "public/app/_kit/app.ts": 3,
+    "public/app/_kit/app.ts": 2,
     "public/app/ui/copy.ts": 1,
     "public/app/ui/data.ts": 4,
     "public/app/ui/need-doc.ts": 6,
@@ -283,7 +283,6 @@
     "public/app/ui/screen-team.ts": 2,
     "public/app/ui/store-outbox.test.ts": 2,
     "public/app/ui/store.ts": 1,
-    "scripts/check-policies.ts": 1,
     "scripts/scan-markers.ts": 1,
     "server/app/adapters/providers/store.ts": 1,
     "server/app/crm-copy/tests/fake-crm.ts": 2,
@@ -303,7 +302,7 @@
     "scripts/scan-markers.ts": 1
   },
   "lint/suspicious/noDuplicateProperties": {
-    "public/app/ui/phone.css": 3
+    "public/app/ui/phone.css": 2
   },
   "lint/suspicious/noGlobalIsNan": {
     "public/app/ui/data.ts": 1,
@@ -332,9 +331,6 @@
     "server/app/routes/v3/state-gen.test.ts": 1,
     "server/app/seed/name-scan.ts": 1
   },
-  "lint/suspicious/noShorthandPropertyOverrides": {
-    "public/app/_kit/base.css": 1
-  },
   "lint/suspicious/useBiomeIgnoreFolder": {
     "biome.json": 4
   },
@@ -352,12 +348,11 @@
     "journeys/seed-drives/drive-job-width.mjs": 1,
     "journeys/seed-drives/drive-no-sample.mjs": 2,
     "journeys/seed-drives/needs-pointer-property.test.ts": 1,
-    "public/app/_kit/app.ts": 2,
+    "public/app/_kit/app.ts": 1,
     "public/app/ui/copy-sample.ts": 2,
     "public/app/ui/data.ts": 7,
     "public/app/ui/need-doc.ts": 27,
     "public/app/ui/screen-need.ts": 8,
-    "public/app/ui/shell.ts": 7,
     "public/app/ui/store-outbox.test.ts": 8,
     "public/app/ui/store.ts": 3,
     "public/app/ui/writer-wait.ts": 5,

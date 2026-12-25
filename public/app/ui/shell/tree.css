@@ -1,0 +1,334 @@
+/* The clients of the side bar (tree.tsx). In no layer, as the rest of the side bar. */
+.o01cl {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.side .nav > .o01cl {
+  flex: 0 1 auto;
+  min-height: 96px;
+}
+.o01cl-h {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding: 14px 8px 6px;
+  font: 500 11px / 1 var(--font);
+  color: var(--faint);
+}
+.o01cl-h b {
+  font-weight: 600;
+  color: var(--sub);
+}
+.o01cl-h .sp {
+  flex: 1;
+}
+.o01cl-h .ib {
+  margin: -6px -4px -6px 0;
+}
+.o01cl-scr {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  scrollbar-width: thin;
+}
+.o01cl-scr.more {
+  border-bottom: 1px solid var(--line);
+}
+.sbt {
+  flex: none;
+  height: 18px;
+  font: 600 10.5px / 16px var(--num, var(--font));
+  font-variant-numeric: tabular-nums;
+}
+.sbt.b {
+  color: var(--blue-ink);
+}
+.sbt.q {
+  color: var(--faint);
+  font-weight: 500;
+  padding: 0 2px;
+}
+/* a client: its arrow, its name, its plus (seen on hover and focus), what waits */
+.o01cl-c {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  height: 30px;
+  padding: 0 8px 0 3px;
+  border-radius: 8px;
+  font: 600 12.5px / 1 var(--font);
+  color: var(--text);
+  white-space: nowrap;
+}
+.o01cl :is(.o01cl-c, .o01cl-n, .o01cl-k):hover {
+  background: var(--side-hover, rgba(16, 24, 40, 0.05));
+}
+.o01cl-tg {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-right: -5px;
+  border-radius: 6px;
+  color: var(--faint);
+}
+.o01cl-tg:hover {
+  background: var(--line);
+  color: var(--sub);
+}
+.o01cl-tg .chv {
+  transition: transform 0.16s var(--ease);
+}
+.o01cl-c[data-exp="true"] .chv {
+  transform: rotate(90deg);
+}
+.o01cl-lk {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  border-radius: 6px;
+  text-align: left;
+}
+.o01cl-lk .nm {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.o01cl-lk:hover .nm,
+.o01cl-h b:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.o01cl-c .tile {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  font-size: 10px;
+  margin-right: -1px;
+}
+.o01cl-c .add {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 0;
+  height: 20px;
+  margin-left: -7px;
+  overflow: hidden;
+  border-radius: 6px;
+  color: var(--sub);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.o01cl-c .add:hover {
+  background: var(--line);
+}
+.o01cl-c:is(:hover, :focus-within) .add {
+  opacity: 1;
+  width: 20px;
+  margin-left: 0;
+}
+/* its needs, folded and unfolded */
+.o01cl-b {
+  display: grid;
+  grid-template-rows: 0fr;
+  flex: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows 0.16s var(--ease),
+    opacity 0.16s var(--ease),
+    visibility 0s 0.16s;
+}
+.o01cl-c[data-exp="true"] + .o01cl-b {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+.o01cl-b > .in {
+  min-height: 0;
+  overflow: hidden;
+  margin-left: 14px;
+  padding-left: 6px;
+  border-left: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.o01cl-n {
+  position: relative;
+  display: flex;
+  flex: none;
+  min-height: 30px;
+  border-radius: 9px;
+}
+.o01cl-n.on {
+  background: #fff;
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 1px 2px rgba(15, 23, 42, 0.05);
+}
+.o01cl-go {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  padding: 0 8px;
+  border-radius: 9px;
+  font: 400 12.5px / 1.3 var(--font);
+  color: var(--text);
+  text-align: left;
+}
+.o01cl-go .t {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.o01cl-n.on .t {
+  font-weight: 600;
+}
+.o01cl-d {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #cfd4dc;
+  justify-self: center;
+  flex: none;
+}
+.o01cl-d.g {
+  background: #19a974;
+}
+.o01cl-d.w {
+  background: #e0a100;
+}
+.o01cl-d.b {
+  background: var(--blue);
+}
+/* the three dots take the place of the count */
+.o01cl-dots {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  color: var(--sub);
+  opacity: 0;
+  transform: translateY(-50%) scale(0.9);
+  transition:
+    opacity 0.14s var(--ease),
+    transform 0.14s var(--ease);
+}
+.o01cl-n:is(:hover, :focus-within) .o01cl-dots,
+.o01cl-dots[aria-expanded="true"] {
+  opacity: 1;
+  transform: translateY(-50%);
+}
+.o01cl-dots:is(:hover, [aria-expanded="true"]) {
+  background: var(--inset);
+  color: var(--ink);
+}
+.o01cl-n:is(:hover, :focus-within, :has(.o01cl-dots[aria-expanded="true"])) .sbt {
+  visibility: hidden;
+}
+/* the four lines of the open need */
+.o01cl-i {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1px;
+  flex: none;
+  margin: 2px 0 6px 6px;
+  padding: 2px 0 2px 4px;
+}
+.o01cl-k {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 8px;
+  font: 400 11.5px / 1 var(--font);
+  color: var(--sub);
+  white-space: nowrap;
+}
+.o01cl .ic {
+  width: 14px;
+  height: 14px;
+}
+.o01cl :is(.o01cl-k, .add) .ic {
+  width: 13px;
+  height: 13px;
+}
+.o01cl .o01cl-k .ic {
+  color: var(--faint);
+  flex: none;
+}
+.o01cl-k b {
+  margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 600 12px / 1.2 var(--num, var(--font));
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.o01cl-k b.b {
+  color: var(--blue-ink);
+}
+/* nothing to list yet */
+.e29-nocl {
+  padding: 4px 8px 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--faint);
+}
+.o01cl-e {
+  margin: 2px 0 4px 20px;
+  padding: 6px 8px;
+  font: 400 11.5px / 1.45 var(--font);
+  color: var(--faint);
+}
+.o01cl-e.none {
+  margin-left: 8px;
+}
+.o01cl-e b {
+  display: block;
+  font: 500 12px / 1.3 var(--font);
+  color: var(--sub);
+}
+.o01cl-e.none b {
+  display: inline;
+}
+.o01cl-e button {
+  color: var(--blue-ink);
+  font-weight: 500;
+}
+.o01cl-e button:hover {
+  text-decoration: underline;
+}
+@media (prefers-reduced-motion: reduce) {
+  .o01cl-b,
+  .o01cl-c .add,
+  .o01cl-tg .chv,
+  .o01cl-dots {
+    transition: none;
+  }
+}
+html.still :is(.o01cl-b, .o01cl-c .add, .o01cl-tg .chv, .o01cl-dots) {
+  transition: none;
+}

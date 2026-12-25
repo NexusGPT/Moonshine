@@ -179,5 +179,7 @@ mountNotConnected({
   say: (message, fallback) => safeWords(message, fallback, APPBOOT?.app?.admin === true)
 });
 shell.start();
+/* the frame: not awaited, since its files wait for this one to end */
+import("./shell/frame.tsx").then(frame => frame.mount());
 demoLine();
 crmWrite.start();

@@ -41,6 +41,9 @@ function render(app: typeof APP | null = APP) {
   w.lucide = { createIcons() {} };
   for (const f of ["_data/data.ts", "ui/words.ts", "_kit/brand.ts", "_kit/team.ts", "_kit/tip.ts", "_kit/app.ts"])
     w.eval(scriptOf(path.join(PUB, f)));
+  /* the side bar is drawn by React (ui/shell/side.tsx): here it is the brand alone */
+  el(w.document, "#side").innerHTML = `<nav class="side">${w.APPMARK.named()}</nav>`;
+  w.APPMARK.draw();
   return { w, doc: w.document, errors };
 }
 
@@ -72,11 +75,6 @@ test("words.ts: the roles and the six stages of the boot answer; the brand", () 
   );
   w.APPWORDS.setRoles({ lead: "The Team screen's word" });
   assert.equal(w.APPWORDS.role("lead"), "The Team screen's word", "the Team screen's words win");
-});
-
-test("the signed-out side line names the recruiter role of the settings", () => {
-  const { doc } = render();
-  assert.match(el(doc, "[data-me-sub]").textContent, /^Invented recruiter word · /);
 });
 
 test("the chart colour of the boot answer is the charts' colour, apart from the brand colour", () => {

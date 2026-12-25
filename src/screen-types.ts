@@ -400,9 +400,6 @@ export interface App {
   stage(p: Person): string;
   NEEDS(): KitNeed[];
   toast(text: string, undo?: unknown): void;
-  popUp(anchor: Element, html: string, key?: string): void;
-  popUpAt(anchor: Element): void;
-  closePop(): void;
   /** opens a screen; `arg` is the rest of its address ("client=…&tab=…") */
   go(view: string, arg?: string): void;
   icons(): void;

@@ -1,5 +1,5 @@
 /* J31: Welcome, sign in and sign out. The Welcome page (public/app/welcome/welcome.ts, its states are docs/surfaces/welcome.md)
-   and the account menu of the person chip (public/app/ui/shell.ts accountMenu), on an app of its own with an EMPTY database
+   and the account menu of the person chip (public/app/ui/shell/account.tsx), on an app of its own with an EMPTY database
    (app.startCopy), clicked and typed like a person. It took over drive-welcome.mjs and drive-signout.mjs of journeys/seed-drives.
    Invented people of sample/invented-names.json at reserved .example addresses. Every refusal and fault is a planted answer
    (page.route); three requests are real (the first account, a sign-in again, the invited account). Every request that would leave
@@ -82,8 +82,8 @@ test("J31: Welcome, sign in and sign out", async ({ page, app, repoCopy }: Fixtu
   const st = { base: "", teamId: "", code: "" };
   const WEL = () => `${st.base}/app/welcome/index.html`;
   const APP = () => `${st.base}/app/ui/index.html`;
-  const chip = page.locator(".side [data-me-menu]"); // the person chip: public/app/_kit/app.ts me()
-  const pop = page.locator("#pop"); // the kit's pop-up: public/app/_kit/app.ts
+  const chip = page.locator(".side [data-me-menu]"); // the person chip: public/app/ui/shell/account.tsx
+  const pop = page.getByRole("menu"); // the open account menu: public/app/ui/shell/account.tsx
   let outside = 0;
   const errs: string[] = [];
   await page.context().route(
@@ -447,38 +447,38 @@ test("J31: Welcome, sign in and sign out", async ({ page, app, repoCopy }: Fixtu
 
   await step("J31#5", async () => {
     const msg = "J31: expected: the account menu opens above the chip with the name, the e-mail and Sign out";
-    const signOut = page.locator("#pop [data-me-out]");
+    const signOut = page.locator("[data-me-out]");
     await expect(chip, msg).toHaveAttribute("aria-haspopup", "menu");
     await expect(chip, msg).toHaveAttribute("aria-expanded", "false");
     expect(await chip.evaluate(e => e.tagName), msg).toBe("BUTTON");
     await chip.click();
-    await expect(pop.locator(".me-menu[role=menu]"), msg).toBeVisible();
-    await expect(pop.locator(".me-mh b"), msg).toHaveText(A.name);
-    await expect(pop.locator(".me-mh small"), msg).toHaveText(A.email);
-    await expect(pop.locator(".me-mh small"), msg).toHaveAttribute("title", A.email);
+    await expect(pop, msg).toBeVisible();
+    await expect(page.locator(".me-mh b"), msg).toHaveText(A.name);
+    await expect(page.locator(".me-mh small"), msg).toHaveText(A.email);
+    await expect(page.locator(".me-mh small"), msg).toHaveAttribute("title", A.email);
     expect(await pop.locator("[role=menuitem]").allTextContents(), msg).toEqual(["Explore the demo", "Sign out"]);
     await expect(chip, msg).toHaveAttribute("aria-expanded", "true");
     // Escape closes it and gives the focus back to the chip
     await page.keyboard.press("Escape");
-    await expect(pop, msg).not.toHaveClass(/\bon\b/);
+    await expect(pop, msg).toHaveCount(0);
     await expect(chip, msg).toBeFocused();
-    // Enter on the chip opens it with the focus on its first line; Tab goes to Sign out
+    // Enter on the chip opens it with the focus on its first line; the down arrow goes to Sign out
     await page.keyboard.press("Enter");
     await expect(pop.getByRole("menuitem", { name: "Explore the demo" }), msg).toBeFocused();
-    await page.keyboard.press("Tab");
+    await page.keyboard.press("ArrowDown");
     await expect(signOut, msg).toBeFocused();
     await page.keyboard.press("Escape");
     // a click outside closes it, and the chip says so
     await chip.click();
-    await expect(pop, msg).toHaveClass(/\bon\b/);
+    await expect(pop, msg).toBeVisible();
     await page.mouse.click(1420, 450);
-    await expect(pop, msg).not.toHaveClass(/\bon\b/);
+    await expect(pop, msg).toHaveCount(0);
     await expect(chip, msg).toHaveAttribute("aria-expanded", "false");
     // the collapsed side bar: the avatar is the chip; Escape gives the focus back to it
     await page.locator('[data-act="collapse"]').click();
     await expect(page.locator("#app"), msg).toHaveClass(/\bcollapsed\b/);
     await chip.click();
-    await expect(pop.locator(".me-menu[role=menu]"), msg).toBeVisible();
+    await expect(pop, msg).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(chip, msg).toBeFocused();
     await page.keyboard.press("[");
@@ -503,11 +503,11 @@ test("J31: Welcome, sign in and sign out", async ({ page, app, repoCopy }: Fixtu
       );
       await p.goto(APP());
       await p.locator(".side [data-me-menu]").click();
-      await p.locator("#pop [data-me-out]").click();
-      await expect(p.locator("#pop [data-me-going]"), msg).toHaveText("Signing out");
+      await p.locator("[data-me-out]").click();
+      await expect(p.locator("[data-me-going]"), msg).toHaveText("Signing out");
       release();
       await expect(p.locator("#toast"), msg).toContainText("Sign-out did not work. Try again.");
-      await expect(p.locator("#pop"), msg).not.toHaveClass(/\bon\b/);
+      await expect(p.getByRole("menu"), msg).toHaveCount(0);
       await p.reload();
       await expect(p, msg).toHaveURL(/\/app\/ui\/index\.html/);
       await expect(p.locator(".side [data-me-menu]"), msg).toHaveAttribute("aria-label", `Account of ${A.name}`);
@@ -542,13 +542,13 @@ test("J31: Welcome, sign in and sign out", async ({ page, app, repoCopy }: Fixtu
         Reflect.get(window, "moonshine").AppStore.set("ui.signout-hold", { kept: "a change typed just before" })
       );
       await p.locator(".side [data-me-menu]").click();
-      await p.locator("#pop [data-me-out]").click();
-      await expect(p.locator("#pop .me-menu .ns"), msg).toHaveText("A change is not saved yet.", { timeout: 9000 });
-      expect(await p.locator("#pop [role=menuitem]").allTextContents(), msg).toEqual(["Stay", "Sign out anyway"]);
-      await expect(p.locator("#pop [data-me-stay]"), msg).toBeFocused();
+      await p.locator("[data-me-out]").click();
+      await expect(p.locator(".me-mh .ns"), msg).toHaveText("A change is not saved yet.", { timeout: 9000 });
+      expect(await p.getByRole("menuitem").allTextContents(), msg).toEqual(["Stay", "Sign out anyway"]);
+      await expect(p.locator("[data-me-stay]"), msg).toBeFocused();
       expect(outs, `${msg} (nothing sent)`).toBe(0);
       await p.keyboard.press("Enter");
-      await expect(p.locator("#pop"), msg).not.toHaveClass(/\bon\b/);
+      await expect(p.getByRole("menu"), msg).toHaveCount(0);
       release();
       const kept = await p.evaluate(async () => {
         await Reflect.get(window, "moonshine").AppStore.flush();
@@ -581,12 +581,13 @@ test("J31: Welcome, sign in and sign out", async ({ page, app, repoCopy }: Fixtu
     expect(inv.status, `${msg} (the lead invites a second person)`).toBe(200);
     expect(inv.code, `${msg} (the invitation's code is shown once)`).not.toBe("");
     st.code = inv.code;
-    // Enter on the chip, Tab to Sign out, Enter
+    // Enter on the chip, down to Sign out, Enter
     await page.goto(APP());
     await chip.focus();
     await page.keyboard.press("Enter");
-    await page.keyboard.press("Tab");
-    await expect(page.locator("#pop [data-me-out]"), msg).toBeFocused();
+    await expect(page.getByRole("menuitem", { name: "Explore the demo" }), msg).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(page.locator("[data-me-out]"), msg).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page, msg).toHaveURL(ON_WELCOME, { timeout: 12_000 });
     await expect(page.locator("body"), msg).toHaveAttribute("data-state", "signin");
