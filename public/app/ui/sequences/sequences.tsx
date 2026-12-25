@@ -18,7 +18,7 @@ import { One } from "./one.tsx";
 import { length } from "./parts.tsx";
 import "./sequences.css";
 
-/** No sequence yet: what one is, and the starts. empty-popups.ts opens its window on a click of data-sq-new here. */
+/** No sequence yet: what one is, and the starts. screen-sequences.ts opens New sequence on a click of data-sq-new. */
 const First = () => (
   <div className="ms-screen o01sq" data-e29-empty="sequences">
     <Sky className="first">

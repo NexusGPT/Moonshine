@@ -1,5 +1,5 @@
 /*
-   A hint is the data-tip of the element under the pointer or under keyboard focus (data-tip-r: the icons of a folded side bar, drawn to their right).
+   A hint is the data-tip of the element under the pointer or under keyboard focus.
    The layer is one element on document.body, fixed, in the top layer above every popup, so no box can cut or cover it.
    Cost: one set of listeners on document, no scan of the page, no layout read while nothing is hovered. */
 export type TipEl = HTMLElement | SVGElement;
@@ -9,7 +9,7 @@ export let APPTIP: { hide(keep?: boolean): void; layer(): HTMLDivElement };
 export function start() {
   (() => {
     if (APPTIP) return;
-    const SEL = "[data-tip], .collapsed .side [data-tip-r]",
+    const SEL = "[data-tip]",
       WAIT = 350,
       CHAIN = 300,
       GAP = 6,
@@ -17,7 +17,6 @@ export function start() {
     const POP = "showPopover" in HTMLElement.prototype;
     let layer = document.createElement("div"),
       cur: TipEl | null = null,
-      side = false,
       how = "",
       timer = 0,
       hidAt = -1e9,
@@ -25,7 +24,7 @@ export function start() {
       mo: MutationObserver | null = null,
       desc: TipEl | null = null,
       named: TipEl | null = null;
-    const tipOf = (el: Element) => (side ? el.getAttribute("data-tip-r") : el.getAttribute("data-tip")) || "";
+    const tipOf = (el: Element) => el.getAttribute("data-tip") || "";
     const make = () => {
       if (layer && layer.isConnected) return layer;
       layer = document.createElement("div");
@@ -43,26 +42,15 @@ export function start() {
         h = layer.offsetHeight,
         W = innerWidth,
         H = innerHeight;
-      let x,
-        y,
-        up = false;
-      if (side) {
-        x = r.right + GAP + 2;
-        y = r.top + r.height / 2 - h / 2;
-        if (x + w > W - EDGE) x = r.left - GAP - 2 - w;
-      } else {
-        x = r.left + r.width / 2 - w / 2;
+      let x = r.left + r.width / 2 - w / 2,
         y = r.bottom + GAP;
-        if (y + h > H - EDGE) {
-          y = r.top - GAP - h;
-          up = true;
-        }
-      }
+      const up = y + h > H - EDGE;
+      if (up) y = r.top - GAP - h;
       x = Math.max(EDGE, Math.min(x, W - EDGE - w));
       y = Math.max(EDGE, Math.min(y, H - EDGE - h));
       layer.style.left = Math.round(x) + "px";
       layer.style.top = Math.round(y) + "px";
-      layer.dataset.side = side ? "r" : up ? "up" : "down";
+      layer.dataset.side = up ? "up" : "down";
     };
     const watch = () => {
       if (!mo)
@@ -81,7 +69,7 @@ export function start() {
         childList: true,
         subtree: true,
         attributes: true,
-        attributeFilter: ["data-tip", "data-tip-r"]
+        attributeFilter: ["data-tip"]
       });
     };
     /* a reader that cannot see: while its hint is current, an element with no name of its own is named by its tip (marked data-tip-al, so a name
@@ -164,7 +152,6 @@ export function start() {
     const find = (t: EventTarget | null) => {
       const el = t instanceof Element ? t.closest(SEL) : null;
       if (!(el instanceof HTMLElement || el instanceof SVGElement)) return null; /* a chart's bar is an SVG <g> */
-      side = !el.hasAttribute("data-tip");
       return el;
     };
     const over: ((e: PointerEvent) => void) & { next?: TipEl | null } = e => {

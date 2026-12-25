@@ -25,7 +25,8 @@ import {
   requests
 } from "./copy.ts";
 import type { StepOf } from "./newneed.tsx";
-import { Again, ClientLogo, FindRequest, Line, Loading, RequestText, Requests, waiting } from "./parts.tsx";
+import { Again, ClientLogo, FindRequest, Line, Loading, RequestText, Requests } from "./parts.tsx";
+import { waiting } from "./listed.ts";
 import { S, clientOf, clients, request, teamsOf } from "./state.ts";
 import { source, sourceOf, weightsSaid } from "./weights.ts";
 
@@ -46,7 +47,8 @@ function rowsOf(X: Needs): Row[] {
   return list;
 }
 
-function Clients({ K, X }: StepOf) {
+/** `own`: the person brings the text, so the client's first open request is not picked with it */
+export function Clients({ K, X, own = false }: StepOf & { own?: boolean }) {
   const [whole, setWhole] = useState(false),
     list = rowsOf(X),
     q = S.q.trim(),
@@ -96,7 +98,11 @@ function Clients({ K, X }: StepOf) {
         isLabelHidden
         controlClassName="nn-clients"
         value={S.pool ? "" : (mine ?? null)}
-        onChange={name => (name ? pickClient(X, name) : pickPool())}
+        onChange={name => {
+          if (own) S.picked = name;
+          if (name) pickClient(X, name);
+          else pickPool();
+        }}
       >
         {cards.map(c => (
           <SelectableCard key={c.name} label={c.name} value={c.name} data-s-client={c.name}>

@@ -11,7 +11,7 @@ const V = "o01-home";
 const L = {
   bar: [".side", V, "drive-sidebar.mjs:47"],
   groupHead: [".o01cl-h b", V, "drive-sidebar.mjs:125"],
-  outreach: [".side .nav .glabel", V, "drive-sidebar.mjs:49"],
+  outreach: [".side .nav [role=group]", V, "drive-sidebar.mjs:49"],
   clientLine: [".o01cl-c", V, "drive-sidebar.mjs:52"],
   clientName: [".o01cl-c .nm", V, "drive-sidebar.mjs:123"],
   clientChev: [".o01cl-c .chv", V, "drive-sidebar.mjs:77"],
@@ -32,7 +32,7 @@ const L = {
   ],
   topSearch: [".side .sfield", V, "drive-sidebar.mjs:114"],
   results: [
-    "#cl .o01sx-r",
+    "#cmd [role=option]",
     V,
     "drive-sidebar.mjs:115",
     "after: a word is typed in the top search (the probe types nothing)"
@@ -194,7 +194,7 @@ test("J23: Reach any need from the side bar, by client", async ({ page, app, ids
     await hit(page.locator(sel("topSearch")), m, "click"); // signed J23.6: a click on the search field of the side bar
     await page.keyboard.type("Data engineer");
     await expect(page.locator(sel("results")).first(), m).toContainText("Data engineer"); // needs come first
-    await expect(page.locator("#cl .o01sx-g").first(), m).toBeVisible();
+    await expect(page.locator("#cmd [role=group]").first(), m).toBeVisible();
     await page.keyboard.press("Enter");
     await expect(page.locator(sel("needTitle")), m).toContainText("Data engineer");
     await expect(page.locator(sel("row")).first(), m).toBeVisible();

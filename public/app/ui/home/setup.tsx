@@ -12,6 +12,7 @@ import { Title, plus } from "../../_kit/react/page.tsx";
 import { Sky } from "../../_kit/react/sky.tsx";
 import { O01MODE } from "../data.ts";
 import { DEMO_URL } from "../demo.ts";
+import { startFromText, startNeed } from "../needs-list.ts";
 import { copied, greeting, readCopied, recount } from "../screen-home.ts";
 import { ServiceMark } from "../service-mark.tsx";
 import { SETUP, change, clearSample, doWithout, followCopy, openHome, type Row, setup } from "../setup-card.ts";
@@ -180,15 +181,15 @@ export function First({ K }: { K: App }) {
               <Button
                 label="Start from a CRM request"
                 icon={<Icon name="database" />}
-                aria-haspopup="dialog"
                 data-e29-crm=""
+                onClick={() => startNeed(K)}
               />
             ) : null}
             <Button
               label="From a job description"
               icon={<Icon name="file-text" />}
-              aria-haspopup="dialog"
               data-e29-jd=""
+              onClick={() => startFromText(K)}
             />
           </div>
         )}

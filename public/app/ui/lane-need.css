@@ -453,58 +453,7 @@
     transform 0.12s;
 }
 /* the side bar (shell.js): the dots over the count of a need's line, on hover and on keyboard focus */
-.o01cl-n {
-  position: relative;
-}
-.o01cl-dots {
-  position: absolute;
-  right: 4px;
-  top: 50%;
-  width: 22px;
-  height: 22px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--sub);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  opacity: 0;
-  transform: translateY(-50%) scale(0.9);
-  transition:
-    opacity 0.14s var(--ease),
-    transform 0.14s var(--ease),
-    background 0.14s;
-}
-.o01cl-dots svg {
-  width: 14px;
-  height: 14px;
-}
-.o01cl-n:hover .o01cl-dots,
-.o01cl-n:focus-within .o01cl-dots,
-.o01cl-dots[aria-expanded="true"] {
-  opacity: 1;
-  transform: translateY(-50%);
-}
-.o01cl-dots:hover,
-.o01cl-dots[aria-expanded="true"] {
-  background: var(--inset);
-  color: var(--ink);
-}
-.o01cl-dots:focus-visible {
-  outline: 0;
-  box-shadow: 0 0 0 2px var(--blue-soft);
-  opacity: 1;
-}
-.o01cl-n:hover .sbt,
-.o01cl-n:focus-within .sbt,
-.o01cl-n:has(.o01cl-dots[aria-expanded="true"]) .sbt {
-  visibility: hidden;
-}
 @media (prefers-reduced-motion: reduce) {
-  .o01cl-dots,
   .o01nx-rd::after,
   .o01nx-r {
     transition: none;
@@ -512,9 +461,6 @@
   .o01nt-pop.o01nx-menu {
     animation: none;
   }
-}
-html.still .o01cl-dots {
-  transition: none;
 }
 html.still .o01nt-pop.o01nx-menu {
   animation: none;

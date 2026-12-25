@@ -400,9 +400,6 @@ export interface App {
   stage(p: Person): string;
   NEEDS(): KitNeed[];
   toast(text: string, undo?: unknown): void;
-  popUp(anchor: Element, html: string, key?: string): void;
-  popUpAt(anchor: Element): void;
-  closePop(): void;
   /** opens a screen; `arg` is the rest of its address ("client=…&tab=…") */
   go(view: string, arg?: string): void;
   icons(): void;
@@ -730,10 +727,8 @@ export interface Shared {
     team?: string | null;
     pool?: boolean;
     sample?: number;
-    /** the popup "From a job description" of the empty Needs screen: a client, a text and a file's name */
-    from?: string;
-    jd?: string;
-    file?: { name: string; text: boolean } | null;
+    /** "jd": a button "From a job description", which opens that step */
+    from?: "jd";
   } | null;
   /** when the person pressed the button that leads to calibration */
   O01CRGO?: number;

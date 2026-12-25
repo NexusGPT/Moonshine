@@ -635,14 +635,14 @@ if (PART.has("L12")) {
       const A = await page({ docs, view: "o01-sequences", wait: 1800 });
       const empty = await ev(A, () => !!document.querySelector('#view [data-e29-empty="sequences"]'));
       await A.pg
-        .click("#view [data-sq-new]", { timeout: 3000 })
+        .click('#view [data-sq-pick="blank"]', { timeout: 3000 })
         .catch(e => A.errs.push("no new button: " + String(e.message).slice(0, 80)));
       await A.pg.waitForTimeout(400);
       await A.pg
-        .fill("[data-ep-name]", "Invented sequence Six", { timeout: 3000 })
+        .fill("[data-sq-bname]", "Invented sequence Six", { timeout: 3000 })
         .catch(e => A.errs.push("no name field: " + String(e.message).slice(0, 80)));
       await A.pg
-        .click("[data-ep-go]", { timeout: 3000 })
+        .click("[data-sq-use]", { timeout: 3000 })
         .catch(e => A.errs.push("no go: " + String(e.message).slice(0, 80)));
       await A.pg.waitForTimeout(900);
       const s0 = A.puts["x.sequences"],

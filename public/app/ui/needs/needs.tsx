@@ -202,15 +202,15 @@ function First({ K }: { K: App }) {
             <Button
               label="Start from a CRM request"
               icon={<Icon name="database" />}
-              aria-haspopup="dialog"
               data-e29-crm=""
+              onClick={() => list.startNeed(K)}
             />
           )}
           <Button
             label="From a job description"
             icon={<Icon name="file-text" />}
-            aria-haspopup="dialog"
             data-e29-jd=""
+            onClick={() => list.startFromText(K)}
           />
           <Button label="Start empty" data-e29-blank="" onClick={() => list.startNeed(K)} />
         </div>
@@ -218,7 +218,9 @@ function First({ K }: { K: App }) {
           <Card className="o01nl-new" data-e29-rq="">
             <Title
               said={`${total} open`}
-              end={<Button size="sm" variant="ghost" label="See all" aria-haspopup="dialog" data-e29-all="" />}
+              end={
+                <Button size="sm" variant="ghost" label="See all" data-e29-all="" onClick={() => list.startNeed(K)} />
+              }
             >
               From the CRM
             </Title>

@@ -5,21 +5,7 @@
   container-type: inline-size;
   container-name: mod;
 }
-@container mod (max-width: 470px) {
-  .li.rv .marks {
-    display: none;
-  }
-}
-@container mod (max-width: 372px) {
-  .li.rv .ring {
-    display: none;
-  }
-}
-@container mod (max-width: 330px) {
-  .li .pill {
-    display: none;
-  }
-}
+
 .mark {
   display: inline-grid;
   place-items: center;
@@ -33,22 +19,6 @@
   flex: none;
 }
 /* when the main area is narrow (the AI panel is docked open), the home stacks and scrolls */
-@container main (max-width: 1000px) {
-  .home {
-    display: flex;
-    flex-direction: column;
-    overflow-y: auto;
-    scrollbar-width: thin;
-  }
-  .home > .m {
-    flex: none;
-  }
-  .home .fill,
-  .home .list {
-    flex: none;
-    overflow: visible;
-  }
-}
 
 body[data-alt="06"] {
   --bg: #fff;
@@ -60,23 +30,11 @@ body[data-alt="06"] {
 body[data-alt="06"] .app {
   --ai-w: 420px;
 }
-body[data-alt="06"] .side {
-  background: #f7f8fa;
-  border-right: 1px solid var(--line);
-  padding-right: 12px;
-}
 body[data-alt="06"] .main {
   margin: 0;
   border: 0;
   border-radius: 0;
   box-shadow: none;
-}
-body[data-alt="06"] .home {
-  padding-top: 22px;
-  gap: 18px var(--gap);
-}
-body[data-alt="06"] .hello {
-  display: none;
 }
 body[data-alt="06"] .btn.ask {
   background: #0078d7;

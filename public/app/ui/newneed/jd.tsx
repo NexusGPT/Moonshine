@@ -16,6 +16,7 @@ import { nothingConnected } from "../not-connected.ts";
 import { APPBRAND } from "../words.ts";
 import { READY, noCrm, pickReady, reading, swapSpare, takeFile, type } from "./copy.ts";
 import type { StepOf } from "./newneed.tsx";
+import { Clients } from "./start.tsx";
 import { FindRequest, Line, RequestText, Requests } from "./parts.tsx";
 import { clearText, read } from "./read.ts";
 import { S, again, set, stepOf } from "./state.ts";
@@ -40,8 +41,8 @@ function Upload({ X }: { X: Needs }) {
         label="A job description"
         isLabelHidden
         mode="dropzone"
-        placeholder="Drop a file here or choose one. Today the text of .txt and .md files is read."
-        accept=".txt,.md,.text,.pdf,.doc,.docx"
+        placeholder="Drop a text file here or choose one (.txt or .md)"
+        accept=".txt,.md,.text"
         value={null}
         onChange={f => {
           if (f instanceof File) takeFile(X, f);
@@ -254,10 +255,13 @@ function Found({ X, light }: { X: Needs; light: (field: string) => void }) {
 }
 
 export function Text({ K, X }: StepOf) {
-  const [lit, light] = useState("");
+  const [lit, light] = useState(""),
+    /* opened by "From a job description": the client is picked here */
+    [noClient] = useState(!S.client && !S.pool);
   return (
     <div className="nn-two">
       <div className="nn-col">
+        {noClient ? <Clients K={K} X={X} own /> : null}
         <section>
           <Title
             end={

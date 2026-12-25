@@ -145,9 +145,17 @@ function Steps({ K, step }: { K: App; step: string }) {
 
 function Foot({ K, step }: { K: App; step: string }) {
   const at = stepOf(step),
-    why = step === "jd" && !named() ? "Give the need a title, or pick a CRM request" : "",
+    client = S.client || S.pool,
+    why =
+      step !== "jd"
+        ? ""
+        : !client
+          ? "Pick a client, or No client"
+          : named()
+            ? ""
+            : "Give the need a title, or pick a CRM request",
     last = step === "schedule",
-    blocked = !(S.client || S.pool) || !!why;
+    blocked = !client || !!why;
   return (
     <footer className="nn-foot">
       <Button
@@ -229,7 +237,7 @@ const NewNeed: ScreenView = ({ K, state }) => {
       </Head>
       <div className="ms-page">
         <Steps K={K} step={step} />
-        {S.offer && step === "start" ? <Offer /> : null}
+        {S.offer && (step === "start" || step === "jd") ? <Offer /> : null}
         <Page K={K} X={X} />
       </div>
       {step === "done" ? null : <Foot K={K} step={step} />}

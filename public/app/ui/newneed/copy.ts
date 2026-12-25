@@ -13,7 +13,7 @@ import { guessTitle } from "./text.ts";
 import type { Request } from "./types.ts";
 import { takeOver } from "./weights.ts";
 
-type Row = Request & { client?: undefined };
+type Row = Request & { client?: undefined; manager?: string };
 export type CrmClient = {
   id: string | null;
   name: string;
@@ -26,18 +26,20 @@ type List<T> = {
   list: T[];
   total: number;
   q: string;
+  /** only the requests the signed-in person manages */
+  mine: boolean;
   busy: boolean;
   done: boolean;
   err: string | null;
 };
-const blank = <T>(): List<T> => ({ list: [], total: 0, q: "", busy: false, done: false, err: null });
+const blank = <T>(): List<T> => ({ list: [], total: 0, q: "", mine: false, busy: false, done: false, err: null });
 export const requests = blank<Row>();
 export const crmClients = blank<CrmClient>();
 /** the text of the picked request, as it is read */
 export const reading: { busy: boolean; err: string | null } = { busy: false, err: null };
 
 const PAGE = 20;
-type ListedRequest = CopyRequest & { hasText?: boolean };
+type ListedRequest = CopyRequest & { hasText?: boolean; manager?: { id?: string | number } | null };
 const rowOf = (l: ListedRequest): Row => {
   const { id, t, c, d, place, team } = copyLine(l);
   return {
@@ -47,7 +49,8 @@ const rowOf = (l: ListedRequest): Row => {
     d,
     place: place ?? null,
     team: team ?? "",
-    noText: l?.hasText === false
+    noText: l?.hasText === false,
+    manager: String(l?.manager?.id ?? "")
   };
 };
 /** asks for one of the lists; an answer for words typed over meanwhile is asked again */
@@ -60,10 +63,10 @@ async function load<T>(
   if (to.busy) return false;
   Object.assign(to, { busy: true, err: null });
   draw();
-  const { q } = to,
+  const { q, mine } = to,
     a = await copyAsk("POST", route, body());
   to.busy = false;
-  if (q !== to.q) return load(to, route, body, take);
+  if (q !== to.q || mine !== to.mine) return load(to, route, body, take);
   to.done = true;
   const list = a.empty ? [] : a.available === false ? null : take(a);
   if (list) Object.assign(to, { list, total: Number(a.total) || list.length });
@@ -91,7 +94,8 @@ export async function loadRequests(more = false) {
     "/requests",
     () => ({
       open: true,
-      limit: PAGE,
+      /* the copy is not asked for one person's requests: more are read, and parts.tsx shows theirs */
+      limit: requests.mine ? 200 : PAGE,
       offset: more ? requests.list.length : 0,
       ...(requests.q ? { q: requests.q } : {}),
       ...(held.length ? { exclude: held } : {})
@@ -147,6 +151,11 @@ export function loadCopy() {
 }
 export const forgetRequests = () => Object.assign(requests, blank<Row>());
 let typing: ReturnType<typeof setTimeout> | undefined;
+export function mineOnly(mine: boolean) {
+  requests.mine = mine;
+  draw();
+  loadRequests();
+}
 /** asks again 0.3 s after the last key */
 export function find(which: "requests" | "clients", q: string) {
   if (which === "clients") {

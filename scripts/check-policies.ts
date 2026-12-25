@@ -40,14 +40,12 @@ function walk(dir: string, keep: (file: string) => boolean, out: string[] = []):
 
 /* A jsdom render of the kit (the first scripts of index.html and app.ts) from ROOT's public/app. */
 function renderKit({
-  app = null,
-  home = null
+  app = null
 }: {
   app?: {
     brand: { name: string; logo: string | null; colour: string };
     words: { roles: { recruiter: string; lead: string }; stages: string[] };
   } | null;
-  home?: { member: string } | null;
 } = {}) {
   const errors: string[] = [];
   const vc = new VirtualConsole();
@@ -67,13 +65,12 @@ function renderKit({
   for (const f of [
     "public/app/_data/data.ts",
     "public/app/ui/words.ts",
+    "public/app/_kit/brand.ts",
     "public/app/_kit/team.ts",
     "public/app/_kit/tip.ts",
     "public/app/_kit/app.ts"
-  ]) {
-    if (f.endsWith("app.ts") && home) Object.assign(w.DATA.home || (w.DATA.home = {}), home);
+  ])
     w.eval(moduleAsScript(read(f)));
-  }
   return { w, doc: w.document, errors };
 }
 
@@ -351,11 +348,13 @@ function listsDrawnHits(root: string) {
 const CHECKS: { [rule: string]: () => string | Promise<string> } = {
   encoding() {
     const NAME = "<script>x</script>";
-    const { doc } = renderKit({ home: { member: NAME } });
-    const shown = [...doc.querySelectorAll("[data-me-name]")].map(n => n.textContent);
-    if (!shown.includes(NAME))
-      return `the person named ${NAME} is not shown as text in the side menu (shown: ${JSON.stringify(shown)})`;
-    if (doc.querySelectorAll("#app script").length) return `a script element was made from the person's name`;
+    /* React writes text as text; the kit's own parts are HTML, so they are the ones that can go wrong */
+    const { w, doc } = renderKit(),
+      box = doc.createElement("div");
+    box.innerHTML = w.APP.av({ initials: NAME, picture: `https://example.com/"><script>` });
+    if (box.textContent !== NAME)
+      return `the person named ${NAME} is not shown as text in the circle of a person (shown: ${JSON.stringify(box.textContent)})`;
+    if (box.querySelector("script")) return `a script element was made from the person's name`;
     return "";
   },
   "shared-numbers"() {
@@ -520,9 +519,11 @@ const CHECKS: { [rule: string]: () => string | Promise<string> } = {
       }
     };
     const bad: string[] = [];
-    const { doc, errors } = renderKit({ app });
+    const { w, doc, errors } = renderKit({ app });
     if (errors.length) bad.push(errors[0]);
-    const names = [...doc.querySelectorAll(".side [data-brand-name]")].map(n => n.textContent);
+    const side = doc.createElement("div");
+    side.innerHTML = w.APPMARK.named(); /* what ui/shell/side.tsx puts at the top of the side menu */
+    const names = [...side.querySelectorAll("[data-brand-name]")].map(n => n.textContent);
     if (names.join() !== "Test Agency")
       bad.push(`the product name in the side menu is ${JSON.stringify(names)}, not the boot answer's "Test Agency"`);
     return bad.join("; ");

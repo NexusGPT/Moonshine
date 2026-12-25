@@ -12,8 +12,6 @@
 @import "./lane-people.css" layer(legacy);
 @import "./lane-person.css" layer(legacy);
 @import "./lane-need-doc.css" layer(legacy);
-@import "./lane-crm-write.css" layer(legacy);
-@import "./lane-empty.css" layer(legacy);
 @import "./lane-writer-wait.css" layer(legacy);
 @import "./phone.css" layer(legacy);
 @import "./connect-window.css";

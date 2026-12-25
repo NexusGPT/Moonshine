@@ -13,7 +13,7 @@ import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SRC = scriptOf(process.env.STORE_FILE || path.join(HERE, "store.ts"));
-const SHELL = fs.readFileSync(path.join(HERE, "shell.ts"), "utf8");
+const SIGN_OUT = fs.readFileSync(path.join(HERE, "shell/sign-out.ts"), "utf8");
 const KEY = "ui.invented",
   MIN = 60000;
 const ADA = { userId: "u-invented-ada", email: "ada.lovelace@example.test" },
@@ -414,13 +414,9 @@ test("3: sign-out clears the person's entries in every scope, keeps another pers
   S.held.splice(0).forEach(h => h.fail());
   S.hold = false;
   /* the sign-out of the shell clears the outbox before the page leaves */
-  const so = SHELL.slice(
-    SHELL.indexOf("async function signOut"),
-    SHELL.indexOf('document.addEventListener("click"', SHELL.indexOf("async function signOut"))
-  );
   assert.ok(
-    /clearOutbox\(\)[\s\S]*location\.replace/.test(so),
-    "shell.ts signOut calls AppStore.clearOutbox before it leaves"
+    /clearOutbox\(\)[\s\S]*location\.replace/.test(SIGN_OUT),
+    "signOut calls AppStore.clearOutbox before it leaves"
   );
 });
 

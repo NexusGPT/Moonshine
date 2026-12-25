@@ -86,7 +86,7 @@ import { O01NSX } from "./screen-need-search.ts";
 import { O01TEAM } from "./screen-team.ts";
 import { O01FIG } from "./screen-dash.ts";
 import { APP } from "../_kit/app.ts";
-import { O01SIDEBAR } from "./shell.ts";
+import { FRAME } from "./shell/frame.ts";
 import { shared } from "./shared.ts";
 import { dayFull, daysLeft, lastRunAt } from "./need-dates.ts";
 import { fromCrm, isReal, requestOf, snapshot, startOf } from "./need/facts.ts";
@@ -1085,7 +1085,7 @@ function build() {
   const redrawAll = (K: App) => {
     if (onNeedPage()) again(K);
     else K.redraw();
-    if (O01SIDEBAR && O01SIDEBAR.sync) O01SIDEBAR.sync();
+    FRAME.draw();
   };
   /* the list's exit: each card, table line and side bar line of the needs fades and lifts away, then the lists are drawn again (no motion when still) */
   function leave(K: App, ns: Need[], done: () => void) {

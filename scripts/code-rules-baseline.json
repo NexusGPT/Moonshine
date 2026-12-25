@@ -10,7 +10,6 @@
     "public/app/ui/lists.ts": 4738,
     "public/app/ui/need-doc.ts": 4219,
     "public/app/ui/screen-need.ts": 1443,
-    "public/app/ui/shell.ts": 354,
     "public/app/ui/store.ts": 45,
     "server/app/crm-copy/tests/doubles.test.ts": 78,
     "server/app/identity/tests/hardening.test.ts": 122,
@@ -23,9 +22,7 @@
     "server/app/schedule/sequences.test.ts": 1034
   },
   "hand-made-controls": {
-    "public/app/_kit/app.ts": 6,
-    "public/app/ui/crm-write.ts": 25,
-    "public/app/ui/empty-popups.ts": 11,
+    "public/app/_kit/app.ts": 2,
     "public/app/ui/need-doc.ts": 67,
     "public/app/ui/need/requests.ts": 2,
     "public/app/ui/screen-client.ts": 2,
@@ -42,7 +39,6 @@
     "public/app/ui/screen-searches.ts": 2,
     "public/app/ui/screen-sequences.ts": 4,
     "public/app/ui/screen-team.ts": 2,
-    "public/app/ui/shell.ts": 16,
     "public/app/welcome/welcome.ts": 2
   },
   "no-ts-ignore": {
@@ -78,7 +74,6 @@
     "public/app/ui/data.ts": 3,
     "public/app/ui/need-doc.ts": 1,
     "public/app/ui/screen-need.ts": 1,
-    "public/app/ui/shell.ts": 4,
     "public/app/ui/store.ts": 1,
     "scripts/check-code-rules.test.ts": 1,
     "server/app/routes/connections/callbacks.ts": 1,
@@ -89,19 +84,16 @@
     "server/app/usecases/team/add-rule-of-contact.ts": 2
   },
   "raw-html": {
-    "public/app/_kit/app.ts": 5,
+    "public/app/_kit/app.ts": 3,
     "public/app/_kit/brand.ts": 2,
     "public/app/ui/ai-badge.ts": 1,
     "public/app/ui/ai-sample-line.ts": 1,
-    "public/app/ui/crm-write.ts": 1,
     "public/app/ui/data.ts": 1,
-    "public/app/ui/empty-popups.ts": 4,
     "public/app/ui/need-doc.ts": 52,
     "public/app/ui/need/requests.ts": 2,
     "public/app/ui/place-pick.ts": 1,
     "public/app/ui/screen-need.ts": 3,
     "public/app/ui/screen-searches-prof.ts": 1,
-    "public/app/ui/shell.ts": 21,
     "public/app/welcome/welcome.ts": 6
   },
   "window-globals": {

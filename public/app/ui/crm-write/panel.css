@@ -1,0 +1,204 @@
+/* "Add to the CRM" (panel.tsx): its lines. The window itself is _kit/react/window.css. */
+.bwp-smp {
+  margin-left: 8px;
+  color: var(--sub);
+  font: italic 500 10.5px / 1 var(--font);
+}
+.bwp-tg,
+.bwp-tg > .ms-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.bwp-tg > .ms-end {
+  flex: none;
+  margin-left: auto;
+}
+.bwp-tg > .ic + span {
+  flex: 1 1 220px;
+}
+.bwp-tg > .ic,
+.bwp-r > .ic {
+  flex: none;
+  color: var(--faint);
+}
+.bwp-tg b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.bwp-tg > .bwp-dnc {
+  color: var(--bad);
+  font-weight: 600;
+}
+.bwp h3 {
+  margin: 10px 0 2px;
+  color: var(--ink);
+  font: 600 13px / 1.2 var(--font);
+}
+.bwp p {
+  margin: 6px 0 0;
+  color: var(--sub);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.bwp .bwp-note {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+}
+.bwp-note > .ic {
+  flex: none;
+  margin-top: 1px;
+  color: var(--sub);
+}
+.bwp-note b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.bwp .bwp-note.bad {
+  border-color: var(--bad-line);
+  background: var(--bad-soft);
+}
+
+/* a line: icon, grey label, value; its two actions show under the pointer and with the focus */
+.bwp-r {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+  margin: 0 -6px;
+  padding: 0 6px;
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.bwp-r:is(:hover, :focus-within) {
+  background: var(--bg);
+}
+.bwp-r.bad {
+  background: var(--bad-soft);
+}
+.bwp-l {
+  flex: none;
+  width: 104px;
+  color: var(--sub);
+  font-size: 12.5px;
+}
+.bwp-v {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 0;
+}
+.bwp-v .ic {
+  vertical-align: -2px;
+  color: var(--faint);
+}
+.bwp-v b {
+  font-weight: 600;
+}
+.bwp-r.bad .bwp-v {
+  color: var(--bad);
+}
+.bwp-cut {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bwp-ns,
+.bwp-left small {
+  color: var(--faint);
+}
+.bwp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  color: var(--text);
+  font-size: 12px;
+  line-height: 20px;
+}
+.bwp-r.out > :is(.bwp-v, .num),
+.bwp-who .out {
+  color: var(--faint);
+  text-decoration: line-through;
+}
+.bwp-left,
+.bwp-ed {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+.bwp-ed {
+  flex: 1;
+  padding: 2px 0;
+}
+.bwp-ed > :first-child {
+  flex: 1;
+}
+.bwp-acts {
+  position: absolute;
+  top: 0;
+  right: 6px;
+  display: flex;
+  background: var(--bg);
+  opacity: 0;
+  /* a finger's first tap on the line shows them, the next one presses */
+  pointer-events: none;
+}
+.bwp-acts + button {
+  flex: none;
+}
+.bwp-r:is(:hover, :focus-within) > .bwp-acts {
+  opacity: 1;
+  pointer-events: auto;
+}
+.bwp-r:has(> .bwp-acts + button) > .bwp-acts {
+  position: static;
+}
+.bwp-who {
+  padding: 6px;
+}
+.bwp-who:has(input) {
+  line-height: 24px;
+}
+.bwp-who b {
+  font: 600 15px / 1.25 var(--font);
+}
+.bwp-who [data-f] {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.bwp .ms-win-f > [data-bw-meta] {
+  flex: 1 0 100%;
+  line-height: 1.5;
+}
+.bwp .ms-win-f > hr {
+  flex: 1 0 100%;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--line-2);
+}
+.bwp-ok > .ic {
+  box-sizing: content-box;
+  padding: 7px;
+  border-radius: 9px;
+  background: var(--inset);
+}
+.bwp .bwp-ok h3 {
+  margin: 10px 0 0;
+  font-size: 15px;
+}
+.bwp-note.bad > .ic,
+.bwp-note.bad b {
+  color: var(--bad);
+}

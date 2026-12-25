@@ -17,3 +17,7 @@
   gap: 8px;
   margin-left: auto;
 }
+/* a window at the side leaves the same 8px on both sides of a phone; the kit takes 32px off the width */
+.ms-win-side {
+  max-width: calc(100vw - 16px);
+}
