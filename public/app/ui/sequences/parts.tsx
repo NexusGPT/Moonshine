@@ -8,7 +8,7 @@ import { SEQ } from "../screen-sequences.ts";
 import type { Said, Seq } from "./types.ts";
 import type { Step } from "./ready.ts";
 
-/** A message with its variables as chips, or filled for one person: a value the profile does not have is said as missing. */
+/** A message with its variables in blue, or filled for one person: a value the profile does not have is said as missing. */
 export const Rich = ({ text, values }: { text: string | undefined; values?: { [variable: string]: string } }) =>
   (text || "").split(/(\{\w+\})/).map((part, i) => {
     const k = part.slice(1, -1),

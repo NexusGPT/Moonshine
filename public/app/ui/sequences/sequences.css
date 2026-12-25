@@ -233,13 +233,8 @@
 
 /* a variable in a text, and what it was filled with */
 .o01sq-var {
-  padding: 1px 6px;
-  border-radius: 6px;
-  font-size: 0.93em;
   font-weight: 500;
-  white-space: nowrap;
   color: var(--c0);
-  background: color-mix(in srgb, var(--c0) 9%, #fff);
 }
 .o01sq-val {
   border-bottom: 1px solid color-mix(in srgb, var(--c0) 45%, #fff);

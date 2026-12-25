@@ -21,8 +21,8 @@ import { Channel, Rich } from "./parts.tsx";
 
 type Of = { K: App; s: Seq };
 
-/* ---- the text: the page's own editable field, with each variable as a chip the caret steps over ---- */
-const chip = (k: string) => {
+/* ---- the text: the page's own editable field, with each variable as one word the caret steps over ---- */
+const variable = (k: string) => {
   const el = document.createElement("span");
   el.className = "o01sq-var";
   el.contentEditable = "false";
@@ -30,7 +30,7 @@ const chip = (k: string) => {
   el.textContent = SEQ.VARS[k];
   return el;
 };
-/** the text in the field, its chips written as {first} */
+/** the text in the field, its variables written as {first} */
 const read = (el: Node): string => {
   let s = "";
   for (const n of el.childNodes) {
@@ -51,7 +51,7 @@ const draw = (el: HTMLElement, text: string) =>
         part === "\n"
           ? document.createElement("br")
           : SEQ.VARS[part.slice(1, -1)] && part.startsWith("{")
-            ? chip(part.slice(1, -1))
+            ? variable(part.slice(1, -1))
             : part
       )
   );
@@ -73,7 +73,7 @@ const insert = (el: HTMLElement, k: string) => {
     space = document.createTextNode(" ");
   r.deleteContents();
   r.insertNode(space);
-  r.insertNode(chip(k));
+  r.insertNode(variable(k));
   r.setStartAfter(space);
   r.collapse(true);
   sel.removeAllRanges();
@@ -109,7 +109,7 @@ function Message({ K, text }: { K: App; text: string }) {
           ))}
         </span>
       </div>
-      {/* biome-ignore lint/a11y/useSemanticElements: a text area cannot hold the variables as chips */}
+      {/* biome-ignore lint/a11y/useSemanticElements: a text area cannot hold the variables as whole words */}
       <div
         ref={el}
         className="o01sq-field"

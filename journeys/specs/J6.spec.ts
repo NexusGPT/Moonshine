@@ -402,23 +402,15 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
     await hit(page.locator(sel("next")), m, "click");
     await expect(page.locator(sel("source")).filter({ hasText: /people search|LinkedIn/i }), m).toHaveCount(1);
     await expect(page.locator(sel("source")).filter({ hasText: "CRM" }), m).toHaveCount(1);
-    const tiles = page.locator(sel("runTile"));
+    // the first tile is the run of today, whatever day today is
+    const tiles = page.locator(`${sel("runTile")}:not([data-s-run="0"])`);
     await expect(tiles.filter({ hasText: /Saturday/ }), m + " (no Saturday tile before)").toHaveCount(0);
     await hit(page.locator(sel("daySat")), m, "click");
     await hit(page.locator(sel("time12")), m, "click");
     await expect(tiles.filter({ hasText: /Saturday/ }).first(), m).toBeVisible();
     // the next runs are at 12:00; the first tile is the first run, set for "now" when the need is created (signed J6.6: the first run, then repeats)
-    await expect(
-      page.locator(`${sel("runTile")}:not([data-s-run="0"])`).filter({ hasNotText: "12:00" }),
-      m
-    ).toHaveCount(0);
-    await expect(
-      page
-        .locator(`${sel("runTile")}:not([data-s-run="0"])`)
-        .filter({ hasText: "12:00" })
-        .first(),
-      m
-    ).toBeVisible();
+    await expect(tiles.filter({ hasNotText: "12:00" }), m).toHaveCount(0);
+    await expect(tiles.filter({ hasText: "12:00" }).first(), m).toBeVisible();
   });
 
   await step("J6#7", async () => {
