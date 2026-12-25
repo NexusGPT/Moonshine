@@ -78,20 +78,18 @@ import { safeKey, SENDS } from "../routes/v3/state.ts";
 import { handleOf, handleOfValue } from "../found/identity.ts";
 import { minutesIn } from "../usecases/campaigns/clock.ts";
 import { loadSettings } from "../../settings/load.ts";
+import { addressOf, ruleOf, str } from "./person.ts";
 import {
   KEY,
   LIMITS,
   REMOVED,
   inner,
-  str,
   ruleOn,
   needOf,
   peopleOf,
   ownersOf,
   sectorOf,
-  addressOf,
   valuesOf,
-  ruleOf,
   contactedElsewhere,
   ELSEWHERE
 } from "./sequences.ts";

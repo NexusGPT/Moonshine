@@ -138,6 +138,7 @@ export type Going = {
 export type PlanOf = DueStep & { from: string };
 export type GoingPlan = PlanOf & Going;
 export type Plan = (PlanOf & Held) | GoingPlan;
+import { addressOf, crmIdOf, everyMail, ruleOf, str } from "./person.ts";
 import { stepDue, awaitsAcceptance, inHours, zonePlace } from "./when.ts";
 import { readDoc, updateDoc } from "./docs.ts";
 import { faultOf } from "../db/database.ts";
@@ -178,12 +179,7 @@ const PRODUCT_OF: { [channel: string]: string | undefined } = {
   invitation: "LinkedIn",
   paid: "LinkedIn Recruiter"
 };
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PROFILE_RE = /^https?:\/\/([\w-]+\.)?linkedin\.com\/in\/[^/?#\s]+/i;
-/* the words the screens write where a person has no name or a need no title (searches/base.ts, screen-need.ts) */
-const NO_VALUE = new Set(["Name not given", "New need"]);
 const pad = (n: number) => String(n).padStart(2, "0");
-export const str = (v: unknown) => (typeof v === "string" && !NO_VALUE.has(v.trim()) ? v.trim() : "");
 export function inner<T extends object>(V: Stored<T>): T;
 export function inner<T extends object>(V: Stored<T> | null | undefined): T | null | undefined;
 export function inner(V: { d?: unknown } | null | undefined): unknown {
@@ -439,21 +435,6 @@ export function needOf(
   return m[0].state === "closed" ? { why: "its need is closed" } : { need: m[0] };
 }
 
-/** Every e-mail address known of a person, in the order the screens list them (searches/people-table.ts). */
-export function mailsOf(p: JobPerson) {
-  const c = p.contact || {};
-  return [c.workEmail, c.personalEmails, c.recommendedPersonalEmail, c.emails, p.email, p.emails]
-    .flat()
-    .map(v => str(typeof v === "string" ? v : v?.address))
-    .filter(Boolean);
-}
-const everyMail = (p: JobPerson) => [...mailsOf(p), str(p.contact?.email)];
-/** Where a step goes: the person's first e-mail address, else their profile link. */
-export function addressOf(p: JobPerson, channel: string) {
-  if (channel !== "email") return PROFILE_RE.test(str(p.linkedin)) ? str(p.linkedin) : null;
-  return mailsOf(p).find(v => EMAIL_RE.test(v)) ?? null;
-}
-
 /** The values of a step's {variables} for one person: theirs, their need's and the first name of the sequence's owner. */
 export function valuesOf(
   p: JobPerson,
@@ -529,20 +510,6 @@ function planOf(
   };
 }
 
-/** The person's record in the CRM, by what the app keeps of it. */
-const crmIdOf = (p: JobPerson) => (p.bo?.id == null ? null : String(p.bo.id));
-/** The person as the contact rules read one: a LinkedIn handle, an e-mail address, their employers now, and by what else the CRM
-    may know them. */
-export const ruleOf = (p: JobPerson, url: string | null, email: string | null) => ({
-  url,
-  email,
-  crmId: crmIdOf(p),
-  mails: everyMail(p),
-  experience: (Array.isArray(p.positions) ? p.positions : []).map(x => ({
-    company: x?.company,
-    current: x?.to == null
-  }))
-});
 /**
  * Whether the person wrote back since this sequence's first real send to them: null, or the plan's hold (stop: they replied).
  * Asked of every address and account a real send of this sequence went with, as the server's records keep them (an e-mail
