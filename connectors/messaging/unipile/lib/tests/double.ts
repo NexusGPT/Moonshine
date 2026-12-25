@@ -24,6 +24,7 @@ export async function startDouble({ port = 0, apiKey }: { port?: number; apiKey:
   const requests: { line: string; query: { [name: string]: string }; keyOk: boolean; body: unknown }[] = [];
   const accounts = rec("accounts.json");
   let accepting = false;
+  let accountsPerPage = 50;
   const server = http.createServer((req, res) => {
     let raw = "";
     req.on("data", (c: Buffer) => {
@@ -69,8 +70,16 @@ export async function startDouble({ port = 0, apiKey }: { port?: number; apiKey:
           detail: `bad key ${req.headers["x-api-key"]} for https://account.unipile.com/LINKCANARY_q7Zk2pWmA9`
         });
       }
-      if (line === "GET /api/v1/accounts")
-        return send(200, { object: "AccountList", items: Object.values(accounts), cursor: null });
+      if (line === "GET /api/v1/accounts") {
+        const all = Object.values(accounts),
+          from = Number(url.searchParams.get("cursor") ?? 0),
+          next = from + accountsPerPage;
+        return send(200, {
+          object: "AccountList",
+          items: all.slice(from, next),
+          cursor: next < all.length ? String(next) : null
+        });
+      }
       const acc = line.match(/^GET \/api\/v1\/accounts\/([^/]+)$/);
       if (acc) {
         const id = decodeURIComponent(acc[1]);
@@ -116,6 +125,9 @@ export async function startDouble({ port = 0, apiKey }: { port?: number; apiKey:
     sendHits: () => requests.filter(r => SEND_PATHS.some(re => re.test(r.line))).length,
     acceptSends: (on: unknown) => {
       accepting = on === true;
+    },
+    pageAccountsBy: (n: number) => {
+      accountsPerPage = n;
     },
     close: () => new Promise(resolve => server.close(resolve))
   };

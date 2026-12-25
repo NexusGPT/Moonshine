@@ -38,7 +38,7 @@ function render(app: typeof APP | null = APP) {
   );
   const w = dom.window;
   if (app) w.APPBOOT = { app };
-  w.lucide = { createIcons() {} };
+  w.lucide = { icons: {} };
   for (const f of ["_data/data.ts", "ui/words.ts", "_kit/brand.ts", "_kit/team.ts", "_kit/tip.ts", "_kit/app.ts"])
     w.eval(scriptOf(path.join(PUB, f)));
   /* the side bar is drawn by React (ui/shell/side.tsx): here it is the brand alone */

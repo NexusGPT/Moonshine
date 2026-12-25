@@ -75,6 +75,8 @@ export type MessagingConnector = import("../../../server/connectors/contracts/me
 export type Thread = import("../../../server/connectors/contracts/messaging.ts").Thread;
 /* the most pages of mails or chats a reply check reads before it gives up (unavailable): the caller then holds its step */
 const REPLY_PAGES = 10;
+/** Pages of the account list read at most (PAGE_SIZE accounts each). */
+const ACCOUNT_PAGES = 20;
 const filled = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
 const after = (at: unknown, since: string) => Date.parse(toIsoTime(at)) >= Date.parse(since);
 const PROFILE_RE = /^https?:\/\/([\w-]+\.)?linkedin\.com\/in\/([^/?#\s]+)/i;
@@ -143,10 +145,20 @@ export default function create({
   }
 
   async function accounts(s: Settings): Promise<SignedIn[]> {
-    const answer = await call(s, "/api/v1/accounts", { query: { limit: PAGE_SIZE }, what: "the account list" });
-    const items = itemsOf(answer, Account);
-    if (!items) throw new UnipileAdapterError("internal", "Unipile answered the account list without a list");
-    return items.flatMap(({ id, ...a }) => (id === undefined ? [] : [{ id, ...a }]));
+    const all: SignedIn[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < ACCOUNT_PAGES; page++) {
+      const answer = await call(s, "/api/v1/accounts", {
+        query: { limit: PAGE_SIZE, cursor },
+        what: "the account list"
+      });
+      const items = itemsOf(answer, Account);
+      if (!items) throw new UnipileAdapterError("internal", "Unipile answered the account list without a list");
+      all.push(...items.flatMap(({ id, ...a }) => (id === undefined ? [] : [{ id, ...a }])));
+      if (!answer.cursor) return all;
+      cursor = String(answer.cursor);
+    }
+    throw new UnipileAdapterError("unavailable", `more than ${ACCOUNT_PAGES} pages of accounts`);
   }
 
   /** The account that sends on this channel: the one named, else the only one (those whose sources are all OK first). Never a guess. */

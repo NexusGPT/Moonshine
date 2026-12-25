@@ -330,7 +330,6 @@ declare global {
     __appPdlCountAsk?: boolean;
     /** the icon library of the page (a script tag); it draws the icons named in data-lucide */
     lucide?: {
-      createIcons(options?: object): void;
       /** each icon by its name in capitals (FileCheck2): the svg tag, its attributes and the shapes inside */
       icons?: { [name: string]: [string, object, [tag: string, attributes: object][]] };
     };

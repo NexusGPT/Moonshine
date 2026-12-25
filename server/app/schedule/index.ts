@@ -114,15 +114,19 @@ export function createRunner({
     "opt-outs": async () =>
       (await unsent()) ?? runOptOuts({ db, messaging: connectorOf(connectors, "messaging"), crm, now: now() })
   };
+  /* the reason in one line, as the timer keeps it with the job (its note names no person) */
+  const said = (name: string, outcome: string, note?: string) =>
+    log(`${LOG} ${name} ${outcome}${note ? `: ${note}` : ""}`);
   return async function run(name: string) {
     if (!Object.hasOwn(JOBS, name)) return { ok: false, note: `no job named ${name}` };
     try {
       const out = await JOBS[name]();
-      log(`${LOG} ${name} ok=${out.ok}`);
+      said(name, `ok=${out.ok}`, out.ok ? undefined : out.note);
       return out.note ? { ok: out.ok, note: out.note } : { ok: out.ok };
     } catch (e) {
-      log(`${LOG} ${name} failed`);
-      return { ok: false, note: String(e instanceof Error ? e.message : e).split("\n")[0] };
+      const note = String(e instanceof Error ? e.message : e).split("\n")[0];
+      said(name, "failed", note);
+      return { ok: false, note };
     }
   };
 }

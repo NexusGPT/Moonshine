@@ -3,7 +3,7 @@
 import { APP } from "../../_kit/app.ts";
 import { O01COPY } from "../copy.ts";
 import { must } from "../dom.ts";
-import { O01NEEDDOC } from "../need-doc.ts";
+import type { NeedDoc } from "../need-doc.ts";
 import { changed } from "./live.ts";
 import type { FileSlot, PFile } from "./types.ts";
 
@@ -111,7 +111,7 @@ function shut(back: boolean) {
       .querySelector<HTMLElement>(`[data-fl-open="${CSS.escape(v.id)}"][data-fl-person="${CSS.escape(v.person)}"]`)
       ?.focus();
 }
-function view(person: string, id: string) {
+function view(doc: NeedDoc, person: string, id: string) {
   const files = slots[person]?.files ?? [];
   if (!files.length) return;
   shut(false);
@@ -128,7 +128,7 @@ function view(person: string, id: string) {
   over.addEventListener("pointerdown", e => {
     if (e.target === over) v.doc?.close();
   });
-  v.doc = O01NEEDDOC.openFiles({
+  v.doc = doc.openFiles({
     id: `person.${person}`,
     files: files.map(f => ({
       id: f.id,
@@ -152,8 +152,13 @@ function view(person: string, id: string) {
 }
 /** opens a file of a person; the list is read first when it is not there yet */
 export async function openFile(person: string, id: string) {
-  if (slots[person]?.st !== "ok") await load(person);
-  view(person, id);
+  /* the viewer is a large file: it comes with the first file opened */
+  const [viewerFile] = await Promise.all([
+    import("../need-doc.ts").catch(() => null),
+    slots[person]?.st !== "ok" && load(person)
+  ]);
+  if (viewerFile) view(viewerFile.O01NEEDDOC, person, id);
+  else APP.toast("The file viewer did not load. Try again.");
 }
 /** Escape closes the viewer first: each screen that shows files asks this in its own esc() */
 export function esc() {

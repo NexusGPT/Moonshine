@@ -49,22 +49,24 @@ const textStream = (/** @type {string} */ line) => `BT /F1 18 Tf 72 760 Td (${li
 
 /** A zip of the given { name: text } entries, the form of a .docx. Stored, not deflated: deflate's bytes differ between zlib
     versions, so a deflated file would match make() on one Node version only. */
-function zip(/** @type {{ [name: string]: string }} */ entries) {
+/** @param {{ [name: string]: string }} entries @param {boolean} [packed] deflated, for a file made and read in one run */
+function zip(entries, packed = false) {
   const locals = [];
   const centrals = [];
   let offset = 0;
   for (const [name, text] of Object.entries(entries)) {
     const raw = Buffer.from(text, "utf8");
-    const data = raw;
+    const data = packed ? zlib.deflateRawSync(raw) : raw;
+    const method = packed ? 8 : 0;
     const nameBuf = Buffer.from(name, "utf8");
     const crc = zlib.crc32(raw);
     const head = Buffer.alloc(30);
-    head.writeUInt32LE(0x04034b50, 0); head.writeUInt16LE(20, 4); head.writeUInt16LE(0, 6); head.writeUInt16LE(0, 8);
+    head.writeUInt32LE(0x04034b50, 0); head.writeUInt16LE(20, 4); head.writeUInt16LE(0, 6); head.writeUInt16LE(method, 8);
     head.writeUInt32LE(0, 10); head.writeUInt32LE(crc, 14); head.writeUInt32LE(data.length, 18); head.writeUInt32LE(raw.length, 22);
     head.writeUInt16LE(nameBuf.length, 26); head.writeUInt16LE(0, 28);
     const central = Buffer.alloc(46);
     central.writeUInt32LE(0x02014b50, 0); central.writeUInt16LE(20, 4); central.writeUInt16LE(20, 6); central.writeUInt16LE(0, 8);
-    central.writeUInt16LE(0, 10); central.writeUInt32LE(0, 12); central.writeUInt32LE(crc, 16); central.writeUInt32LE(data.length, 20);
+    central.writeUInt16LE(method, 10); central.writeUInt32LE(0, 12); central.writeUInt32LE(crc, 16); central.writeUInt32LE(data.length, 20);
     central.writeUInt32LE(raw.length, 24); central.writeUInt16LE(nameBuf.length, 28); central.writeUInt32LE(offset, 42);
     locals.push(head, nameBuf, data);
     centrals.push(central, nameBuf);
@@ -78,13 +80,14 @@ function zip(/** @type {{ [name: string]: string }} */ entries) {
   return Buffer.concat([...locals, dir, end]);
 }
 
-function docx(/** @type {string[]} */ paragraphs) {
+/** @param {string[]} paragraphs @param {boolean} [packed] */
+export function docx(paragraphs, packed = false) {
   const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
   return zip({
     "[Content_Types].xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`,
     "_rels/.rels": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`,
     "word/document.xml": `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="${W}"><w:body>${paragraphs.map((/** @type {string} */ p) => `<w:p><w:r><w:t>${p}</w:t></w:r></w:p>`).join("")}</w:body></w:document>`,
-  });
+  }, packed);
 }
 
 /** An 8 by 8 grey picture, the only thing on the page of the scanned PDF. */

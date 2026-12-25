@@ -295,7 +295,7 @@ export function makeReader({ get, lookup = systemLookup }: { get?: Get; lookup?:
     return u.toString();
   }
 
-  /** GET with at most MAX_REDIRECTS redirects, each checked. null on a refusal, a failure or a body over the limit. */
+  /** One picture or page: GET with at most MAX_REDIRECTS redirects, each checked. null on a refusal, a failure or a body over the limit. */
   async function follow(url: string, maxBytes: number, accept: string) {
     let at = await checkedUrl(url);
     for (let hop = 0; at && hop <= MAX_REDIRECTS; hop++) {
@@ -347,5 +347,5 @@ export function makeReader({ get, lookup = systemLookup }: { get?: Get; lookup?:
     return picture ? { picture, from: "favicon" } : null;
   }
 
-  return { read };
+  return { read, follow };
 }

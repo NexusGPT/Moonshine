@@ -32,6 +32,7 @@ after(async () => {
 beforeEach(() => {
   double.requests.length = 0;
   double.acceptSends(false);
+  double.pageAccountsBy(50);
   globalThis.fetch = async (url, init) => {
     if (/^https?:\/\/127\.0\.0\.1[:/]/.test(String(url))) return realFetch(url, init);
     throw new Error("an outside call in a test: refused");
@@ -115,6 +116,19 @@ test("with the switch exactly 'on' a network message starts a chat with the pers
   const sent = double.requests.find(r => r.line === "POST /api/v1/chats");
   assert.match(String(sent?.body), /ACoAAinventedNeliah/);
   assert.match(String(sent?.body), /acc-li-ok/);
+});
+
+test("an account past the first page of the account list sends too", async () => {
+  double.acceptSends(true);
+  double.pageAccountsBy(1);
+  const out = await create({ env: env({ APP_LIVE_SENDS: "on" }) }).send({
+    channel: "linkedin",
+    to: "ACoAAinventedNeliah",
+    text: "Invented hello.",
+    account: "acc-li-ok"
+  });
+  assert.equal(out.state, "sent");
+  assert.ok(double.requests.filter(r => r.line === "GET /api/v1/accounts").length > 1, "more than one page was read");
 });
 
 test("two LinkedIn accounts signed in and none named: the send is refused, never guessed, and nothing is sent", async () => {

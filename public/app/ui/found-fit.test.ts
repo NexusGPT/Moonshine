@@ -23,7 +23,7 @@ function page() {
     virtualConsole: new VirtualConsole()
   });
   const w = dom.window;
-  w.lucide = { createIcons() {} };
+  w.lucide = { icons: {} };
   for (const f of [
     "public/app/_data/data.ts",
     "public/app/ui/words.ts",

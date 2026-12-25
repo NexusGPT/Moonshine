@@ -79,7 +79,6 @@ import { APPSERVICE, APPWORDS } from "./words.ts";
 import { O01CLOCK, O01ME, O01NEEDSHUT, O01SNAME, O01X } from "./data.ts";
 import { CW } from "./search/crit.ts";
 import { sentenceOf } from "./search/state.ts";
-import { O01NEEDDOC } from "./need-doc.ts";
 import { blank, O01REASON } from "./reason.ts";
 import { O01SRGO, O01SRTAKE } from "./screen-searches.ts";
 import { O01NSX } from "./screen-need-search.ts";
@@ -2188,9 +2187,6 @@ function build() {
   const still = () =>
     document.documentElement.classList.contains("still") ||
     !!(typeof window.matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const docId = (n: Need) => O01NEEDDOC.documentId(n) ?? NKEY(n);
-  const noteList = (n: Need) => O01NEEDDOC.notes(docId(n));
-  const noteCount = (n: Need) => O01NEEDDOC.count(docId(n));
   /* A search with no need belongs to no need page"): the searches of a need are those
      saved for it (s.need, its place in the list of needs). A search with no need is on no need page; in sample mode the two seed searches (no need
      written) are the sample need's, as on a fresh page. */
@@ -2583,9 +2579,6 @@ function build() {
     peopleCount,
     searchesOf: (n: Need) => searchesOf(data(APP), n),
     runOf,
-    noteCount,
-    noteList,
-    docId,
     dayTxt,
     runs: () =>
       REAL()

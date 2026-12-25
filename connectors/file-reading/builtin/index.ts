@@ -10,13 +10,18 @@
    OCR is off, as in the seed's call (connectors/file-reading/address/lib/index.ts, its OCR constant): a PDF whose pages
    hold no text (a scan) answers needs-ocr, and no file goes to an outside OCR.
    A refusal throws ConnectorError "invalid" with `reason`, one of the seed's codes: "bad-request" (not the contract's
-   shape), "unsupported" (another type), "empty" (no bytes), "too-big" (over MAX_BYTES), "unreadable" (the bytes are not
+   shape), "unsupported" (another type), "empty" (no bytes), "too-big" (over MAX_BYTES), "too-long" (over
+   the time or memory of one read, worker.ts), "unreadable" (the bytes are not
    a file of that type, or a locked PDF), "needs-ocr" (a scan). Its message is in words and names no file and no text. */
 
+import { Worker } from "node:worker_threads";
 import { ConnectorError } from "../../../server/connectors/errors.ts";
 
 /** The largest file read: 10 MB (a resume or a brief is far smaller). */
 export const MAX_BYTES = 10 * 1024 * 1024;
+/** What one read may use: far more than a resume needs. */
+const MEMORY_MB = 512;
+const TIME_MS = 20_000;
 export const OCR = "off";
 export const TYPES = Object.freeze(["pdf", "docx", "txt"]);
 
@@ -25,6 +30,7 @@ export const REASONS = Object.freeze({
   unsupported: "only PDF, Word (.docx) and text files are read",
   empty: "the file is empty",
   "too-big": `the file is over ${MAX_BYTES / 1024 / 1024} MB`,
+  "too-long": "the file takes too much time or memory to read",
   unreadable: "the file could not be read as the type it says it is",
   "needs-ocr": "the file holds pictures of pages and no text: reading it needs OCR, which is off"
 });
@@ -33,64 +39,28 @@ function refuse(reason: keyof typeof REASONS) {
   return Object.assign(new ConnectorError("invalid", REASONS[reason]), { reason });
 }
 
-let pdfjs: typeof import("pdfjs-dist/legacy/build/pdf.mjs") | null = null;
-let mammoth: typeof import("mammoth") | null = null;
-const pdfLib = async () => (pdfjs ??= await import("pdfjs-dist/legacy/build/pdf.mjs"));
-const wordLib = async () => (mammoth ??= (await import("mammoth")).default);
-
-/** The text of one page: the library's text items, a new line where the item ends one. */
-const pageText = (content: { items: { str?: string; hasEOL?: boolean; type?: string; id?: string }[] }) =>
-  content.items
-    .map(i => (i.str ?? "") + (i.hasEOL ? "\n" : ""))
-    .join("")
-    .trim();
-
-async function readPdf(bytes: Buffer) {
-  const { getDocument, VerbosityLevel } = await pdfLib();
-  const task = getDocument({
-    data: new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.length),
-    disableFontFace: true,
-    useSystemFonts: false,
-    useWorkerFetch: false,
-    stopAtErrors: false,
-    verbosity: VerbosityLevel.ERRORS
+/** Reads the file in a thread of its own (worker.ts), stopped past MEMORY_MB or TIME_MS: such a file is "too-long". */
+function readApart(type: "pdf" | "docx", bytes: Buffer): Promise<{ text: string; pages: number | null }> {
+  return new Promise((done, fail) => {
+    const worker = new Worker(new URL("./worker.ts", import.meta.url), {
+      workerData: { type, bytes: new Uint8Array(bytes) },
+      resourceLimits: { maxOldGenerationSizeMb: MEMORY_MB }
+    });
+    const timer = setTimeout(() => end(() => fail(refuse("too-long"))), TIME_MS);
+    const end = (answer: () => void) => {
+      clearTimeout(timer);
+      answer();
+      void worker.terminate();
+    };
+    worker.once("message", (m: { text: string; pages: number | null } | { reason: keyof typeof REASONS }) =>
+      end(() => ("reason" in m ? fail(refuse(m.reason)) : done(m)))
+    );
+    /* out of memory, or a fault of the library outside its own promise */
+    worker.once("error", (e: Error & { code?: string }) =>
+      end(() => fail(refuse(e.code === "ERR_WORKER_OUT_OF_MEMORY" ? "too-long" : "unreadable")))
+    );
+    worker.once("exit", () => end(() => fail(refuse("unreadable"))));
   });
-  let doc;
-  try {
-    doc = await task.promise;
-  } catch {
-    await task.destroy().catch(() => {});
-    throw refuse("unreadable");
-  }
-  try {
-    const texts: string[] = [];
-    for (let n = 1; n <= doc.numPages; n++) {
-      const page = await doc.getPage(n);
-      texts.push(pageText(await page.getTextContent()));
-      page.cleanup();
-    }
-    if (doc.numPages > 0 && texts.every(t => !t)) throw refuse("needs-ocr");
-    return { text: texts.filter(Boolean).join("\n\n"), pages: doc.numPages };
-  } catch (e) {
-    throw e instanceof ConnectorError ? e : refuse("unreadable");
-  } finally {
-    await task.destroy().catch(() => {});
-  }
-}
-
-async function readDocx(bytes: Buffer) {
-  const lib = await wordLib();
-  let out;
-  try {
-    out = await lib.extractRawText({ buffer: bytes });
-  } catch {
-    throw refuse("unreadable");
-  }
-  const text = String(out?.value ?? "")
-    .replace(/\r\n?/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-  return { text, pages: null };
 }
 
 const readTxt = (bytes: Buffer) => ({ text: bytes.toString("utf8").replace(/^﻿/, ""), pages: null });
@@ -98,12 +68,12 @@ const readTxt = (bytes: Buffer) => ({ text: bytes.toString("utf8").replace(/^﻿
 /** Whether both libraries load: { state: "connected" } or { state: "failed", reason }. */
 async function test() {
   try {
-    await pdfLib();
+    await import("pdfjs-dist/legacy/build/pdf.mjs");
   } catch {
     return { state: "failed", reason: "the PDF reader did not load: run pnpm install" };
   }
   try {
-    await wordLib();
+    await import("mammoth");
   } catch {
     return { state: "failed", reason: "the Word reader did not load: run pnpm install" };
   }
@@ -124,8 +94,7 @@ export default {
     const bytes = Buffer.from(base64, "base64");
     if (!bytes.length) throw refuse("empty");
     if (bytes.length > MAX_BYTES) throw refuse("too-big");
-    if (type === "pdf") return readPdf(bytes);
-    if (type === "docx") return readDocx(bytes);
+    if (type === "pdf" || type === "docx") return readApart(type, bytes);
     return readTxt(bytes);
   }
 };

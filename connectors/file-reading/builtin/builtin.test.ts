@@ -11,7 +11,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { JSDOM } from "jsdom";
-import { KNOWN, FILES } from "./testfiles/make.mjs";
+import { KNOWN, FILES, docx } from "./testfiles/make.mjs";
 import { runContract } from "../../../server/connectors/contract-tests/run.ts";
 import { el } from "../../../server/page-of.ts";
 
@@ -97,6 +97,21 @@ test("a file over the size limit is refused before it is read", async () => {
     c.read({ name: "invented.txt", type: "txt", base64: Buffer.alloc(MAX_BYTES + 1, 65).toString("base64") }),
     "too-big"
   );
+});
+
+test("a small Word file that unpacks to a huge one is refused, and the app goes on meanwhile", async () => {
+  const bytes = docx(Array(400_000).fill("a"), true);
+  assert.ok(bytes.length < 200_000, `${bytes.length} bytes`);
+  const c = await connector();
+  let late = 0,
+    last = performance.now();
+  const beat = setInterval(() => {
+    late = Math.max(late, performance.now() - last);
+    last = performance.now();
+  }, 20);
+  await refuses(c.read({ name: "invented.docx", type: "docx", base64: bytes.toString("base64") }), "too-long");
+  clearInterval(beat);
+  assert.ok(late < 1000, `the main thread waited ${Math.round(late)} ms`);
 });
 
 test("nothing leaves the machine while reading: no fetch is made", async () => {

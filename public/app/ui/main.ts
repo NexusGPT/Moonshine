@@ -17,7 +17,6 @@ import * as flow from "./flow.ts";
 import * as writerWait from "./writer-wait.ts";
 import * as screenHome from "./screen-home.ts";
 import * as screen from "./screen.ts";
-import * as needDoc from "./need-doc.ts";
 import * as screenNeed from "./screen-need.ts";
 import * as screenCriteria from "./screen-criteria.ts";
 import * as liPlaces from "./li-places.ts";
@@ -67,7 +66,6 @@ const modules = [
   writerWait,
   screenHome,
   screen,
-  needDoc,
   screenNeed,
   screenCriteria,
   liPlaces,
@@ -152,7 +150,6 @@ flow.start();
 writerWait.start();
 screenHome.start();
 screen.start();
-needDoc.start();
 screenNeed.start();
 screenCriteria.start();
 liPlaces.start();
