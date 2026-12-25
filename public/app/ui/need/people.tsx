@@ -11,6 +11,7 @@ import { Token } from "@astryxdesign/core/Token";
 import type { App, Need, Person } from "../../../../src/screen-types.ts";
 import { Icon, Press } from "../../_kit/react/kit.tsx";
 import { Title, plus } from "../../_kit/react/page.tsx";
+import { valuesSaid } from "../criteria/values.ts";
 import { SaidLine } from "../missing.tsx";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
 import { needNext } from "../searches/schedule.ts";
@@ -72,14 +73,7 @@ function Setup({ K, n }: { K: App; n: Need }) {
               {groups.map(g => (
                 <div key={g.id}>
                   <dt>{g.l}</dt>
-                  <dd>
-                    {g.inc.map(v => (
-                      <Token key={v} size="sm" label={v} />
-                    ))}
-                    {g.exc.map(v => (
-                      <Token key={v} size="sm" icon={<Icon name="ban" size={12} />} label={`not ${v}`} />
-                    ))}
-                  </dd>
+                  <dd>{valuesSaid(g.inc, g.exc)}</dd>
                 </div>
               ))}
             </dl>

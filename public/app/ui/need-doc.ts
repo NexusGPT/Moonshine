@@ -813,7 +813,7 @@ function start() {
         d.notes = [
           {
             id: "s3",
-            who: "Lena",
+            who: "Aline Dorsaert",
             at: ago(5),
             text: "The client prefers someone who has defended a claim above one million euro. I raised the weight of Negotiation.",
             tag: ""
@@ -827,7 +827,7 @@ function start() {
           },
           {
             id: "s1",
-            who: "Lena",
+            who: "Aline Dorsaert",
             at: ago(72),
             title: "Call with the project director",
             tag: "Client",

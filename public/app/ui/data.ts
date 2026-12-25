@@ -23,7 +23,9 @@ import type {
   SearchField
 } from "../../../src/screen-types.ts";
 import { DATA_VERSION } from "../_data/data.ts";
+import { readFifth } from "../_data/readings.ts";
 import { APPBOOT, AppStore } from "./store.ts";
+import { inDemo } from "./demo.ts";
 import { APPSERVICE, APPWORDS } from "./words.ts";
 import { TEAM } from "../_kit/team.ts";
 import { O01LOGOS } from "./logos/index.ts";
@@ -144,8 +146,10 @@ export let O01SAMPLEN: SampleNeeds;
 export let O01SNAME: (s: { name?: unknown } | string | null | undefined) => unknown;
 export let O01X: Needs;
 
-/** Nobody is read: no AI is connected, or it is the sample agency's. Asked at each use, as one may be connected over the screen. */
-export const noAi = () => notReady("ai-steps") || APPBOOT?.app?.connectors?.["ai-steps"]?.sample === true;
+/** Nobody is read: no AI is connected, or it is the sample agency's. Asked at each use, as one may be connected over the screen. The
+    demo's people carry their invented scores. */
+export const noAi = () =>
+  !inDemo() && (notReady("ai-steps") || APPBOOT?.app?.connectors?.["ai-steps"]?.sample === true);
 
 /** One of the page's built-in sample people: not the seeded sample agency's (a roster id), nor one found by a search. */
 export function builtInSample(p: { id?: string | number; xf?: unknown; roster?: unknown }) {
@@ -614,15 +618,6 @@ export function start() {
         found: 4,
         fresh: 0,
         state: "Done"
-      },
-      {
-        name: "CRM, people placed before",
-        src: "CRM",
-        ic: "database",
-        sched: "Once, 1 December",
-        found: 4,
-        fresh: 0,
-        state: "Done"
       }
     ];
     const sameAs = (r: Search, o: Search) => {
@@ -661,7 +656,7 @@ export function start() {
       [AWS(5), sum("submitted"), "file-check-2"]
     ];
     const weeks = {
-      labels: ["13 Oct", "20 Oct", "27 Oct", "3 Nov", "10 Nov", "17 Nov", "24 Nov", "1 Dec"],
+      labels: [],
       linkedin: [3, 4, 2, 5, 4, 6, 5, 6],
       app: [1, 2, 1, 2, 1, 2, 2, 3],
       recent: 4
@@ -695,7 +690,7 @@ export function start() {
           {
             t: "Send 2 profiles to the client",
             s: N0.need || "",
-            due: N0.closes || "11 December",
+            due: N0.closes || "Today",
             tone: "mute",
             ic: "file-check-2",
             go: "o01-need"
@@ -717,7 +712,7 @@ export function start() {
             src: "LinkedIn",
             ic: "linkedin",
             sched: "Every weekday at 07:00",
-            found: 10,
+            found: 7,
             fresh: N0.new || 5,
             state: "Scheduled"
           },
@@ -726,7 +721,7 @@ export function start() {
             src: "CRM",
             ic: "database",
             sched: "Once, 1 December",
-            found: 4,
+            found: 3,
             fresh: 0,
             state: "Done"
           }
@@ -1199,6 +1194,7 @@ export function start() {
       ),
       ...(REAL ? [] : [{ id: "i1", name: "", def: "", type: "", ic: "", ...specOf("i1") }])
     ]; /* REAL: no sample intrinsic either */
+    if (!REAL) readFifth(K.P.filter(builtInSample), "i1");
     const scored = crit.filter(c => !c.must),
       musts = crit.filter(c => c.must);
     /* The sample need owns the sample's five. A need with none has none."):

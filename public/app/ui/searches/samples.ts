@@ -1,4 +1,4 @@
-/* SAMPLE: the three searches of the sample data. Their runs add up to the ten people the sample holds. All of it is invented. */
+/* SAMPLE: the three searches of the sample data. The people of the first two are the ten people the sample holds, each in one search. All of it is invented. */
 import type { Needs, Person, SearchCrit, SearchRec } from "../../../../src/screen-types.ts";
 import { O01CLOCK } from "../data.ts";
 import { APPSERVICE } from "../words.ts";
@@ -9,7 +9,7 @@ export function samples(X: Needs, top: Person[], inB: (p: Person) => boolean, cr
   /* when each person of the people search was found */
   const when = (p: Person | undefined) => {
     const i = p ? li.indexOf(p) : -1;
-    return i > -1 && i < a.fresh ? 0 : i > -1 && i < a.fresh + 2 ? 1 : 2;
+    return i > -1 && i < a.fresh ? 0 : i > -1 && i < a.fresh + 1 ? 1 : 2;
   };
   const T0 = "Today " + O01CLOCK.todayAt(240),
     WHEN = [T0, "Yesterday 07:00", "Monday 07:00"];
@@ -26,15 +26,15 @@ export function samples(X: Needs, top: Person[], inB: (p: Person) => boolean, cr
     sched0: a.sched,
     f: { rep: "week", n: 1, days: [0, 1, 2, 3, 4], at: "07:00" },
     crit,
-    people: top,
+    people: li,
     isNew: p => when(p) === 0,
     foundAt: p => WHEN[when(p)],
     runs: [
-      ["Monday 07:00, first run", 3, 10],
-      ["Tuesday 07:00", 0, 10],
-      ["Wednesday 07:00", 0, 10],
-      ["Yesterday 07:00", 2, 10],
-      [T0, 5, 10]
+      ["Monday 07:00, first run", 1, a.found],
+      ["Tuesday 07:00", 0, a.found],
+      ["Wednesday 07:00", 0, a.found],
+      ["Yesterday 07:00", 1, a.found],
+      [T0, a.fresh, a.found]
     ],
     pool: 212
   };

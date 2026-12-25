@@ -7,10 +7,10 @@ import { Button } from "@astryxdesign/core/Button";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { List, ListItem } from "@astryxdesign/core/List";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
-import { Token } from "@astryxdesign/core/Token";
 import type { SearchField } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
 import { Title, plus } from "../../_kit/react/page.tsx";
+import { valuesSaid } from "../criteria/values.ts";
 import { O01NSX } from "../screen-need-search.ts";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
 import { Marked } from "../search/marked.tsx";
@@ -57,13 +57,9 @@ function Sentence({ groups }: { groups: SearchField[] }) {
         .map(g => (
           <span key={g.id}>
             {g.inc.length ? <small>{LINKS[g.id] ?? g.l.toLowerCase()}</small> : null}
-            {g.inc.map(v => (
-              <Token key={v} size="sm" label={v} />
-            ))}
+            {valuesSaid(g.inc)}
             {g.exc.length ? <small>leaving out</small> : null}
-            {g.exc.map(v => (
-              <Token key={v} size="sm" icon={<Icon name="ban" size={12} />} label={v} />
-            ))}
+            {valuesSaid(g.exc)}
           </span>
         ))}
     </div>

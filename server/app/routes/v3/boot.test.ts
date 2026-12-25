@@ -772,7 +772,7 @@ test("B14 GET /api/v3/boot?with=app answers words.roles, words.stages, brand.nam
   ]);
   assert.deepEqual(app.messaging.channels, [
     { id: "email", label: "E-mail" },
-    { id: "network", label: "Network messages" }
+    { id: "network", label: "Network" }
   ]);
   assert.deepEqual(
     stateOf({ ...b.body, app: undefined }).docs,

@@ -155,7 +155,8 @@ function sampleMembers(K: App) {
             at: rank < 5 ? `Today ${O01CLOCK.todayAt(240)}` : "1 December"
           }
         ];
-      if (hse > -1 && /safety|hse|prevention/.test(title)) m.push({ n: hse, s: 2, sc: 86, t: 8, at: "28 November" });
+      if (hse > -1 && /safety|hse|prevention/.test(title))
+        m.push({ n: hse, s: 2, sc: p.score ?? null, t: 8, at: "28 November" });
       else if (bid > -1 && /contract manager/.test(title) && k < 3) {
         const sc = p.score == null ? null : Math.min(94, p.score + 9 - k * 4);
         m.push({ n: bid, s: k === 0 ? 1 : 0, sc, t: 6 - k, at: "26 November" });
@@ -250,7 +251,7 @@ export function sourceOf(K: App, p: Person): Source {
 export const sources = (): { [s in Source]: { icon: string; label: string } } => ({
   search: {
     icon: "linkedin",
-    label: APPSERVICE.searchHead === "People search" ? "People search" : `${APPSERVICE.searchHead} search`
+    label: APPSERVICE.searchHead.endsWith("search") ? APPSERVICE.searchHead : `${APPSERVICE.searchHead} search`
   },
   CRM: { icon: "database", label: "CRM" },
   cv: { icon: "file-text", label: "CV" }

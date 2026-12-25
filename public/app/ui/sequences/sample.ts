@@ -1,7 +1,7 @@
 /* The sample's own sequences: the first runs on the need of the data with its ten people, the others are invented. */
 import type { Need } from "../../../../src/screen-types.ts";
 import type { Ready } from "./ready.ts";
-import type { Seq } from "./types.ts";
+import type { Run, Seq, SeqDoc } from "./types.ts";
 
 export type Own = {
   id: string;
@@ -97,3 +97,37 @@ export const sampleList = (own: Own[], N: Need[], everyone: number, readyOf: (id
     ready: readyOf(ready).name,
     ...(id === "s1" ? { real: true } : {})
   }));
+
+/** what the first sequence did, as its figures say it: ten invitations, five messages and two emails, and three people who replied.
+ * Those whose stage says they replied, or were interviewed since, come first. */
+export function sampleRuns(
+  people: { id: string; stage: string }[],
+  replied: string,
+  now: Date = new Date()
+): { [personId: string]: Run } {
+  const sent = (ch: string, daysAgo: number) => {
+    const on = new Date(now.getTime() - daysAgo * 864e5);
+    /* weekdays only: what falls on a weekend went on the Friday */
+    on.setUTCDate(on.getUTCDate() - ([2, 0, 0, 0, 0, 0, 1][on.getUTCDay()] ?? 0));
+    on.setUTCHours(8, 0, 0, 0);
+    return { ch, at: "09:00", on: on.toISOString(), dry: false };
+  };
+  const told: Run[] = [
+    { accepted: true, stopped: "replied", steps: { 0: sent("inv", 16), 1: sent("msg", 13) } },
+    { accepted: true, stopped: "replied", steps: { 0: sent("inv", 16), 1: sent("msg", 13), 2: sent("out", 9) } },
+    { accepted: true, stopped: "replied", steps: { 0: sent("inv", 16), 1: sent("msg", 12), 2: sent("out", 8) } },
+    { accepted: true, steps: { 0: sent("inv", 5), 1: sent("msg", 2) } },
+    { accepted: true, steps: { 0: sent("inv", 5), 1: sent("msg", 2) } }
+  ];
+  const answered = (p: { stage: string }) => p.stage === replied || p.stage === "Interview",
+    first = [...people.filter(answered), ...people.filter(p => !answered(p))];
+  return Object.fromEntries(first.map(({ id }, i) => [id, told[i] ?? { steps: { 0: sent("inv", 5) } }]));
+}
+
+/** the document before anything was saved: everyone in the first sequence, with its record; no sequence, no record */
+export const firstDoc = (list: Seq[], people: { id: string; stage: string }[], replied: string): SeqDoc => ({
+  list,
+  enrolled: { s1: people.map(p => p.id) },
+  runs: list.length ? { s1: sampleRuns(people, replied) } : {},
+  tests: []
+});

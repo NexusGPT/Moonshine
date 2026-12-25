@@ -25,6 +25,7 @@ function page() {
   const w = dom.window;
   w.lucide = { icons: {} };
   for (const f of [
+    "public/app/ui/need-dates.ts",
     "public/app/_data/data.ts",
     "public/app/ui/words.ts",
     "public/app/_kit/team.ts",
