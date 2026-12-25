@@ -79,11 +79,13 @@ export function runNotes(S: SearchRec): Note[] {
   return out;
 }
 
-/** the people the last run left out only for what their profile does not mention, when the people search can still answer them */
+/** the people the last run left out only for what their profile does not mention. The people search answers them only once it has nobody
+    left who meets everything, so a run that ended full, or was stopped, offers none: a new one would bring, and charge, more matches */
 export function unsaid(S: SearchRec) {
   const p = S.runP,
     lb = (p?.lb || []).filter(x => x.notShown);
-  if (!p?.done || !p.asksNotShown || p.notShown || !lb.length) return "";
+  if (p?.status !== "done" || !p.asksNotShown || p.notShown || !lb.length) return "";
+  if (Number(p.taken) >= Number(p.max)) return "";
   /* one person can miss two checks, so the longest count is the least there can be */
   const n = Math.max(...lb.map(x => x.notShown)),
     all = lb.map(x => x.label).join("; ");

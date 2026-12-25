@@ -530,7 +530,7 @@ export async function runCampaigns({
     const known = rests.get(account);
     if (known !== undefined || !messaging.restsUntil) return known ?? null;
     const until = (await messaging.restsUntil({ accountId: account }).catch(() => null))?.until,
-      x = until
+      x: Why | null = until
         ? `LinkedIn asked this account to slow down: sending goes on by itself from ${clockIn(hours.time_zone, until)}`
         : null;
     rests.set(account, x);

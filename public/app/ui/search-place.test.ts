@@ -429,7 +429,10 @@ test("people left out only for what their profile does not mention are offered, 
       at: 0,
       runP: {
         taken: 2,
+        max: 100,
         done: true,
+        status: "done",
+        ...progress,
         ...rnRun({ source: "inv-search", progress: { taken: 2, done: true, leftOutBy: lb, ...progress } })
       }
     });
@@ -443,6 +446,12 @@ test("people left out only for what their profile does not mention are offered, 
     ),
     "At least 2 profiles do not mention everything you asked for: Locations: Ghent; Schools: invented."
   );
+  assert.equal(
+    unsaid(ran({ asksNotShown: true, max: 2 })),
+    "",
+    "a full run: a new one would bring more matches, not them"
+  );
+  assert.equal(unsaid(ran({ asksNotShown: true, status: "stopped" })), "");
   assert.equal(unsaid(ran({})), "", "a people search that cannot answer them offers nothing");
   assert.equal(unsaid(ran({ asksNotShown: true, notShown: true })), "", "this run has them already");
   assert.equal(unsaid(ran({ asksNotShown: true }, [{ label: "Locations: Ghent", notMet: 4, notShown: 0 }])), "");

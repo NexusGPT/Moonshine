@@ -103,7 +103,16 @@ test("an account the network asked to slow down says so and when it goes on; onc
       admin: true,
       when: () => "28 Dec 09:00",
       cards: [
-        { kind: "messaging", label: "Pier", sample: false, state: "connected", source: null, last4: null, can: [] }
+        {
+          kind: "messaging",
+          name: "pier",
+          label: "Pier",
+          sample: false,
+          state: "connected",
+          source: null,
+          last4: null,
+          can: []
+        }
       ]
     },
     me = (restsUntil: string | null) =>
