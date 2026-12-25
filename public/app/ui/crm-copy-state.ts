@@ -1,5 +1,5 @@
-/* How the copy of the CRM stands, on any screen: what is drawn for each state (copyView), and starting and following one
-   (copyFollower). Used by the CRM's row on Connections. The server judges the state (GET /api/v3/crm-sync, its copy field:
+/* How the copy of the CRM stands, on any screen: what is drawn for each state (copyView), who it kept although the CRM no longer
+   lists them (lineView, for the CRM's row and Home), and starting and following one (copyFollower). The server judges the state (GET /api/v3/crm-sync, its copy field:
    server/app/crm-copy/copy-state.ts); nothing here works it out, so no two screens can say something else. No screen is imported:
    the page hands over how it is drawn again and whether it is still on screen. */
 import type { CopyState } from "../../../src/contracts/setup.ts";
@@ -9,6 +9,9 @@ import { APPBRAND } from "./words.ts";
 
 /** unread: its progress could not be read for 30 seconds; null: not known yet, or no CRM is connected */
 export type CopySeen = CopyState | "unread" | null;
+export type Hold = NonNullable<CopyState["hold"]>;
+/** The words of a copy; with hold, the button that asks before it removes them (held.tsx). */
+export type CopySaid = Said & { hold?: Hold };
 export type CopyView = {
   icon: string;
   /** the colour of the icon: "" for a plain one */
@@ -19,14 +22,23 @@ export type CopyView = {
   said: string;
   /** a copy runs: its button waits, and keeps the focus */
   busy: boolean;
-  act: "copy" | "reconnect" | "read" | null;
+  act: "copy" | "reconnect" | "remove" | "read" | null;
+  /** the act is an administrator's: a member reads the words, with no button */
+  admins?: boolean;
+  /** with remove: who would go */
+  hold?: Hold;
   /** the act is the next thing to do. Once a copy was whole, copying again can wait */
   main: boolean;
 };
 
 /** The words of the button of each act. */
-export const COPY_ACTS = { copy: "Copy now", reconnect: "Reconnect", read: "Try again" };
-const peopleWords = (n: number) => (n ? `${n.toLocaleString("en")} ${n === 1 ? "person" : "people"}` : "");
+export const COPY_ACTS = { copy: "Copy now", reconnect: "Reconnect", remove: "Remove them", read: "Try again" };
+const counted = (n: number, one: string, many: string) =>
+  n ? `${n.toLocaleString("en")} ${n === 1 ? one : many}` : "";
+const peopleWords = (n: number) => counted(n, "person", "people");
+/** "245 people and 12 clients" */
+export const holdWords = ({ people, clients }: Hold) =>
+  [peopleWords(people), counted(clients, "client", "clients")].filter(Boolean).join(" and ");
 
 const QUIET: CopyView = { icon: "database", tone: "", words: "", said: "", busy: false, act: null, main: false };
 /** What to draw for a state of the copy. */
@@ -53,15 +65,46 @@ export function copyView(copy: CopySeen, product: string): CopyView {
     case "stopped":
       return wait("circle-alert", "The copy stopped.", "copy");
     case "refused":
-      return { ...wait("key-round", "Key refused", "reconnect"), tone: "bad" };
+      return { ...wait("key-round", "Key refused", "reconnect"), tone: "bad", admins: true };
   }
 }
 
+/** Whom the copy kept although the CRM no longer lists them; null when it kept nobody. An empty list offers no removal: its usual
+    cause is a permission or a filter in the CRM. */
+function keptView({ hold, empty }: CopyState): CopyView | null {
+  const line = { ...QUIET, icon: "user-minus", tone: "warn", admins: true } as const;
+  const none = (["people", "clients", "requests"] as const).find(list => empty?.[list]);
+  if (empty && none)
+    return {
+      ...line,
+      words: `The CRM lists no ${none}. Your ${empty[none].toLocaleString("en")} ${empty[none] === 1 ? "was" : "were"} kept.`,
+      act: "copy"
+    };
+  if (!hold) return null;
+  const fewer = [
+    counted(hold.people, "fewer person", "fewer people"),
+    counted(hold.clients, "fewer client", "fewer clients")
+  ];
+  return {
+    ...line,
+    words: `The CRM lists ${fewer.filter(Boolean).join(" and ")}. ${hold.clients ? "Nothing" : "Nobody"} was removed.`,
+    act: "remove",
+    hold
+  };
+}
+/** The one line about the copy, where it is drawn once: the first cause that is true. A list of people, clients or requests says
+    only how its copy went (copyView). */
+export function lineView(copy: CopySeen, product: string): CopyView {
+  const ended = !!copy && copy !== "unread" && copy.state !== "copying" && copy.state !== "refused";
+  return (ended && keptView(copy)) || copyView(copy, product);
+}
+
 /** The same as one line to read, with the one act; an administrator's act is not offered to a member. */
-export function copySaid(v: CopyView, admin: boolean, does: { start: () => void; again: () => void }): Said {
+export function copySaid(v: CopyView, admin: boolean, does: { start: () => void; again: () => void }): CopySaid {
   const words = v.busy ? ["Copying", v.words].filter(Boolean).join(" ") : v.words || v.said;
   const said: Said = { icon: v.icon, tone: v.tone, words };
-  if (!v.act || (v.act === "reconnect" && !admin)) return said;
+  if (!v.act || (v.admins && !admin)) return said;
+  if (v.act === "remove") return { ...said, hold: v.hold };
   const says = COPY_ACTS[v.act];
   if (v.act === "reconnect") return { ...said, act: { says, name: "Reconnect CRM", connect: "crm" } };
   return { ...said, act: { says, busy: v.busy, press: v.act === "read" ? does.again : does.start } };
@@ -81,7 +124,7 @@ export const copySince = (copy: CopySeen, testedAt: string | null | undefined): 
 type Listed = { read?: number; written?: number; failed?: number };
 type CopyAnswer = {
   available?: boolean;
-  copy?: { state?: string; people?: number; at?: string | null } | null;
+  copy?: { state?: string; people?: number; at?: string | null; hold?: Hold; empty?: CopyState["empty"] } | null;
   last?: { progress?: { objects?: { [list: string]: Listed | string | null } } | null } | null;
 } | null;
 /** The last copy that ended, for the History: when, how, and what it did with each list, in words. */
@@ -95,7 +138,10 @@ function stateIn(j: CopyAnswer): CopyState | null | undefined {
   if (j?.available === false) return null;
   const state = COPY_STATES.find(s => s === j?.copy?.state),
     people = j?.copy?.people;
-  return state && typeof people === "number" ? { state, people, at: j?.copy?.at ?? null } : undefined;
+  const { at = null, hold, empty } = j?.copy ?? {};
+  return state && typeof people === "number"
+    ? { state, people, at, ...(hold ? { hold } : {}), ...(empty ? { empty } : {}) }
+    : undefined;
 }
 function listsIn(j: CopyAnswer) {
   const lists: string[] = [];
@@ -123,7 +169,7 @@ function takeRefusedStart() {
 
 /* ---------- said to a screen reader ---------- */
 /** Says it once. The place is outside the screens, which are drawn again as a whole: words in there would be read out each time. */
-function tell(role: "status" | "alert", words: string) {
+export function tell(role: "status" | "alert", words: string) {
   for (const r of ["status", "alert"]) {
     let place = document.querySelector(`[data-copy-told="${r}"]`);
     if (!place) {
@@ -157,7 +203,7 @@ export function copyFollower(page: { redraw: () => void; here: () => boolean }) 
     const before = copy;
     copy = c;
     if (isCopying(before) && !isCopying(c)) {
-      const v = copyView(c, APPBRAND?.name ?? "The app");
+      const v = lineView(c, APPBRAND?.name ?? "The app");
       if (v.tone === "warn" || v.tone === "bad") tell("alert", v.words);
       else if (c && c !== "unread") tell("status", ["Copied", peopleWords(c.people)].filter(Boolean).join(": "));
     }

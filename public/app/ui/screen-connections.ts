@@ -56,7 +56,7 @@ import { APP } from "../_kit/app.ts";
 import { shared } from "./shared.ts";
 import { connectorChoices } from "./connector-pick.ts";
 import { connectionsDoc, ownOf, signInPage, signInWindow } from "./connect-part.ts";
-import { copyFollower, copySince, type CopyView, copyView } from "./crm-copy-state.ts";
+import { copyFollower, copySince, type CopyView, lineView } from "./crm-copy-state.ts";
 import { accountSaid, type MeData } from "./own-account.ts";
 import { safeWords } from "./safe-words.ts";
 
@@ -347,7 +347,7 @@ function model() {
   };
   const COPY = copyFollower({ redraw, here });
   /** how the copy of this CRM stands; null for a connector that copies nothing */
-  const copyOf = (c: Card): CopyView | null => (canCopy(c) && !OFFLINE ? copyView(copyNow(c), APPBRAND.name) : null);
+  const copyOf = (c: Card): CopyView | null => (canCopy(c) && !OFFLINE ? lineView(copyNow(c), APPBRAND.name) : null);
   const readChoices = () => connectorChoices({ reload: () => location.reload(), say: safeMsg });
   let CHOICES = readChoices();
   /** a service is in use, though a member may still have to sign in to it */

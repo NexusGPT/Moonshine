@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mock, test, type TestContext } from "node:test";
 import { JSDOM } from "jsdom";
 import type { CopyState } from "../../../src/contracts/setup.ts";
-import { copyFollower, copySaid, copySince, copyView, keepRefusedStart, mayStop } from "./crm-copy-state.ts";
+import { copyFollower, copySaid, copySince, copyView, keepRefusedStart, lineView, mayStop } from "./crm-copy-state.ts";
 
 const copyIs = (state: CopyState["state"], people = 0): CopyState => ({ state, people, at: null });
 const seen = (copy: CopyState | "unread" | null) => {
@@ -24,6 +24,38 @@ test("each state of a copy has its icon, its tone, its words and the one thing t
   assert.deepEqual(seen(copyIs("refused", 900)), ["key-round", "bad", "Key refused", "reconnect", true]);
   assert.deepEqual(seen("unread"), ["cloud-off", "warn", "The app did not answer.", "read", true]);
   assert.deepEqual(seen(null), ["database", "", "", null, false], "nothing known yet");
+});
+
+test("who the copy kept is one line on the CRM's row, with an administrator's button; a list says only how its copy went", () => {
+  const line = (more: Partial<CopyState>, admin = true, state: CopyState["state"] = "whole") => {
+    const said = copySaid(lineView({ ...copyIs(state, 3), ...more }, "The app"), admin, does);
+    return [said.icon, said.tone, said.words, said.hold ? "remove" : said.act?.says];
+  };
+  const hold = { people: 245, clients: 0 };
+  assert.deepEqual(line({ hold }), [
+    "user-minus",
+    "warn",
+    "The CRM lists 245 fewer people. Nobody was removed.",
+    "remove"
+  ]);
+  assert.equal(
+    line({ hold: { people: 1245, clients: 12 } })[2],
+    "The CRM lists 1,245 fewer people and 12 fewer clients. Nothing was removed."
+  );
+  assert.equal(line({ hold: { people: 0, clients: 12 } })[2], "The CRM lists 12 fewer clients. Nothing was removed.");
+  assert.equal(line({ hold: { people: 1, clients: 0 } })[2], "The CRM lists 1 fewer person. Nobody was removed.");
+  assert.equal(line({ hold }, false)[3], undefined, "a member reads it");
+
+  const empty = (people: number, clients: number, requests: number) => ({ empty: { people, clients, requests } });
+  assert.deepEqual(line(empty(248, 0, 0)).slice(2), ["The CRM lists no people. Your 248 were kept.", "Copy now"]);
+  assert.equal(line(empty(0, 6, 3))[2], "The CRM lists no clients. Your 6 were kept.", "the first that is true");
+  assert.equal(line(empty(0, 0, 1))[2], "The CRM lists no requests. Your 1 was kept.");
+  assert.equal(line(empty(248, 0, 0), false)[3], undefined);
+
+  assert.equal(line({ hold }, true, "partial")[3], "remove");
+  assert.equal(line({ hold }, true, "copying")[2], "Copying 3 people");
+  assert.equal(line({ hold }, true, "refused")[2], "Key refused");
+  assert.equal(copyView({ ...copyIs("whole", 3), hold }, "The app").words, "Copied");
 });
 
 test("Stop is offered to who may stop the copy: the night's is the administrator's", () => {
@@ -199,6 +231,17 @@ test("the start and the end are said once to a screen reader, the figures never;
   f.at.answer = answer("partial", 2);
   await f.pass(1000);
   assert.deepEqual([f.told("status"), f.told("alert")], ["", "Copied in part"]);
+});
+
+test("a copy that ends with people on hold says so, once, to a screen reader", async t => {
+  const f = followed(t);
+  f.copy.follow();
+  await f.pass(0);
+  f.at.answer = { available: true, copy: { state: "whole", people: 3, at: null, hold: { people: 245, clients: 0 } } };
+  await f.pass(1000);
+  assert.equal(f.told("alert"), "The CRM lists 245 fewer people. Nobody was removed.");
+  const c = f.copy.now();
+  assert.deepEqual(c && c !== "unread" && c.hold, { people: 245, clients: 0 });
 });
 
 test("a copy that ended before the screen was opened is drawn, not announced", async t => {

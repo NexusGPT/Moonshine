@@ -1,0 +1,10 @@
+/* the words wrap beside their icon, and the button goes under them */
+:where(.o01-held) .nc-line > span {
+  max-width: calc(100% - 24px);
+}
+@media (max-width: 760px) {
+  :where(.o01-held) .nc-line > button {
+    flex: 1 0 100%;
+    min-height: 44px;
+  }
+}
