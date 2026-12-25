@@ -4,6 +4,7 @@
 import { useEffect } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
+import { Item } from "@astryxdesign/core/Item";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Skeleton } from "@astryxdesign/core/Skeleton";
 import type { ScreenView } from "../../../../src/screen-types.ts";
@@ -11,7 +12,7 @@ import { Icon } from "../../_kit/react/kit.tsx";
 import { Head, Title } from "../../_kit/react/page.tsx";
 import { CONN, type Card } from "../screen-connections.ts";
 import { APPSERVICE } from "../words.ts";
-import { Failed, Row } from "./card.tsx";
+import { builtIn, Failed, Mark, Row } from "./card.tsx";
 import { History } from "./history.tsx";
 import { nextStep, readAgain } from "./run.ts";
 import { Team } from "./team.tsx";
@@ -43,12 +44,13 @@ function Own() {
   return (
     <section data-cx-me-card="">
       <div className="o01cx-top">
-        <Icon name="share-2" size={16} />
-        <b>{title}</b>
-        <Badge variant={own.tone} label={own.state} />
-      </div>
-      <div className="o01cx-body">
-        <p>{own.line}</p>
+        <Item
+          className="o01cx-item"
+          startContent={<Mark icon="share-2" />}
+          label={<b>{title}</b>}
+          description={own.line}
+          endContent={own.does ? null : <Badge variant={own.tone} label={own.state} />}
+        />
         {own.does ? (
           <div className="o01cx-key">
             <Button
@@ -63,12 +65,14 @@ function Own() {
             ) : null}
           </div>
         ) : null}
-        {ME.msg ? (
+      </div>
+      {ME.msg ? (
+        <div className="o01cx-body">
           <p role="status" className={ME.msg.ok ? "" : "o01cx-no"}>
             {ME.msg.t}
           </p>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -76,15 +80,15 @@ function Own() {
 const Count = ({ n }: { n: number }) => <span data-cx-n="">{n}</span>;
 
 /** @param first only the first row is the next step: a page of black buttons has no next step */
-function Group(props: { title: string; list: Card[]; words?: string; first?: boolean }) {
-  const { title, list, words, first } = props;
+function Group(props: { title: string; list: Card[]; words?: string; first?: boolean; said?: boolean }) {
+  const { title, list, words, first, said } = props;
   if (!list.length && !words) return null;
   return (
     <section>
       <Title said={<Count n={list.length} />}>{title}</Title>
       {words ? <small>{words}</small> : null}
       {list.map((c, i) => (
-        <Row key={keyOf(c)} c={c} quiet={first && i > 0} />
+        <Row key={keyOf(c)} c={c} quiet={first && i > 0} said={said} />
       ))}
     </section>
   );
@@ -154,8 +158,8 @@ const Connections: ScreenView = ({ K }) => {
             <Own />
             {N.cards ? (
               <>
-                <Group title="Needs attention" list={list.attention} />
-                <Group title="Not connected" list={list.never} first />
+                <Group title="Needs attention" list={list.attention} said />
+                <Group title="Not connected" list={[...list.never, ...list.off]} first />
                 <Group
                   title="Sample data"
                   list={list.sample}
@@ -163,12 +167,12 @@ const Connections: ScreenView = ({ K }) => {
                     list.sample.length ? "Invented, so you can look around. Connect your own to start working." : ""
                   }
                 />
-                <Group title="Switched off" list={list.off} />
                 <Group
                   title="Connected"
-                  list={list.connected}
+                  list={list.connected.filter(c => !builtIn(c))}
                   words={list.connected.length ? "" : "No connector is connected yet."}
                 />
+                <Group title="Part of the app" list={list.connected.filter(builtIn)} />
               </>
             ) : (
               <Skeleton height={320} />

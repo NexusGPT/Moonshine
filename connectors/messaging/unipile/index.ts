@@ -49,6 +49,25 @@ import { DSN_VAR, KEY_VAR, LINK_MINUTES, PAGE_SIZE } from "./lib/constants.ts";
 import { UnipileAdapterError } from "./lib/errors.ts";
 import { toIsoTime } from "./lib/time.ts";
 
+/* the mark of its logo, from unipile.com */
+const LOGO = {
+  box: "0 -7 78.6 78.6",
+  paths: [
+    [
+      "#45bab9",
+      "M34.2729 35.0963L20.9518 51.861C19.1738 54.09 15.7729 54.062 14.0372 51.804L1.09714 35.0399C-0.116363 33.4594 -0.116363 31.258 1.09714 29.6776L14.0372 12.9133C15.7729 10.6555 19.1738 10.6273 20.9518 12.8569L34.2729 29.6211C35.5429 31.2298 35.5429 33.5017 34.2729 35.0963Z"
+    ],
+    [
+      "#43b072",
+      "M56.371 29.6353L43.0501 12.871C41.2721 10.6414 37.8713 10.6696 36.1356 12.9275L31.5917 18.8119L40.1997 29.6353C41.4697 31.2299 41.4697 33.5018 40.1997 35.0964L31.5917 45.92L36.1356 51.804C37.8713 54.062 41.2721 54.09 43.0501 51.861L56.371 35.0964C57.641 33.5018 57.641 31.2299 56.371 29.6353Z"
+    ],
+    [
+      "#dddf4c",
+      "M77.637 29.6353L64.316 12.871C62.538 10.6414 59.137 10.6696 57.401 12.9275L53.45 18.0499L62.665 29.6353C63.935 31.2299 63.935 33.5018 62.665 35.0964L53.45 46.682L57.401 51.804C59.137 54.062 62.538 54.09 64.316 51.861L77.637 35.0964C78.921 33.5018 78.921 31.2299 77.637 29.6353Z"
+    ]
+  ]
+};
+
 /* The channels as [id, label] pairs: plain words, not the connector's label (the service-names rule of
    scripts/check-policies.ts reads each `label:` written in this file as the name of a service). */
 export const CHANNELS = Object.freeze(
@@ -293,6 +312,7 @@ export default function create({
 
   const connector = {
     label: "Unipile: LinkedIn and email",
+    logo: LOGO,
 
     connect: {
       needsKey: async () => (await settings()).reason !== undefined,

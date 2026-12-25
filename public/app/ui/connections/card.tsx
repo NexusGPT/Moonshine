@@ -3,6 +3,7 @@
 import { Badge } from "@astryxdesign/core/Badge";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
+import { Item } from "@astryxdesign/core/Item";
 import { Icon } from "../../_kit/react/kit.tsx";
 import { CONN, type Card } from "../screen-connections.ts";
 import { copySaid } from "../crm-copy-state.ts";
@@ -64,8 +65,36 @@ function Service({ r }: { r: ReturnType<typeof CONN.rowOf> }) {
   );
 }
 
-/** @param quiet another row of its group is the next step */
-export function Row({ c, quiet }: { c: Card; quiet?: boolean }) {
+/** These work from the first day, with nothing to connect, and say what they do in place of a service's name. */
+export const builtIn = (c: Card) =>
+  c.state === "connected" &&
+  ["file-reading/builtin", "company-logos/site", "sign-in/local", "scheduled-jobs/timer"].includes(CONN.keyOf(c));
+
+/** the logo of the service in use, or the icon of the part */
+export const Mark = ({ logo, icon }: { logo?: Card["logo"]; icon: string }) => (
+  <span className="o01cx-mark">
+    {logo?.paths?.length ? <ServiceMark {...logo} size={20} /> : <Icon name={icon} size={18} />}
+  </span>
+);
+/** what can be connected here, before the window is opened */
+const Offers = ({ kind }: { kind: string }) => (
+  <span className="o01cx-offers">
+    {CONN.choices()
+      .of(kind)
+      ?.options.filter(o => o.loads && !o.idle && !o.example)
+      .map(({ name, label, logo }) =>
+        logo?.paths?.length ? (
+          <span key={name} data-tip={label}>
+            <ServiceMark {...logo} size={18} />
+          </span>
+        ) : null
+      )}
+  </span>
+);
+
+/** @param quiet another row of its group is the next step
+    @param said its state in words: the heading of its group does not say it */
+export function Row({ c, quiet, said }: { c: Card; quiet?: boolean; said?: boolean }) {
   const r = CONN.rowOf(c),
     k = CONN.keyOf(c),
     says = [r.why, N.says[k]].filter(Boolean),
@@ -87,13 +116,23 @@ export function Row({ c, quiet }: { c: Card; quiet?: boolean }) {
         data-open={r.action ? "" : undefined}
         onClick={() => r.action && !N.busy[k] && press()}
       >
-        {c.logo && r.by ? <ServiceMark {...c.logo} /> : <Icon name={r.icon} size={16} />}
-        <b>{r.name}</b>
-        <Service r={r} />
-        <Badge
-          variant={N.busy[k] ? "neutral" : r.tone}
-          icon={N.busy[k] ? undefined : <Icon name={r.sign} />}
-          label={N.busy[k] ? "Testing" : r.state}
+        <Item
+          className="o01cx-item"
+          startContent={<Mark logo={r.by ? c.logo : undefined} icon={r.icon} />}
+          label={<b>{r.name}</b>}
+          description={builtIn(c) ? r.does : <Service r={r} />}
+          endContent={
+            <>
+              {r.by ? null : <Offers kind={c.kind} />}
+              {N.busy[k] || said ? (
+                <Badge
+                  variant={N.busy[k] ? "neutral" : r.tone}
+                  icon={N.busy[k] ? undefined : <Icon name={r.sign} />}
+                  label={N.busy[k] ? "Testing" : r.state}
+                />
+              ) : null}
+            </>
+          }
         />
         <span className="o01cx-do">
           {r.fixed ? <small>Set on the server</small> : null}

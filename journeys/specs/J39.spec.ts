@@ -238,13 +238,14 @@ test("J39: Prism, from the key to the way out", async ({ page, app, repoCopy }: 
     const msg = "J39: expected: real sending is turned on with two presses, and turning it off pauses what runs";
     const off = page.locator('[data-cx-sending="off"]'),
       on = page.locator('[data-cx-sending="on"]');
-    await off.getByRole("button", { name: "Turn on real sending" }).click();
-    await expect(off, msg).toContainText("start writing to people");
-    await off.getByRole("button", { name: "Turn it on" }).click();
+    await off.getByRole("switch").click();
+    const sure = page.getByRole("alertdialog");
+    await expect(sure, msg).toContainText("start writing to people");
+    await sure.getByRole("button", { name: "Turn it on" }).click();
     await expect(on, msg).toBeVisible();
     await expect(page.locator("[data-cx-me-card]"), msg).toContainText("Messages are sent from your account");
     await running();
-    await on.getByRole("button", { name: "Turn off real sending" }).click();
+    await on.getByRole("switch").click();
     await expect(off, msg).toBeVisible();
     expect(prism.campaigns.get("cmp_1"), msg).toBe("paused");
   });
