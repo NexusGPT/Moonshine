@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mock, test, type TestContext } from "node:test";
 import { JSDOM } from "jsdom";
 import type { CopyState } from "../../../src/contracts/setup.ts";
-import { copyFollower, copySaid, copySince, copyView, keepRefusedStart } from "./crm-copy-state.ts";
+import { copyFollower, copySaid, copySince, copyView, keepRefusedStart, mayStop } from "./crm-copy-state.ts";
 
 const copyIs = (state: CopyState["state"], people = 0): CopyState => ({ state, people, at: null });
 const seen = (copy: CopyState | "unread" | null) => {
@@ -24,6 +24,14 @@ test("each state of a copy has its icon, its tone, its words and the one thing t
   assert.deepEqual(seen(copyIs("refused", 900)), ["key-round", "bad", "Key refused", "reconnect", true]);
   assert.deepEqual(seen("unread"), ["cloud-off", "warn", "The app did not answer.", "read", true]);
   assert.deepEqual(seen(null), ["database", "", "", null, false], "nothing known yet");
+});
+
+test("Stop is offered to who may stop the copy: the night's is the administrator's", () => {
+  assert.deepEqual(
+    ["nightly", "manual", "first"].map(kind => mayStop({ kind }, false)),
+    [false, true, true]
+  );
+  assert.equal(mayStop({ kind: "nightly" }, true), true);
 });
 
 test("what an icon says to the eye is there in words, a running copy's button waits, and only an administrator reconnects", () => {

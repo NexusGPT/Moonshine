@@ -4,7 +4,7 @@
    the page hands over how it is drawn again and whether it is still on screen. */
 import type { CopyState } from "../../../src/contracts/setup.ts";
 import type { Said } from "./not-connected.ts";
-import { AppStore } from "./store.ts";
+import { APPBOOT, AppStore } from "./store.ts";
 import { APPBRAND } from "./words.ts";
 
 /** unread: its progress could not be read for 30 seconds; null: not known yet, or no CRM is connected */
@@ -66,6 +66,10 @@ export function copySaid(v: CopyView, admin: boolean, does: { start: () => void;
   if (v.act === "reconnect") return { ...said, act: { says, name: "Reconnect CRM", connect: "crm" } };
   return { ...said, act: { says, busy: v.busy, press: v.act === "read" ? does.again : does.start } };
 }
+
+/** Whether a person sees "Stop" on a running copy: the server lets only an administrator stop the night's. */
+export const mayStop = (run: { kind?: string | null }, admin = APPBOOT?.app?.admin === true) =>
+  admin || run.kind !== "nightly";
 
 /** The copy, seen with the last test of the CRM's key: one that passed since the copy was refused works, and the copy only stopped. */
 export const copySince = (copy: CopySeen, testedAt: string | null | undefined): CopySeen =>

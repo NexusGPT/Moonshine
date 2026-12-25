@@ -294,6 +294,30 @@ test("T11 stop: the running run takes the state stopped; start resumes it", asyn
   assert.deepEqual(fin.counts, fake.totals());
 });
 
+test("the night's copy is stopped by an administrator alone; one a person started, by whoever is signed in", async () => {
+  await scratch.empty();
+  const ADMIN = { ...PERSON, "x-vibe-user-id": "u-invented-admin" };
+  const before = process.env.APP_ADMIN_USERS;
+  process.env.APP_ADMIN_USERS = "u-invented-admin";
+  const running = (kind: string) =>
+    db.query("insert into crm_sync_run (id, kind, state, heartbeat_at) values ($1, $1, 'running', now())", [kind]);
+  const stateOf = async (id: string) =>
+    (await db.query("select state from crm_sync_run where id = $1", [id])).rows[0].state;
+  try {
+    await running("nightly");
+    assert.equal(await refused(() => call("POST", BASE + "/stop")), "forbidden");
+    assert.equal(await stateOf("nightly"), "running");
+    assert.deepEqual(await call("POST", BASE + "/stop", { headers: ADMIN }), { stopped: true });
+    assert.equal(await stateOf("nightly"), "stopped");
+    await running("manual");
+    assert.deepEqual(await call("POST", BASE + "/stop"), { stopped: true });
+    assert.equal(await stateOf("manual"), "stopped");
+  } finally {
+    if (before === undefined) delete process.env.APP_ADMIN_USERS;
+    else process.env.APP_ADMIN_USERS = before;
+  }
+});
+
 test("T11 tick: only with the app token and the tick secret (else the router's 404); it resumes a stalled run and starts a nightly one", async () => {
   assert.equal(
     await refused(() => call("POST", BASE + "/tick", { headers: PERSON })),

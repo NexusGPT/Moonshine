@@ -78,6 +78,7 @@ export type CopyQuestion = {
 };
 export type CopyCount = { read: number; total: number; written: number };
 export type CopyRun = {
+  kind?: string | null;
   progress?: { objects?: { candidate?: CopyCount; resource?: CopyCount }; speed?: { projectedEnd?: string } };
 };
 /** the status of the copy of the CRM */

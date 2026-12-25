@@ -9,6 +9,7 @@ import type { App, ScreenView } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
 import { Head, Title } from "../../_kit/react/page.tsx";
 import { Beside } from "../../_kit/react/side.tsx";
+import { mayStop } from "../crm-copy-state.ts";
 import { saveCsv } from "../table/files.ts";
 import { BigTable } from "../table/table.tsx";
 import { SaidBlock, SaidLine } from "../missing.tsx";
@@ -104,7 +105,11 @@ function Notice({ total }: { total: number }) {
           max={all || 1}
         />
       }
-      endContent={<Button size="sm" variant="secondary" label="Stop" data-pp-stop="" onClick={stopImport} />}
+      endContent={
+        mayStop(run) ? (
+          <Button size="sm" variant="secondary" label="Stop" data-pp-stop="" onClick={stopImport} />
+        ) : undefined
+      }
     />
   );
 }

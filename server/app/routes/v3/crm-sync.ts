@@ -10,7 +10,7 @@
             reason "already-running" while a run runs, "not-connected" while the CRM waits for its key (nothing is written then).
             When the last run was stopped, or a restart left it behind, start resumes THAT run at its cursor (same id).
      POST /api/v3/crm-sync/stop   -> { stopped: true } (the run ends its current step and takes the state "stopped"), or
-            { stopped: false, reason: "not-running" }
+            { stopped: false, reason: "not-running" }. The night's copy is the agency's: only an administrator stops it (403)
      POST /api/v3/crm-sync/tick   body { nightly?: true } -> { resumed: <run id>|null, started: <run id>|null }
             the scheduler's call: it resumes a run whose heartbeat is older than 60 s; with { nightly: true } it starts a nightly run when no run
             started in the last 20 hours. While the CRM waits for its key it does neither, and writes nothing. Guarded like routes/_tick-guard.ts (the app token + the tick secret; else the router's 404).
@@ -49,6 +49,7 @@ import { loadSettings } from "../../../settings/load.ts";
 import { tickAllowed } from "../_tick-guard.ts";
 import { z } from "zod";
 import { bodyOf, objectOf } from "../_body.ts";
+import { adminOf } from "./connections.ts";
 
 /** The body of a copy started by hand: the first copy, or a manual one. */
 export const syncStartBodySchema = z.preprocess(
@@ -193,9 +194,12 @@ export const routes = [
     method: "POST",
     path: `${BASE}/stop`,
     handler: async (ctx: Ctx) => {
-      await caller(ctx);
+      const c = await caller(ctx);
       const s = await source();
       if (s.stop) return s.stop;
+      const { run } = await statusOf(ctx, s);
+      if (run?.kind === "nightly" && c.via === "session" && !adminOf(c).admin)
+        ctx.fail("forbidden", "only an administrator can stop the copy of the night");
       return engineFor(ctx, s).stop();
     }
   },

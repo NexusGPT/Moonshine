@@ -3,6 +3,7 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { Icon } from "../../_kit/react/kit.tsx";
+import { mayStop } from "../crm-copy-state.ts";
 import { ago } from "../people/said.ts";
 import { copy, percent, start, stop, type On } from "./sync.ts";
 
@@ -50,7 +51,11 @@ export function Importing({ on }: { on: On }) {
           isIndeterminate={done == null}
         />
       }
-      endContent={<Button size="sm" variant="secondary" label="Stop" data-cl-stop="" onClick={() => stop(on)} />}
+      endContent={
+        mayStop(copy.st.run) ? (
+          <Button size="sm" variant="secondary" label="Stop" data-cl-stop="" onClick={() => stop(on)} />
+        ) : undefined
+      }
     />
   );
 }
