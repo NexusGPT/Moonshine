@@ -51,6 +51,7 @@ test("the line says what came from which file; a failed undo leaves Undo, a done
   const words = () => page.querySelector(".nc-line > span")?.textContent;
   const press = () =>
     act(async () => {
+      page.querySelector("button")?.focus();
       page.querySelector("button")?.click();
       await settled();
     });
@@ -62,6 +63,7 @@ test("the line says what came from which file; a failed undo leaves Undo, a done
   await press();
   assert.equal(words(), "239 people removed. 1 stays: they are in a need or a conversation.");
   assert.equal(page.querySelector("button"), null);
+  assert.equal(document.activeElement, page.querySelector("[data-im-last]"), "the focus stays with the line");
   assert.equal(asked.filter(a => a.startsWith("POST")).length, 2);
   await act(async () => root.unmount());
 });

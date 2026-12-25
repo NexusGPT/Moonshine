@@ -1,9 +1,9 @@
 /* The line above People, for the day an import can be undone: a window closed by mistake does not cost the undo. */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { LastImport } from "../../../../src/contracts/import.ts";
 import { O01COPY } from "../copy.ts";
 import { SaidLine } from "../missing.tsx";
-import type { Said } from "../not-connected.ts";
+import { focusIn, type Said } from "../not-connected.ts";
 import { addedSaid, undoImport } from "./undo.ts";
 
 const last = (): Promise<LastImport | null> =>
@@ -14,7 +14,8 @@ const last = (): Promise<LastImport | null> =>
 export function LastImportLine() {
   const [one, setOne] = useState<LastImport | null>(null),
     [said, setSaid] = useState<Said | null>(null),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (O01COPY.mode !== "real") return;
     let here = true;
@@ -43,7 +44,15 @@ export function LastImportLine() {
       setSaid({ icon: "triangle-alert", tone: "bad", words: end.failed });
     }
   };
-  const failed = said?.tone === "bad";
-  if (said) return <SaidLine said={failed && act ? { ...said, act } : said} />;
-  return one && act ? <SaidLine said={{ icon: "file-up", words: `${addedSaid(one)} from ${one.file}`, act }} /> : null;
+  /* "Undo" went with what it undid: a keyboard and a screen reader stay on the line that says so */
+  useEffect(() => {
+    if (said && document.activeElement === document.body && box.current) focusIn(box.current);
+  }, [said]);
+  if (!one && !said) return null;
+  const line: Said = said ?? { icon: "file-up", words: one ? `${addedSaid(one)} from ${one.file}` : "" };
+  return (
+    <div ref={box} data-im-last="">
+      <SaidLine said={act && (!said || said.tone === "bad") ? { ...line, act } : line} />
+    </div>
+  );
 }
