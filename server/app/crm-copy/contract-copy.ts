@@ -35,8 +35,9 @@
                pagesFailed, removed } }, error?, reason?, lastCode?, missing?, tries?, retryAt? }; cursor = { object, after, pages }.
      steps     one step = one page: its lines, the cursor and the progress are written in ONE transaction, so a stop or a crash never
                loses or repeats a page. They are written only where the cursor is still the one the step read: of two loops on one
-               run, one wins. A loop writes its heartbeat while it waits for a page. start resumes a run stopped less than RESUME_HOURS ago at its cursor; start and tick take up a run
-               of this CRM whose heartbeat is old, which a restart left behind. An older run is left as it is: the list has moved on
+               run, one wins. A loop writes its heartbeat while it waits for a page. start resumes a run stopped less than
+               RESUME_HOURS ago, and since the key in use was typed, at its cursor; start and tick take up a run of this CRM whose
+               heartbeat is old, which a restart left behind. An older run is left as it is: the list has moved on
                since, so its place in it, and who it saw, say nothing any more.
      logs      the object, counts and a code (log.ts). Never a name, an e-mail, a phone or a text of the CRM. */
 
@@ -306,6 +307,7 @@ export function createContractCopy({
   log: sink = consoleLog,
   sleep = ms => realSleep(ms, undefined, { ref: false }),
   now = Date.now,
+  keyTypedAt = async () => null,
   pageLimitMs = PAGE_LIMIT_MS
 }: {
   db: Database;
@@ -314,6 +316,8 @@ export function createContractCopy({
   log?: import("./log.ts").Sink;
   sleep?: (ms: number) => Promise<unknown>;
   now?: () => number;
+  /** when the key in use was typed: a run that ended before may have read another account */
+  keyTypedAt?: () => Promise<string | null>;
   pageLimitMs?: number;
 }) {
   const lg = makeLog(sink);
@@ -646,7 +650,9 @@ export function createContractCopy({
     const {
       rows: [last]
     }: Rows<Pick<SyncRunRow, "id" | "state" | "progress"> & { fresh: boolean }> = await db.query(
-      `select id, state, progress, ended_at > ${RESUME_SQL} as fresh from crm_sync_run order by started_at desc limit 1`
+      `select id, state, progress, ended_at > greatest(${RESUME_SQL}, $1::timestamptz) as fresh
+       from crm_sync_run order by started_at desc limit 1`,
+      [await keyTypedAt()]
     );
     return last?.state === "stopped" && isProgress(last.progress) && last.progress.connector === name
       ? { ...last, progress: last.progress }
@@ -734,7 +740,7 @@ export function createContractCopy({
       const last = await newest(),
         due = Date.parse(last?.progress.retryAt ?? "") <= at;
       if (last?.fresh && due && (await goOn(last.id))) id = last.id;
-      /* the server was off for too long: nobody goes on with it, and the screens must not say so */ else if (
+      /* the server was off for too long, or the key is another one: nobody goes on with it, and the screens must not say so */ else if (
         last?.progress.retryAt &&
         !last.fresh
       )

@@ -9,7 +9,7 @@ import { type CrmSource, engineFor, wireCrmSyncConnector } from "../../crm-copy/
 import { ensureCrmCopy } from "../../crm-copy/schema.ts";
 import type { Rows } from "../../db/database.ts";
 import { NOT_WIRED_NOTE, SAMPLE_NOTE, runCrmCopy } from "../crm-copy.ts";
-import { scratchDatabase } from "./_scratch.ts";
+import { putDoc, scratchDatabase } from "./_scratch.ts";
 
 let scratch: Awaited<ReturnType<typeof scratchDatabase>>;
 let crm: CrmSource;
@@ -85,4 +85,14 @@ test("a sample CRM, one without its key, and no CRM: nothing is asked", async ()
   wireCrmSyncConnector(async () => null);
   assert.equal(await job(inMinutes(11)), NOT_WIRED_NOTE);
   assert.equal(asked, 0);
+});
+
+test("a key typed since may open another account: the place in the old one is left, by the job and by Copy now", async () => {
+  const { engine, id } = await paused();
+  await putDoc(scratch.db, "@server/connector-keys", { "crm/fixture": { at: inMinutes(1).toISOString() } });
+  assert.equal(await job(inMinutes(11)), "no run due");
+  assert.equal(asked, 0);
+  const again = await engine.start({ kind: "manual" });
+  assert.notEqual(again.id, id);
+  await engine.idle();
 });
