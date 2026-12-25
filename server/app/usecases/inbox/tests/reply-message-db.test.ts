@@ -82,6 +82,8 @@ describe("reply-message on a database: who may be answered", () => {
       assert.equal(m.asked.length, 0);
     };
     await refusedWith("no-mail-invented", /^Not sent: opted out of e-mail in the CRM\.$/);
+    await s.db.query("insert into file_opt_out (import_id, key) values ('0a1b2c3d', 'link:no-mail-by-file')");
+    await refusedWith("no-mail-by-file", /^Not sent: opted out of e-mail in an imported file\.$/);
     await refusedWith(null, /^Not sent: no CRM record, LinkedIn address or e-mail address says who this is/);
     const down = {
       ...s.db,

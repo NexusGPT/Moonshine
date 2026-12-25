@@ -40,7 +40,7 @@ import { faultOf } from "../../db/database.ts";
 import { messageIdFor } from "./ids.ts";
 import messaging from "../../../connectors/contracts/messaging.ts";
 import { ruleSql, saidNoSql, blockOf } from "../outreach/block-sql.ts";
-import { OPTED_OUT, noEmail } from "../outreach/no-email.ts";
+import { whyNoEmail } from "../outreach/no-email.ts";
 import { SAY, SAID_NO_MONTHS, monthsBefore } from "../outreach/constants.ts";
 import { isSampleText } from "../outreach/sample-text.ts";
 import { handleOf, handleOfValue, handleSql } from "../../found/identity.ts";
@@ -69,7 +69,6 @@ export const SAY_REPLY = {
   sample: "Not sent: a sample conversation sends nothing.",
   sampleText: "Not sent: this is a sample text. Write your own message.",
   crmDoNotContact: "Not sent: the CRM marks this person Do not contact.",
-  optedOut: `Not sent: ${OPTED_OUT}.`,
   whoIsThis:
     "Not sent: no CRM record, LinkedIn address or e-mail address says who this is, so an e-mail opt-out cannot be checked.",
   noThread:
@@ -149,7 +148,8 @@ export async function replyMessage(
     const who = await knownBy(db, t);
     if (!who.crmId && !who.handle && !who.mails.length)
       throw new InboxError("refused", SAY_REPLY.whoIsThis, "threadId");
-    if (await noEmail(db, who)) throw new InboxError("refused", SAY_REPLY.optedOut, "threadId");
+    const no = await whyNoEmail(db, who);
+    if (no) throw new InboxError("refused", `Not sent: ${no}.`, "threadId");
   }
 
   let answer;
