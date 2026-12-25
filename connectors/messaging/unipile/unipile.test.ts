@@ -33,6 +33,8 @@ beforeEach(() => {
   double.requests.length = 0;
   double.acceptSends(false);
   double.pageAccountsBy(50);
+  double.atInvitationLimit(false);
+  double.signOutAll(false);
   globalThis.fetch = async (url, init) => {
     if (/^https?:\/\/127\.0\.0\.1[:/]/.test(String(url))) return realFetch(url, init);
     throw new Error("an outside call in a test: refused");
@@ -102,6 +104,38 @@ test("with the switch exactly 'on' an e-mail leaves from the mail account: one s
   assert.ok(sent?.keyOk, "the key went in the header");
   assert.match(String(sent?.body), /acc-ol-creds/);
   assert.match(String(sent?.body), /ines\.vandaal@example\.test/);
+});
+
+test("an e-mail goes as plain text, its lines kept, with the subject given; without one, its first line", async () => {
+  double.acceptSends(true);
+  const c = create({ env: env({ APP_LIVE_SENDS: "on" }) });
+  await c.send({ ...EXAMPLE, text: "Hello Ines,\n\nA role.", subject: "A planner role" });
+  await c.send({ ...EXAMPLE, text: "Hello Ines,\n\nA role." });
+  const [given, without] = double.requests.filter(r => r.line === "POST /api/v1/emails").map(r => String(r.body));
+  assert.match(given, /name="subject"\s+A planner role\r\n/);
+  assert.match(given, /name="custom_headers"\s+\[\{"name":"Content-Type","value":"text\/plain; charset=utf-8"\}\]/);
+  assert.match(without, /name="subject"\s+Hello Ines,\r\n/);
+});
+
+test("LinkedIn's limit on invitations is a wait (rate-limited), not a refusal", async () => {
+  double.acceptSends(true);
+  double.atInvitationLimit(true);
+  await assert.rejects(
+    create({ env: env({ APP_LIVE_SENDS: "on" }) }).send({
+      channel: "invitation",
+      to: LI("inv-bram-tolvaneer"),
+      text: "Invented note.",
+      account: "acc-li-ok"
+    }),
+    { code: "rate-limited" }
+  );
+});
+
+test("connect.test: accounts that are all signed out are no account; one still signed in is named", async () => {
+  double.signOutAll(true);
+  assert.deepEqual(await create({ env: env() }).connect.test({}), { state: "connected", account: null });
+  double.signOutAll(false);
+  assert.ok((await create({ env: env() }).connect.test({})).account);
 });
 
 test("with the switch exactly 'on' a network message starts a chat with the person's id, from the account named", async () => {

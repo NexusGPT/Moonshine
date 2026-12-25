@@ -3,7 +3,7 @@
    Its contract: server/connectors/contracts/messaging.ts (guide docs/connectors/messaging.md).
 
    create({ env, key }) answers the connector:
-     send({ channel, to, text, account? })
+     send({ channel, to, text, subject?, account? })
                                   -> { id, state: "dry-run" }  unless real sending is on (server/connectors/live-sends.ts);
                                     then { id, state: "sent" }, from the account named (account: its id), else from the
                                     one account signed in for the channel: with two or more, the send is refused, never
@@ -48,6 +48,7 @@ import { Account, Chat, Mail, Message, Profile, itemsOf } from "./lib/answers.ts
 import { baseUrl, isAddress } from "./lib/config.ts";
 import { DSN_VAR, KEY_VAR, LINK_MINUTES, PAGE_SIZE } from "./lib/constants.ts";
 import { UnipileAdapterError } from "./lib/errors.ts";
+import { mapAccountState } from "./lib/state-map.ts";
 import { toIsoTime } from "./lib/time.ts";
 
 /* the mark of its logo, from unipile.com */
@@ -114,7 +115,8 @@ function connectorError(e: unknown) {
   if (!(e instanceof UnipileAdapterError))
     return new ConnectorError("unavailable", "the messaging service could not be read");
   const s = e.vendorStatus;
-  if (s === 429) return new ConnectorError("rate-limited", e.message);
+  /* LinkedIn's own limit on invitations comes as a 422 of this type: nothing went, the same send works later */
+  if (s === 429 || e.vendorType === "errors/cannot_resend_yet") return new ConnectorError("rate-limited", e.message);
   if (s === 401 || s === 403) return new ConnectorError("refused", e.message);
   if (s === 404) return new ConnectorError("not-found", e.message);
   if (e.code === "invalid") return new ConnectorError("invalid", e.message);
@@ -322,7 +324,10 @@ export default function create({
         if (s.reason !== undefined) return { state: "failed", reason: s.reason };
         try {
           const list = await accounts(s);
-          const names = list.map(a => a.name || a.id).join(", ");
+          const names = list
+            .filter(a => mapAccountState(a, "LinkedIn").state !== "stopped")
+            .map(a => a.name || a.id)
+            .join(", ");
           return { state: "connected", account: names ? names.slice(0, 120) : null };
         } catch (e) {
           const { code, message } = connectorError(e);
@@ -354,7 +359,7 @@ export default function create({
     },
 
     async send(input) {
-      const { channel, to, text, account } = input ?? {};
+      const { channel, to, text, subject, account } = input ?? {};
       if (!isChannel(channel))
         throw new ConnectorError("invalid", `the channel must be one of ${CHANNELS.map(c => c.id).join(", ")}`);
       if (typeof to !== "string" || !to.trim()) throw new ConnectorError("invalid", "a send needs a person to send to");
@@ -369,14 +374,15 @@ export default function create({
       try {
         const from = await senderFor(s, channel, account);
         if (channel === "email") {
-          const subject = text.trim().split("\n")[0].slice(0, 80);
           const answer = await call(s, "/api/v1/emails", {
             method: "POST",
             form: {
               account_id: from.id,
               to: JSON.stringify([{ display_name: to, identifier: to }]),
-              subject,
-              body: text
+              subject: subject?.trim() || text.trim().split("\n")[0].slice(0, 80),
+              body: text,
+              /* else the body is read as HTML, and its lines run together */
+              custom_headers: JSON.stringify([{ name: "Content-Type", value: "text/plain; charset=utf-8" }])
             },
             what: "an email"
           });

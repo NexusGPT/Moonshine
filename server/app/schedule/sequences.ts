@@ -34,6 +34,8 @@
        dry-run connector never says so, so a dry run stops there; a connector that cannot tell keeps it waiting;
      - the connector answered not-yet (a network message to a person not yet a connection): the step is not recorded
        and is asked again a day later (wait), so a message after an invitation goes once it is accepted;
+     - the connector answered rate-limited (the account is at a limit, nothing went): the same, for it and for the rest of
+       the run's steps from that account on that channel;
      - the text is the sample letter, written to an invented person (usecases/outreach/sample-text.ts);
      - the text keeps a {variable} with no value: {first}, {company} and {role} of the person, {title} of the need,
        {sector} of the need's client (sectorOf: by ids in the copy of the CRM, never by a name) and {me}, the first name of
@@ -123,6 +125,7 @@ export type Going = {
   channel: string;
   to: string;
   text: string;
+  subject?: string;
   account?: string;
   replyChecked?: boolean;
   replyAt?: number;
@@ -146,6 +149,8 @@ import { isSampleText } from "../usecases/outreach/sample-text.ts";
 import { runCampaigns, CAMPAIGN } from "./sequence-campaigns.ts";
 
 export const KEY = "x.sequences";
+/** Why a step waits a day: the service said the account is at a limit, so nothing went. */
+const AT_LIMIT = "the account is at its sending limit for now: tried again in a day";
 /** Why a person removed on the People screen gets nothing more: held, and taken out of a campaign. */
 export const REMOVED = "removed on the People screen";
 const LOG = "[app:schedule] sequences:";
@@ -193,17 +198,24 @@ const reached = (r: SentStep | null | undefined) => !!r && r.dry === false && !r
 const countsIn = (live: boolean) => (r: import("./when.ts").StepRecord | undefined) =>
   !!r && !r.failed && (r.dry === false || (!live && r.dry === true));
 
-/** The step's text with the values filled: { text }, or { why } when a {variable} keeps no value. */
+/** The step's text and its subject with the values filled, or { why } when a {variable} keeps no value. */
 export function textOf(
   step: SequenceStep,
   values: { [name: string]: string }
-): { text: string; why?: undefined } | { why: Why; text?: undefined } {
-  const text = (String(step?.b ?? "").trim() || String(step?.subj ?? "").trim()).replace(
-    /\{(\w+)\}/g,
-    (m, k) => (Object.hasOwn(values, k) && values[k]) || m
-  );
-  const left = [...new Set(text.match(/\{\w+\}/g))];
-  return !text ? { why: "the step has no text" } : left.length ? { why: `no value for ${left.join(", ")}` } : { text };
+): { text: string; subject: string; why?: undefined } | { why: Why; text?: undefined } {
+  const fill = (v: string | undefined) =>
+    String(v ?? "")
+      .trim()
+      .replace(/\{(\w+)\}/g, (m, k) => (Object.hasOwn(values, k) && values[k]) || m);
+  /* a message or an invitation shows no subject: one left from the channel it had before is not sent */
+  const subject = ["msg", "inv"].includes(step?.ch) ? "" : fill(step?.subj).replace(/\s+/g, " "),
+    text = fill(step?.b) || subject;
+  const left = [...new Set(`${subject} ${text}`.match(/\{\w+\}/g))];
+  return !text
+    ? { why: "the step has no text" }
+    : left.length
+      ? { why: `no value for ${left.join(", ")}` }
+      : { text, subject };
 }
 
 /** The campaigns a messaging connector the settings no longer name made (their records' by) are paused through it, loaded
@@ -514,6 +526,7 @@ function planOf(
     channel,
     to,
     text: t.text,
+    ...(channel === "email" && t.subject ? { subject: t.subject } : {}),
     ...(line?.messagingAccountId ? { account: line.messagingAccountId } : {})
   };
 }
@@ -932,8 +945,14 @@ export async function runSequences({
     failed: (DueStep & { failed: string })[] = [],
     dryRuns: DueStep[] = [],
     late: DueStep[] = [],
-    waiting: (DueStep & { why: string })[] = [];
+    waiting: (DueStep & { why: string })[] = [],
+    asksToWait = new Set<string>(); /* the accounts the service sends nothing more from today */
   for (const p of claimed) {
+    const from = `${p.channel} ${p.account}`;
+    if (asksToWait.has(from)) {
+      waiting.push({ ...p, why: AT_LIMIT });
+      continue;
+    }
     if (!(await goes(p))) {
       late.push(p);
       continue;
@@ -944,6 +963,7 @@ export async function runSequences({
           channel: p.channel,
           to: p.to,
           text: p.text,
+          ...(p.subject ? { subject: p.subject } : {}),
           ...(p.account ? { account: p.account } : {})
         })
       ).state === "sent"
@@ -951,7 +971,10 @@ export async function runSequences({
         : dryRuns
       ).push(p);
     } catch (e) {
-      if (faultOf(e).code === "not-yet") waiting.push({ ...p, why: String(faultOf(e).message).split("\n")[0] });
+      if (faultOf(e).code === "rate-limited") {
+        asksToWait.add(from);
+        waiting.push({ ...p, why: AT_LIMIT });
+      } else if (faultOf(e).code === "not-yet") waiting.push({ ...p, why: String(faultOf(e).message).split("\n")[0] });
       else
         failed.push({ ...p, failed: String(e instanceof Error ? e.message : e).split("\n")[0] || "the send failed" });
     }
