@@ -1,7 +1,6 @@
 /* The seven sections of "Select manually" (public/app/ui/lists.ts) and the keywords -> the provider's search filters.
    Exact filters, the ones the seed's plan sends (lib/plan.ts):
-     loc    a country: geo_country_code (its two letters); any other place: geo_city (the part before the first comma) and,
-            when the last part is a country, its geo_country_code (lib/plan.ts placeOf)
+     loc    geo_country_code and geo_city (lib/places.ts); a state, a region or a continent has no filter and is refused
      lang   speaks_language (the English name, as lists.ts writes it)
      csize  company_size_min / company_size_max of the bucket ("11-50 employees", "10,001+ employees", "Self-employed")
    No exact filter (the seed's plan names them "no filter this value can fill with certainty"); the value is sent as a word:
@@ -12,44 +11,19 @@
 
 import { ConnectorError } from "../../../../../server/connectors/errors.ts";
 import { SECTIONS } from "../../../../../server/connectors/contracts/people-search.ts";
+import { readPlace } from "../places.ts";
 
 export const QUERIES_MAX = 6;
 /** The provider refuses a summary or headline under 3 characters (lib/plan.ts RENIDLY_WORD_MIN). */
 export const WORD_MIN = 3;
 
-const NAMES = new Intl.DisplayNames(["en"], { type: "region" });
-const COUNTRY: Map<string, string> = new Map();
-for (let a = 65; a <= 90; a++)
-  for (let b = 65; b <= 90; b++) {
-    const cc = String.fromCharCode(a, b);
-    let n: string | null | undefined;
-    try {
-      n = NAMES.of(cc);
-    } catch {
-      n = null;
-    }
-    if (n && n !== cc) COUNTRY.set(n.toLowerCase(), cc);
-  }
-/** The two letters of a country's English name, or null. */
-export const countryCode = (v: unknown) =>
-  COUNTRY.get(
-    String(v ?? "")
-      .trim()
-      .toLowerCase()
-  ) ?? null;
-
 /** The provider's filters of one query. */
 export type Params = Record<string, string | number | boolean>;
 export function placeParams(v: string): Params {
-  const t = String(v).trim(),
-    cc = countryCode(t);
-  if (cc) return { geo_country_code: cc };
-  const parts = t
-    .split(",")
-    .map(x => x.trim())
-    .filter(Boolean);
-  const last = parts.length > 1 ? countryCode(parts[parts.length - 1]) : null;
-  return { geo_city: (parts[0] || t).replace(/\s+(Area|City)$/i, ""), ...(last ? { geo_country_code: last } : {}) };
+  const { params } = readPlace(v);
+  if (!params)
+    throw new ConnectorError("invalid", `the people search cannot ask "${short(v)}": choose a town or a country`);
+  return params;
 }
 
 export function sizeParams(v: string): Params {

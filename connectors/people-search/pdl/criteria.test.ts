@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import create from "./index.ts";
 import { placeOf } from "./lib/places.ts";
-import { listsOf } from "./lib/lists.ts";
+import { listsOf } from "../../_lib/screen-lists.ts";
 import { criteriaPlanOf } from "./lib/query.ts";
 import type { Criteria } from "../../../server/connectors/contracts/people-search.ts";
 

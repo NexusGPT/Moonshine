@@ -110,6 +110,9 @@ A run (`server/app/routes/v3/people-run.ts`) reads pages until next is null, its
 
 `connectors/people-search/renidly/` offers searchCriteria(): the plan of `lib/plan.ts` (one query per job title, the current job only, the country, a context word in the summary; the companies, industries, skills and years it cannot ask are in notSearched) read by the rules of `lib/run.ts`: the queries in order by cursor, a person once, the after-checks (a row is kept only with a word of each other keyword group and each other language; the rows left out are filtered), and a budget of calls counted as for a run whose max is the people asked so far (page x 50). A page ends with the first call that keeps somebody. The reading state of a search is kept in the app's database for its next page (30 days), so it goes on after a restart. Same key as its search().
 
+- Places (`lib/places.ts`): the vendor filters by one country (its two letters) and by a town, nothing else. An area of the screen is asked by its town and country; "Portland, Maine" by the town in the whole country, and named. A state, a region or a continent is named in notSearched; a search whose only places are such is refused, never made everywhere.
+- The key test asks the names of skills, which cost no credit. A people search costs one even when it finds nobody, and the check runs every hour. An account with no credits left passes the test: the next search says so.
+
 ## pdl
 
 `connectors/people-search/pdl/` (People Data Labs) holds most of its fields as whole values in lower case, found only by the whole value. Every person it returns costs one credit, so a search must find the right people and nobody else.

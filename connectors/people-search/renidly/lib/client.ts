@@ -1,6 +1,6 @@
 /*
    GET <base>/people/search?<filters>&limit=50[&cursor=..]  header X-renidly-apikey; answer { success, statusCode, message, errors, data: [row],
-       pagination { limit, has_more, next_cursor } }; one credit a successful call ("Validation errors, empty results, and cache hits are free").
+       pagination { limit, has_more, next_cursor } }; one credit a successful people search, also when it finds nobody.
    GET <base>/people/profile?handle=<handle> (or id=)       one credit; answer { success, ..., data: record }.
    Settings, read at CALL time:
      APP_PEOPLE_VENDOR   renidly | pdl (absent or empty: renidly); pdl only when the setting says so; any other value is refused (503) so a typo never spends on the wrong vendor.

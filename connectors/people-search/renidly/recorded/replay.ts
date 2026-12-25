@@ -1,12 +1,12 @@
 /* The recorded replies of this folder (invented, written by hand in the provider's shape; never from a live call), chosen
    for one request as the provider would answer it:
-     /people/search   the key test's title (NOBODY) finds nobody; cursor c2 the second page; any other filters the first page
+     /people/search   cursor c2 the second page; any other filters the first page
+     /skills/search   the skill names (the key test): no credit
      /people/profile  id or handle of the one recorded record, else the 404 reply
    reply(route, query) -> { status, body }   (pure: no network) */
 
 import { readFileSync } from "node:fs";
 
-export const NOBODY = "app key test zq7x nobody";
 const cache: Map<string, ReturnType<typeof JSON.parse>> = new Map();
 export function recorded(file: string) {
   if (!cache.has(file)) cache.set(file, JSON.parse(readFileSync(new URL(`./${file}`, import.meta.url), "utf8")));
@@ -15,12 +15,12 @@ export function recorded(file: string) {
 
 export function reply(route: string, query: Record<string, string> = {}) {
   if (route === "/people/search") {
-    if (query.title === NOBODY) return { status: 200, body: recorded("people-search-nobody.json") };
     return {
       status: 200,
       body: recorded(query.cursor === "c2" ? "people-search-page2.json" : "people-search-page1.json")
     };
   }
+  if (route === "/skills/search") return { status: 200, body: recorded("skills-search.json") };
   if (route === "/people/profile") {
     const rec = recorded("profile-ysolde-vantreck.json");
     return query.id === rec.data.id || query.handle === rec.data.handle

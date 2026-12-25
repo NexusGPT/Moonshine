@@ -10,7 +10,7 @@
    languagesOf(value) -> the vendor's names of a language */
 
 import { readFileSync } from "node:fs";
-import { listsOf } from "./lists.ts";
+import { listsOf } from "../../../_lib/screen-lists.ts";
 import type { JsonObject } from "../../../../server/connectors/contracts/_shapes.ts";
 
 /** Any of the entries; of an entry every field (metro, locality, region, country, continent); of a field any value. */

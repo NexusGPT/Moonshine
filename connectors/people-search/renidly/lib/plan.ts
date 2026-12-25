@@ -12,6 +12,7 @@
    `experience_min_years` lost reference people (never sent); `skills` returned nobody (never sent). */
 
 import { keyGroupsOf, whenOf, LIST_MAP } from "../../../../server/app/routes/v3/people-search.ts";
+import { fold, readPlace } from "./places.ts";
 
 export type Criteria = import("../../../../server/connectors/contracts/people-search.ts").Criteria;
 /** The provider's filters of one query. */
@@ -41,34 +42,6 @@ export const RENIDLY_KEY_FIELDS_WITH_TITLE = ["summary"];
 /** The vendor refuses a summary or headline under 3 characters (shapes.json "summary under 3 characters"). */
 export const RENIDLY_WORD_MIN = 3;
 
-/* Countries: ISO 3166-1 alpha-2 codes (the standard's own list), each with its English, French and Dutch names. */
-export const COUNTRIES = {
-  BE: ["belgium", "belgique", "belgie", "belgië"],
-  NL: ["netherlands", "the netherlands", "pays-bas", "nederland", "holland"],
-  FR: ["france", "frankrijk"],
-  LU: ["luxembourg", "luxemburg"],
-  DE: ["germany", "allemagne", "duitsland"],
-  GB: ["united kingdom", "uk", "royaume-uni", "verenigd koninkrijk", "great britain"],
-  IE: ["ireland", "irlande", "ierland"],
-  ES: ["spain", "espagne", "spanje"],
-  PT: ["portugal"],
-  IT: ["italy", "italie", "italië"],
-  CH: ["switzerland", "suisse", "zwitserland"],
-  AT: ["austria", "autriche", "oostenrijk"],
-  PL: ["poland", "pologne", "polen"],
-  DK: ["denmark", "danemark", "denemarken"],
-  SE: ["sweden", "suède", "zweden"],
-  NO: ["norway", "norvège", "noorwegen"],
-  FI: ["finland", "finlande"],
-  CZ: ["czech republic", "czechia", "république tchèque", "tchéquie", "tsjechië"],
-  RO: ["romania", "roumanie", "roemenië"],
-  GR: ["greece", "grèce", "griekenland"],
-  US: ["united states", "usa", "états-unis", "verenigde staten"],
-  CA: ["canada"],
-  MA: ["morocco", "maroc", "marokko"],
-  TN: ["tunisia", "tunisie", "tunesië"],
-  IN: ["india", "inde"]
-};
 /* Languages: the English name the vendor's speaks_language takes, from the English, French or Dutch name. */
 export const LANGUAGES = {
   Dutch: ["dutch", "néerlandais", "nederlands"],
@@ -87,53 +60,9 @@ export const LANGUAGES = {
   Romanian: ["romanian", "roumain", "roemeens"]
 };
 
-/** Lower case, accents folded, single spaces. */
-export const fold = (s: unknown) =>
-  String(s ?? "")
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .trim();
-const COUNTRY_OF = new Map(Object.entries(COUNTRIES).flatMap(([cc, ns]) => ns.map(n => [fold(n), cc])));
 const LANGUAGE_OF = new Map(Object.entries(LANGUAGES).flatMap(([en, ns]) => ns.map(n => [fold(n), en])));
-/** The two-letter code of a country name (English, French or Dutch, any case or accents), or null. */
-export const countryCode = (v: unknown) => COUNTRY_OF.get(fold(v)) ?? null;
 /** The English name of a language (English, French or Dutch name), or the name as written when it is not in the table. */
 export const languageName = (v: unknown) => LANGUAGE_OF.get(fold(v)) ?? String(v).trim();
-/* Keyed by the folded name. */
-import { O01PLACES, start as readPlaces } from "../../../../public/app/ui/li-places.ts";
-readPlaces();
-const LI = { cc: O01PLACES.country.code, names: new Map(O01PLACES.places.map(([name]) => [fold(name), name])) };
-/** LinkedIn's exact name of a place of the list (any case or accents, with or without a final ", Belgium"), or null. */
-export function liPlace(v: unknown) {
-  const k = fold(
-    String(v ?? "")
-      .trim()
-      .replace(/,\s*(belgium|belgique|belgie|belgië)\s*$/i, "")
-  );
-  return LI.names.get(k) ?? null;
-}
-/**
- * A place of the criteria: { geo_country_code } for a country, { geo_city, geo_country_code? } for a town ("Ghent" or "Ghent, Belgium"); a name
- * of LinkedIn's list is sent whole as that place, with the list's country (place-pick L3).
- */
-export function placeOf(v: string): Params {
-  const t = String(v).trim(),
-    cc = countryCode(t);
-  if (cc) return { geo_country_code: cc };
-  const li = liPlace(t);
-  if (li) {
-    return { geo_city: li, geo_country_code: LI.cc };
-  }
-  const parts = t
-    .split(",")
-    .map(x => x.trim())
-    .filter(Boolean);
-  const last = parts.length > 1 ? countryCode(parts[parts.length - 1]) : null;
-  return { geo_city: parts[0] || t, ...(last ? { geo_country_code: last } : {}) };
-}
-
 /**
  * S4: the forms of a keyword: the word as written, then its plural or singular (a final "s" added or taken off; not after "ss"); a phrase
  * changes its last word only. Nothing else: no stemming library, no AI.
@@ -213,6 +142,8 @@ const REASON = {
   years: "not sent: the calibration lost reference people with it; kept for the score",
   skills: "renidly's skills filter returned nobody in the calibration; a search row holds no skills",
   noFilter: "renidly's search has no filter this value can fill with certainty",
+  place: "renidly's search takes a town or one country, no state, region or continent",
+  wider: "asked by the town and its country: renidly's search has no filter for the state",
   exclude: "renidly's search cannot leave this out",
   employer: "renidly's search has no filter for the employer kind of a role",
   size: "the company sizes do not make one unbroken range",
@@ -246,7 +177,14 @@ export function renidlyPlan(c: Partial<Criteria>) {
   const titled = sent.length > 0;
 
   /* b. places: each is one set of queries */
-  const places = uniqi([...arr(c.locations), ...inc("loc")]).map(placeOf);
+  const asked = uniqi([...arr(c.locations), ...inc("loc")]).map(v => ({ v, ...readPlace(v) }));
+  const found: Params[] = asked.flatMap(a => (a.params ? [a.params] : []));
+  const texts = found.map(p => JSON.stringify(p)),
+    places = found.filter((_, i) => texts.indexOf(texts[i]) === i);
+  const noPlace = asked.filter(a => !a.params).map(a => a.v),
+    wider = asked.filter(a => a.wider).map(a => a.v);
+  if (noPlace.length) ns("loc", noPlace, REASON.place);
+  if (wider.length) ns("loc", wider, REASON.wider);
   if (exc("loc").length) ns("loc", exc("loc"), REASON.exclude);
   if (inc("zip").length || exc("zip").length) ns("zip", [...inc("zip"), ...exc("zip")], REASON.noFilter);
 
@@ -327,13 +265,15 @@ export function renidlyPlan(c: Partial<Criteria>) {
   const inQuery = chosen.length > 0;
   const shortWords = short.map(w => w.trim()).filter(Boolean);
   const error =
-    !sent.length && !words.length && shortWords.length
-      ? `the keyword${shortWords.length > 1 ? "s" : ""} ${shortWords.join(", ")} ${shortWords.length > 1 ? "are" : "is"} too short for this search: ${RENIDLY_WORD_MIN} letters at least; add a longer keyword or a job title`
-      : !sent.length && !words.length
-        ? "add a job title or a keyword"
-        : !sent.length && !inQuery
-          ? `too many places for one search: keep at most ${RENIDLY_QUERIES_MAX}`
-          : null;
+    asked.length && !places.length
+      ? `${noPlace.join(", ")}: ${REASON.place}; choose a town or a country`
+      : !sent.length && !words.length && shortWords.length
+        ? `the keyword${shortWords.length > 1 ? "s" : ""} ${shortWords.join(", ")} ${shortWords.length > 1 ? "are" : "is"} too short for this search: ${RENIDLY_WORD_MIN} letters at least; add a longer keyword or a job title`
+        : !sent.length && !words.length
+          ? "add a job title or a keyword"
+          : !sent.length && !inQuery
+            ? `too many places for one search: keep at most ${RENIDLY_QUERIES_MAX}`
+            : null;
   const queries: { params: Params }[] = [];
   if (!error)
     for (const place of setOf)
