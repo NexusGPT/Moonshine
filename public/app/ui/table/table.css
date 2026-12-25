@@ -219,6 +219,16 @@
 .ms-tdb {
   color: var(--faint);
 }
+/* the marks of a person beside their name: never cut, so the name gives way */
+.ms-marks {
+  display: inline-flex;
+  flex: none;
+  gap: 6px;
+  color: var(--sub);
+}
+:where(.ms-marks) > .warn {
+  color: var(--warn);
+}
 .ms-toks {
   display: flex;
   align-items: center;

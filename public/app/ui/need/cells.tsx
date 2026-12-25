@@ -7,7 +7,7 @@ import type { App, Criterion, Person } from "../../../../src/screen-types.ts";
 import { Face, Html, Icon, Press } from "../../_kit/react/kit.tsx";
 import { useGone } from "../gone.ts";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
-import { LeftCrm, NoContact, None, Pill, Profile, StepPill, Text, Tokens, Two } from "../table/cells.tsx";
+import { LeftCrm, None, PersonMarks, Pill, Profile, StepPill, Text, Tokens, Two } from "../table/cells.tsx";
 import type { Col } from "../table/model.ts";
 import type { Draw } from "../table/table.tsx";
 import { saidOf } from "../verdicts.ts";
@@ -307,7 +307,7 @@ const Who = ({ K, p, rank }: { K: App; p: Person; rank: number }) => (
       </span>
       <Under K={K} p={p} />
     </span>
-    {P.noContact(p) ? <NoContact /> : null}
+    <PersonMarks K={K} p={p} small />
     <InCrm p={p} />
     <Profile of={p.short} href={p.linkedin} />
   </span>

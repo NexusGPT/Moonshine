@@ -5,7 +5,19 @@ import { Face, Html, Icon, Press } from "../../_kit/react/kit.tsx";
 import { Logo } from "../need-parts.tsx";
 import { O01NEEDPAGE } from "../screen-need.ts";
 import { CopyPhoto } from "../person/parts.tsx";
-import { LeftCrm, NoContact, None, Pill, Profile, StepPill, Text, Tokens, Two } from "../table/cells.tsx";
+import {
+  LeftCrm,
+  Marks,
+  NoContact,
+  None,
+  PersonMarks,
+  Pill,
+  Profile,
+  StepPill,
+  Text,
+  Tokens,
+  Two
+} from "../table/cells.tsx";
 import type { Col } from "../table/model.ts";
 import type { Draw } from "../table/table.tsx";
 import { HERE, about, crmSaid } from "./columns.ts";
@@ -20,7 +32,6 @@ import {
   lastOf,
   longDay,
   mode,
-  noContact,
   ownerOf,
   page,
   sequencesOf,
@@ -183,6 +194,12 @@ function cell(K: App, c: Col<Row>, r: Row): ReactNode {
   return <Text>{[c.v(r)].flat().filter(Boolean).join(", ")}</Text>;
 }
 
+/** beside the name; in the list of the copy the column of the state says "Do not contact" */
+function NameMarks({ K, r }: { K: App; r: Row }) {
+  if (mode.copy && about.blocked(K, r)) return null;
+  if (r.line) return <Marks of={r.line} small />;
+  return r.p ? <PersonMarks K={K} p={r.p} small /> : null;
+}
 const Name = ({ K, r }: { K: App; r: Row }) => {
   const name = about.short(r),
     from = r.line?.linkedinFrom ?? r.p?.linkedinFrom;
@@ -202,7 +219,7 @@ const Name = ({ K, r }: { K: App; r: Row }) => {
           <Icon name="cloud-off" />
         </span>
       ) : null}
-      {!mode.copy && r.p && noContact(K, r.p) ? <NoContact /> : null}
+      <NameMarks K={K} r={r} />
       <Profile
         of={name}
         href={r.line ? r.line.linkedin : r.p?.linkedin}

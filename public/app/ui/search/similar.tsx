@@ -11,7 +11,7 @@ import type { App, Person } from "../../../../src/screen-types.ts";
 import { Html, Icon, Press, Score } from "../../_kit/react/kit.tsx";
 import { Title } from "../../_kit/react/page.tsx";
 import { O01RUNMAX } from "../screen-search-read.ts";
-import { NoContact } from "../table/cells.tsx";
+import { PersonMarks } from "../table/cells.tsx";
 import { APPBRAND, APPSERVICE } from "../words.ts";
 import { nrm } from "./lists.ts";
 import { AtMost } from "./read-box.tsx";
@@ -75,7 +75,7 @@ function Seed({ K, z, i }: { K: App; z: SimSeed; i: number }) {
           </small>
         ) : null}
       </span>
-      {p && barred(K, p) ? <NoContact /> : null}
+      {p ? <PersonMarks K={K} p={p} /> : null}
       {p ? <Score of={p} /> : null}
       <IconButton
         size="sm"

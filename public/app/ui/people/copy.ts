@@ -3,13 +3,13 @@
 import { APP } from "../../_kit/app.ts";
 import type { App, CrmLine, Person } from "../../../../src/screen-types.ts";
 import { O01COPY } from "../copy.ts";
+import { LINKS } from "../crm-links.ts";
 import { listCopy } from "../list-empty.ts";
 import { answerOf } from "../read-ahead.ts";
 import { APPBOOT } from "../store.ts";
 import type { Question, Remote } from "../table/model.ts";
 import type { TFilter } from "../table/rules.ts";
 import { APPBRAND } from "../words.ts";
-import { DB } from "./doubles.ts";
 import { Q, again, data, furthest, idx, mode, ms, openNeeds, ownerOf, page, shown } from "./members.ts";
 import type { CopyAnswer, CopyQuestion, CopyStatus, Facet, Row } from "./types.ts";
 
@@ -69,21 +69,21 @@ export const CP: {
 let linked: { P: Person[]; n: number; v: number; by: Map<string, Person> } | null = null;
 /** the people of the app by their record in the CRM: their own, or the one a double was linked to */
 export function byRecord(K: App) {
-  if (linked && linked.P === K.P && linked.n === K.P.length && linked.v === DB.v) return linked.by;
+  if (linked && linked.P === K.P && linked.n === K.P.length && linked.v === LINKS.v) return linked.by;
   const by = new Map<string, Person>();
   for (const p of K.P) if (p?.bo?.id) by.set(String(p.bo.id), p);
-  for (const [ref, l] of DB.links) {
+  for (const [ref, l] of LINKS.of) {
     const p = K.P.find(x => x?.id === ref);
     if (p) by.set(l.id, p);
   }
-  linked = { P: K.P, n: K.P.length, v: DB.v, by };
+  linked = { P: K.P, n: K.P.length, v: LINKS.v, by };
   return by;
 }
 export const forgetLinks = () => {
   linked = null;
 };
 /** the people who are not in the CRM; one with a link is the line of the copy */
-export const only = (K: App) => K.P.filter(p => p && !p.bo?.id && !DB.links.has(p.id) && !Q.removed.has(idx(K, p)));
+export const only = (K: App) => K.P.filter(p => p && !p.bo?.id && !LINKS.of.has(p.id) && !Q.removed.has(idx(K, p)));
 /** everyone in an open need, as the view "In a need" counts them */
 export const inNeed = (K: App) => [...only(K), ...byRecord(K).values()].filter(p => ms(K, p).length);
 export const all = (K: App) => (CP.st?.counts?.candidate ?? 0) + (CP.st?.counts?.resource ?? 0) + only(K).length;

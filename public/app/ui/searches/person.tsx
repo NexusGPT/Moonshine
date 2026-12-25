@@ -7,13 +7,12 @@ import { Token } from "@astryxdesign/core/Token";
 import type { App, Person, SearchRec } from "../../../../src/screen-types.ts";
 import { Html, Icon, Press } from "../../_kit/react/kit.tsx";
 import { Side, Walk } from "../../_kit/react/side.tsx";
-import { NoContact, Pill, StepPill } from "../table/cells.tsx";
+import { PersonMarks, Pill, StepPill } from "../table/cells.tsx";
 import { saidOf } from "../verdicts.ts";
 import { APPSERVICE, APPWORDS } from "../words.ts";
 import { EV, R, again, data, nameOf, pid, pst, sc, str } from "./base.ts";
 import { canAsk, isWhole, reachOf } from "./contact.ts";
 import { Contact } from "./contact.tsx";
-import { noContact } from "./crm.ts";
 import { Ring } from "./marks.tsx";
 import { fitOf } from "./judged.ts";
 import { inNeed } from "./need-add.ts";
@@ -331,7 +330,7 @@ export function PersonPanel({ K, S, p }: Of) {
           ) : (
             <Pill tone="info" icon="search" label="In this search" />
           )}
-          {noContact(K, p) ? <NoContact /> : null}
+          <PersonMarks K={K} p={p} />
           <small className="ms-ic">
             <Icon name="map-pin" size={12} />
             {K.city(p)}
