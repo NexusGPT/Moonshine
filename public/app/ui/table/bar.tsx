@@ -533,7 +533,7 @@ function Groups<R>({ T, now }: Of<R>) {
 }
 
 /** one column in the menu of columns: shown or not, and moved with the mouse or the arrow keys on its grip */
-function ColumnLine<R>({ T, c, all }: { T: Model<R>; c: Col<R>; all: Col<R>[] }) {
+function ColumnLine<R>({ T, c, all, bare }: { T: Model<R>; c: Col<R>; all: Col<R>[]; bare: boolean }) {
   const step = (d: number) => {
       const to = all[all.indexOf(c) + d];
       if (to) T.move(c.id, to.id);
@@ -546,7 +546,7 @@ function ColumnLine<R>({ T, c, all }: { T: Model<R>; c: Col<R>; all: Col<R>[] })
     <div className="ms-tcol" data-t-ci={c.id}>
       <CheckboxInput
         size="sm"
-        label={c.l}
+        label={bare ? `${c.l}, nothing yet` : c.l}
         value={!T.state.hide.has(c.id)}
         onChange={on => T.show(c.id, on)}
         data-t-col={c.id}
@@ -598,7 +598,7 @@ function Columns<R>({ T, now }: Of<R>) {
             <fieldset key={g} data-t-cg={g}>
               <legend>{g}</legend>
               {all.map(c => (
-                <ColumnLine key={c.id} T={T} c={c} all={all} />
+                <ColumnLine key={c.id} T={T} c={c} all={all} bare={now.bare.has(c.id)} />
               ))}
             </fieldset>
           );

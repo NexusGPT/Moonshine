@@ -57,6 +57,40 @@ test("the first view sorts, and a line that always goes last does so in every so
   assert.deepEqual(names(t), ["Ada", "Bo", "Cy", "Di"]);
 });
 
+test("a column nobody has anything in leaves its room to another one, and comes back with its first value", () => {
+  const people = PEOPLE.map(p => ({ ...p, owner: "" })),
+    col = (id: string, w: number) => ({ id, g: "Background", l: id, w, t: "text" as const });
+  const t = tableModel<P & { owner: string }>({
+    id: "t",
+    title: "People",
+    file: "people",
+    noun: ["person", "people"],
+    cols: () => [
+      { ...col("owner", 90), v: p => p.owner, full: p => !!p.owner },
+      { ...col("skills", 100), t: "list", v: p => p.skills, full: p => !!p.skills.length, grow: true }
+    ],
+    name: { l: "Name", g: "Person", w: 200, v: p => p.name },
+    rows: () => people,
+    key: p => p.id,
+    views: [{ id: "all", name: "All", st: { f: [], sort: [], group: null, hide: [] } }],
+    open: () => {},
+    redraw: () => {}
+  });
+  const vis = () => t.look().vis.map(c => [c.id, c.w]);
+  assert.deepEqual(vis(), [["skills", 190]]);
+  assert.deepEqual([...t.look().bare], ["owner"], "the menu of columns says so");
+  t.sortBy("owner", false);
+  assert.equal(vis().length, 2, "a column that sorts is on screen");
+  t.sortBy("name", false);
+  people[0].owner = "Ada";
+  assert.deepEqual(vis(), [
+    ["owner", 90],
+    ["skills", 100]
+  ]);
+  people[0].owner = "";
+  assert.equal(vis().length, 2, "once drawn it stays: a search does not move the columns");
+});
+
 test("a sort by a list of steps follows the steps, and a second level is added with shift", () => {
   const t = model();
   t.sortBy("step", false);

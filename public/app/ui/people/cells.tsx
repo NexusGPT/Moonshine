@@ -64,11 +64,9 @@ export const Points = ({ of: { sc, nc }, size = 28 }: { of: Pick<Place, "sc" | "
     </span>
   );
 
-const blocked = (K: App, r: Row) => !!r.line?.doNotContact || (!!r.p && noContact(K, r.p));
-
 export function State({ K, r }: { K: App; r: Row }) {
   if (r.line?.removedAt) return <span className="z">Gone since {dayOf(r.line.removedAt)}</span>;
-  if (blocked(K, r)) return <NoContact />;
+  if (about.blocked(K, r)) return <NoContact />;
   const state = about.state(r);
   if (state) return <Pill tone={stateTone(state)} icon="circle-dot" label={state} />;
   return r.line ? <None /> : <None said="Not in the CRM" />;
@@ -141,7 +139,7 @@ function cell(K: App, c: Col<Row>, r: Row): ReactNode {
         <None />
       );
     case "skills":
-      return <Tokens xs={about.skills(r)} first={mode.copy ? CP.words : []} />;
+      return <Tokens xs={about.skills(r)} first={mode.copy ? CP.words : []} most={c.w > 280 ? 4 : 2} />;
     case "lang":
       return <Tokens xs={about.languages(r)} />;
     case "loc":
@@ -240,14 +238,23 @@ export function Average({ K, rows }: { K: App; rows: Row[] }) {
 
 /** a line on a phone: who, the score, where they stand */
 export const PersonCard = ({ K, r }: { K: App; r: Row }) => {
-  const score = best(about.places(K, r));
+  const score = best(about.places(K, r)),
+    city = about.city(K, r),
+    skills = about.skills(r);
   return (
     <div className="ms-tcard">
       <Name K={K} r={r} />
       {score.sc == null ? <span /> : <Points of={score} size={34} />}
       <span className="pp-two wide">
-        {r.line ? <State K={K} r={r} /> : null}
-        <InNeeds K={K} r={r} />
+        {(r.line || mode.copy) && about.stated(K, r) ? <State K={K} r={r} /> : null}
+        {about.places(K, r).length ? (
+          <InNeeds K={K} r={r} />
+        ) : (
+          <>
+            {city ? <span>{city}</span> : null}
+            {skills.length ? <Tokens xs={skills} first={mode.copy ? CP.words : []} /> : null}
+          </>
+        )}
       </span>
     </div>
   );
