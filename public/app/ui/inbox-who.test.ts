@@ -7,6 +7,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { messagesIn } from "./last-contact.ts";
+import { channels } from "./inbox/channels.ts";
 import { askNeed, askReply } from "./inbox/ask.ts";
 import { dayOf, sayings } from "./inbox/said.ts";
 import { postReply, readThreads } from "./inbox/server.ts";
@@ -49,6 +50,7 @@ function page(
     addEventListener() {},
     O01: () => ({ real: true, needs }),
     messagesIn,
+    channels,
     colleagues,
     firstName,
     nameIn,

@@ -3,13 +3,13 @@ import type { ReactNode } from "react";
 import { Button } from "@astryxdesign/core/Button";
 import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
 import type { App, Need } from "../../../../src/screen-types.ts";
-import { Faces, Icon, Score } from "../../_kit/react/kit.tsx";
+import { Faces, Score } from "../../_kit/react/kit.tsx";
 import { Window } from "../../_kit/react/window.tsx";
 import { Logo } from "../need-parts.tsx";
 import { INBOX } from "../screen-inbox.ts";
 import { APPBRAND } from "../words.ts";
 import type { Starting } from "./types.ts";
-import type { Of } from "./parts.tsx";
+import { type Of, Sign } from "./parts.tsx";
 
 const Needs = (props: {
   K: App;
@@ -76,7 +76,7 @@ export function NewThread({ K, nt }: { K: App; nt: Starting }) {
               }
               startContent={
                 <span className="o01ib-mark">
-                  <Icon name={INBOX.CH[ch].icon} size={16} />
+                  <Sign {...INBOX.CH[ch]} />
                 </span>
               }
               isDisabled={taken(ch)}

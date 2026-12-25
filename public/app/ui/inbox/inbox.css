@@ -127,6 +127,25 @@
 .o01ib-turn.w {
   color: var(--warn);
 }
+/* the bar is as long as the wait: 1 h and 1 day never look the same */
+.o01ib-late {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--sub);
+}
+:where(.o01ib-late) > i {
+  width: calc(var(--v) * 40px);
+  min-width: 3px;
+  height: 4px;
+  border-radius: 2px;
+  background: currentcolor;
+}
+.o01ib-late.w {
+  font-weight: 500;
+  color: var(--warn);
+}
 .under,
 .o01ib-under {
   margin-left: 42px;
@@ -171,7 +190,6 @@
   color: var(--sub);
 }
 .o01ib-hold {
-  min-width: 20px;
   height: 20px;
 }
 

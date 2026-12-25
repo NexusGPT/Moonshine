@@ -13,11 +13,12 @@ import { Icon } from "../../_kit/react/kit.tsx";
 import { Blank, Head, plus } from "../../_kit/react/page.tsx";
 import { Logo } from "../need-parts.tsx";
 import { INBOX } from "../screen-inbox.ts";
-import { ServiceMark } from "../service-mark.tsx";
 import { APPSERVICE } from "../words.ts";
 import { Threads } from "./list.tsx";
+import { Sign } from "./parts.tsx";
 import { Profile } from "./profile.tsx";
 import { Conversation, OtherThread } from "./thread.tsx";
+import { waitsSaid } from "./times.ts";
 import { AddToNeed, NewThread } from "./windows.tsx";
 import "./inbox.css";
 
@@ -63,11 +64,11 @@ function Filters({ K }: { K: App }) {
         onChange={ch => INBOX.set(K, { ch })}
         options={[
           { value: "all", label: "Any channel" },
-          ...f.ch.map(({ id, label, icon, n }) => ({
+          ...f.ch.map(({ id, label, n, ...sign }) => ({
             value: id,
             label,
             description: many(n),
-            icon: <Icon name={icon} />
+            icon: <Sign {...sign} />
           }))
         ]}
         data-ib-filter="channel"
@@ -127,13 +128,7 @@ function First({ K }: { K: App }) {
             {on.network ? null : (
               <Button
                 label={`Connect ${APPSERVICE.network}`}
-                icon={
-                  APPSERVICE.networkLogo ? (
-                    <ServiceMark {...APPSERVICE.networkLogo} size={16} />
-                  ) : (
-                    <Icon name="share-2" />
-                  )
-                }
+                icon={<Sign icon="share-2" logo={APPSERVICE.networkLogo} />}
                 data-go="o01-connections"
                 data-e29-conn="network"
               />
@@ -203,13 +198,17 @@ const Inbox: ScreenView = ({ K, state }) => {
     other = INBOX.thread(Q.beside);
   useEffect(INBOX.readAccounts, []);
   if (INBOX.isEmpty(K)) return INBOX.reading() === "wait" ? <Reading /> : <First K={K} />;
-  const people = new Set(INBOX.count().map(x => x.p)).size,
+  /* each person who waits on the reader, with their longest wait */
+  const late = new Map<number, number | null>();
+  for (const x of INBOX.count()) late.set(x.p, Math.max(late.get(x.p) ?? 0, INBOX.waited(x) ?? 0) || null);
+  const people = late.size,
+    said = waitsSaid([...late.values()].filter(m => m != null)),
     side = t && Q.prof ? <Profile key={t.id} K={K} t={t} /> : other ? <OtherThread K={K} t={other} /> : null;
   return (
     <div className={`ms-screen o01ib-screen ${t ? "one" : ""}`}>
       <Head
         title={people ? `${people} ${people === 1 ? "person waits" : "people wait"} on you` : "Nobody waits on you"}
-        said={INBOX.data(K).real ? null : "Sample conversations"}
+        said={[said, INBOX.data(K).real ? "" : "sample conversations"].filter(Boolean).join(" · ") || null}
       >
         <Filters K={K} />
       </Head>
