@@ -130,7 +130,7 @@ const needOf = (i, need, client, own, f) => ({
   last_run: "today 07:00",
   state: "running",
   own: [own],
-  closes: "11 December",
+  closes: "",
   team: "Data platform",
   mine: true,
   clientTeam: "Data platform",
@@ -172,7 +172,13 @@ test("J19: Read the team dashboard", async ({ page, app, ids, plant }) => {
       own: [r1],
       added: add([4, 5, 6], [4], [4])
     }),
-    needOf(2, "Product analyst", "Ibervane NV", r2, { found: 4, kept: 0, own: [r2], added: add([6, 7, 8, 9], []) })
+    needOf(2, "Product analyst", "Ibervane NV", r2, {
+      found: 4,
+      kept: 0,
+      own: [r2],
+      closes: "2026-12-01",
+      added: add([6, 7, 8, 9], [])
+    })
   ]);
   /* 2 replies waiting (P04, P06 on N1): two conversations started on the person (x.inbox made, by identity, real mode) whose status is waiting
      (screen-inbox.ts doc, madeAt and waitIds) */
@@ -223,6 +229,10 @@ test("J19: Read the team dashboard", async ({ page, app, ids, plant }) => {
     await expect(at(page, "headline"), `${MSG} (2 replies wait)`).toContainText("2 people wait for an answer");
     await expect.poll(async () => (await figures())[1], { message: MSG }).toBe(3);
     await expect(at(page, "panel"), `${MSG} (absent before the click)`).toHaveCount(0);
+    await expect(
+      page.locator('[data-s-k="state"][data-s-a="late"] b'),
+      "J19: expected: the one open need past its closing day is counted as overdue"
+    ).toHaveText("1");
     await go(at(page, "selected"));
     await expect(at(page, "panel"), MSG).toHaveCount(1);
     expect(Number(await at(page, "panelCount").innerText()), `${MSG} (the panel counts the figure's 3)`).toBe(3);

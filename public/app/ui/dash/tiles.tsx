@@ -1,6 +1,5 @@
 /* The parts of the dashboard under its painting: the funnel, the clients, the needs by state, where people stand, this week. */
 import type { ReactNode } from "react";
-import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import type { App, Needs } from "../../../../src/screen-types.ts";
@@ -8,9 +7,12 @@ import { Count } from "../../_kit/react/kit.tsx";
 import { plus } from "../../_kit/react/page.tsx";
 import { Logo, Ribbon } from "../need-parts.tsx";
 import { DASH, fourLayers } from "../screen-dash.ts";
+import { lags, size } from "../needs/angles.ts";
+import { Weeks } from "../pace.tsx";
 import { APPSERVICE } from "../words.ts";
-import { Bar, Figure, Num, Row, people, picked } from "./parts.tsx";
+import { Bar, Figure, Num, Row, people } from "./parts.tsx";
 
+const percent = (v: number) => `${Math.round(v * 100)}%`;
 type Of = { K: App; X: Needs };
 
 export const Head = ({ title, children }: { title: string; children?: ReactNode }) => (
@@ -75,6 +77,10 @@ export function Funnel({ K, X }: Of) {
 }
 
 export function Clients({ K, X }: Of) {
+  const all = DASH.sumOf(X.needs, DASH.per()),
+    usual = all[0] ? all[1] / all[0] : null,
+    of = DASH.byClient(X).map(x => ({ ...x, c: DASH.sumOf(x.needs, DASH.per()) })),
+    top = Math.max(0, ...of.map(x => x.c[0]));
   return (
     <section>
       <Head title="Clients" />
@@ -89,8 +95,9 @@ export function Clients({ K, X }: Of) {
           </tr>
         </thead>
         <tbody>
-          {DASH.byClient(X).map((x, j) => {
-            const c = DASH.sumOf(x.needs, DASH.per());
+          {of.map(({ c, ...x }, j) => {
+            const share = c[0] ? c[1] / c[0] : null,
+              low = lags(share, usual, c[0]);
             return (
               <Row
                 key={x.name}
@@ -104,15 +111,20 @@ export function Clients({ K, X }: Of) {
                     <Logo K={K} n={x.needs[0]} size="sm" />
                     <span className="who two">
                       <b title={x.name}>{x.name}</b>
-                      <small>
-                        {c[1]} of {c[0]} selected
+                      <small
+                        className={low ? "w" : ""}
+                        data-tip={
+                          usual == null ? null : `${low ? "Low: these" : "These"} clients together: ${percent(usual)}`
+                        }
+                      >
+                        {c[1]} of {c[0]} selected{share == null ? "" : `, ${percent(share)}`}
                       </small>
                     </span>
                   </span>
                 }
               >
                 <td className="c-bar">
-                  <Bar parts={DASH.now(c)} label={`${x.name}: people at each step`} />
+                  <Bar parts={DASH.now(c)} label={`${x.name}: people at each step`} size={size(c[0], top)} />
                 </td>
                 <Num v={c[5]} />
               </Row>
@@ -127,20 +139,19 @@ export function Clients({ K, X }: Of) {
 export function States({ K, X }: Of) {
   const paused = X.needs.filter(n => n.state === "paused").length,
     active = X.needs.length - paused,
-    soon = DASH.closingSoon(X.needs),
-    chip = (a: string, label: string, n: number, className = "") => (
-      <Button
-        size="sm"
-        variant="secondary"
-        className={`o01ds-chip ${className} ${picked("state", a) ? "on" : ""}`}
+    soon = DASH.closingSoon(X.needs).length,
+    late = DASH.pastClosing(X.needs).length,
+    line = (a: string, label: string, n: number, warn = false) => (
+      <Figure
+        K={K}
+        k="state"
+        a={a}
         label={`${label}: ${n}`}
-        data-s-k="state"
-        data-s-a={a}
-        endContent={<b className="num">{n}</b>}
-        onClick={() => DASH.pick(K, "state", a)}
+        className={`o01ds-state ${n ? "" : "z"} ${warn && n ? "w" : ""}`}
       >
-        {label}
-      </Button>
+        <span>{label}</span>
+        <b className="num">{n}</b>
+      </Figure>
     );
   return (
     <section>
@@ -154,11 +165,12 @@ export function States({ K, X }: Of) {
           {paused ? <i style={{ flexGrow: paused, background: "var(--c3)" }} /> : null}
         </span>
       </div>
-      <div className="o01ds-chips">
-        {chip("run", "Active", active)}
-        {chip("paused", "Paused", paused)}
-        {chip("closed", "Closed", DASH.D.closed)}
-        {chip("soon", "Closes within 10 days", soon.length, soon.length ? "warn" : "")}
+      <div className="o01ds-states">
+        {line("run", "Active", active)}
+        {line("late", "Overdue", late, true)}
+        {line("paused", "Paused", paused)}
+        {line("soon", "Closes within 10 days", soon, true)}
+        {line("closed", "Closed", DASH.D.closed)}
       </div>
     </section>
   );
@@ -195,12 +207,12 @@ export function Stand({ K, X }: Of) {
 }
 
 export function Week({ K, X }: Of) {
-  const v = DASH.sumOf(X.needs, "week");
+  const v = DASH.sumOf(X.needs, "week"),
+    by = DASH.weeks(X.needs);
   return (
     <section>
-      <Head title="This week">
-        <small>{v[0] ? "people added" : "nobody added yet"}</small>
-      </Head>
+      <Head title="People added">{by.some(n => n) ? null : <small>nobody in the last eight weeks</small>}</Head>
+      <Weeks by={by} what="People added" />
       {v[0] ? <Six K={K} k="week" v={v} /> : null}
     </section>
   );

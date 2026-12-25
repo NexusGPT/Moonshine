@@ -12,6 +12,8 @@ import { Blank } from "../../_kit/react/page.tsx";
 import { Sky } from "../../_kit/react/sky.tsx";
 import { O01ME, O01MODE } from "../data.ts";
 import { closesIn, daysLeft } from "../need-dates.ts";
+import { Logo } from "../need-parts.tsx";
+import { Weeks } from "../pace.tsx";
 import { DASH } from "../screen-dash.ts";
 import { APPWORDS } from "../words.ts";
 import { SidePanel } from "./panel.tsx";
@@ -20,7 +22,8 @@ import { Clients, Funnel, Head, Stand, States, Week } from "./tiles.tsx";
 
 function Filters({ K }: { K: App }) {
   const { D } = DASH,
-    names = DASH.clients(DASH.data(K));
+    X = DASH.data(K),
+    names = DASH.clients(X);
   return (
     <div className="o01ds-fil">
       <SegmentedControl label="Period" value={D.per} onChange={p => DASH.period(K, p)}>
@@ -32,7 +35,13 @@ function Filters({ K }: { K: App }) {
         label="Client"
         isLabelHidden
         variant="secondary"
-        options={[{ value: "all", label: "All clients" }, ...names.map((n, i) => ({ value: String(i), label: n }))]}
+        options={[
+          { value: "all", label: "All clients" },
+          ...names.map((label, i) => {
+            const n = X.needs.find(x => x.client === label);
+            return { value: String(i), label, icon: n ? <Logo K={K} n={n} size="xs" /> : undefined };
+          })
+        ]}
         value={D.client ? String(names.indexOf(D.client)) : "all"}
         onChange={v => DASH.client(K, v === "all" ? "" : names[+v])}
       />
@@ -69,7 +78,8 @@ function Moonrise({ K, X }: { K: App; X: Needs }) {
 }
 
 function TheNeeds({ K, X }: { K: App; X: Needs }) {
-  const { closed } = DASH.D;
+  const { closed } = DASH.D,
+    top = Math.max(0, ...X.needs.flatMap(n => DASH.cnt(n, DASH.per())));
   return (
     <section className="o01ds-all">
       <Head title="Needs">
@@ -87,6 +97,7 @@ function TheNeeds({ K, X }: { K: App; X: Needs }) {
                 {s}
               </th>
             ))}
+            <th className="c-pace">Added</th>
           </tr>
         </thead>
         <tbody>
@@ -102,13 +113,16 @@ function TheNeeds({ K, X }: { K: App; X: Needs }) {
                 className="o01ds-ndr"
                 label={n.need}
                 name={
-                  <span className="who two">
-                    <b title={n.need}>{n.need}</b>
-                    <small>
-                      {n.client}
-                      {n.state === "paused" ? " · paused" : ""}
-                      {d != null && d >= 0 && d <= 10 ? <em className="w"> · {closesIn(d).toLowerCase()}</em> : null}
-                    </small>
+                  <span className="who">
+                    <Logo K={K} n={n} size="sm" />
+                    <span className="who two">
+                      <b title={n.need}>{n.need}</b>
+                      <small>
+                        {n.client}
+                        {n.state === "paused" ? " · paused" : ""}
+                        {d != null && d <= 10 ? <em className="w"> · {closesIn(d).toLowerCase()}</em> : null}
+                      </small>
+                    </span>
                   </span>
                 }
               >
@@ -116,8 +130,11 @@ function TheNeeds({ K, X }: { K: App; X: Needs }) {
                   <Faces who={(n.own || []).map(b => DASH.youB(K, b))} size={20} />
                 </td>
                 {c.map((v, i) => (
-                  <Num key={DASH.SHORT[i]} v={v} className={`c-n c-${i}`} />
+                  <Num key={DASH.SHORT[i]} v={v} top={top} className={`c-n c-${i}`} />
                 ))}
+                <td className="c-pace">
+                  <Weeks by={DASH.weeks([n])} what="People added" brief />
+                </td>
               </Row>
             );
           })}
@@ -128,7 +145,12 @@ function TheNeeds({ K, X }: { K: App; X: Needs }) {
 }
 
 function TheTeam({ K, X }: { K: App; X: Needs }) {
-  const waits = DASH.waits(X);
+  const waits = DASH.waits(X),
+    rows = DASH.team().map(b => {
+      const ns = DASH.owned(X, b);
+      return { b, ns, c: DASH.sumOf(ns, DASH.per()) };
+    }),
+    top = Math.max(0, ...rows.map(r => r.c[1]));
   return (
     <section>
       <Head title="Team" />
@@ -152,10 +174,8 @@ function TheTeam({ K, X }: { K: App; X: Needs }) {
           </tr>
         </thead>
         <tbody>
-          {DASH.team().map((b, i) => {
-            const name = DASH.youN(K, b),
-              ns = DASH.owned(X, b),
-              c = DASH.sumOf(ns, DASH.per());
+          {rows.map(({ b, ns, c }, i) => {
+            const name = DASH.youN(K, b);
             return (
               <Row
                 key={b.n}
@@ -175,7 +195,7 @@ function TheTeam({ K, X }: { K: App; X: Needs }) {
                 }
               >
                 <Num v={ns.length} />
-                <Num v={c[1]} />
+                <Num v={c[1]} top={top} />
                 <Num v={waits[i]} className={waits[i] ? "w" : ""} />
                 <Num v={c[4]} />
               </Row>

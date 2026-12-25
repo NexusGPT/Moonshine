@@ -112,17 +112,24 @@
   align-items: center;
   gap: 16px;
 }
-.o01ds-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+.o01ds-states {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 24px;
   margin-top: 8px;
 }
-.o01ds-chip.warn {
-  color: var(--warn);
+.o01ds-state {
+  display: flex;
+  justify-content: space-between;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line-2);
+  font-size: 13px;
 }
-.o01ds-chip.on {
-  background: var(--hover);
+.o01ds-state.z {
+  color: var(--sub);
+}
+:where(.o01ds-state:is(.on, :hover)) span {
+  text-decoration: underline;
 }
 .o01ds-sm {
   display: grid;
@@ -192,6 +199,10 @@
 }
 :where(.o01ds-cr) td:first-child {
   padding-right: 10px;
+}
+:where(.o01ds-page) .c-pace {
+  width: 110px;
+  padding-left: 24px;
 }
 :where(.o01ds-page) th.c-own {
   width: 72px;
@@ -378,7 +389,7 @@
   .o01ds-page > :is(*, .o01ds-side) {
     grid-column: 1;
   }
-  :where(.o01ds-all) :is(.c-own, .c-0, .c-2, .c-4) {
+  :where(.o01ds-all) :is(.c-own, .c-0, .c-2, .c-4, .c-pace) {
     display: none;
   }
 }
