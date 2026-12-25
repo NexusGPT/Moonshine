@@ -131,3 +131,16 @@ test("an e-mail goes with its typed subject, the values filled; a message never 
   assert.equal(noValue.sends.length, 0);
   assert.match(noValue.runs()["roster-1"].held ?? "", /no value for \{unknown\}/);
 });
+
+test("an invitation of 300 characters with the person's values goes; one longer is held, and can go once it is shorter", async () => {
+  const note = (length: number) =>
+    world({ ch: "inv", b: `Hello {first}, ${"x".repeat(length - "Hello Oriane, ".length)}` }, SENT);
+  const fits = note(300);
+  await fits.run(NOON);
+  assert.equal(fits.sends.length, 3);
+  const long = note(301);
+  await long.run(NOON);
+  assert.equal(long.sends.length, 0);
+  assert.match(long.runs()["roster-1"].held ?? "", /is 301 characters with this person's values: 300 at most/);
+  assert.equal(long.runs()["roster-1"].steps[0], undefined);
+});

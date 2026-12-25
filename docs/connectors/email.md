@@ -14,7 +14,7 @@ The kind is off by default. `email: off` (also what a settings file without the 
   ![The three steps: pick the provider, type the address and the app password, send a test email](../assets/connectors/email-window.png)
 
   - Gmail: the address and an app password. Google makes one only for an account with 2-step verification, and an organization can block them.
-  - Microsoft 365: the address and the password. Microsoft refuses them until an administrator turns on Authenticated SMTP for the mailbox.
+  - Microsoft 365: the address and the password. Microsoft refuses them until an administrator turns on Authenticated SMTP for the mailbox. [Microsoft turns off sign-in with a password](https://techcommunity.microsoft.com/blog/exchange/updated-exchange-online-smtp-auth-basic-authentication-deprecation-timeline/4489835) for sending in January 2027; an administrator can turn it back on until a last date Microsoft tells in the second half of 2027. This connector has no other way to sign in to Microsoft.
   - Another provider: the address, the password, the server, the port, and the user when it is not the address.
 
   They are kept sealed together. Once connected, "Send me a test email" (`connect["send-test"]`) sends one e-mail from that address to itself.

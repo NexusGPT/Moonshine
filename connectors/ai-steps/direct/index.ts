@@ -75,11 +75,12 @@ function checkRequest(req: unknown) {
   return p.data;
 }
 
-/** The JSON object of a model's text (a fenced code block too), or undefined. */
+/** The JSON object of a model's text, from its first brace to its last (words or a code fence around it cost no second ask), or
+    undefined. */
 export function readAnswer(text: unknown) {
-  const m = /^\s*```[a-z]*\s*\n?([\s\S]*?)\n?\s*```\s*$/i.exec(String(text));
+  const all = String(text);
   try {
-    const v = JSON.parse(m ? m[1] : String(text));
+    const v = JSON.parse(all.trimStart().startsWith("[") ? all : all.slice(all.indexOf("{"), all.lastIndexOf("}") + 1));
     return v && typeof v === "object" && !Array.isArray(v) ? v : undefined;
   } catch {
     return undefined;

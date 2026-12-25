@@ -60,13 +60,15 @@ const PROVIDERS = [
         label: "Password",
         type: "secret",
         help: {
-          words: "Microsoft blocks this until your IT administrator turns on Authenticated SMTP for the mailbox.",
+          words:
+            "Your IT administrator must turn on Authenticated SMTP for the mailbox. In January 2027 Microsoft also turns off passwords for sending: the administrator can turn them back on, for now.",
           url: "https://learn.microsoft.com/en-us/exchange/clients-and-mobile-in-exchange-online/authenticated-client-smtp-submission",
           action: "See how to turn it on"
         }
       }
     ],
-    refused: "Microsoft refused it: check the password, and that Authenticated SMTP is on for this mailbox."
+    refused:
+      "Microsoft refused it: check the password, and ask your IT administrator whether Authenticated SMTP and sign-in with a password are on for this mailbox."
   },
   {
     label: "Another provider",

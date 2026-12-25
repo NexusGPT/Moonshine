@@ -198,6 +198,8 @@ const reached = (r: SentStep | null | undefined) => !!r && r.dry === false && !r
 const countsIn = (live: boolean) => (r: import("./when.ts").StepRecord | undefined) =>
   !!r && !r.failed && (r.dry === false || (!live && r.dry === true));
 
+/** The longest note of an invitation, as the screen counts it (public/app/ui/sequences/ready.ts). */
+const NOTE_MAX = 300;
 /** The step's text and its subject with the values filled, or { why } when a {variable} keeps no value. */
 export function textOf(
   step: SequenceStep,
@@ -215,7 +217,9 @@ export function textOf(
     ? { why: "the step has no text" }
     : left.length
       ? { why: `no value for ${left.join(", ")}` }
-      : { text, subject };
+      : step?.ch === "inv" && text.length > NOTE_MAX
+        ? { why: `the invitation is ${text.length} characters with this person's values: ${NOTE_MAX} at most` }
+        : { text, subject };
 }
 
 /** The campaigns a messaging connector the settings no longer name made (their records' by) are paused through it, loaded
