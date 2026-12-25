@@ -137,6 +137,30 @@ test("someone who answered by the messaging service is in use, by the LinkedIn a
   assert.deepEqual(sorted((await inUse(scratch.db)).people), ["candidate:1", "candidate:2", "candidate:3"]);
 });
 
+test("someone who answered by the messaging service is in use without any address in the CRM, by the id the page gave them", async () => {
+  /* a copy through a connector keeps no LinkedIn address */
+  for (const n of ["1", "2", "3", "4"]) await line(n);
+  await scratch.db.query(`update crm_person set emails = '["ada3@example.com"]' where crm_id = '3'`);
+  await putDoc(scratch.db, "data", {
+    v: 1,
+    d: {
+      people: [
+        { id: "pdl-1", bo: { id: "candidate:1" } },
+        { id: "pdl-4", bo: { id: "candidate:4" } }
+      ]
+    }
+  });
+  await checkPeople(scratch.db, [
+    { ref: "pdl-3", name: null, linkedin: null, mails: ["ada3@example.com"], employer: null }
+  ]);
+  for (const id of ["pdl-1", "candidate:2", "pdl-3"])
+    await scratch.db.query(
+      "insert into thread (id, connection_id, person_id, channel, status, sample) values ($1, 'c', $1, 'LinkedIn', 'open', false)",
+      [id]
+    );
+  assert.deepEqual(sorted((await inUse(scratch.db)).people), ["candidate:1", "candidate:2", "candidate:3"]);
+});
+
 test("a found person of a need who is someone of the copy: by a shared address, then by a recruiter's answer", async () => {
   await line("1", "https://www.linkedin.com/in/ada-invented");
   await line("2", "https://www.linkedin.com/in/bea-invented");

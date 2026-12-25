@@ -4,7 +4,8 @@
 
    The ties are in the documents the screens save, not in a table. A document names a person by "bo:<key of the copy>", or by the id
    the page gave them ("id:<id>", or the id alone); "data" and "ui.people" say which line of the copy such an id is, and so do the
-   duplicates (doubles.ts). A number alone is an old place in a list and names nobody.
+   duplicates (doubles.ts). A conversation of the messaging service has that id too, in the table thread. A number alone is an old place
+   in a list and names nobody.
 
    What is erased does not come back, so in doubt somebody is in use: a document that is not in its shape makes this throw, and nobody
    is erased then. */
@@ -71,7 +72,8 @@ const BARE = new RegExp(`^${CRM_ID}$`);
 type Named = { people: Set<string>; numbers: Set<string>; pages: Set<string> } & {
   [what in "clients" | "clientNames" | "requests"]: Set<string>;
 };
-export function namedIn(docs: Docs): Named {
+/** `talked`: the ids of the page whose conversation came from the messaging service. */
+export function namedIn(docs: Docs, talked: string[] = []): Named {
   const out: Named = {
     people: new Set(),
     numbers: new Set(),
@@ -122,6 +124,7 @@ export function namedIn(docs: Docs): Named {
   }
   const inbox = read(docs, "x.inbox", SHAPES["x.inbox"]);
   for (const t of [...Object.values(inbox?.c ?? {}), ...(inbox?.made ?? [])]) add(t?.who);
+  for (const id of talked) add(PAGE + id);
   const sequences = read(docs, "x.sequences", SHAPES["x.sequences"]);
   for (const enrolled of Object.values(sequences?.enrolled ?? {})) for (const v of enrolled ?? []) add(v);
   /* taken out of a sequence, but written to by it: what was sent stays with them */
@@ -139,19 +142,24 @@ const MERGED_SQL = `select value ->> 'copy' as id from app_state
 const HANDLE_SQL = `select id from crm_person where ${handleSql("linkedin_url")} = any($1::text[])
   union select substr(key, 25) from app_state where left(key, 24) = '@server/person-linkedin.' and ${handleSql("value ->> 'url'")} = any($1::text[])`;
 
-/** The people whose conversation came from the messaging service, by the handle of their address, as each side may have written it. */
-async function talkedTo(db: Queryable): Promise<string[]> {
+/** The people whose conversation came from the messaging service: the id the page gave them, and the handle of their address as each
+    side may have written it. A CRM read through its connector keeps no address, so the id alone may tell. */
+async function talkedTo(db: Queryable): Promise<{ ids: string[]; handles: string[] }> {
   const { rows: made } = await db.query(
     "select 1 as made where to_regclass('thread') is not null and to_regclass('person') is not null"
   );
-  if (!made.length) return [];
-  const { rows }: Rows<{ url: string }> = await db.query(
-    `select distinct p.profile_url as url from person p join thread t on t.person_id = p.id where p.profile_url is not null`
+  if (!made.length) return { ids: [], handles: [] };
+  const { rows }: Rows<{ id: string; url: string | null }> = await db.query(
+    `select distinct t.person_id as id, p.profile_url as url from thread t left join person p on p.id = t.person_id
+     where t.person_id is not null`
   );
-  return rows.flatMap(({ url }) => {
-    const h = handleOfValue(url);
-    return h ? [h, encodeURIComponent(h).toLowerCase()] : [];
-  });
+  return {
+    ids: rows.map(r => r.id),
+    handles: rows.flatMap(({ url }) => {
+      const h = handleOfValue(url);
+      return h ? [h, encodeURIComponent(h).toLowerCase()] : [];
+    })
+  };
 }
 
 type InUse = { people: Set<string>; clients: Set<string>; requests: Set<string> };
@@ -162,7 +170,8 @@ export async function inUse(db: Queryable, { lock = false }: { lock?: boolean } 
     `select key, coalesce(value -> 'd', value) as doc from app_state where key = any($1::text[]) order by key${lock ? " for share" : ""}`,
     [Object.keys(SHAPES)]
   );
-  const named = namedIn(Object.fromEntries(rows.map(r => [r.key, r.doc])));
+  const talked = await talkedTo(db);
+  const named = namedIn(Object.fromEntries(rows.map(r => [r.key, r.doc])), talked.ids);
   const ids = async (sql: string, values: Iterable<string>) => {
     const list = [...values];
     if (!list.length) return [];
@@ -176,7 +185,7 @@ export async function inUse(db: Queryable, { lock = false }: { lock?: boolean } 
       named.numbers
     )),
     ...(await ids(MERGED_SQL, named.pages)),
-    ...(await ids(HANDLE_SQL, await talkedTo(db)))
+    ...(await ids(HANDLE_SQL, talked.handles))
   ]);
   const clients = new Set([
     ...named.clients,
