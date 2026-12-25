@@ -65,7 +65,10 @@ function Menu<R>(props: {
 
 function Views<R>({ T, now }: Of<R>) {
   const { saved, view } = T.state,
-    label = (v: (typeof saved)[number]) => `${v.name} ${fmt(T.countOf(v, now.C, now.all))}`;
+    label = (v: (typeof saved)[number]) => {
+      const n = T.countOf(v, now.C, now.all);
+      return n === null ? v.name : `${v.name} ${fmt(n)}`;
+    };
   if (saved.length > 6 || matchMedia("(max-width:760px)").matches)
     return (
       <Selector
@@ -165,8 +168,12 @@ export function Top<R>({ children, ...of }: Of<R> & { children?: ReactNode }) {
         />
       ) : null}
       <small aria-live="polite">
-        <b data-t-count="">{fmt(now.found)}</b>
-        {now.found < now.total ? ` of ${fmt(now.total)}` : ` ${T.spec.noun[now.found === 1 ? 0 : 1]}`}
+        {now.wait ? null : (
+          <>
+            <b data-t-count="">{fmt(now.found)}</b>
+            {now.found < now.total ? ` of ${fmt(now.total)}` : ` ${T.spec.noun[now.found === 1 ? 0 : 1]}`}
+          </>
+        )}
       </small>
       {children}
       <span className="ms-end">

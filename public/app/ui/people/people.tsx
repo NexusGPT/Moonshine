@@ -1,6 +1,6 @@
 /* The People page: everyone the CRM and the searches hold, in one table. The painting says how many and how fresh the copy of the CRM is; under
    it, how far the people in needs are, then the table. state.ts and the files beside it hold the state and the rules; this page draws them. */
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
@@ -33,6 +33,27 @@ function Sources({ K }: { K: App }) {
       (mode.copy && s === "CRM" ? candidate + resource : 0) + own.filter(p => sourceOf(K, p) === s).length,
     said = (["CRM", "search", "cv"] as const).filter(of).map(s => `${sources()[s].label} ${many(of(s))}`);
   return <span data-pp-sources="">{said.length ? `Sources: ${said.join(" · ")}` : "No source yet"}</span>;
+}
+
+/** the copy of the CRM has not said yet what it holds: there is no figure to show, not even 0 */
+const unread = () => mode.copy && !CP.st;
+
+/** the head of the page: how many people, then where they come from */
+export function Totals({ K, children }: { K: App; children?: ReactNode }) {
+  if (unread()) return <Head title="People">{children}</Head>;
+  const total = mode.copy ? all(K) : here(K).length;
+  return (
+    <Head
+      title={
+        <>
+          <span data-pp-total="">{many(total)}</span> {total === 1 ? "person" : "people"}
+        </>
+      }
+      said={<Sources K={K} />}
+    >
+      {children}
+    </Head>
+  );
 }
 
 /** how the CRM stands, and "Copy now" */
@@ -167,14 +188,7 @@ const PeoplePage: ScreenView = ({ K, state }) => {
       side={beside ? <PersonPanel key={String(beside.id)} K={K} r={beside} /> : null}
     >
       <div>
-        <Head
-          title={
-            <>
-              <span data-pp-total="">{many(total)}</span> {total === 1 ? "person" : "people"}
-            </>
-          }
-          said={<Sources K={K} />}
-        >
+        <Totals K={K}>
           <Copy />
           <span className="ms-end pp-two">
             <Button
@@ -189,13 +203,13 @@ const PeoplePage: ScreenView = ({ K, state }) => {
             <Button
               size="sm"
               variant="secondary"
-              label={gone ? `${many(gone)} removed` : "Removed: none yet"}
+              label={gone ? `${many(gone)} removed` : unread() ? "Removed" : "Removed: none yet"}
               icon={<Icon name="trash-2" />}
               data-pp-open="removed"
               onClick={() => openSheet("removed")}
             />
           </span>
-        </Head>
+        </Totals>
         <div className="ms-page">
           <Notice total={total} />
           <Steps K={K} />
