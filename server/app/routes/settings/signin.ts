@@ -1,4 +1,4 @@
-/* GET /api/screens/signin: Sign in (J17.1). It answers every caller with 200: signed out, no access,
+/* GET /api/screens/signin: Sign in. It answers every caller with 200: signed out, no access,
    first sign-in or member. One SQL statement for a person of the group; none for the two others.
    The app's first read (routes/v3/boot.ts) takes its signin part from this handler. */
 
