@@ -12,6 +12,8 @@ export type FlowOptions = {
   pad?: number | null;
   cls?: string;
   align?: string;
+  /** how high each step stands, 0 to 1, for a drawing that is compared with others; without it a drawing fills its own height */
+  sizes?: number[];
 };
 export type Flow = {
   svg(layers: FlowLayer[], o?: FlowOptions): string;
@@ -33,7 +35,7 @@ export function start() {
         min = o.min || 10;
       const tot = Array.from({ length: n }, (_, i) => layers.reduce((a, L) => a + (L.v[i] || 0), 0)),
         max = Math.max(1, ...tot);
-      const hh = tot.map(v => (v ? min + (H - min - 6) * Math.sqrt(v / max) : 2));
+      const hh = tot.map((v, i) => (v ? min + (H - min - 6) * (o.sizes?.[i] ?? Math.sqrt(v / max)) : 2));
       const lay: { t: number[]; b: number[] }[] = layers.map(() => ({ t: [], b: [] }));
       for (let i = 0; i < n; i++) {
         let y = (H - hh[i]) / 2;

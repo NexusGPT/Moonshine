@@ -4,6 +4,7 @@ import type { App, Counts, Member, Need, Needs, Screen } from "../../../src/scre
 import { O01COPY } from "./copy.ts";
 import { O01ME } from "./data.ts";
 import { dayAhead } from "./need-dates.ts";
+import { addedByWeek } from "./needs/angles.ts";
 import { O01INBOX } from "./screen-inbox.ts";
 import { DASH, fourLayers, O01FIG } from "./screen-dash.ts";
 import { O01NEED } from "./screen-need.ts";
@@ -91,13 +92,8 @@ export const layers = (K: App, ns: Need[]) =>
 function weeksOfNeeds(ns: Need[]): Needs["weeks"] {
   const wk = 7 * 864e5,
     now = Date.now(),
-    search: number[] = Array(8).fill(0);
-  for (const n of ns)
-    for (const a of n.added ?? []) {
-      if (!a || typeof a !== "object" || (a.s ?? 0) < 1) continue;
-      const back = Math.floor((now - Date.parse(a.at ?? "")) / wk);
-      if (back >= 0 && back < 8) search[7 - back]++;
-    }
+    each = ns.map(n => addedByWeek(n, now, 8, 1)),
+    search = Array.from({ length: 8 }, (_, i) => sum(each.map(by => by[i])));
   const day = (i: number) => new Date(now - (now % 864e5) - (7 - i) * wk);
   return {
     labels: search.map((_, i) => `${day(i).getDate()} ${MON[day(i).getMonth()]}`),
