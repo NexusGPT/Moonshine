@@ -84,7 +84,8 @@ import {
   ServiceEvent,
   SkippedRow,
   Started,
-  Thread
+  Thread,
+  wordsOf
 } from "./lib/answers.ts";
 
 export type MessagingConnector = import("../../../server/connectors/contracts/messaging.ts").MessagingConnector;
@@ -281,7 +282,7 @@ export default function create({
       at: filled(m.sent_at) ? m.sent_at : head.at,
       type: "reply",
       ...who,
-      text: typeof m.text === "string" ? m.text : "",
+      text: wordsOf(m),
       optOut: m.intent === "do_not_contact"
     };
   }
@@ -458,7 +459,7 @@ export default function create({
           last: {
             at: asText(t.last_message?.at) ?? t.updated_at ?? "",
             from: t.last_message?.from === "them" ? "them" : "me",
-            text: asText(t.last_message?.text) ?? ""
+            text: t.last_message ? wordsOf(t.last_message) : ""
           }
         }));
       return { threads };
