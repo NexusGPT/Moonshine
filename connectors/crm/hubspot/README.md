@@ -1,6 +1,6 @@
 # The HubSpot CRM connector (connectors/crm/hubspot/)
 
-A CRM connector (docs/connectors/crm.md) that reads HubSpot's CRM API, version `2026-09`, at `https://api.hubapi.com` with a key of the HubSpot account. It only reads: it has the five functions of the contract and no write.
+A CRM connector (docs/connectors/crm.md) that reads HubSpot's CRM API, version `2026-09`, at `https://api.hubapi.com` with a key of the HubSpot account. It only reads: it has the five functions of the contract, `groups()` for the contact lists, and no write.
 
 Choose it in `moonshine.settings.yaml`, under `connectors:`:
 
@@ -23,7 +23,7 @@ The recorded replies were given the fields of these answers, with invented value
 
 A permission added to a key, or taken from it, is not applied at once. Seconds after `crm.objects.deals.read` was taken away, everything still answered 200; about two minutes later the deals were refused. Just after it was given back, the same address answered 200, then 403, then 200, within ten seconds; about three minutes later the test passed. So a person who adds a missing permission and tries again at once may be told that it is still missing: wait a few minutes. A test can also pass just before a later read is refused. While the deals answer and their stages are refused, `listNeeds` and `getNeed` are refused with the name of the permission: without its stages, a won deal would be told as open. The connector adds no wait of its own.
 
-Not seen on an account yet: a contact's notes, an owner that is a queue, a search that finds someone, a 404, a 429, an account that is not a test account.
+Not seen on an account yet: a contact list and its members, a contact's notes, an owner that is a queue, a search that finds someone, a 404, a 429, an account that is not a test account.
 
 ## Checked against HubSpot's documentation on 24 December 2026
 
@@ -55,11 +55,14 @@ What the documentation does not say:
 - the key under `associations` for the notes of a contact (the connector reads `associations.notes`, the name it asks for in `?associations=`); the answer is only described as a map of associated object types, and the key of a deal's companies was seen on the account;
 - the error category `OBJECT_NOT_FOUND`, used in the recorded 404 replies, is on none of the saved pages.
 
+The contact lists were added on 25 December 2026, from the documentation only. It gives the size of a list as text in `additionalProperties.hs_list_size`, and does not say what a deleted list answers.
+
 The documentation pages used for `2026-09`:
 
 - https://developers.hubspot.com/docs/api-reference/latest/crm/objects/contacts/guide.md
 - https://developers.hubspot.com/docs/api-reference/latest/crm/search-the-crm.md
 - https://developers.hubspot.com/docs/api-reference/latest/crm/associations/associate-records/guide.md
+- https://developers.hubspot.com/docs/api-reference/latest/crm/lists/guide.md
 - https://developers.hubspot.com/docs/api-reference/latest/account/account-information/get-account-details.md
 - https://developers.hubspot.com/docs/api-reference/legacy/migration-guide.md
 - https://developers.hubspot.com/docs/developer-tooling/platform/versioning.md
@@ -96,6 +99,8 @@ The documentation pages used for the names and the shapes, on version 3:
 | HubSpot | Moonshine | Call |
 |---|---|---|
 | contacts | people | `GET /crm/objects/2026-09/contacts`; `POST /crm/objects/2026-09/contacts/search` with a query; `GET /crm/objects/2026-09/contacts/<id>?associations=notes` |
+| contact lists | groups | `POST /crm/lists/2026-09/search`, 500 lists a call |
+| contacts of a list | people | `GET /crm/lists/2026-09/<listId>` before the first page, then `GET /crm/lists/2026-09/<listId>/memberships` and `POST /crm/objects/2026-09/contacts/batch/read` for each page |
 | notes of a contact | a person's history | `POST /crm/objects/2026-09/notes/batch/read` |
 | companies | clients | `GET /crm/objects/2026-09/companies`; `GET /crm/objects/2026-09/companies/<id>` |
 | deals | needs | `GET /crm/objects/2026-09/deals?associations=companies`; `GET /crm/objects/2026-09/deals/<id>` |
@@ -107,6 +112,8 @@ Pages: each list asks `limit` (the setting `page_size`, at most 100) and passes 
 The test of the Connect window reads one record of each of these, with the fields of the copy, in this order: contacts, companies, deals with their company, deal pipelines, owners. It passes when all five were read, an empty account included. A 403 is a permission that was not given: the test goes on, and names the scope of each read that was refused, from its own table, because HubSpot's error lists every scope that would do. A 401 (a wrong key), a 429 or no answer ends the test and is what is told. The scope to write people is not tested, since that would write.
 
 Last, the test asks whose account it is, with `GET /account-info/2026-09/details`: the account's name, else "Account" and its number, and whether it is a developer test account or a sandbox. A refused answer there leaves the name out and fails nothing.
+
+A list is read in the order of its contacts' numbers. A list that was deleted (a 404, or `deletedAt`) is `not-found`, and one HubSpot is still building (`processingStatus` other than `COMPLETE`) is `unavailable`: read half full, it would remove the others.
 
 The live check, `live-check/shapes.ts`, is run by the person who holds the key, in their own terminal, never by the public checks. The key is typed there with `read -rs`, which shows nothing, and never goes in a file:
 
@@ -169,6 +176,8 @@ A service key of the HubSpot account. The Connect window gives the steps, in the
 | `crm.objects.deals.read` | the needs, and the deal pipelines that tell won from lost |
 | `crm.objects.owners.read` | the owner's name on a need |
 
+One more, `crm.lists.read`, is asked for only when the agency copies one of its lists in place of all contacts. The connection test does not read it: the window names it when the lists are asked for without it, and the copy when it is taken away later.
+
 HubSpot lists sensitive variants beside these; none is needed. The Connect window's test tells which of the four are missing. Saving a person to HubSpot is not built; the day it is, its key will need `crm.objects.contacts.write` too.
 
 - The access token of an old private app with the same scopes is sent the same way, and works until HubSpot ends those apps. HubSpot no longer lets a new account make one.
@@ -178,7 +187,7 @@ Give it to Moonshine on Connections (HubSpot's Connect window), or in the enviro
 
 ## What is not built
 
-- `views()` and `viewPeople()`: HubSpot's lists were not mapped to views, because their paths and fields could not be checked against the documentation here. The People page shows its own views only.
+- `views()` and `viewPeople()`: each view is a tab of the People page, and every list of the account would become one. A list is a group to copy instead. The People page shows its own views only.
 - `writeCandidate()`: the connector only reads.
 - A contact's owner and last change, and a deal's close date: the contract's person and need have no field for them, so they are not read. A contact's phone is not read either.
 - A contact's calls, e-mails and meetings: only notes are read as history.

@@ -438,6 +438,8 @@ function anyVersion(
   };
   return routeFetch((method, p) => {
     if (/\/owners\//.test(p)) return [ownerStatus, owner];
+    if (/\/lists\//.test(p))
+      return [200, { lists: [], list: { processingStatus: "COMPLETE" }, results: [{ recordId: "51001" }] }];
     if (companyStatus !== 200 && /\/companies\/61001/.test(p))
       return [companyStatus, { status: "error", message: "Invented.", correlationId: "invented-c" }];
     if (/\/stages$/.test(p)) return [200, STAGES_77001];
@@ -455,7 +457,8 @@ test("every address carries the current API version, in its place of each family
     getNeed: [() => c.getNeed({ id: "81001" })],
     listPeople: [() => c.listPeople({}), () => c.listPeople({ query: "ounsley" })],
     getPerson: [() => c.getPerson({ id: "51001" })],
-    listClients: [() => c.listClients({})]
+    listClients: [() => c.listClients({})],
+    groups: [() => c.groups(), () => c.listPeople({ group: "31001" })]
   };
   assert.deepEqual(
     Object.keys(walk).sort(),
@@ -467,10 +470,10 @@ test("every address carries the current API version, in its place of each family
   for (const calls of Object.values(walk)) for (const ask of calls) await ask();
   const paths = f.seen.map(s => s.path);
   assert.deepEqual(
-    paths.filter(p => !/^\/crm\/(objects|owners|pipelines)\/2026-09\//.test(p) || p.includes("/crm/v3/")),
+    paths.filter(p => !/^\/crm\/(objects|owners|pipelines|lists)\/2026-09\//.test(p) || p.includes("/crm/v3/")),
     []
   );
-  for (const family of ["objects", "owners", "pipelines"])
+  for (const family of ["objects", "owners", "pipelines", "lists"])
     assert.ok(
       paths.some(p => p.startsWith(`/crm/${family}/`)),
       `${family} was read`

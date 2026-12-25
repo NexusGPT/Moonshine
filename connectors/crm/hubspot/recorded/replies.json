@@ -956,6 +956,192 @@
         "archived": false,
         "userIdIncludingInactive": 92002
       }
+    },
+    "POST /crm/lists/2026-09/search": {
+      "status": 200,
+      "body": {
+        "lists": [
+          {
+            "listId": "31002",
+            "listVersion": 1,
+            "name": "Talmerei",
+            "objectTypeId": "0-1",
+            "processingType": "MANUAL",
+            "processingStatus": "COMPLETE",
+            "createdAt": "2026-06-01T08:00:00.000Z",
+            "updatedAt": "2026-11-20T10:02:00.000Z",
+            "additionalProperties": {
+              "hs_list_size": "0"
+            }
+          },
+          {
+            "listId": "31001",
+            "listVersion": 1,
+            "name": "Brivane",
+            "objectTypeId": "0-1",
+            "processingType": "MANUAL",
+            "processingStatus": "COMPLETE",
+            "createdAt": "2026-06-01T08:00:00.000Z",
+            "updatedAt": "2026-11-20T10:02:00.000Z",
+            "additionalProperties": {
+              "hs_list_size": "3"
+            }
+          }
+        ],
+        "hasMore": false,
+        "offset": 2,
+        "total": 2
+      }
+    },
+    "GET /crm/lists/2026-09/31001": {
+      "status": 200,
+      "body": {
+        "list": {
+          "listId": "31001",
+          "listVersion": 1,
+          "name": "Brivane",
+          "objectTypeId": "0-1",
+          "processingType": "MANUAL",
+          "processingStatus": "COMPLETE",
+          "createdAt": "2026-06-01T08:00:00.000Z",
+          "updatedAt": "2026-11-20T10:02:00.000Z",
+          "additionalProperties": {
+            "hs_list_size": "3"
+          }
+        }
+      }
+    },
+    "GET /crm/lists/2026-09/31001/memberships": {
+      "status": 200,
+      "body": {
+        "results": [
+          {
+            "recordId": "51001",
+            "membershipTimestamp": "2026-06-01T08:00:00.000Z"
+          },
+          {
+            "recordId": "51002",
+            "membershipTimestamp": "2026-06-01T08:00:00.000Z"
+          }
+        ],
+        "paging": {
+          "next": {
+            "after": "NTEwMDI=",
+            "link": "https://api.hubapi.com/crm/lists/2026-09/31001/memberships?after=NTEwMDI%3D"
+          }
+        },
+        "total": 3
+      }
+    },
+    "GET /crm/lists/2026-09/31001/memberships?after=NTEwMDI%3D": {
+      "status": 200,
+      "body": {
+        "results": [
+          {
+            "recordId": "51004",
+            "membershipTimestamp": "2026-06-01T08:00:00.000Z"
+          }
+        ],
+        "total": 3
+      }
+    },
+    "POST /crm/objects/2026-09/contacts/batch/read?ids=51001%2C51002": {
+      "status": 200,
+      "body": {
+        "status": "COMPLETE",
+        "results": [
+          {
+            "id": "51001",
+            "properties": {
+              "firstname": "Maelis",
+              "lastname": "Drovanek",
+              "email": "maelis.drovanek@example.test",
+              "jobtitle": "Freight planner",
+              "company": "Tindrabel Freight",
+              "city": "Antwerp",
+              "country": "Belgium",
+              "hs_object_id": "51001",
+              "createdate": "2026-02-03T08:15:00.000Z",
+              "lastmodifieddate": "2026-11-20T10:02:00.000Z"
+            },
+            "createdAt": "2026-02-03T08:15:00.000Z",
+            "updatedAt": "2026-11-20T10:02:00.000Z",
+            "archived": false,
+            "url": "https://app.example.test/contacts/4400123/record/0-1/51001"
+          },
+          {
+            "id": "51002",
+            "properties": {
+              "firstname": "Oskarn",
+              "lastname": "Telbrisse",
+              "email": null,
+              "jobtitle": "Site engineer",
+              "company": "Vardelune Works",
+              "city": "Liege",
+              "country": "Belgium",
+              "hs_object_id": "51002",
+              "createdate": "2026-02-04T09:00:00.000Z",
+              "lastmodifieddate": "2026-10-01T14:30:00.000Z"
+            },
+            "createdAt": "2026-02-04T09:00:00.000Z",
+            "updatedAt": "2026-10-01T14:30:00.000Z",
+            "archived": false,
+            "url": "https://app.example.test/contacts/4400123/record/0-1/51002"
+          }
+        ]
+      }
+    },
+    "POST /crm/objects/2026-09/contacts/batch/read?ids=51004": {
+      "status": 200,
+      "body": {
+        "status": "COMPLETE",
+        "results": [
+          {
+            "id": "51004",
+            "properties": {
+              "firstname": "Joryn",
+              "lastname": "Kastelvar",
+              "email": "joryn.kastelvar@example.test",
+              "jobtitle": null,
+              "company": null,
+              "city": "Ghent",
+              "country": "Belgium",
+              "hs_object_id": "51004",
+              "createdate": "2026-04-22T07:30:00.000Z",
+              "lastmodifieddate": "2026-04-22T07:30:00.000Z"
+            },
+            "createdAt": "2026-04-22T07:30:00.000Z",
+            "updatedAt": "2026-04-22T07:30:00.000Z",
+            "archived": false,
+            "url": "https://app.example.test/contacts/4400123/record/0-1/51004"
+          }
+        ]
+      }
+    },
+    "GET /crm/lists/2026-09/31002": {
+      "status": 200,
+      "body": {
+        "list": {
+          "listId": "31002",
+          "listVersion": 1,
+          "name": "Talmerei",
+          "objectTypeId": "0-1",
+          "processingType": "MANUAL",
+          "processingStatus": "COMPLETE",
+          "createdAt": "2026-06-01T08:00:00.000Z",
+          "updatedAt": "2026-11-20T10:02:00.000Z",
+          "additionalProperties": {
+            "hs_list_size": "0"
+          }
+        }
+      }
+    },
+    "GET /crm/lists/2026-09/31002/memberships": {
+      "status": 200,
+      "body": {
+        "results": [],
+        "total": 0
+      }
     }
   }
 }

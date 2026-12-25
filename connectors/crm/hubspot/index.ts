@@ -5,6 +5,7 @@
      contacts  -> people    GET /crm/objects/<v>/contacts?limit=&after=&properties=      a page: { results, paging.next.after }
                             POST /crm/objects/<v>/contacts/search { query, limit, after, properties }   (listPeople with a query)
                             GET /crm/objects/<v>/contacts/<id>?properties=&associations=notes
+     lists     -> groups    lists.ts: the contact lists, and the contacts of one (listPeople with a group)
      notes     -> history   POST /crm/objects/<v>/notes/batch/read { properties, inputs: [{ id }] }
      companies -> clients   GET /crm/objects/<v>/companies?limit=&after=&properties=;  /crm/objects/<v>/companies/<id>
      deals     -> needs     GET /crm/objects/<v>/deals?limit=&after=&properties=&associations=companies;  /crm/objects/<v>/deals/<id>
@@ -25,6 +26,7 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { ConnectorError, codeOf, messageOf } from "../../../server/connectors/errors.ts";
 import contract from "../../../server/connectors/contracts/crm.ts";
+import { hubspotLists } from "./lists.ts";
 import type { ConnectTestFailed, ConnectTestOutput } from "../../../server/connectors/contracts/_shapes.ts";
 
 /* the shape of its logo, from Simple Icons (CC0) */
@@ -490,6 +492,13 @@ export function createHubspot({
     return notes;
   }
 
+  const lists = hubspotLists({
+    call,
+    version: VERSION,
+    contacts: route(N.object_person),
+    contactsScope: SCOPE.contacts
+  });
+
   /* What the copy reads, one record of each with the copy's own fields, in the order the steps show the permissions. */
   const READS: { scope: string; route: string; query: { [name: string]: string | number } }[] = [
     { scope: SCOPE.contacts, route: route(N.object_person), query: { limit: 1, properties: PERSON_PROPS } },
@@ -592,7 +601,11 @@ export function createHubspot({
     },
 
     async listPeople(args: unknown) {
-      const { query, after } = input("listPeople", F.listPeople.input, args);
+      const { query, group, after } = input("listPeople", F.listPeople.input, args);
+      if (group) {
+        const page = await lists.people(group, { after, limit: N.pageSize, properties: PERSON_PROPS });
+        return { items: page.contacts.map(c => person(c)), next: page.next };
+      }
       const q = query?.trim();
       const r = q
         ? await call("POST", `${route(N.object_person)}/search`, {
@@ -607,6 +620,8 @@ export function createHubspot({
           });
       return { items: (r.results ?? []).map(c => person(c)), next: next(r) };
     },
+
+    groups: async () => lists.all(),
 
     async getPerson(args: unknown) {
       const { id } = input("getPerson", F.getPerson.input, args);
