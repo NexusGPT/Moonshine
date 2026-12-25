@@ -117,12 +117,18 @@ const spec = contract({
           channel: z.string().min(1),
           to: z.string().min(1),
           text: z.string().min(1),
+          subject: z
+            .string()
+            .min(1)
+            .regex(/^[^\r\n]*$/, "a subject is one line")
+            .optional(),
           account: z.string().min(1).optional()
         })
         .strict(),
       output: z.object({ id, state: z.enum(["sent", "dry-run"]) }).strict(),
       example: { channel: "email", to: "ines.vandaal@example.test", text: "Invented message for a contract test." },
-      words: "send one message; answers dry-run when real sending is off"
+      words:
+        "send one message; subject: of an e-mail (without one, its first line); answers dry-run when real sending is off; rate-limited: the account is at a limit and nothing went, the caller asks again later"
     },
     listThreads: {
       required: true,

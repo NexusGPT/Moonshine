@@ -269,7 +269,8 @@ describe("the job registry", () => {
     assert.deepEqual(sends[0], {
       channel: "email",
       to: "ysolde.vantreck@example.test",
-      text: "Ysolde, a short follow-up."
+      text: "Ysolde, a short follow-up.",
+      subject: "Follow-up"
     });
     const after = await getDoc(db, "x.sequences");
     assert.notEqual(

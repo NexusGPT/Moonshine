@@ -14,9 +14,9 @@ A messaging connector sends nothing for real until real sending is turned on (th
 
 ### send()
 
-send one message; answers dry-run when real sending is off.
+send one message; subject: of an e-mail (without one, its first line); answers dry-run when real sending is off; rate-limited: the account is at a limit and nothing went, the caller asks again later.
 
-- input: `{ channel: text, to: text, text: text, account: text (optional) }`: account, the provider's id of the sender's own account (the `connection` row of the member) when the caller knows it
+- input: `{ channel: text, to: text, text: text, subject: one line of text (optional), account: text (optional) }`: account, the provider's id of the sender's own account (the `connection` row of the member) when the caller knows it
 - answer: `{ id: text, state: "sent" or "dry-run" }`
 
 ### listThreads()
