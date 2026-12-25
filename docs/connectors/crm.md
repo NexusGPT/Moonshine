@@ -115,7 +115,7 @@ The contract test runs `viewPeople()` on the first view `views()` answers, then 
 - it calls `listPeople()`, `listClients()` and `listNeeds({ state: "open" })`, a page at a time, giving back each page's `next` as `after` until `next` is null;
 - people go to `crm_person`, clients to `crm_company`, open needs to `crm_opportunity`; only the fields of the contract's shapes are stored (a gender, a birth date or an age a connector answers is dropped);
 - a second copy writes the same lines again: nothing is doubled, only the times change;
-- a line your CRM no longer lists is marked removed, never deleted, and only when its whole list was read with no failed page;
+- a line your CRM no longer lists is marked removed, and only when its whole list was read with no failed page. It leaves the lists at once and is erased after 30 days, unless a need, a conversation or a sequence holds the person. Listed again, it comes back under the same key;
 - an empty list removes nobody. People, or clients, wait when more than one in five of them, and at least ten, would go in one copy: they stay until your CRM lists them again, or until an administrator presses "Remove them" on Connections or on Home;
 - a line whose record does not hold the contract's shape is not written, and still counts as listed, so answer its `id` whatever else is wrong. When a record has no `id` that can be read, that copy removes nobody from that list;
 - another CRM or another key put in place during a copy ends it: nothing of the new one is written under the old one's name;
