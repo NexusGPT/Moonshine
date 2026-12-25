@@ -1,6 +1,6 @@
 /* The conversations of a real installation: those saved in x.inbox and those the messaging connection wrote in the app's database. A
    conversation is named only after the person whose own id it stored; a stored place in the list names nobody. */
-import type { App, Needs, Person } from "../../../../src/screen-types.ts";
+import type { App, Need, Needs, Person } from "../../../../src/screen-types.ts";
 import type { Who } from "../inbox-team.ts";
 import { ageOf, dayLabel, hhmm, msOf, timeOf } from "./times.ts";
 import type { Entry, InboxDoc, Made, Msg, ServerThread, Thread } from "./types.ts";
@@ -41,6 +41,8 @@ export const entryOf = (t: Thread, person: number | null): Entry => ({
   replies: [],
   since: t.since || 0
 });
+/** Whether it is the open need of the page, whose scores are the ones read; with no need at all none is. */
+export const isOpenNeed = (X: Needs, n: Need | null) => !!n && n.i === X.open?.i;
 /** when the last message of these conversations was written; 0 when none has a time */
 export const newest = (ts: Thread[]) => Math.max(0, ...ts.flatMap(t => t.msgs.map(m => m.ms || 0)));
 

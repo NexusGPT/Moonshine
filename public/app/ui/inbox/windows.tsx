@@ -10,6 +10,7 @@ import { Logo } from "../need-parts.tsx";
 import { INBOX } from "../screen-inbox.ts";
 import { APPBRAND } from "../words.ts";
 import { byMail } from "./said.ts";
+import { isOpenNeed } from "./stored.ts";
 import type { Starting } from "./types.ts";
 import type { Of } from "./parts.tsx";
 
@@ -128,7 +129,7 @@ export function AddToNeed({ K, t }: Of) {
         end={n => (
           <span className="o01ib-pickend">
             <Faces who={n.own || []} size={20} />
-            {n.i === X.open.i ? <Score of={p} /> : null}
+            {isOpenNeed(X, n) ? <Score of={p} /> : null}
           </span>
         )}
       />

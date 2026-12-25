@@ -12,7 +12,7 @@ import { askNeed, askReply } from "./inbox/ask.ts";
 import { sampleThreads } from "./inbox/sample.ts";
 import { byMail, dayOf, sayings } from "./inbox/said.ts";
 import { postReply, readThreads } from "./inbox/server.ts";
-import { joinPeople, madeAt, placesOf, storedThreads, whoOf, entryOf, newest } from "./inbox/stored.ts";
+import { isOpenNeed, joinPeople, madeAt, placesOf, storedThreads, whoOf, entryOf, newest } from "./inbox/stored.ts";
 import { tab } from "./inbox/tab.ts";
 import { dayLabel } from "./inbox/times.ts";
 import { messagesIn } from "./last-contact.ts";
@@ -267,7 +267,7 @@ function model() {
         open: new Set(),
         unfolded: "",
         beside: state === "beside" ? "dragos-li" : null,
-        nt: state === "newthread" ? { p: 3, ch: "ol", need: X.open.i } : null,
+        nt: state === "newthread" ? { p: 3, ch: "ol", need: X.open?.i ?? null } : null,
         add: false,
         text: {},
         done: new Set(state === "empty" ? T.filter(t => t.wait).map(t => t.id) : []),
@@ -471,7 +471,7 @@ function model() {
       need,
       fits,
       /* only the open need of the page has criteria read for each person */
-      crit: (need || fits)?.i === XX.open.i ? XX.model.crit.map(c => ({ c, r: XX.model.read(p, c) })) : null,
+      crit: isOpenNeed(XX, need || fits) ? XX.model.crit.map(c => ({ c, r: XX.model.read(p, c) })) : null,
       stage: APPWORDS.stages[ms.find(m => m.n === need?.i)?.s ?? -1] ?? APPWORDS.stageOf(K.stage(p)),
       also: ms
         .filter(m => m.n !== need?.i)
@@ -666,7 +666,7 @@ function model() {
   const newThread = (K: App, p: number) => {
     const cur = tOf(Q.sel),
       base = cur?.p === p && isMe(holder(cur)) ? cur : threadsOf(p).find(t => isMe(holder(t))),
-      need = (base && needOf(base)?.i) ?? data(K).open.i;
+      need = (base && needOf(base)?.i) ?? data(K).open?.i ?? null;
     /* a new one starts by e-mail when it may, and on a channel that is allowed when it may not */
     const kinds = canEmail(K, K.P[p]) ? ["ol", "rec", "li"] : ["li", "rec"];
     set(K, { nt: { p, ch: kinds.find(ch => !taken(p, ch, need)) ?? kinds[0], need } });
