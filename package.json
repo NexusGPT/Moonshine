@@ -27,7 +27,6 @@
     "test:connector": "node scripts/test-connector.ts",
     "journeys": "vite build && node journeys/run.ts",
     "scan:markers": "node scripts/scan-markers.ts",
-    "migrate:seed-db": "node scripts/migrate-seed-db.ts",
     "setup:nexus-ai": "node connectors/ai-steps/nexus/setup.ts"
   },
   "dependencies": {
