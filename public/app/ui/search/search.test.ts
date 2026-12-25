@@ -2,6 +2,7 @@
    Run: node --test public/app/ui/search/search.test.ts */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { emptyPage } from "../../../../scripts/lib/load-tsx.ts";
@@ -19,6 +20,7 @@ const { FieldOf } = await import("./field.tsx");
 const { Box } = await import("./box.tsx");
 const { runWords } = await import("../searches/crm.ts");
 const { avKind } = await import("./state.ts");
+const { TEXT_FILES, isText } = await import("./visit.ts");
 /** what the page holds, as each test sets it: `crm.available` is a CRM read live, which only the oldest path has */
 const X = {
   real: true,
@@ -107,4 +109,13 @@ test("the words of a search are looked for in the copy of the CRM, a page of 50 
   assert.deepEqual([S.people.length, S.btotal, S.state], [1, 51, "Done"]);
   await runWords(K, S, 2);
   assert.equal(part(asked[1].body).offset, 50);
+});
+
+test("a file button takes only what is read: a text file", () => {
+  for (const file of ["box.tsx", "texts.tsx", "similar.tsx"]) {
+    const source = readFileSync(new URL(`./${file}`, import.meta.url), "utf8");
+    assert.deepEqual(source.match(/accept=\S+/g), ["accept={TEXT_FILES}"], file);
+  }
+  assert.equal(TEXT_FILES, ".txt,.md,.text");
+  for (const name of TEXT_FILES.split(",").map(end => `need${end}`)) assert.ok(isText({ name, type: "" }), name);
 });

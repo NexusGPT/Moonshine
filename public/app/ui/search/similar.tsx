@@ -42,6 +42,7 @@ import {
 } from "./similar.ts";
 import { data, fmt } from "./state.ts";
 import type { SimSet } from "./types.ts";
+import { TEXT_FILES } from "./visit.ts";
 
 const nameOf = (p: Person) => p.short || p.name || "Not stated";
 const barred = (K: App, p: Person) => !data(K).canContact(p);
@@ -296,6 +297,7 @@ export function Similar({ K }: { K: App }) {
         <Button
           variant="secondary"
           label="Upload a resume"
+          data-tip="A text file (.txt or .md)"
           icon={<Icon name="upload" />}
           isDisabled={full}
           data-s-cv=""
@@ -305,7 +307,7 @@ export function Similar({ K }: { K: App }) {
           ref={chosen}
           type="file"
           hidden
-          accept=".txt,.md,.text,.pdf,.doc,.docx,text/plain"
+          accept={TEXT_FILES}
           data-sp-file=""
           onChange={e => {
             const f = e.target.files?.[0];
@@ -327,7 +329,7 @@ export function Similar({ K }: { K: App }) {
           <EmptyState
             isCompact
             title="No profile yet"
-            description={`Paste a ${APPSERVICE.searchName} profile address, find a person of ${APPBRAND.name} or upload a resume.`}
+            description={`Paste a ${APPSERVICE.searchName} profile address, find a person of ${APPBRAND.name} or upload a resume as a text file.`}
           />
         )}
         <Html html={X.critLine()} />
