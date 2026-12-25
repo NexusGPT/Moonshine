@@ -189,8 +189,8 @@ export async function connectorKey(
   return { key: k.key, source: k.source === "connections" ? "typed" : k.source };
 }
 
-/** The key typed on Connections for a connector: opened, none (none typed, no database yet), or there and not readable on this
-    server. For the registry, which hands it to the connector's create() at start and after a new key is typed. Never logged. */
+/** The key typed on Connections for a connector: opened, none (none typed, no table yet), or not readable: its box does not open on
+    this server, or the database does not answer and nobody knows whether there is one. For the registry, which hands it to the connector's create() at start and after a new key is typed. Never logged. */
 export async function typedKeyState(
   db: Database | null,
   kind: string,
@@ -207,8 +207,8 @@ export async function typedKeyState(
     if (t.error) return { key: null, unreadable: true };
     return { key: t.key || null };
   } catch {
-    return { key: null };
-  } /* a database that does not answer: no typed key */
+    return { key: null, unreadable: true };
+  }
 }
 /** The opened key only, for a connector that reads it again at each call: one that does not open never gets that far (gate.ts). */
 export const typedKeyOf = async (...asked: Parameters<typeof typedKeyState>) => (await typedKeyState(...asked)).key;

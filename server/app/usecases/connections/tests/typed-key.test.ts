@@ -14,7 +14,9 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const { fakeDb, SECRET_A, SECRET_B, sealForTest } = await import(
   pathToFileURL(path.join(here, "../../../adapters/providers/fixtures/fakes.ts")).href
 );
-const { windowCall, KEYS_DOC, envName } = await import(pathToFileURL(path.join(here, "../connector-keys.ts")).href);
+const { windowCall, KEYS_DOC, envName, typedKeyState } = await import(
+  pathToFileURL(path.join(here, "../connector-keys.ts")).href
+);
 const { loadConnector } = await import(pathToFileURL(path.join(here, "../../../../connectors/registry.ts")).href);
 
 const { forgetSettings, readSettings, ROOT } = await import(
@@ -118,6 +120,30 @@ test("a saved key that does not open on this server: the service refuses, and th
   const printed = JSON.stringify(lines);
   for (const secret of [KEY, SERVER_KEY, "invented-again-key-5582", SECRET_A, SECRET_B])
     assert.ok(!printed.includes(secret), "no key and no secret in a log line");
+});
+
+test("a database that does not answer: nobody knows whether a key was typed, so the server's own key does not take its place", async () => {
+  const { settings } = readSettings();
+  const env = { APP_KEYS_SECRET: SECRET_A, [envName("crm", NAME)]: SERVER_KEY };
+  const db = keptElsewhere(`crm/${NAME}`);
+  db.broken = true;
+  const lines = mock.method(console, "error", () => {});
+  try {
+    assert.deepEqual(await typedKeyState(db, "crm", NAME, { env }), { key: null, unreadable: true });
+    const crm = await loadConnector("crm", NAME, { settings, db, env });
+    assert.equal(crm.connector.seen().key, null, "no key is handed over");
+    assert.equal(crm.connector.seen().env[envName("crm", NAME)], undefined, "nor in the environment");
+    assert.equal((await crm.refused())?.code, "not-connected");
+    assert.match(
+      String(lines.mock.calls[0]?.arguments[0]),
+      /^connector crm\/.* the key typed on Connections cannot be read/
+    );
+  } finally {
+    lines.mock.restore();
+  }
+  /* before the first start made the table there is no key, and the server's own is the one to use */
+  const empty = { ...fakeDb(), query: async () => ({ rows: [{ t: null }] }) };
+  assert.deepEqual(await typedKeyState(empty, "crm", NAME, { env }), { key: null });
 });
 
 test("a window's other calls are refused too while the saved key does not open", async () => {
