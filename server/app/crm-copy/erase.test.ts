@@ -28,7 +28,7 @@ before(async () => {
   scratch = await scratchDatabase();
 });
 after(() => scratch.drop());
-beforeEach(() => db().query(`truncate ${COPY_TABLES.join(", ")}, app_state, thread, person, message`));
+beforeEach(() => db().query(`truncate ${COPY_TABLES.join(", ")}, app_state, file_opt_out, thread, person, message`));
 
 const NOW = new Date("2026-12-25T12:00:00Z");
 const MINUTE = 60_000;
@@ -353,6 +353,15 @@ test("someone marked do not contact, or no e-mail, is emptied: key, addresses an
   assert.equal((await readStatus(db())).counts.removedPeople, 0);
   assert.equal(await readPerson(db(), "candidate:1"), null);
   assert.deepEqual(await eraseGone(db(), new Date(NOW.getTime() + 90 * DAY)), { people: 0, clients: 0 });
+});
+
+test("someone only an imported file says opted out of e-mail is emptied too: their mark stays", async () => {
+  await person("candidate:1");
+  await person("candidate:2");
+  await db().query("insert into file_opt_out (import_id, key) values ('0a1b2c3d', 'copy:candidate:1')");
+  assert.deepEqual(await eraseGone(db(), NOW), { people: 2, clients: 0 });
+  const { rows } = await db().query("select id, first_name, emails from crm_person");
+  assert.deepEqual(rows, [{ id: "candidate:1", firstName: null, emails: ["zebulon@example.com"] }]);
 });
 
 test("someone found by a search and made one with a line of the CRM stays, without what the CRM said", async () => {

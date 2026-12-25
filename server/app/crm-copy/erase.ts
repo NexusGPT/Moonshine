@@ -13,6 +13,7 @@
 
 import type { Database, Queryable, Rows } from "../db/database.ts";
 import { forgetIndex } from "../match/store.ts";
+import { optedOutInFile } from "./file-opt-outs.ts";
 import { inUse } from "./in-use.ts";
 import { forgetStamps } from "./person-photos.ts";
 import { forgetKept } from "./read/kept.ts";
@@ -21,8 +22,8 @@ import { LINES, ofACrm } from "./sources.ts";
 
 /** The most lines of one table a batch takes. */
 const BATCH = 200;
-/** The marks that keep a line of crm_person: do not contact, and no e-mail. */
-const KEEPS = "(do_not_contact or no_email is true)";
+/** The marks that keep a line of crm_person: do not contact, and no e-mail, whether the CRM or an imported file says it. */
+const KEEPS = `(do_not_contact or no_email is true or ${optedOutInFile("crm_person")})`;
 
 /** Every column of crm_person an emptied line loses, with what it holds then. What stays: id, kind, crm_id, emails, linkedin_url, the
     marks, and the days of the copy. */
