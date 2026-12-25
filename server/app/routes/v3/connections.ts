@@ -43,6 +43,8 @@ import { KINDS } from "../../../connectors/kinds.ts";
 import { readCards, windowCall, ConnectionRefusal } from "../../usecases/connections/connector-keys.ts";
 import { choicesOf, choose } from "../../usecases/connections/connector-choice.ts";
 import { connectService } from "../../usecases/connections/connect-service.ts";
+import { connectOthers, followKey, keysBefore } from "../../usecases/connections/connect-both.ts";
+import { pauseAll } from "../../usecases/connections/pause-all.ts";
 import { readTeamAccounts } from "../../usecases/connections/team-accounts.ts";
 import { z } from "zod";
 import { bodyOf, objectOf } from "../_body.ts";
@@ -65,7 +67,7 @@ import { bodyOf, objectOf } from "../_body.ts";
           (usecases/connections/connect-service.ts). */
 /* The service of each part (usecases/connections/connector-choice.ts), admin only:
    GET  /api/v3/connections/choices  -> { kinds: { <kind>: { current, file, options: [{ name, label, loads, idle, sample, needsKey, keyed }] } } }
-   PUT  /api/v3/connections/choice   { kind, name } -> { ok, kind, name, label }: in use at once; the settings file's own
+   PUT  /api/v3/connections/choice   { kind, name } -> { ok, kind, name, label, sending? }: in use at once; the settings file's own
           connector forgets the pick; one that does not load is refused and changes nothing. */
 export const choiceBodySchema = z.preprocess(
   objectOf,
@@ -447,7 +449,7 @@ export const routes = [
       try {
         const r = await choose({ db: ctx.db, settings: loadSettings(), kind, name, by: who });
         logWrite(ctx, who, `${kind}/${name}`, "pick");
-        return { ok: true, ...r };
+        return { ok: true, ...r, ...(kind === "messaging" ? { sending: await pauseAll(ctx.db) } : {}) };
       } catch (e) {
         if (e instanceof ConnectionRefusal) ctx.fail(e.code, e.message, e.field);
         throw e;
@@ -479,6 +481,8 @@ export const routes = [
         await ensureState(ctx.db);
         /* the entry of a kept key names who typed it by the e-mail of the session when there is one; the log line keeps the id */
         const by = c.email || who;
+        const key = typed ? String(body.key).trim() : undefined;
+        const same = key && !beside ? await keysBefore({ db: ctx.db, connectors, kind, name }) : [];
         const r = beside
           ? await connectService({ db: ctx.db, settings: loadSettings(), connectors, kind, name, fn, body, by, from })
           : await windowCall({
@@ -492,6 +496,13 @@ export const routes = [
               from,
               admin: adminOf(c).admin
             });
+        if (fn === "test" && r.state === "connected") {
+          const x = { db: ctx.db, settings: loadSettings(), connectors, kind, name, by };
+          if (beside)
+            for (const other of await connectOthers({ ...x, key }))
+              logWrite(ctx, who, `${other}/${name}`, "connected too");
+          else if (key) await followKey({ ...x, same, key });
+        }
         /* what costs money leaves a line of who turned it on, and off */
         const turned = typeof body.on === "boolean" ? `${fn} ${body.on ? "on" : "off"}: ${r.state}` : fn;
         logWrite(ctx, who, `${kind}/${name}`, fn === "test" ? `test ${r.state}` : turned);

@@ -12,6 +12,8 @@ type CardView = {
   admin: boolean;
   cards: Card[];
   when: (at: string | null | undefined) => string;
+  /** false while real sending is off */
+  sends?: boolean;
 };
 
 const STATES: { [state: string]: [Tone, string] } = {
@@ -41,7 +43,16 @@ export function accountSaid(d: MeData, v: CardView): OwnSaid | { waits: string }
     [tone, state]: [Tone, string] = d.sample
       ? ["warning", "Sample"]
       : (STATES[d.state] ?? ["warning", "Not connected"]);
-  if (isOn(d)) return { tone, state, line: "Messages are sent from your account.", does: "" };
+  if (isOn(d))
+    return {
+      tone,
+      state,
+      line:
+        v.sends === false
+          ? "Your messages will go out from it once real sending is on."
+          : "Messages are sent from your account.",
+      does: ""
+    };
   return {
     tone,
     state,

@@ -36,6 +36,8 @@ export type AnyConnector = {
   noAccount?: boolean;
   /** shows how a connector is written: listed after the services a firm may really use */
   example?: boolean;
+  /** the other parts the same key serves: connected with this one where nothing real is in use */
+  alsoConnects?: string[];
   /** drawn on Connections and in the list of services; without one, its first letter is */
   logo?: WindowLogo;
   connect: {

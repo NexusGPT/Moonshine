@@ -96,6 +96,10 @@
   justify-self: start;
   margin-left: -9px;
 }
+[data-cx-sending] {
+  display: grid;
+  gap: 8px;
+}
 :where(.o01cx-body) > p {
   max-width: 72ch;
   color: var(--sub);

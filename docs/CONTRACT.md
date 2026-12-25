@@ -59,7 +59,7 @@ The journey id ranges, one per test lane (a journey spec is `journeys/specs/J<n>
 
 | Test lane | Journeys |
 |---|---|
-| tests-builders | J1, J2, J3, J4, J5, J31, J38 |
+| tests-builders | J1, J2, J3, J4, J5, J31, J38, J39 |
 | tests-needs | J6, J7, J8, J21, J22, J23, J29, J34, J35 |
 | tests-search | J9, J10, J11, J30 |
 | tests-criteria-people | J12, J13, J14, J20, J24, J26, J37 |

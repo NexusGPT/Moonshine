@@ -19,7 +19,7 @@
 
 import { runCrmCopy } from "./crm-copy.ts";
 import { runSearches } from "./searches.ts";
-import { runSequences } from "./sequences.ts";
+import { pauseLeft, runSequences } from "./sequences.ts";
 import { runConnectionsCheck } from "./connections-check.ts";
 import { runMessagingEvents } from "./messaging-events.ts";
 import { runOptOuts } from "./opt-outs.ts";
@@ -91,17 +91,25 @@ export function createRunner({
         return { ok: true, note: "searches wait: an administrator connects the people search on Connections first" };
       return runSearches({ db, peopleSearch, now: now(), periodMinutes });
     },
-    sequences: async () =>
-      (await unsent()) ??
-      runSequences({
+    sequences: async () => {
+      const name = connectors?.messaging?.name ?? null,
+        load = (left: string) => loadConnector("messaging", left, { settings, db });
+      const no = await unsent();
+      if (no) {
+        /* nothing goes from here, but a service left on Connections runs its campaigns by itself until it is told to pause */
+        await pauseLeft(db, now(), name, load);
+        return no;
+      }
+      return runSequences({
         db,
         messaging: connectorOf(connectors, "messaging"),
         now: now(),
         clock: now,
-        name: connectors?.messaging?.name ?? null,
+        name,
         hours: settings?.sending_hours,
-        load: (name: string) => loadConnector("messaging", name, { settings, db })
-      }),
+        load
+      });
+    },
     "connections-hourly-check": () => runConnectionsCheck({ db, connectors, now: now() }),
     "messaging-events": async () =>
       (await unsent()) ??

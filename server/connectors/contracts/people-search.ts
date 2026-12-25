@@ -120,7 +120,12 @@ export const CRITERIA = z
     fields: z.record(z.string(), criteriaField).optional()
   })
   .strict();
-const pageOut = { people: z.array(rawPerson), total: z.number().int().nullable(), next: pageIn.nullable() };
+const pageOut = {
+  people: z.array(rawPerson),
+  total: z.number().int().nullable(),
+  next: pageIn.nullable(),
+  search: id.optional()
+};
 const exampleCriteria = {
   titles: ["Planner"],
   skills: [],
@@ -143,7 +148,7 @@ const spec = contract({
       output: z.object(pageOut).strict(),
       example: { sections: {}, keywords: "planner" },
       words:
-        "people for the chosen values of the seven sections and the keywords; next: the next page (a number, or the connector's own cursor text) or null; exclude and size: what a run tells each page (optional)"
+        "people for the chosen values of the seven sections and the keywords; next: the next page (a number, or the connector's own cursor text) or null; exclude and size: what a run tells each page (optional); search: the service's own id of the search that found them, which feedback() names (optional)"
     },
     getProfile: {
       required: true,
@@ -176,6 +181,25 @@ const spec = contract({
       missing: { id: "no-such-profile" },
       words:
         "optional: the e-mail and the phone of one person found by search(), each null when none was found; it is paid, so the core asks it only on a person's own click and keeps the answer, never asking twice; an unknown id throws ConnectorError not-found"
+    },
+    balance: {
+      required: false,
+      input: z.object({}).strict(),
+      output: z.object({ credits: z.number().min(0) }).strict(),
+      example: {},
+      words: "optional: the credits the account has left; the asking is free"
+    },
+    feedback: {
+      required: false,
+      input: z.object({ search: id, id, fits: z.boolean().nullable() }).strict(),
+      output: z.object({ ok: z.literal(true) }).strict(),
+      from: "search",
+      example: async (c: Searches) => {
+        const page = await c.search({ sections: {}, keywords: "planner" });
+        return { search: page.search ?? "no-such-search", id: page.people[0].id, fits: true };
+      },
+      words:
+        "optional: whether a person a search returned fits what was looked for (null: taken back), so the pages after it look for more like the ones who do; search: the one the page named; the asking is free"
     },
     similar: {
       required: false,
@@ -247,6 +271,6 @@ export type CriteriaInput = z.infer<typeof spec.functions.searchCriteria.input>;
 export type CriteriaPage = z.infer<typeof spec.functions.searchCriteria.output>;
 export type SimilarInput = z.infer<typeof spec.functions.similar.input>;
 /** What an example is built from: the search of the connector the contract runs on. */
-export type Searches = { search: (input: SearchInput) => Promise<{ people: { id: string }[] }> };
+export type Searches = { search: (input: SearchInput) => Promise<{ people: { id: string }[]; search?: string }> };
 
 export type PeopleSearchConnector = import("./_shapes.ts").ConnectorOf<typeof spec>;

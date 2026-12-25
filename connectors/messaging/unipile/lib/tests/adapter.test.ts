@@ -17,7 +17,7 @@ import {
   UnipileAdapterError,
   NO_RECRUITER_SEAT
 } from "../index.ts";
-import { liveSendsOn } from "../send-gate.ts";
+import { liveSends } from "../../../../../server/connectors/live-sends.ts";
 import { startDouble } from "./double.ts";
 
 const KEY = "unipile_test_KEYCANARY_5d1e";
@@ -194,10 +194,10 @@ test("the switch is on only for the exact value on: ON, true, 1, ' on ' and '' a
   for (const value of ["ON", "true", "1", " on ", ""]) {
     const e = { ...env(), APP_LIVE_SENDS: value };
     assert.equal(configReport(e).APP_LIVE_SENDS, false, `configReport for ${JSON.stringify(value)}`);
-    assert.equal(liveSendsOn(e), false, `liveSendsOn for ${JSON.stringify(value)}`);
+    assert.equal((await liveSends({ env: e })).on, false, `liveSends for ${JSON.stringify(value)}`);
   }
-  assert.equal(liveSendsOn(env()), false, "unset");
-  assert.equal(liveSendsOn(switchedOn()), true);
+  assert.equal((await liveSends({ env: env() })).on, false, "unset");
+  assert.equal((await liveSends({ env: switchedOn() })).on, true);
 });
 
 test("own accounts only: another member's row is refused before any request; no seat gets the exact words", async () => {
