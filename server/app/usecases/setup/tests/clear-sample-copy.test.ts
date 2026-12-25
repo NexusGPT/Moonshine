@@ -121,11 +121,15 @@ async function own() {
   await put("@server/person-linkedin.candidate:own-1", { url: "invented" });
   await put("@server/crm-doubles.l.0123456789abcdef01234567.candidate-own-1", { copy: "candidate:own-1" });
   await raw.query(upsertSql("people"), [
-    JSON.stringify([personRow({ ...PERSON, id: "own-1", name: "Ines Vandaal" }, "fixture")])
+    JSON.stringify([personRow({ ...PERSON, id: "own-1", name: "Ines Vandaal" }, { connector: "fixture" })])
   ]);
   await raw.query("insert into crm_person (id, kind, crm_id) values ('resource:7', 'resource', '7')");
+  /* the copy writes over no line of another connector now (sources.ts); an older one did */
+  await raw.query("delete from crm_company where crm_id = 'client-brivane'");
   await raw.query(upsertSql("clients"), [
-    JSON.stringify([clientRow({ id: "client-brivane", name: "Invented Client", site: null, own: false }, "fixture")])
+    JSON.stringify([
+      clientRow({ id: "client-brivane", name: "Invented Client", site: null, own: false }, { connector: "fixture" })
+    ])
   ]);
   await raw.query(upsertSql("needs"), [
     JSON.stringify([
@@ -139,7 +143,7 @@ async function own() {
           owner: null,
           state: "open"
         },
-        "fixture"
+        { connector: "fixture" }
       )
     ])
   ]);

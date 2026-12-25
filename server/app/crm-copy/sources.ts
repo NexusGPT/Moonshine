@@ -1,8 +1,17 @@
 /* Whose a line of the CRM copy is. Every line names the connector it came from in its raw column; one that names none was written
-   by the built-in copy (run.ts). */
+   by the built-in copy (run.ts).
+
+   Two CRMs may give the same number to two people, so each writes keys of its own: the first CRM of an installation the plain number
+   ("candidate:51001"), a later one the number behind a mark ("candidate:s2-51001"). A CRM keeps its mark for good, because needs, notes
+   and photos hang on the key. The sample's and a file's ids are words of our own, which no CRM's number meets: they count for no CRM. */
+
+import { z } from "zod";
+import type { Queryable, Rows } from "../db/database.ts";
 
 /** The sample CRM connector's name in the settings (connectors/crm/sample). */
 export const SAMPLE_CONNECTOR = "sample";
+/** What a line read from a file names in the place of a connector: no folder can be called that. */
+export const FILE_SOURCE = "@file";
 
 /** What a person of an imported file names in the connector's place (usecases/import/add.ts). No connector can have this name: a
     folder of connectors/ holds letters, digits, _ and - only. */
@@ -19,3 +28,43 @@ export const LINES: readonly { table: string; raw: string }[] = [
   { table: "crm_positioning", raw: "raw" },
   { table: "crm_action", raw: "raw" }
 ];
+
+/** The mark of each CRM's keys, by the name of its connector: one row of app_state. */
+const KEYS_ROW = "@server/crm-keys";
+const marksSchema = z.record(z.string(), z.string().regex(/^(s[1-9]\d*-)?$/));
+const LOCK_KEY = 726650104; /* one advisory lock: two processes never give one mark twice */
+
+/** The lines of a CRM that is not $1: neither the sample's nor a file's. The sample's contacts name no connector (drop-sample.ts). */
+const others = ({ table, raw }: { table: string; raw: string }) =>
+  `${raw} ->> 'connector' is distinct from $1 and coalesce(${raw} ->> 'connector', '') not in ('${SAMPLE_CONNECTOR}', '${FILE_SOURCE}')${
+    table === "crm_contact" ? ` and not (${raw} ->> 'connector' is null and ${raw} ->> 'sample' = 'true')` : ""
+  }`;
+const anyLine = (condition: (line: (typeof LINES)[number]) => string) =>
+  LINES.map(l => `exists (select 1 from ${l.table} where ${condition(l)})`).join(" or ");
+
+/** What goes before each number of this CRM in the keys of its lines: "" or "s2-". Settled at its first run, and never changed. */
+export async function prefixOf(tx: Queryable, connector: string): Promise<string> {
+  if (connector === SAMPLE_CONNECTOR) return "";
+  await tx.query("select pg_advisory_xact_lock($1)", [LOCK_KEY]);
+  const { rows }: Rows<{ value: unknown }> = await tx.query("select value from app_state where key = $1", [KEYS_ROW]);
+  const marks = marksSchema.parse(rows[0]?.value ?? {});
+  if (Object.hasOwn(marks, connector)) return marks[connector];
+  const {
+    rows: [here]
+  }: Rows<{ own: boolean; other: boolean }> = await tx.query(
+    `select ${anyLine(l => `${l.raw} ->> 'connector' = $1`)} as own, ${anyLine(others)} as other`,
+    [connector]
+  );
+  const given = Object.values(marks);
+  let n = 2;
+  while (given.includes(`s${n}-`)) n++;
+  const mark = here.own || !(here.other || given.length) ? "" : `s${n}-`;
+  await tx.query(
+    `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, 'crm-copy')
+     on conflict (key) do update set value = excluded.value, updated_at = now()`,
+    [KEYS_ROW, JSON.stringify({ ...marks, [connector]: mark })]
+  );
+  return mark;
+}
+/** The CRM's own number of a line, from its key's: "s2-51001" is record 51001. */
+export const crmNumberOf = (id: string) => id.replace(/^s[1-9]\d*-/, "");

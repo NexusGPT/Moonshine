@@ -34,6 +34,7 @@ import { z } from "zod";
 import { Invalid, namesOf, parseWith } from "./read/common.ts";
 import { personLine, LINE_COLUMNS } from "./read/person-line.ts";
 import { CRM_ID } from "./read/requests.ts";
+import { crmNumberOf } from "./sources.ts";
 import {
   withFileLink,
   keptLinksSql
@@ -267,7 +268,7 @@ const prefixOf = (type: RowType, h: string) => `${PREFIX}${type}.${h}`;
 const linkOf = (r: CopyPerson, via: string | undefined): Link => ({
   id: r.id,
   kind: r.kind === "resource" ? "consultant" : "candidate",
-  crmNumber: r.crmId,
+  crmNumber: crmNumberOf(r.crmId),
   via
 });
 
@@ -475,7 +476,7 @@ export async function checkPeople(db: Queryable, people: CheckBody["people"], by
         pair: d.pair,
         id: d.id,
         kind: d.kind === "resource" ? "consultant" : "candidate",
-        crmNumber: d.crmId,
+        crmNumber: crmNumberOf(d.crmId),
         why: WHY
       }))
   }));

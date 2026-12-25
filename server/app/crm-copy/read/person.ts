@@ -10,6 +10,7 @@ import { withFileLink } from "../person-linkedin.ts"; /* lane person-linkedin: t
 import { stateIsMade } from "../schema.ts";
 
 import type { Rows } from "../../db/database.ts";
+import { crmNumberOf } from "../sources.ts";
 import type { PersonRow, Queryable } from "../schema.ts";
 /** One line of the history as the statement answers it: an action (its type and body) or a proposal (its need and state). */
 export type HistoryRow = {
@@ -214,7 +215,7 @@ export async function readPerson(db: Queryable, id: string) {
   const line = personLine(r, names);
   const person = {
     ...line,
-    crmNumber: r.crmId,
+    crmNumber: crmNumberOf(r.crmId),
     emails: textsOf(r.emails),
     phones: textsOf(r.phones),
     summary: text(r.summary),

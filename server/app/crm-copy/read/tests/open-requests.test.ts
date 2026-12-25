@@ -432,6 +432,7 @@ test("7 the code makes no call outside the database: a wired CRM is never called
       [
         "./common.ts",
         "./client.ts",
+        "../sources.ts",
         "../../adapters/crm/v3/codes.ts",
         "../../adapters/crm/v3/map-common.ts",
         "../common.ts",

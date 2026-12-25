@@ -16,6 +16,7 @@ import { readCurve, relationshipOf, placesOf } from "./relationship.ts";
 
 const OPEN = `(${OPEN_OPPORTUNITY_STATES.map(Number).join(", ")})`;
 import type { CompanyRow, Queryable } from "../schema.ts";
+import { crmNumberOf } from "../sources.ts";
 import type { ClientsBody } from "./requests.ts";
 /** The parameters holding the ids and the places of the clients on the curve. */
 export type Places = { ids: string; places: string };
@@ -121,7 +122,7 @@ export async function readClients(db: Queryable, req: ClientsBody) {
     limit: req.limit,
     clients: rows.map(r => ({
       id: `company:${r.crmId}`,
-      crmNumber: r.crmId,
+      crmNumber: crmNumberOf(r.crmId),
       name: r.name,
       state: coded(COMPANY_STATE, r.state),
       town: text(r.town),

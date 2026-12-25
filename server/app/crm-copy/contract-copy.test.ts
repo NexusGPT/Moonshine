@@ -166,7 +166,7 @@ test("a page that names a person twice is written, with what it said last, and t
   const { state, progress } = await lastRun();
   assert.equal(state, "done");
   assert.deepEqual([progress.objects.people.read, progress.objects.people.written], [3, 2]);
-  assert.equal((await people()).find(p => p.id === "candidate:twice")?.lastName, "Vandaal-Oost");
+  assert.equal((await people()).find(p => p.id === "candidate:s2-twice")?.lastName, "Vandaal-Oost");
   await db.query("delete from crm_person where raw_list ->> 'connector' = 'twice'");
 });
 

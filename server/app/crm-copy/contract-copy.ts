@@ -8,10 +8,11 @@
    WHAT A RUN DOES
      order     people (listPeople), clients (listClients), needs (listNeeds with state "open"); each a page at a time, the cursor is the
                connector's own `next`, given back as `after`. Then the end.
-     lines     people -> crm_person (kind "candidate", id "candidate:<id>"), clients -> crm_company, needs -> crm_opportunity (state 5,
+     lines     people -> crm_person (kind "candidate", id "candidate:<id>", the id behind the mark of this CRM: sources.ts), clients -> crm_company, needs -> crm_opportunity (state 5,
                the copy's code of an open request), in the shapes the People page and the client page read. Only the fields of the
                contract's shapes are stored: no gender, no birth date, no age, whatever a connector answers.
-     one line  `insert ... on conflict do update`: a second copy of the same CRM changes only the times.
+     one line  `insert ... on conflict do update`: a second copy of the same CRM changes only the times. It never writes over a line
+               of another connector: that one counts 1 failed.
      removed   a line of this connector the CRM no longer lists gets removed_at, never deleted, and only when its whole list was read
                in this run with no failed page; a line that comes back gets removed_at emptied. Lines of another connector are never
                marked. closeList holds back the rest: an empty list removes nobody; people or clients that go many at a time get
@@ -49,11 +50,11 @@ import { person as personShape, client as clientShape, need as needShape } from 
 import { ConnectorError } from "../../connectors/errors.ts";
 import { faultOf } from "../db/database.ts";
 import { loadRun } from "./run-state.ts";
-import { ensureCrmCopy, countOf, countsOf } from "./schema.ts";
+import { ensureCrmCopy, ensureState, countOf, countsOf } from "./schema.ts";
 import { IN_PLACE, nextTry } from "./due.ts";
 import { makeLog, consoleLog } from "./log.ts";
 import { isObject, plain } from "./common.ts";
-import { SAMPLE_CONNECTOR } from "./sources.ts";
+import { prefixOf, SAMPLE_CONNECTOR } from "./sources.ts";
 import { searchSql } from "./upsert.ts";
 
 export const STALE_HEARTBEAT_SECONDS = 60;
@@ -120,8 +121,10 @@ export type Progress = {
   tries?: number;
   retryAt?: string;
 };
-/** What a loop keeps between its steps: the connector object of its first page, the failures in a row, and its stop. */
-type Loop = { connector?: Partial<CrmLists> | null; tries?: number; stopped?: Promise<void> };
+/** What a loop keeps between its steps: the connector object of its first page, the mark of its keys, the failures in a row, and its stop. */
+type Loop = { connector?: Partial<CrmLists> | null; prefix?: string; tries?: number; stopped?: Promise<void> };
+/** Whose lines a row belongs to: the connector's name, and what goes before each number in its keys (sources.ts). */
+type From = { connector: string; prefix?: string };
 type Refusal = { code: string; retryAfter?: number; missing?: string[] };
 
 const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
@@ -134,14 +137,14 @@ const hostOf = (site: string | null) => {
 };
 
 /** A person of the contract as a row of crm_person: only the contract's fields. */
-export function personRow(p: output<typeof personShape>, connector: string) {
+export function personRow(p: output<typeof personShape>, { connector, prefix = "" }: From) {
   const words = p.name.trim().split(/\s+/);
   const first = words.length > 1 ? words.slice(0, -1).join(" ") : words[0],
     last = words.length > 1 ? words[words.length - 1] : null;
   return {
-    id: `candidate:${p.id}`,
+    id: `candidate:${prefix}${p.id}`,
     kind: "candidate",
-    crm_id: p.id,
+    crm_id: prefix + p.id,
     first_name: first,
     last_name: last,
     title: text(p.headline),
@@ -149,45 +152,45 @@ export function personRow(p: output<typeof personShape>, connector: string) {
     emails: p.email ? [p.email] : [],
     skills: p.skills.length ? p.skills.join(", ") : null,
     tools: [],
-    raw_list: { connector, name: p.name, positions: p.positions, history: p.history },
+    raw_list: { connector, id: p.id, name: p.name, positions: p.positions, history: p.history },
     name_search: plain(p.name)
   };
 }
 /** A client of the contract as a row of crm_company (state 1: a client). */
-export function clientRow(c: output<typeof clientShape>, connector: string) {
+export function clientRow(c: output<typeof clientShape>, { connector, prefix = "" }: From) {
   const domain = hostOf(text(c.site));
   return {
-    crm_id: c.id,
+    crm_id: prefix + c.id,
     name: c.name,
     state: 1,
     website: text(c.site),
     domain,
     domain_source: domain ? "website" : null,
-    raw: { connector, own: c.own },
+    raw: { connector, id: c.id, own: c.own },
     name_search: plain(c.name)
   };
 }
 /** An open need of the contract as a row of crm_opportunity. */
-export function needRow(n: output<typeof needShape>, connector: string) {
+export function needRow(n: output<typeof needShape>, { connector, prefix = "" }: From) {
   return {
-    crm_id: n.id,
+    crm_id: prefix + n.id,
     title: n.title,
     state: OPEN_STATE,
-    company_id: n.client ? n.client.id : null,
+    company_id: n.client ? prefix + n.client.id : null,
     description: text(n.description),
     crm_created_at: n.openedOn ? `${n.openedOn}T00:00:00Z` : null,
-    raw: { connector, owner: n.owner, client: n.client ? n.client.name : null }
+    raw: { connector, id: n.id, owner: n.owner, client: n.client ? n.client.name : null }
   };
 }
 /** The row of one line of a list, or null for a line outside the shape. */
 const reader =
   <S extends ZodType>(
     shape: S,
-    row: (line: output<S>, connector: string) => CopyRow
-  ): ((item: unknown, connector: string) => CopyRow | null) =>
-  (item, connector) => {
+    row: (line: output<S>, from: From) => CopyRow
+  ): ((item: unknown, from: From) => CopyRow | null) =>
+  (item, from) => {
     const line = shape.safeParse(item);
-    return line.success ? row(line.data, connector) : null;
+    return line.success ? row(line.data, from) : null;
   };
 /* a field outside the shape (a gender, a birth date, an age) is dropped, never stored */
 const ROW = {
@@ -207,7 +210,7 @@ export async function linesOf(c: CrmLists, object: CopyObject, name: string) {
   do {
     const page: Awaited<ReturnType<ReadList>> = await c[L.fn]({ ...L.args, ...(after ? { after } : {}) });
     for (const item of page.items) {
-      const row = ROW[object](item, name);
+      const row = ROW[object](item, { connector: name });
       if (row) rows.push(row);
     }
     after = typeof page.next === "string" && page.next ? page.next : null;
@@ -217,9 +220,9 @@ export async function linesOf(c: CrmLists, object: CopyObject, name: string) {
 
 const numbered = z.object({ id: idShape });
 /** The key of a line whose record does not hold, when its number still does: the CRM lists it. */
-const keyOf = (object: CopyObject, item: unknown) => {
+const keyOf = (object: CopyObject, item: unknown, prefix: string) => {
   const { data } = numbered.safeParse(item);
-  return data ? (object === "people" ? `candidate:${data.id}` : data.id) : null;
+  return data ? `${object === "people" ? "candidate:" : ""}${prefix}${data.id}` : null;
 };
 
 /** The columns each object writes (beside its key, synced_at and removed_at). */
@@ -246,7 +249,8 @@ const personSearch = (s: string) =>
     summary: "null"
   });
 
-/** insert ... on conflict (key) do update: one statement a page; the rows travel as one json parameter. */
+/** insert ... on conflict (key) do update: one statement a page; the rows travel as one json parameter. A line of another connector
+    under the same key is left as it is, so the statement may touch fewer lines than it was given. */
 export function upsertSql(object: CopyObject) {
   const L = LISTS[object],
     { insertOnly, cols } = COLS[object],
@@ -261,7 +265,8 @@ export function upsertSql(object: CopyObject) {
     ...(object === "needs" ? [] : ["missing_since = null"]),
     ...(search ? [`search = ${personSearch("excluded")}`] : [])
   ].join(", ");
-  return `insert into ${L.table} (${ins}) select ${sel} from jsonb_populate_recordset(null::${L.table}, $1::jsonb) x on conflict (${q(L.key)}) do update set ${upd}`;
+  return `insert into ${L.table} (${ins}) select ${sel} from jsonb_populate_recordset(null::${L.table}, $1::jsonb) x on conflict (${q(L.key)}) do update set ${upd}
+    where ${L.table}.${L.raw} ->> 'connector' is not distinct from excluded.${L.raw} ->> 'connector'`;
 }
 
 const firstCursor = (): Cursor => ({ object: OBJECTS[0], after: null, pages: 0 });
@@ -510,10 +515,13 @@ export function createContractCopy({
     /* by key: a page may name a record twice, and one statement cannot write a line twice. What it said last stays */
     const byKey: Map<unknown, CopyRow> = new Map(),
       listed: string[] = [];
+    await ensureState(db);
+    from.prefix ??= await db.transaction(tx => prefixOf(tx, name));
+    const { prefix } = from;
     for (const item of got.items) {
-      const row = ROW[object](item, name);
+      const row = ROW[object](item, { connector: name, prefix });
       if (!row) {
-        const key = keyOf(object, item);
+        const key = keyOf(object, item, prefix);
         if (key) listed.push(key);
         else p.unnamed = true;
         p.failed += 1;
@@ -531,8 +539,11 @@ export function createContractCopy({
           name
         ]);
         if (rows.length) {
-          await tx.query(upsertSql(object), [JSON.stringify(rows)]);
-          p.written += rows.length;
+          const { rowCount } = await tx.query(upsertSql(object), [JSON.stringify(rows)]);
+          p.written += rowCount;
+          /* the key is another CRM's: its line stays, and this one counts as not read */
+          p.failed += rows.length - rowCount;
+          if (rowCount < rows.length) lg(object, "row-refused", { lines: rows.length - rowCount });
         }
         if (listed.length)
           await tx.query(

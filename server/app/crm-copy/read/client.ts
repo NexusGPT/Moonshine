@@ -26,6 +26,7 @@ import { readCurve, relationshipOf } from "./relationship.ts";
 
 import type { Rows } from "../../db/database.ts";
 import type { ActionRow, CompanyRow, ContactRow, OpportunityRow, Queryable } from "../schema.ts";
+import { crmNumberOf } from "../sources.ts";
 import type { Names, OutcomeClass } from "./common.ts";
 /** The columns of COMPANY, and of needColumns. */
 export type ClientRow = Omit<CompanyRow, "raw" | "nameSearch" | "syncedAt" | "detailSyncedAt" | "agencyId">;
@@ -239,7 +240,7 @@ export async function readClient(db: Queryable, row: ClientRow) {
   return {
     client: {
       id: `company:${cid}`,
-      crmNumber: cid,
+      crmNumber: crmNumberOf(cid),
       name: row.name,
       state: coded(COMPANY_STATE, row.state),
       town: text(row.town),

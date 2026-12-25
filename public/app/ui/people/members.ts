@@ -231,11 +231,13 @@ export const longDay = (d: string | null | undefined) => {
     ? t.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })
     : "";
 };
-/** the number at the end of an id of the CRM: "candidate:12" is record 12 */
+/** the number at the end of an id of the CRM: "candidate:12" is record 12, and so is "candidate:s2-12", the 12 of a later CRM
+    (server/app/crm-copy/sources.ts) */
 export const recordNo = (id: string | number | null | undefined) =>
   String(id || "")
     .split(":")
-    .pop() || "";
+    .pop()
+    ?.replace(/^s[1-9]\d*-/, "") || "";
 const third = (p: Person) => (ranks().pos.get(p) ?? 0) % 3 === 1;
 /** what the page holds is true: a signed-in person's data, or the copy of the CRM */
 const known = (K: App) => isReal(K) || mode.copy;

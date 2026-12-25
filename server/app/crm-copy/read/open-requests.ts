@@ -8,6 +8,7 @@
 import { OPEN_OPPORTUNITY_STATES } from "../../../../src/contracts/crm-connector.ts";
 import { text } from "../../../../src/contracts/crm-connector.ts";
 import { countOf, params, namesOf, fullName, NO_TEAM } from "./common.ts";
+import { crmNumberOf } from "../sources.ts";
 import { needColumns, NEED_CONTACT_JOIN, readOutcomes, outcomesByNeed, needLine } from "./client.ts";
 
 export type Queryable = import("../schema.ts").Queryable;
@@ -77,7 +78,7 @@ export async function linesOf(db: Queryable, rows: RequestRow[]) {
       id,
       reference,
       title,
-      client: { id: `company:${r.clientId}`, crmNumber: r.clientId, name: r.clientName },
+      client: { id: `company:${r.clientId}`, crmNumber: crmNumberOf(r.clientId), name: r.clientName },
       ...rest,
       contact: contactOf(r) /* in place: the key keeps its order */,
       hasText: r.hasText === true
