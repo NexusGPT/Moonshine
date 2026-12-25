@@ -137,8 +137,11 @@ export const mailsOf = (cell: string) =>
 export const handleIn = (cell: string) => (/linkedin\.com\/in\//i.test(cell) ? handleOfValue(cell) : null);
 
 /** How the five languages, and the spreadsheets that speak them, write yes and no. */
-export const YES = new Set(words("true yes y 1 x oui o vrai ja j waar wahr si s verdadero"));
-const NO = new Set(words("false no n 0 non faux nee onwaar nein falsch falso"));
+const YES = new Set(words("true yes y 1 x oui o vrai ja j waar wahr si s verdadero"));
+const NO = new Set(words("false no n 0 non faux nee onwaar nein falsch falso subscribed"));
+/** What a cell under "No e-mail" says: nothing when it is empty, no when it is a no we know, else yes: a date, "Opt-out" or a word
+    nobody listed. In doubt nobody is written to. */
+export const optedOut = (value: string | null) => (value === null ? null : !NO.has(plain(value)));
 /** Whether a column says yes or no of each person, about their mail: it may be an opt-out under a heading nobody listed. */
 export function saysOfMail(heading: string, cells: string[]) {
   const values = cells.map(plain).filter(Boolean);

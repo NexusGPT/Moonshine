@@ -131,12 +131,40 @@ test("a French file: every value goes to its place, and a birth date nowhere", a
   );
 });
 
-test("an opt-out is read as each language and its spreadsheet write it, and a column that may be one is told", async () => {
-  await add(
-    `Nom,Pas d'e-mail\n${["oui", "VRAI", "WAHR", "Sí", "x", "non", "FAUX", ""].map((v, i) => `Person ${i},${v}`).join("\n")}\n`
-  );
-  const said = (await lines()).map(p => p.noEmail);
-  assert.deepEqual(said, [true, true, true, true, true, false, false, null]);
+test("an empty cell says nothing of e-mail, a known no is a no, and anything else is an opt-out", async () => {
+  const cells = {
+    out: ["TRUE", "VRAI", "WAAR", "WAHR", "Sí", "x", "Désabonné", "Opt-out", "2026-01-02", "ask first"],
+    not: ["FALSE", "0", "No", "n", "non", "Nee", "nein", "FAUX", "falsch", "onwaar", "falso", "Subscribed"],
+    unsaid: ["", " "]
+  };
+  const of = Object.entries(cells).flatMap(([says, values]) => values.map(value => ({ says, value })));
+  await add(`Nom,Désabonné\n${of.map(({ value }, i) => `Person ${i},${value}`).join("\n")}\n`);
+  const said = new Map((await lines()).map(p => [p.lastName, p.noEmail]));
+  const means: { [says: string]: boolean | null } = { out: true, not: false, unsaid: null };
+  for (const [i, { says, value }] of of.entries()) assert.equal(said.get(String(i)), means[says], value);
+});
+
+test("someone on two lines opted out when either line says so, whichever comes first", async () => {
+  for (const [one, two] of [
+    ["", "yes"],
+    ["no", "yes"],
+    ["yes", "no"],
+    ["yes", ""]
+  ]) {
+    await db.query("truncate crm_person");
+    await add(`Name,Email,Unsubscribed\nAnn Oru,ann@example.com,${one}\nA. Oru,ANN@example.com,${two}\n`);
+    assert.deepEqual(
+      (await lines()).map(p => p.noEmail),
+      [true],
+      `${one} then ${two}`
+    );
+  }
+  await db.query("truncate crm_person");
+  await add("Name,Email,Unsubscribed\nAnn Oru,ann@example.com,\nAnn Oru,ann@example.com,no\n");
+  assert.deepEqual((await lines())[0].noEmail, null);
+});
+
+test("a column that may be an opt-out is told apart", async () => {
   const { columns } = await check("Name,Mailing,Mailing 2,Car,Email\nAnn Oru,oui,maybe,oui,ann@example.com\n");
   assert.deepEqual(
     columns.map(c => c.aboutMail),

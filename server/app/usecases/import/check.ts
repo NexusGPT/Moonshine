@@ -8,6 +8,7 @@
 
 import {
   type ImportCheck,
+  type ImportColumn,
   type ImportField,
   type KnownBy,
   MAX_COLUMNS,
@@ -24,7 +25,7 @@ import { FILE_SOURCE } from "../../crm-copy/sources.ts";
 import type { Rows } from "../../db/database.ts";
 import { handleSql } from "../../found/identity.ts";
 import { peopleOf } from "../../schedule/sequences.ts";
-import { handleIn, isProtectedHeading, mailsOf, matchColumns, saysOfMail, YES } from "./columns.ts";
+import { handleIn, isProtectedHeading, mailsOf, matchColumns, optedOut, saysOfMail } from "./columns.ts";
 import { readCsv } from "./csv.ts";
 
 /** A file that cannot be imported at all. The message is what the person reads. */
@@ -70,9 +71,6 @@ function clean(value: string | undefined, longest = LONGEST): string | null {
   return said || null;
 }
 
-const OUT = new Set(["unsubscribed", "opted out"]);
-const yes = (value: string | null) => (value === null ? null : YES.has(plain(value)) || OUT.has(plain(value)));
-
 /** "Last, First", else the last word is the last name. */
 function split(full: string): [string | null, string | null] {
   const comma = full.indexOf(",");
@@ -109,7 +107,7 @@ function personOf(line: number, cells: string[], at: Map<ImportField, number>): 
     phone: value("phone"),
     /* a list in a cell can have a line for each */
     skills: clean(cell("skills")?.replace(/[\r\n]+/g, ", ")),
-    noEmail: yes(value("noEmail"))
+    noEmail: optedOut(value("noEmail"))
   };
 }
 
@@ -127,46 +125,55 @@ const employerOf = (company: string | null | undefined) => (company && employerK
 const both = (name: string, employer: string) => JSON.stringify([name, employer]);
 
 /** Who is known, by each of the three. */
-type Known = { mails: Set<string>; handles: Set<string>; names: Set<string> };
-const nobody = (): Known => ({ mails: new Set(), handles: new Set(), names: new Set() });
+type Known<Who> = { mails: Map<string, Who[]>; handles: Map<string, Who[]>; names: Map<string, Who[]> };
+const nobody = <Who>(): Known<Who> => ({ mails: new Map(), handles: new Map(), names: new Map() });
+function put<Who>(by: Map<string, Who[]>, key: string, who: Who) {
+  const had = by.get(key);
+  if (had) had.push(who);
+  else by.set(key, [who]);
+}
 /** What names someone with neither address. */
 const namedAs = (p: FilePerson) => both(nameOf(p.name), employerOf(p.company));
-function knownBy(p: FilePerson, known: Known): KnownBy | null {
-  if (p.emails.some(mail => known.mails.has(mail))) return "email";
-  if (p.handle && known.handles.has(p.handle)) return "linkedin";
-  return !p.emails.length && !p.handle && known.names.has(namedAs(p)) ? "name" : null;
+/** What says that this person is known, and everybody an address or the name of theirs stands for. */
+function knownBy<Who>(p: FilePerson, known: Known<Who>): { by: KnownBy; who: Who[] } | null {
+  const mails = p.emails.flatMap(mail => known.mails.get(mail) ?? []),
+    handles = (p.handle && known.handles.get(p.handle)) || [],
+    names = (!p.emails.length && !p.handle && known.names.get(namedAs(p))) || [],
+    who = [...new Set([...mails, ...handles, ...names])];
+  return who.length ? { by: mails.length ? "email" : handles.length ? "linkedin" : "name", who } : null;
 }
-function remember(p: FilePerson, known: Known) {
-  for (const mail of p.emails) known.mails.add(mail);
-  if (p.handle) known.handles.add(p.handle);
-  known.names.add(namedAs(p));
+function remember(p: FilePerson, known: Known<FilePerson>) {
+  for (const mail of p.emails) put(known.mails, mail, p);
+  if (p.handle) put(known.handles, p.handle, p);
+  put(known.names, namedAs(p), p);
 }
 
-/** Those of the copy that are one of these people. */
-async function inCopy(db: Queryable, people: FilePerson[], known: Known) {
+/** Those of the copy that are one of these people, each as "copy:<key>". */
+async function inCopy(db: Queryable, people: FilePerson[], known: Known<string>) {
   const mails = people.flatMap(p => p.emails),
     handles = new Set(people.flatMap(p => p.handle ?? [])),
     names = new Set(people.flatMap(p => (p.emails.length || p.handle ? [] : nameOf(p.name))));
   if (mails.length) {
-    const { rows }: Rows<{ mail: string }> = await db.query(
-      `select distinct f.mail from crm_person b
+    const { rows }: Rows<{ mail: string; id: string }> = await db.query(
+      `select distinct f.mail, b.id from crm_person b
          cross join lateral jsonb_array_elements_text(case when jsonb_typeof(b.emails) = 'array' then b.emails else '[]'::jsonb end) e
          join unnest($1::text[]) f(mail) on f.mail = lower(btrim(e))
        where b.removed_at is null`,
       [mails]
     );
-    for (const { mail } of rows) known.mails.add(mail);
+    for (const { mail, id } of rows) put(known.mails, mail, `copy:${id}`);
   }
   if (handles.size) {
     /* a CRM keeps an address with an accent as it is or as %C3%A9 */
     const written = [...handles].flatMap(h => [h, encodeURIComponent(h).toLowerCase()]);
-    const { rows }: Rows<{ handle: string }> = await db.query(
-      `select distinct f.handle from crm_person b
+    const { rows }: Rows<{ handle: string; id: string }> = await db.query(
+      `select distinct f.handle, b.id from crm_person b
          join unnest($1::text[]) f(handle) on f.handle = ${handleSql(matchLinkSql("b.linkedin_url", "b.id"))}
        where b.removed_at is null`,
       [written]
     );
-    for (const { handle } of rows) known.handles.add(handleIn(`linkedin.com/in/${handle}`) ?? handle);
+    for (const { handle, id } of rows)
+      put(known.handles, handleIn(`linkedin.com/in/${handle}`) ?? handle, `copy:${id}`);
   }
   if (!names.size) return;
   const { rows: all }: Rows<{ id: string; nameSearch: string }> = await db.query(
@@ -174,34 +181,36 @@ async function inCopy(db: Queryable, people: FilePerson[], known: Known) {
     ),
     same = all.filter(r => names.has(nameOf(r.nameSearch))).map(r => r.id);
   if (!same.length) return;
-  const { rows }: Rows<{ nameSearch: string; company: string | null; file: boolean; jobs: unknown }> = await db.query(
-    `select name_search, raw_list -> 'positions' -> 0 ->> 'company' as company,
+  const { rows }: Rows<{ id: string; nameSearch: string; company: string | null; file: boolean; jobs: unknown }> =
+    await db.query(
+      `select id, name_search, raw_list -> 'positions' -> 0 ->> 'company' as company,
        coalesce(raw_list ->> 'connector' = $2, false) as file, raw_technical #> '{attributes,references}' as jobs
      from crm_person where id = any($1::text[])`,
-    [same, FILE_SOURCE]
-  );
+      [same, FILE_SOURCE]
+    );
   for (const r of rows) {
     const now = positionsOf({ references: r.jobs }).find((job: { to: string | null }) => job.to === null),
       employer = employerOf(r.company ?? now?.company);
-    if (employer || r.file) known.names.add(both(nameOf(r.nameSearch), employer));
+    if (employer || r.file) put(known.names, both(nameOf(r.nameSearch), employer), `copy:${r.id}`);
   }
 }
 
-/** The app's own people: found by a search, or added by hand. */
-async function inApp(db: Queryable, known: Known) {
-  for (const p of (await peopleOf(db)).values()) {
+/** The app's own people, found by a search or added by hand, each as "app:<id>". */
+async function inApp(db: Queryable, known: Known<string>) {
+  for (const [id, p] of await peopleOf(db)) {
     if (p.removed) continue;
+    const who = `app:${id}`;
     const c = p.contact ?? {};
     for (const v of [c.workEmail, c.personalEmails, c.recommendedPersonalEmail, c.emails, p.email, p.emails].flat()) {
       const mail = typeof v === "string" ? v : v?.address;
-      if (typeof mail === "string") known.mails.add(mail.trim().toLowerCase());
+      if (typeof mail === "string") put(known.mails, mail.trim().toLowerCase(), who);
     }
     for (const link of [p.linkedin, p.linkedin_url, p.url]) {
       const handle = typeof link === "string" ? handleIn(link) : null;
-      if (handle) known.handles.add(handle);
+      if (handle) put(known.handles, handle, who);
     }
     const employer = employerOf(p.positions?.[0]?.company);
-    if (employer) known.names.add(both(nameOf(p.name), employer));
+    if (employer) put(known.names, both(nameOf(p.name), employer), who);
   }
 }
 
@@ -221,19 +230,25 @@ export async function checkFile(
     at = new Map(to.flatMap((field, i): [ImportField, number][] => (field ? [[field, i]] : [])));
 
   const unread: { line: number; why: Unread }[] = [],
-    inFile = nobody(),
+    inFile = nobody<FilePerson>(),
     once: FilePerson[] = [];
   for (const { line, cells, broken } of lines) {
     const p = broken ? null : personOf(line, cells, at);
     if (!p) unread.push({ line, why: broken ? "broken" : "no-name" });
-    else if (knownBy(p, inFile)) unread.push({ line, why: "twice" });
     else {
-      remember(p, inFile);
-      once.push(p);
+      const twice = knownBy(p, inFile);
+      if (twice) {
+        unread.push({ line, why: "twice" });
+        /* the line goes, the opt-out it holds does not */
+        if (p.noEmail) for (const kept of twice.who) kept.noEmail = true;
+      } else {
+        remember(p, inFile);
+        once.push(p);
+      }
     }
   }
 
-  const known = nobody(),
+  const known = nobody<string>(),
     here: ImportCheck["here"]["first"] = [],
     people: FilePerson[] = [];
   if (once.length) {
@@ -241,13 +256,13 @@ export async function checkFile(
     await inApp(db, known);
   }
   for (const p of once) {
-    const by = knownBy(p, known);
-    if (by) here.push({ name: p.name, by });
+    const had = knownBy(p, known);
+    if (had) here.push({ name: p.name, by: had.by });
     else people.push(p);
   }
 
   const answer: ImportCheck = {
-    columns: headings.flatMap((h, i) => {
+    columns: headings.flatMap((h, i): ImportColumn[] => {
       const sample = clean(good.find(cells => cells[i]?.trim())?.[i]) ?? "",
         heading = clean(h) ?? "";
       if (!heading && !sample) return [];
