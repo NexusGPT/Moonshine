@@ -31,6 +31,8 @@ export type Need = Fields & { seed?: unknown; added?: Array<{ id?: unknown }> };
 export type Item = Fields & { need?: unknown };
 export type Task = Item & { t?: unknown; s?: unknown };
 export type Thread = Item & { who?: unknown };
+/** a conversation started by hand: its person is here, and not on its entry */
+export type Started = Item & { id?: unknown; who?: unknown };
 export type Sequence = Item & { id: string; people?: number };
 export type Sequences = {
   list: Sequence[];
@@ -42,7 +44,7 @@ export type Docs = {
   "x.needs"?: Array<Need | null> | null;
   "x.searches"?: Item[] | null;
   "x.tasks"?: Task[] | null;
-  "x.inbox"?: ({ c: Record<string, Thread> } & Fields) | null;
+  "x.inbox"?: ({ c: Record<string, Thread>; made?: Started[] } & Fields) | null;
   "x.sequences"?: Sequences | null;
   "x.spec"?: Fields | null;
   "x.model"?: ({ ids?: unknown[]; so?: unknown[]; w?: Fields } & Fields) | null;
@@ -111,9 +113,20 @@ export function withoutSample(
     out["x.tasks"] = kept.length ? kept : null;
   }
   if (docs["x.inbox"]?.c) {
-    const kept = only(docs["x.inbox"].c, (_, t) => !samplePerson(t.who) && !(t.who == null && ofSample(t))),
+    const { made } = docs["x.inbox"],
+      started = new Map((made ?? []).map(m => [m.id, m.who]));
+    const kept = only(docs["x.inbox"].c, (id, t) => {
+        const who = t.who ?? started.get(id);
+        return !samplePerson(who) && !(who == null && ofSample(t));
+      }),
       c = Object.fromEntries(Object.entries(kept).map(([k, t]) => [k, moved(t)]));
-    out["x.inbox"] = filled(c) ? { ...docs["x.inbox"], c } : null;
+    out["x.inbox"] = filled(c)
+      ? {
+          ...docs["x.inbox"],
+          c,
+          ...(made ? { made: made.filter(m => typeof m.id === "string" && m.id in c).map(moved) } : {})
+        }
+      : null;
   }
   const S = docs["x.sequences"];
   if (S?.list) {

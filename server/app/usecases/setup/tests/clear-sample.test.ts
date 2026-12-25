@@ -66,6 +66,28 @@ test("a task, a sequence and a conversation with a person of their own, put on t
   assert.deepEqual(out["x.sequences"].list.at(-1), { id: "seq-own", need: null, people: 1 });
 });
 
+test("a conversation started by hand with a person of their own stays, and still points at its need", () => {
+  const { d, found } = lived();
+  /* the entry of such a conversation names nobody: the list of those started here does */
+  const entry = (need: number) => ({ need, replies: [{ t: "Hello" }], own: 0 });
+  Object.assign(d["x.inbox"], {
+    c: { "nt-a": entry(1), "nt-b": entry(2), "nt-c": entry(2) },
+    made: [
+      { id: "nt-a", who: "id:roster-1", need: 1, ch: "li", mode: "real" },
+      { id: "nt-b", who: "id:roster-1", need: 2, ch: "li", mode: "real" },
+      { id: "nt-c", who: "id:sample-3", need: 2, ch: "li", mode: "real" }
+    ]
+  });
+  const { docs: out } = asJson(withoutSample(d, found, new Set()));
+  assert.deepEqual(out["x.inbox"], {
+    c: { "nt-a": { ...entry(1), need: null }, "nt-b": { ...entry(2), need: 1 } },
+    made: [
+      { id: "nt-a", who: "id:roster-1", need: null, ch: "li", mode: "real" },
+      { id: "nt-b", who: "id:roster-1", need: 1, ch: "li", mode: "real" }
+    ]
+  });
+});
+
 test("what a person made stays, and still points at its own need once the sample's place is gone", () => {
   const all = lived(),
     before = JSON.stringify(all),
