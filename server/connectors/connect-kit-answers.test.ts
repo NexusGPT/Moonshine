@@ -626,6 +626,22 @@ test("above Copy now, the panel says whose people leave, only when another CRM's
     );
 });
 
+test("the sample leaves: said above Copy now, before the former CRM's people, and the answer tells that it was said", async () => {
+  const sample = "The sample people, clients and need leave once your CRM is copied.";
+  for (const [leaves, words] of [
+    [{ sample: true }, sample],
+    [{ sample: true, former: "Former" }, `${sample} The people and clients of Former leave once Invented is copied.`]
+  ] as const) {
+    const w = page([], { state: { state: "connected", leaves } });
+    assert.equal(el(w.doc, ".ck-leaves").textContent, words);
+    el(w.doc, ".ck-actions .ck-leads").click();
+    await wait();
+    assert.deepEqual(w.done, [{ result: "connected", next: "copy", told: true }]);
+  }
+  const member = page([], { state: { state: "connected", leaves: { sample: true } }, mayType: false });
+  assert.equal(member.doc.querySelector(".ck-leaves"), null);
+});
+
 /* which people of the CRM to copy, above "Copy now" */
 const A = { id: "7", label: "Candidates", people: 1180 },
   B = { id: "9", label: "Newsletter", people: null };

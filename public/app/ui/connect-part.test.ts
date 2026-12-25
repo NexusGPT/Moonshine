@@ -7,9 +7,10 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
-import { type AfterConnect, connectPart, typing } from "./connect-part.ts";
+import { type AfterConnect, connectPart } from "./connect-part.ts";
 import { answerOf, readAhead, readAnew } from "./read-ahead.ts";
 import { APPBOOT, start as startStore, startAddresses } from "./store.ts";
+import { typing } from "./typing.ts";
 import { APPSERVICE, start as startWords } from "./words.ts";
 
 /* the window of every service here: two buttons, no box; it keeps what it was told of the last test */
@@ -18,7 +19,8 @@ const WINDOW = `data:text/javascript,${encodeURIComponent(`export default (kit, 
   f.body.dataset.told = [ctx.state?.state, ctx.state?.code, ...(ctx.state?.missing ?? [])].join(" ");
   f.body.append(
     kit.action("Connect it", () => ctx.done({ result: "connected" }), true).el,
-    kit.action("Copy now", () => ctx.done({ result: "connected", next: "copy" })).el
+    kit.action("Copy now", () => ctx.done({ result: "connected", next: "copy" })).el,
+    kit.action("Copy, told", () => ctx.done({ result: "connected", next: "copy", told: true })).el
   );
   return f;
 };`)}`;
@@ -57,6 +59,7 @@ async function home(
   /* with a state of the copy, the real service is in use already */
   const name = copy ? "folio" : "sample";
   const asked: string[] = [],
+    sent: string[] = [],
     said: string[] = [];
   const at = { reloads: 0, redraws: 0 };
   const answers: { [address: string]: () => object } = {
@@ -96,8 +99,9 @@ async function home(
     sessionStorage: dom.window.sessionStorage,
     localStorage: dom.window.localStorage,
     location: { search: "", reload: () => at.reloads++ },
-    fetch: async (url: string, init?: { method?: string }) => {
+    fetch: async (url: string, init?: { method?: string; body?: string }) => {
       asked.push(url);
+      if (init?.method === "POST") sent.push(String(init.body));
       if (init?.method === "PUT") return Response.json({ ok: true }); /* the person's own documents are saved */
       if (url === "/api/v3/connections" && cards !== 200) return new Response("", { status: cards });
       return answers[url] ? Response.json(answers[url]()) : new Response("", { status: 404 });
@@ -126,6 +130,7 @@ async function home(
   return {
     document,
     asked,
+    sent,
     said,
     at,
     box,
@@ -210,6 +215,22 @@ test("Copy now, pressed over a screen that hands over nothing to do after: the c
       await h.press("Copy now");
       assert.equal(h.asked.filter(a => a === "/api/v3/crm-sync/start").length, starts);
       assert.equal(h.at.redraws, 1);
+    } finally {
+      h.restore();
+    }
+  }
+});
+
+test("the copy is the first one only when the window said that the sample leaves", async () => {
+  for (const [button, kind] of [
+    ["Copy now", "manual"],
+    ["Copy, told", "first"]
+  ]) {
+    const h = await home("crm", { agency: false });
+    try {
+      await h.open();
+      await h.press(button);
+      assert.deepEqual(h.sent, [JSON.stringify({ kind })]);
     } finally {
       h.restore();
     }

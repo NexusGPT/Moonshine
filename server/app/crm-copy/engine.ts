@@ -20,7 +20,8 @@ import { linesOfCrm } from "./read/status.ts";
 import { createSyncEngine } from "./run.ts";
 import { consoleLog, makeLog } from "./log.ts";
 import { type Database, ensureCrmCopy, type Queryable } from "./schema.ts";
-import { leaveFormer } from "./sources.ts";
+import { leaveFormer, SAMPLE_CONNECTOR } from "./sources.ts";
+import { clearSampleIn } from "../usecases/setup/clear-sample.ts";
 import { lastWhole } from "./whole-copy.ts";
 
 /** The CRM connector the copy reads, with its name. */
@@ -79,12 +80,25 @@ export async function source() {
   return { stop: { available: false, reason: REASONS.noCrm } };
 }
 
-/** What follows a whole copy of a CRM. The former one's people and clients leave, but for one that lists nobody: an empty CRM is a
-    permission or a filter more often than an agency with no people. */
+/** What follows a whole copy of a CRM, whatever it holds: the sample leaves when an administrator started the copy (kind "first",
+    routes/v3/crm-sync.ts) after reading that it would. No other copy deletes anything of it. Then the former CRM's people and clients
+    leave, but for one that lists nobody: an empty CRM is a permission or a filter more often than an agency with no people. */
 export const wholeCopyOf = (name: string) => async (tx: Queryable, run: WholeRun) => {
+  const said = makeLog(consoleLog);
+  if (run.kind === "first" && name !== SAMPLE_CONNECTOR) {
+    /* a document that cannot be read keeps the sample, never the copy of the CRM */
+    await tx.query("savepoint sample");
+    try {
+      said("run", "sample-cleared", { documents: await clearSampleIn(tx, run.by) });
+      await tx.query("release savepoint sample");
+    } catch {
+      await tx.query("rollback to savepoint sample");
+      said("run", "sample-kept");
+    }
+  }
   if (!run.people) return;
   const lines = await leaveFormer(tx, name);
-  if (lines) makeLog(consoleLog)("run", "former-left", { lines });
+  if (lines) said("run", "former-left", { lines });
 };
 
 /** The engine of this server's database (one a process; made again only if the wired CRM call or the connector's name changed). */

@@ -17,6 +17,7 @@ import { resolveCaller } from "../../identity/caller.ts";
 import { faultOf } from "../../db/database.ts";
 import { ensureState } from "../../crm-copy/schema.ts";
 import { crmsHere } from "../../crm-copy/sources.ts";
+import { sampleHere } from "../../usecases/setup/clear-sample.ts";
 import { crmMode, wiredCrmExecute } from "../../../../src/contracts/crm-connector.ts";
 import {
   masterSecret,
@@ -58,7 +59,8 @@ import { bodyOf, objectOf } from "../_body.ts";
 /* The cards of the connectors of the settings (usecases/connections/connector-keys.ts), next to the providers above:
    GET  /api/v3/connections                       -> also { cards: [Card] }, Card = { kind, kindWords, name, label,
           state: "connected" | "waits for its key" | "failed", reason?, source: "typed" | "environment" | null, last4, can }
-          and, for an administrator, { leaves: { crms: [{ name, label }] } }: the CRMs whose people or clients are in the lists. A window
+          and, for an administrator, { leaves: { crms: [{ name, label }], sample } }: the CRMs whose people or clients are in the lists, and
+          whether a need, a person or a client of the sample is still there. A window
           says who leaves once its own CRM is copied, so the one in use is among them; name is null for the built-in copy
    POST /api/v3/connections/:kind/:name/:fn       test without a key: every signed-in person (card can ["test"]); a typed key
           or any other function: admin (card can ["test", "put-key"]); a call of a Connect window (public/app/_kit/connect-kit.js ctx.call),
@@ -401,6 +403,7 @@ async function cardsOf(ctx: Ctx, a: { admin: boolean }) {
 async function leavesOf(ctx: Ctx) {
   try {
     const names = dbUsable(ctx) ? await crmsHere(ctx.db) : [];
+    const sample = dbUsable(ctx) && (await sampleHere(ctx.db));
     const settings = loadSettings();
     return {
       crms: await Promise.all(
@@ -408,11 +411,12 @@ async function leavesOf(ctx: Ctx) {
           name,
           label: name === null ? "your former CRM" : ((await tryConnector("crm", name, { settings })).label ?? name)
         }))
-      )
+      ),
+      sample
     };
   } catch (err) {
     console.error(`${LOG} req=${ctx.requestId} the lines of the CRMs were not read (${faultOf(err).code ?? "fault"})`);
-    return { crms: [] };
+    return { crms: [], sample: false };
   }
 }
 async function one(ctx: Ctx, id: string, a: { admin: boolean }) {

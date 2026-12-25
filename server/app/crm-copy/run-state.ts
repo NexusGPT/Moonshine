@@ -51,7 +51,7 @@ export type Progress = {
 /** a line of crm_sync_error
    how a step ended
    how a loop ended */
-export type Run = Pick<SyncRunRow, "id" | "kind" | "state" | "startedAt" | "cursor" | "progress">;
+export type Run = Pick<SyncRunRow, "id" | "kind" | "state" | "startedBy" | "startedAt" | "cursor" | "progress">;
 export type ErrorLine = { object: string; crm_id: string; code: string };
 export type StepEnd = { ended: boolean; state: string };
 export type LoopEnd = StepEnd & { steps: number; error?: string };
@@ -135,7 +135,7 @@ export const callsOfOthers = async (db: Queryable, id: string, day: string) => {
 
 export async function loadRun(db: Queryable, id: string) {
   const { rows }: Rows<Run> = await db.query(
-    "select id, kind, state, started_at, cursor, progress from crm_sync_run where id = $1",
+    "select id, kind, state, started_by, started_at, cursor, progress from crm_sync_run where id = $1",
     [id]
   );
   return rows[0] ?? null;

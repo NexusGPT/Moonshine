@@ -8,7 +8,7 @@
      connected({ account, testAccount, group }, { again, choice })
                     the account that was reached, in place of the steps and the boxes, and "Copy now". A real account has no
                     mark of its own: the service may not say. Above "Copy now", who leaves once it is copied
-                    (ctx.state.leaves.former, another CRM's label). -> { el, focus() }
+                    (ctx.state.leaves: former, another CRM's label; sample, whose answer then says told). -> { el, focus() }
                     choice: everybody, or one group of the CRM (group: the one in use). The groups are asked for only once one is
                     wanted, and "Copy now" keeps the choice before it asks for the copy. Its words are the window's own.
    The sentences are here and come from the code of the answer, never from the service's own words. */
@@ -272,10 +272,17 @@
       const mine = ctx.services?.find(s => s.name === ctx.name);
       const chosen =
         choice && ctx.mayType !== false ? choose(choice, group ?? null, mine?.label ?? ctx.name) : undefined;
+      /* a member copies nothing, and is told nothing */
+      const gone = ctx.mayType === false ? undefined : ctx.state?.leaves;
+      const leaving = [
+        gone?.sample ? "The sample people, clients and need leave once your CRM is copied." : "",
+        gone?.former ? `The people and clients of ${gone.former} leave once ${mine?.label ?? ctx.name} is copied.` : ""
+      ].filter(Boolean);
       const copy = action(
         "Copy now",
         async () => {
-          if (!chosen || (await chosen.save())) ctx.done?.({ result: "connected", next: "copy" });
+          if (!chosen || (await chosen.save()))
+            ctx.done?.({ result: "connected", next: "copy", ...(gone?.sample ? { told: true } : {}) });
         },
         true
       ).el;
@@ -288,7 +295,6 @@
       /* a key that was just accepted needs no other one, nor another service */
       const found = ctx.state?.state === "connected" && !last.passed;
       const actions = ctx.mayType === false ? [] : found ? [copy, other] : [copy];
-      const former = actions.length ? ctx.state?.leaves?.former : null;
       const panel = el(
         "div",
         { class: found ? "ck-account" : "ck-account ck-new" },
@@ -297,17 +303,11 @@
         account ? el("b", { class: "ck-whose", id: "ck-whose", title: account, text: account }) : null,
         testAccount ? el("span", { class: "ck-pill" }, icon("flask"), "Test account") : null,
         chosen?.el ?? null,
-        former
-          ? el("p", {
-              class: "ck-leaves",
-              id: "ck-leaves",
-              text: `The people and clients of ${former} leave once ${mine?.label ?? ctx.name} is copied.`
-            })
-          : null,
+        leaving.length ? el("p", { class: "ck-leaves", id: "ck-leaves", text: leaving.join(" ") }) : null,
         chosen?.leaves ?? null,
         actions.length ? el("div", { class: "ck-actions" }, ...actions) : null
       );
-      const described = [account && "ck-whose", former && "ck-leaves", chosen && "ck-narrower"]
+      const described = [account && "ck-whose", leaving.length && "ck-leaves", chosen && "ck-narrower"]
         .filter(Boolean)
         .join(" ");
       if (described) copy.setAttribute("aria-describedby", described);

@@ -49,7 +49,7 @@
  * @typedef {import("../../../server/connectors/contracts/_shapes.ts").WindowSteps} Steps
  * @typedef {{ el: HTMLElement, names: string[], permission: boolean }} Drawn an act on screen, and the names it answers to
  * @typedef {{ kind: string, name: string, state?: { state?: string, last4?: string | null, reason?: string | null, account?: string | null }, brand?: Brand,
- *   done?: (answer: { result?: string, reason?: string, next?: string }) => void, services?: Service[], pick?: (name: string) => void,
+ *   done?: (answer: { result?: string, reason?: string, next?: string, told?: true }) => void, services?: Service[], pick?: (name: string) => void,
  *   leave?: { words: string, go: () => Promise<string | undefined> } | null, mayType?: boolean,
  *   say?: (message: unknown, fallback: string) => string }} OpenCtx
  * @typedef {import("../../../server/connectors/contracts/_shapes.ts").KitTools} Tools what connect-kit-answers.js draws with
@@ -910,7 +910,7 @@
     });
     /* connected ends it, whichever way the window closes. A window closed during its test says nothing more, unless that test
        did connect the service. */
-    const done = (/** @type {{ result?: string, reason?: string, next?: string }} */ answer) => {
+    const done = (/** @type {{ result?: string, reason?: string, next?: string, told?: true }} */ answer) => {
       if (works && answer?.result === "closed") answer = { result: "connected" };
       const result = String(answer?.result);
       if (said === "connected" || (said === "closed" && result !== "connected")) return;

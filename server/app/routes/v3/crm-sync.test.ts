@@ -380,6 +380,33 @@ test("T11 tick: only with the app token and the tick secret (else the router's 4
   assert.deepEqual([g.last.id, g.last.kind, g.last.state], [n.started, "nightly", "done"]);
 });
 
+test("only an administrator starts the copy the sample leaves with: from anyone else it is a copy like any other", async () => {
+  const { CRM_MODE: mode, APP_ADMIN_USERS: admins } = process.env;
+  delete process.env.CRM_MODE;
+  process.env.APP_ADMIN_USERS = "u-invented-admin";
+  const { connector } = createFixtureCrm();
+  wireCrmSyncConnector(async () => ({ name: "fixture", connector: async () => connector }));
+  try {
+    for (const [headers, kind] of [
+      [PERSON, "manual"],
+      [TICK, "manual"],
+      [ADMIN, "first"]
+    ] as const) {
+      await scratch.empty();
+      await ensureState(db);
+      const { id } = await call("POST", BASE + "/start", { headers, body: { kind: "first" } });
+      await until(async () => (await call("GET", BASE)).run === null);
+      const { rows } = await db.query("select kind from crm_sync_run where id = $1", [id]);
+      assert.deepEqual(rows, [{ kind }]);
+    }
+  } finally {
+    wireCrmSyncConnector(async () => null);
+    if (mode !== undefined) process.env.CRM_MODE = mode;
+    if (admins === undefined) delete process.env.APP_ADMIN_USERS;
+    else process.env.APP_ADMIN_USERS = admins;
+  }
+});
+
 test("the group a copy reads is named to an administrator, and to nobody else", async () => {
   await scratch.empty();
   const { CRM_MODE: mode, APP_ADMIN_USERS: admins } = process.env;

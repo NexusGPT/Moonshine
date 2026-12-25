@@ -225,7 +225,12 @@ const answer = (state: string, people = 0, more = {}) => ({
 });
 function followed(t: TestContext, { started = { started: true } }: { started?: object | null } = {}) {
   const dom = new JSDOM(`<!doctype html><body></body>`, { url: "http://localhost/" });
-  const names = { document: dom.window.document, sessionStorage: dom.window.sessionStorage };
+  let reloads = 0;
+  const names = {
+    document: dom.window.document,
+    sessionStorage: dom.window.sessionStorage,
+    location: { reload: () => reloads++ }
+  };
   const before = Object.keys(names).map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)] as const);
   for (const [k, value] of Object.entries(names))
     Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
@@ -265,7 +270,7 @@ function followed(t: TestContext, { started = { started: true } }: { started?: o
     assert.ok(all.length <= 1, "one place says it");
     return all[0]?.textContent ?? "";
   };
-  return { copy, asked, at, pass, now, told, document: dom.window.document };
+  return { copy, asked, at, pass, now, told, reloads: () => reloads, document: dom.window.document };
 }
 
 test("a page that is drawn again and again follows a copy once, each second, until it ends", async t => {
@@ -283,6 +288,28 @@ test("a page that is drawn again and again follows a copy once, each second, unt
   f.copy.follow();
   await f.pass(60_000);
   assert.equal(f.asked.length, 3, "an ended copy is not asked about again");
+});
+
+test("the page is read again once the sample left with a first copy, never over what somebody types", async t => {
+  for (const [kind, typed, ends, reloads] of [
+    ["first", "", "whole", 1],
+    ["first", "A note", "whole", 0],
+    ["first", "", "partial", 0],
+    ["manual", "", "whole", 0],
+    ["nightly", "", "whole", 0]
+  ] as const)
+    await t.test(`${kind}, ${ends}${typed && ", a box holds text"}`, async t => {
+      const f = followed(t);
+      const box = f.document.createElement("textarea");
+      box.value = typed;
+      f.document.body.append(box);
+      f.at.answer = answer("copying", 3, { run: { kind } });
+      f.copy.follow();
+      await f.pass(0);
+      f.at.answer = answer(ends, 9);
+      await f.pass(1000);
+      assert.equal(f.reloads(), reloads);
+    });
 });
 
 test("nothing is asked once the screen was left, and the copy is followed again when it is opened", async t => {

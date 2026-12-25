@@ -594,8 +594,8 @@ test("the window of a CRM says who leaves: the people of another one, not its ow
     { name: "folio", label: "Folio" },
     { name: null, label: "your former CRM" }
   ];
-  const saidIn = async (name: string, given: typeof crms) => {
-    const w = await opened({}, { crms: given }, { state: "connected", account: "Invented Agency" });
+  const saidIn = async (name: string, given: typeof crms, sample = false) => {
+    const w = await opened({}, { leaves: { crms: given, sample } }, { state: "connected", account: "Invented Agency" });
     try {
       if (name !== "folio") await w.press(`[data-ck-service="${name}"]`);
       for (const box of w.doc.querySelectorAll("input")) box.value = "invented-key-0002";
@@ -612,4 +612,6 @@ test("the window of a CRM says who leaves: the people of another one, not its ow
   );
   assert.equal(await saidIn("hubspot", [{ name: "hubspot", label: "HubSpot" }]), undefined);
   assert.equal(await saidIn("hubspot", []), undefined);
+  const leaves = "The sample people, clients and need leave once your CRM is copied.";
+  assert.equal(await saidIn("hubspot", [], true), leaves);
 });

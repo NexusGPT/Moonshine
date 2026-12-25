@@ -9,6 +9,7 @@
                    { read, gone, failed, cut? } } }, figures only (CopyEnded)
             counts the lines of the copy not marked removed: { company, contact, opportunity, candidate, resource, positioning, action }
      POST /api/v3/crm-sync/start  body { kind: "first" | "manual" }  -> { started: true, id } or { started: false, reason }
+            first: an administrator read that the sample leaves with this copy (from anyone else it is a manual one)
             reason "already-running" while a run runs, "not-connected" while the CRM waits for its key (nothing is written then).
             When the last run was stopped, or a restart left it behind, start resumes THAT run at its cursor (same id).
      POST /api/v3/crm-sync/stop   -> { stopped: true } (the run ends its current step and takes the state "stopped"), or
@@ -112,9 +113,12 @@ export const routes = [
       if (s.stop) return s.stop;
       const body = await bodyOf(ctx, syncStartBodySchema);
       if (await s.crm?.refused?.()) return { started: false, reason: "not-connected" };
+      /* "first" says that who started it read what leaves, and an administrator's window alone says it: the sample is deleted after it
+         (crm-copy/engine.ts), so anyone else starts a copy like any other */
+      const kind = s.crm && body.kind === "first" && !adminOf(c).admin ? "manual" : body.kind;
       /* a copy through the connector names who started it by the session's e-mail */
       return engineFor(ctx.db, s).start({
-        kind: body.kind,
+        kind,
         by: (s.crm ? (c.email ?? c.userId) : (c.userId ?? c.email)) ?? "app"
       });
     }

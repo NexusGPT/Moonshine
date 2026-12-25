@@ -5,6 +5,7 @@
 import type { CopyEnded, CopyState } from "../../../src/contracts/setup.ts";
 import type { Said } from "./not-connected.ts";
 import { APPBOOT, AppStore } from "./store.ts";
+import { readPageAgain } from "./typing.ts";
 import { when } from "./when.ts";
 import { APPBRAND } from "./words.ts";
 
@@ -364,6 +365,8 @@ export function copyFollower(page: { redraw: () => void; here: () => boolean }) 
       startRefused = false;
       next = setTimeout(ask, EACH);
     }
+    /* the sample left with this copy, and the lists of this page were filled before */
+    if (run?.kind === "first" && c?.state === "whole" && readPageAgain()) return;
     history = j?.history ?? [];
     run = j?.run ?? null;
     /* another copy than the one this page started, unless that one paused */
@@ -380,8 +383,8 @@ export function copyFollower(page: { redraw: () => void; here: () => boolean }) 
     run: () => run,
     /** whether the copy it follows was started by this page, or joined by a press here */
     mine: () => mine,
-    /** Copies now. A start that was refused reads as a copy that stopped. */
-    async start() {
+    /** Copies now. A start that was refused reads as a copy that stopped. first: the person read that the sample leaves with it. */
+    async start(kind: "first" | "manual" = "manual") {
       if (AppStore?.off || (isCopying(copy) && mine)) return;
       if (isCopying(copy)) {
         mine = true;
@@ -399,7 +402,7 @@ export function copyFollower(page: { redraw: () => void; here: () => boolean }) 
         const r = await fetch(`${COPY_URL}/start`, {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ kind: "manual" })
+          body: JSON.stringify({ kind })
         });
         j = await r.json();
       } catch {

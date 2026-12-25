@@ -217,8 +217,8 @@ export type WindowKit = {
   row: (...els: HTMLElement[]) => { el: HTMLElement };
   good: (text: string) => { el: HTMLElement };
 };
-/** What leaves the lists once the CRM of this window is copied: the people of another CRM, named by its label. Absent when nobody does. */
-export type Leaves = { former: string };
+/** What leaves once the CRM of this window is copied: the people of another CRM, named by its label, and the sample. Absent when nothing does. */
+export type Leaves = { former?: string; sample?: true };
 /** What connect-kit-answers.js draws with: parts of connect-kit.js, made for one window. */
 export type KitTools = {
   ctx: {
@@ -227,7 +227,7 @@ export type KitTools = {
     state?: { state?: string; leaves?: Leaves; copied?: boolean };
     services?: { name: string; label: string; logo?: WindowLogo }[];
     mayType?: boolean;
-    done?: (answer: { result: "connected"; next: "copy" }) => void;
+    done?: (answer: { result: "connected"; next: "copy"; told?: true }) => void;
   };
   el: <K extends keyof HTMLElementTagNameMap>(
     tag: K,
@@ -269,9 +269,12 @@ export type WindowCtx = {
   mayType?: boolean;
   /** set up already, here or on the server: it can be tested as it is */
   kept?: boolean;
-  /** next: the page that opened the window starts the copy, and says there how it goes */
+  /** next: the page that opened the window starts the copy, and says there how it goes; told: the window said that the sample leaves with it */
   done: (
-    answer: { result: "connected"; next?: "copy" } | { result: "closed" } | { result: "failed"; reason: string }
+    answer:
+      | { result: "connected"; next?: "copy"; told?: true }
+      | { result: "closed" }
+      | { result: "failed"; reason: string }
   ) => void;
 };
 /** The default export of a connector's connect-window.js. */

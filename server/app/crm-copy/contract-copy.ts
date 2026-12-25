@@ -136,8 +136,8 @@ export type Progress = {
 type Loop = { connector?: Partial<CrmLists> | null; prefix?: string; tries?: number; stopped?: Promise<void> };
 /** Whose lines a row belongs to: the connector's name, and what goes before each number in its keys (sources.ts). */
 type From = { connector: string; prefix?: string };
-/** A run whose three lists were read to their end: how it was started, and how many people it wrote. */
-export type WholeRun = { kind: string; people: number };
+/** A run whose three lists were read to their end: how it was started and by whom, and how many people it wrote. */
+export type WholeRun = { kind: string; by: string | null; people: number };
 type Refusal = { code: string; retryAfter?: number; missing?: string[] };
 
 const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
@@ -502,7 +502,7 @@ export function createContractCopy({
         db.transaction(async tx => {
           /* the lines first, then the run: the order every writer of the copy takes them in */
           if (OBJECTS.every(o => progress.objects[o].whole))
-            await onWhole(tx, { kind: run.kind, people: progress.objects.people.written });
+            await onWhole(tx, { kind: run.kind, by: run.startedBy, people: progress.objects.people.written });
           if (!(await finish(id, "done", progress, tx))) throw new Superseded();
         })
       );
@@ -755,6 +755,18 @@ export function createContractCopy({
     return r.rowCount > 0;
   }
 
+  /** The first copy that was not whole yet: what its user was told still holds for the next one. */
+  async function firstDue(): Promise<{ by: string | null } | null> {
+    const {
+      rows: [last]
+    }: Rows<{ kind: string; by: string | null; whole: boolean }> = await db.query(
+      `select kind, started_by as by, state = 'done' and ${OBJECTS.map(o => `coalesce(progress #>> '{objects,${o},whole}' = 'true', false)`).join(" and ")} as whole
+       from crm_sync_run where progress ->> 'connector' = $1 order by started_at desc limit 1`,
+      [name]
+    );
+    return last?.kind === "first" && !last.whole ? last : null;
+  }
+
   async function start({
     kind = "manual",
     by = null,
@@ -776,7 +788,14 @@ export function createContractCopy({
       }
       const last = id ? null : await newest();
       if (last?.fresh && (await goOn(last.id, "tries"))) id = last.id;
+      if (id && kind === "first")
+        await db.query("update crm_sync_run set kind = 'first', started_by = $2 where id = $1", [id, by]);
       if (!id) {
+        const first = kind === "first" ? null : await firstDue();
+        if (first) {
+          kind = "first";
+          by = first.by;
+        }
         id = randomUUID();
         await db.query(
           "insert into crm_sync_run (id, kind, started_by, state, cursor, progress) values ($1, $2, $3, 'running', $4::jsonb, $5::jsonb)",

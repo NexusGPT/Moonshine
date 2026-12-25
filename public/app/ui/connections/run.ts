@@ -94,7 +94,7 @@ export function connect(c: Card) {
     say: safeMsg,
     async answered(a) {
       /* "Copy now" in the window: started before the page is read again, and its row says how it goes */
-      if (a.copy) await COPY.start();
+      if (a.copy) await COPY.start(a.told ? "first" : "manual");
       N.stale ||= a.changed;
       if (readAgain()) return;
       if (a.result === "connected" && !a.copy) APP.toast(`${nameOf(c)}: connected`);

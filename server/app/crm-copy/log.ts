@@ -38,6 +38,8 @@ export const CODES = Object.freeze([
   "changed",
   "removals-held",
   "former-left",
+  "sample-cleared",
+  "sample-kept",
   "group-gone",
   "busy"
 ]);

@@ -91,7 +91,7 @@ test("the administrator's session may type a key: the list says so and the key i
   const list = await ask("GET", "/api/v3/connections", { session: "inv-session-administrator" });
   assert.equal(list.status, 200);
   assert.equal(list.body.me.admin, true, "the first account is the administrator, with nobody named in the setting");
-  assert.deepEqual(list.body.leaves, { crms: [] }, "and is told whose people a new CRM would replace");
+  assert.deepEqual(list.body.leaves, { crms: [], sample: false }, "and is told whose people a new CRM would replace");
   const put = await ask("PUT", "/api/v3/connections/pdl/key", {
     session: "inv-session-administrator",
     body: { key: INVENTED.pdl }

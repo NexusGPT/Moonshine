@@ -309,9 +309,10 @@ async function sampleLines(db: Queryable): Promise<string[]> {
 export async function sampleHere(db: Queryable): Promise<boolean> {
   const { rows: made } = await db.query("select 1 as made where to_regclass('crm_company') is not null");
   if (made.length) {
+    /* the clients first, as ensureCrmCopy takes the tables: the other way round, the two can wait for each other */
     const { rows } = await db.query(
-      `select 1 as here where exists (select 1 from crm_person where raw_list ->> 'connector' = $1 and removed_at is null)
-         or exists (select 1 from crm_company where raw ->> 'connector' = $1 and removed_at is null)`,
+      `select 1 as here where exists (select 1 from crm_company where raw ->> 'connector' = $1 and removed_at is null)
+         or exists (select 1 from crm_person where raw_list ->> 'connector' = $1 and removed_at is null)`,
       [SAMPLE_CONNECTOR]
     );
     if (rows.length) return true;

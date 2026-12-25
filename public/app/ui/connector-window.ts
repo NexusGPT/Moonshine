@@ -13,7 +13,7 @@ import type {
 import { actOn, type Card } from "./connector-row.ts";
 import type { Choices, Option } from "./connector-pick.ts";
 
-export type KitAnswer = { result?: string; reason?: string; next?: string } | undefined;
+export type KitAnswer = { result?: string; reason?: string; next?: string; told?: true } | undefined;
 export type KitWindow = {
   kind: string;
   name: string;
@@ -44,12 +44,12 @@ export type WindowDeps = {
   /** the services of this part; null for a member */
   choices: Choices | null;
   leave: { words: string; go: () => Promise<string | undefined> } | null;
-  /** the CRMs whose people are in the lists now, for the window of another one */
-  crms?: { name: string | null; label: string }[];
+  /** the CRMs whose people are in the lists now, for the window of another one, and whether the sample is still there */
+  leaves?: { crms: { name: string | null; label: string }[]; sample?: boolean };
   say: (message: unknown, fallback: string) => string;
   /** connected, failed (the window stays open) or closed; changed: another service is in use now; copy: "Copy now" was
-      pressed, so whoever opened the window starts the copy, and says so when it does not start */
-  answered: (answer: { result: string; changed: boolean; copy: boolean }) => void;
+      pressed, so whoever opened the window starts the copy, and says so when it does not start; told: it said that the sample leaves then */
+  answered: (answer: { result: string; changed: boolean; copy: boolean; told?: true }) => void;
   /** opens the import of a file, for an agency whose CRM is not listed */
   importFile?: () => void;
 };
@@ -150,10 +150,13 @@ async function draw(card: Card, d: WindowDeps): Promise<void> {
     const mod = await d.load(card.kind, name);
     const inUse = name === card.name && current === name;
     const state = card.state === "connected" || card.state === "failed" ? card.state : "not-connected";
-    const former = d.crms?.find(c => c.name !== name)?.label;
+    const crms = d.leaves?.crms;
+    const former = crms?.find(c => c.name !== name)?.label;
+    /* the sample's own window copies nothing that takes its place */
+    const sample = d.leaves?.sample === true && !choices?.options.find(o => o.name === name)?.idle;
     const leaves = {
-      ...(former ? { leaves: { former } } : {}),
-      ...(d.crms ? { copied: d.crms.some(c => c.name === name) } : {})
+      ...(former || sample ? { leaves: { ...(former ? { former } : {}), ...(sample ? { sample } : {}) } } : {}),
+      ...(crms ? { copied: crms.some(c => c.name === name) } : {})
     };
     const frame = kit.open(mod, {
       kind: card.kind,
@@ -191,7 +194,7 @@ async function draw(card: Card, d: WindowDeps): Promise<void> {
         if (result === "connected") frame.close?.();
         const changed = result === "connected" && name !== current;
         if (changed) current = name;
-        d.answered({ result, changed, copy: a?.next === "copy" });
+        d.answered({ result, changed, copy: a?.next === "copy", ...(a?.told ? { told: true } : {}) });
       }
     });
   }
