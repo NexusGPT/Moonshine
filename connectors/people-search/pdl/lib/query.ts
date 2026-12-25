@@ -9,40 +9,30 @@
        level  job_title_levels
        csize  job_company_size
        ctype  never: the vendor has no company type to search (the seed's NOT_SEARCHED)
-       loc    a region: location_continent; a country: location_country; an area: location_name (its words)
-       lang   languages.name (the language's first word: "Chinese - Simplified" is chinese)
-     keywords: one must clause, the words in any of the five fields of the seed's KEY_FIELDS
+       loc    the place's own parts (places.ts)
+       lang   languages.name (places.ts languagesOf)
+     keywords: the whole text, or each of its words, in a title, a summary or a skill (keyClauses of the server's builder)
      A value with no vendor value is left out and named in notSearched. When nothing is left to search, the query is
-     the people with a current job title: never an empty query. A section that is not one of the seven: invalid. */
+     the people with a current job title: never an empty query. A section that is not one of the seven: invalid.
+
+   criteriaPlanOf(criteria) -> { query, notSearched }   the query of a need's criteria: the server's own builder of the vendor's query
+     (buildQuery: titles with their time, companies, schools, degrees, skills, years, keyword groups, what is left out), its places
+     and languages in the vendor's values. Nothing to search: invalid, so a search of everyone is never paid. */
 
 import { readFileSync } from "node:fs";
-import path from "node:path";
-import vm from "node:vm";
-import { fileURLToPath } from "node:url";
 import { ConnectorError } from "../../../../server/connectors/errors.ts";
-import { SECTIONS } from "../../../../server/connectors/contracts/people-search.ts";
+import { type Criteria, SECTIONS } from "../../../../server/connectors/contracts/people-search.ts";
+import { buildQuery, keyClauses, keyCondition, notSearchedOf } from "../../../../server/app/routes/v3/people-search.ts";
+import { listsOf } from "./lists.ts";
+import { languagesOf, placeOf } from "./places.ts";
 
-const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MAP: Record<"level" | "csize" | "ind", Record<string, string>> & {
   func: Record<string, { role?: string; subrole?: string }>;
-} = JSON.parse(readFileSync(path.join(HERE, "list-map.json"), "utf8"));
-const LISTS_FILE = path.resolve(HERE, "../../../../public/app/ui/lists.ts");
-export const KEY_FIELDS = ["job_title", "summary", "skills", "experience.title.name", "experience.summary"];
+} = JSON.parse(readFileSync(new URL("./list-map.json", import.meta.url), "utf8"));
 export const NOTHING_LEFT = Object.freeze({ bool: { must: [{ exists: { field: "job_title" } }] } });
 
-export type Entry = { v: string; g?: string; k?: string; path?: string };
 /** One clause of the vendor's query. */
 export type Clause = import("../../../../server/connectors/contracts/_shapes.ts").JsonObject;
-let lists: Record<string, Entry[]> | null = null;
-/** The entries of lists.ts, read once: { ind: [{ v, g, path }], loc: [{ v, g, k }], ... }. */
-function listsOf() {
-  if (!lists) {
-    const ctx: { window: { O01LISTS?: Record<string, { values?: Entry[] }> } } = { window: {} };
-    vm.runInNewContext(readFileSync(LISTS_FILE, "utf8"), ctx, { filename: LISTS_FILE });
-    lists = Object.fromEntries(SECTIONS.map(s => [s, ctx.window.O01LISTS?.[s]?.values ?? []]));
-  }
-  return lists;
-}
 
 const term = (field: string, v: string): Clause => ({ term: { [field]: v } });
 
@@ -69,23 +59,10 @@ export function clausesOf(section: string, value: string): Clause[] {
     return [...new Set(under)].map(v => term("industry", v));
   }
   if (section === "loc") {
-    const e = listsOf().loc.find(x => x.v === value);
-    if (e?.k === "Region") return [term("location_continent", value.toLowerCase())];
-    if (e?.k === "Country") return [term("location_country", value.toLowerCase())];
-    const words = value
-      .replace(/\bArea\b/g, "")
-      .split(",")[0]
-      .trim()
-      .toLowerCase();
-    return words ? [{ match_phrase: { location_name: words } }] : [];
+    const { clause } = placeOf(value);
+    return clause ? [clause] : [];
   }
-  if (section === "lang") {
-    const w = value
-      .split(/\s+-\s+|\s+/)[0]
-      .trim()
-      .toLowerCase();
-    return w ? [term("languages.name", w)] : [];
-  }
+  if (section === "lang") return languagesOf(value).map(v => term("languages.name", v));
   return []; /* ctype */
 }
 
@@ -109,7 +86,43 @@ export function planOf({
     }
     if (should.length) must.push({ bool: { should } });
   }
-  const k = typeof keywords === "string" ? keywords.trim().toLowerCase() : "";
-  if (k) must.push({ bool: { should: KEY_FIELDS.map(f => ({ match: { [f]: k } })) } });
+  const words = (keywords ?? "").split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w));
+  if (words.length)
+    must.push({
+      bool: { should: [...keyClauses(words.join(" ")), { bool: { must: words.map(w => keyCondition([w])) } }] }
+    });
   return { query: must.length ? { bool: { must } } : structuredClone(NOTHING_LEFT), notSearched };
+}
+
+const NO_FIELD = "People Data Labs has nothing to search this by";
+const NO_VALUE = "People Data Labs has no such value";
+const BY_TOWN = "People Data Labs does not know the wider place, so the town alone is searched";
+
+export function criteriaPlanOf(criteria: Criteria) {
+  const given = criteria.fields ?? {},
+    { loc, lang } = given;
+  const spoken = (v: string[]) => v.flatMap(languagesOf);
+  const c = {
+    ...criteria,
+    languages: spoken(criteria.languages),
+    fields: { ...given, ...(lang ? { lang: { ...lang, inc: spoken(lang.inc), exc: spoken(lang.exc) } } : {}) }
+  };
+  const query = buildQuery(c, v => {
+    const { clause } = placeOf(v);
+    return clause ? [clause] : [];
+  });
+  if (!query.bool.must.length)
+    throw new ConnectorError("invalid", "none of these criteria can be searched on People Data Labs");
+  const places = [...new Set([...criteria.locations, ...(loc?.inc ?? []), ...(loc?.exc ?? [])])];
+  const none = places.filter(v => !placeOf(v).clause),
+    loose = places.filter(v => placeOf(v).loose);
+  const locations = { id: "loc", label: "Locations" };
+  return {
+    query,
+    notSearched: [
+      ...notSearchedOf(c.fields, c).map(x => ({ ...x, reason: x.values ? NO_VALUE : NO_FIELD })),
+      ...(none.length ? [{ ...locations, values: none, reason: NO_VALUE }] : []),
+      ...(loose.length ? [{ ...locations, values: loose, reason: BY_TOWN, approximate: true }] : [])
+    ]
+  };
 }

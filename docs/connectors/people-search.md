@@ -110,6 +110,15 @@ A run (`server/app/routes/v3/people-run.ts`) reads pages until next is null, its
 
 `connectors/people-search/renidly/` offers searchCriteria(): the plan of `lib/plan.ts` (one query per job title, the current job only, the country, a context word in the summary; the companies, industries, skills and years it cannot ask are in notSearched) read by the rules of `lib/run.ts`: the queries in order by cursor, a person once, the after-checks (a row is kept only with a word of each other keyword group and each other language; the rows left out are filtered), and a budget of calls counted as for a run whose max is the people asked so far (page x 50). A page ends with the first call that keeps somebody. The reading state of a search is kept in the app's database for its next page (30 days), so it goes on after a restart. Same key as its search().
 
+## pdl
+
+`connectors/people-search/pdl/` (People Data Labs) holds most of its fields as whole values in lower case, found only by the whole value. Every person it returns costs one credit, so a search must find the right people and nobody else.
+
+- searchCriteria() asks the vendor with the server's own query builder (buildQuery of `server/app/routes/v3/people-search.ts`): the words of a title next to each other, in the current job, an earlier one or any; companies, schools, degrees, skills, years, each keyword group, and everything left out. What it cannot ask is in notSearched, with why. Criteria that leave nothing to ask are refused (`invalid`), never sent as a search of everyone.
+- A place (`lib/places.ts`) is asked by its parts: the town, the state and the country, each in its own field; an American area by the vendor's own metro areas. `lib/place-map.json` holds the places and languages the vendor writes another way ("Czech Republic" is `czechia`, "Chinese - Simplified" is `mandarin`). A town named with a wider place the vendor's countries and states do not hold ("Ghent, Flemish Region") is asked by the town alone, and named approximate.
+- search() takes the sections the same way; its keywords must be found whole, or else every one of their words, in a title, the summary or a skill.
+- `exclude` is not used: the vendor's next page needs the very query of the first, and a run's list of people grows with each page.
+
 ## Prove it
 
 `pnpm run test:connector people-search <name>` prints one line per test, then `all pass` and the settings line to set. The fixture `server/connectors/fixtures/people-search/` is the smallest connector that passes: copy it to start.

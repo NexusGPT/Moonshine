@@ -80,6 +80,7 @@ function person(n: number, full_name: string, p: Given) {
     industry: current.company.industry,
     location_name: p.location_name,
     location_locality: p.location_name.split(", ")[0],
+    location_region: p.location_name.split(", ")[1],
     location_country: p.country,
     location_continent: p.continent,
     linkedin_url: null,

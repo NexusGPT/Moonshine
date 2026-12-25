@@ -13,8 +13,9 @@
    Functions:
      search({ sections, keywords, page, size })  the contract's; page 1 is one POST of the vendor's search; the next page is a text,
                                            "<people read>:<the vendor's scroll token>", so it goes on after a restart too.
-                                           size: the room a run has left, never more is paid for. exclude is not used: whether
-                                           the vendor can leave people out by id while it scrolls is not known
+                                           size: the room a run has left, never more is paid for. exclude is not used:
+                                           the vendor's next page needs the very query of the first
+     searchCriteria({ criteria, page, size })  the same pages for a need's criteria themselves, with what the vendor cannot search
      getProfile({ id })                    a person read by a search costs nothing more; any other is one GET of the vendor's
                                            enrich (one credit); unknown: not-found
      cost({ action })                      credits: a search at most one page, a profile 1
@@ -30,7 +31,7 @@ import { ConnectorError } from "../../../server/connectors/errors.ts";
 import { keyFor } from "../../../server/connectors/keys.ts";
 import { isRecord, records } from "../../_lib/outside.ts";
 import { typedNow } from "../../_lib/typed-now.ts";
-import { planOf } from "./lib/query.ts";
+import { criteriaPlanOf, planOf } from "./lib/query.ts";
 import { personOf } from "./lib/map.ts";
 import { answer } from "./lib/stand-in.ts";
 import { baseOf, refusalOf, transportOf } from "./lib/client.ts";
@@ -50,6 +51,8 @@ const LOGO = {
 export const KEY_VAR = "APP_PDL_KEY";
 export const KEY_FILE_VAR = "APP_PDL_KEY_FILE";
 export type SearchInput = import("../../../server/connectors/contracts/people-search.ts").SearchInput;
+type CriteriaInput = import("../../../server/connectors/contracts/people-search.ts").CriteriaInput;
+type JsonObject = import("../../../server/connectors/contracts/_shapes.ts").JsonObject;
 export type Ask = import("./lib/client.ts").Ask;
 /** The server's setting of the key: the file named by APP_PDL_KEY_FILE, else APP_PDL_KEY; "" when neither. Never logged. */
 export function settingKey(env: Record<string, string | undefined>) {
@@ -105,11 +108,11 @@ export default function create({
     return transportOf({ base: baseOf(env.APP_PDL_BASE), key: k })(req);
   }
 
-  async function search({ sections = {}, keywords, page = 1, size: room }: Partial<SearchInput> = {}) {
+  /** One page of a query, from its first page or the cursor the page before it named. */
+  async function pageOf(query: JsonObject, page: SearchInput["page"] = 1, room?: number) {
     const [, before, token] = page === 1 ? [] : (/^(\d{1,9}):(.+)$/s.exec(String(page)) ?? []);
     if (page !== 1 && !token)
       throw new ConnectorError("invalid", "page is 1, or the next page the search before it named");
-    const { query } = planOf({ sections, keywords });
     const size = Math.min(pageSize(), room ?? PAGE_SIZE);
     const r = await call({
       method: "POST",
@@ -128,6 +131,13 @@ export default function create({
       read = Number(before ?? 0) + json.data.length,
       more = scroll && data.length > 0 && (total == null || read < total);
     return { people: data.map(personOf), total, next: more ? `${read}:${scroll}` : null };
+  }
+
+  const search = async ({ sections = {}, keywords, page, size }: Partial<SearchInput> = {}) =>
+    pageOf(planOf({ sections, keywords }).query, page, size);
+  async function searchCriteria({ criteria, page, size }: CriteriaInput) {
+    const { query, notSearched } = criteriaPlanOf(criteria);
+    return { ...(await pageOf(query, page, size)), notSearched };
   }
 
   async function getProfile({ id }: { id: string }) {
@@ -187,6 +197,7 @@ export default function create({
     logo: LOGO,
     connect,
     search,
+    searchCriteria,
     getProfile,
     cost: async ({ action }) => ({
       amount: action === "search" ? pageSize() : action === "profile" ? 1 : 0,

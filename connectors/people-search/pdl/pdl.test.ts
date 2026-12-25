@@ -172,13 +172,13 @@ test("planOf maps each of the seven sections to the vendor's fields, names what 
     { bool: { should: [{ term: { job_company_size: "11-50" } }] } }
   ]);
   assert.deepEqual(one("loc", "Africa").query.bool.must, [
-    { bool: { should: [{ term: { location_continent: "africa" } }] } }
+    { bool: { should: [{ terms: { location_continent: ["africa"] } }] } }
   ]);
   assert.deepEqual(one("loc", "Belgium").query.bool.must, [
-    { bool: { should: [{ term: { location_country: "belgium" } }] } }
+    { bool: { should: [{ terms: { location_country: ["belgium"] } }] } }
   ]);
   assert.deepEqual(one("lang", "Chinese - Simplified").query.bool.must, [
-    { bool: { should: [{ term: { "languages.name": "chinese" } }] } }
+    { bool: { should: [{ term: { "languages.name": "mandarin" } }] } }
   ]);
   /* an industry group with no vendor value of its own stands for the vendor values of the industries under it */
   assert.deepEqual(one("ind", "Accommodation and Food Services").query.bool.must, [

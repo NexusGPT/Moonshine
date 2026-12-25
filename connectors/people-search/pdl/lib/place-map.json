@@ -1,0 +1,601 @@
+{
+  "_format": "The places and languages of the screen lists (public/app/ui/lists.ts), and a few common typed forms, that the vendor writes another way. countries: the vendor's location_country values. areas: any one of the entries, each entry every one of its fields (metro, locality, region, country, continent: the vendor's location_ fields), each field any of its values. languages: the vendor's languages.name values. A value not named here is the vendor's in lower case.",
+  "countries": {
+    "Hong Kong Special Administrative Region": ["hong kong"],
+    "Hong Kong SAR": ["hong kong"],
+    "Macao SAR": ["macau"],
+    "Korea": ["south korea"],
+    "Korea (North)": ["north korea"],
+    "Czech Republic": ["czechia"],
+    "Russian Federation": ["russia"],
+    "Slovak Republic": ["slovakia"],
+    "Türkiye": ["turkey"],
+    "Bonaire, Curaçao, Saba, Sint Eustatius, and Sint Maarten": ["caribbean netherlands", "curaçao", "sint maarten"],
+    "Aland Islands": ["åland islands"],
+    "Brunei Darussalam": ["brunei"],
+    "Caribbean Nations": [
+      "antigua and barbuda",
+      "anguilla",
+      "aruba",
+      "bahamas",
+      "barbados",
+      "british virgin islands",
+      "caribbean netherlands",
+      "cayman islands",
+      "cuba",
+      "curaçao",
+      "dominica",
+      "dominican republic",
+      "grenada",
+      "guadeloupe",
+      "haiti",
+      "jamaica",
+      "martinique",
+      "montserrat",
+      "puerto rico",
+      "saint barthélemy",
+      "saint kitts and nevis",
+      "saint lucia",
+      "saint martin",
+      "saint vincent and the grenadines",
+      "sint maarten",
+      "trinidad and tobago",
+      "turks and caicos islands",
+      "u.s. virgin islands"
+    ],
+    "Congo": ["republic of the congo"],
+    "Cote D'Ivoire (Ivory Coast)": ["côte d'ivoire"],
+    "Ivory Coast": ["côte d'ivoire"],
+    "Cabo Verde": ["cape verde"],
+    "Federated States of Micronesia": ["micronesia"],
+    "France, Metropolitan": ["france"],
+    "Gambia": ["the gambia"],
+    "S. Georgia and S. Sandwich Islands": ["south georgia and the south sandwich islands"],
+    "Sultanate of Oman": ["oman"],
+    "Pitcairn": ["pitcairn islands"],
+    "Palestinian Authority": ["palestine"],
+    "Reunion": ["réunion"],
+    "St Helena, Ascension, Tristan da Cunha": ["saint helena"],
+    "Swaziland": ["eswatini"],
+    "Vatican City State (Holy See)": ["vatican city"],
+    "Virgin Islands (British)": ["british virgin islands"],
+    "Virgin Islands (U.S.)": ["u.s. virgin islands"],
+    "Other": [],
+    "UK": ["united kingdom"],
+    "Great Britain": ["united kingdom"],
+    "USA": ["united states"],
+    "US": ["united states"],
+    "United States of America": ["united states"],
+    "UAE": ["united arab emirates"],
+    "The Netherlands": ["netherlands"],
+    "Holland": ["netherlands"]
+  },
+  "areas": {
+    "Latin America": [
+      {
+        "continent": ["south america"]
+      },
+      {
+        "country": [
+          "belize",
+          "costa rica",
+          "el salvador",
+          "guatemala",
+          "honduras",
+          "mexico",
+          "nicaragua",
+          "panama",
+          "antigua and barbuda",
+          "anguilla",
+          "aruba",
+          "bahamas",
+          "barbados",
+          "british virgin islands",
+          "caribbean netherlands",
+          "cayman islands",
+          "cuba",
+          "curaçao",
+          "dominica",
+          "dominican republic",
+          "grenada",
+          "guadeloupe",
+          "haiti",
+          "jamaica",
+          "martinique",
+          "montserrat",
+          "puerto rico",
+          "saint barthélemy",
+          "saint kitts and nevis",
+          "saint lucia",
+          "saint martin",
+          "saint vincent and the grenadines",
+          "sint maarten",
+          "trinidad and tobago",
+          "turks and caicos islands",
+          "u.s. virgin islands"
+        ]
+      }
+    ],
+    "Middle East": [
+      {
+        "country": [
+          "bahrain",
+          "iran",
+          "iraq",
+          "israel",
+          "jordan",
+          "kuwait",
+          "lebanon",
+          "oman",
+          "palestine",
+          "qatar",
+          "saudi arabia",
+          "syria",
+          "united arab emirates",
+          "yemen"
+        ]
+      }
+    ],
+    "England": [
+      {
+        "region": ["england"],
+        "country": ["united kingdom"]
+      }
+    ],
+    "Scotland": [
+      {
+        "region": ["scotland"],
+        "country": ["united kingdom"]
+      }
+    ],
+    "Wales": [
+      {
+        "region": ["wales"],
+        "country": ["united kingdom"]
+      }
+    ],
+    "Northern Ireland": [
+      {
+        "region": ["northern ireland"],
+        "country": ["united kingdom"]
+      }
+    ],
+    "Beijing City, China": [
+      {
+        "locality": ["beijing"],
+        "country": ["china"]
+      },
+      {
+        "region": ["beijing"],
+        "country": ["china"]
+      }
+    ],
+    "Shanghai City, China": [
+      {
+        "locality": ["shanghai"],
+        "country": ["china"]
+      },
+      {
+        "region": ["shanghai"],
+        "country": ["china"]
+      }
+    ],
+    "Andaman & Nicobar Islands": [
+      {
+        "region": ["andaman and nicobar islands", "andaman and nicobar"],
+        "country": ["india"]
+      }
+    ],
+    "Chattisgarh": [
+      {
+        "region": ["chhattisgarh", "chattisgarh"],
+        "country": ["india"]
+      }
+    ],
+    "Dadra& Nagar Haveli": [
+      {
+        "region": ["dadra and nagar haveli", "dadra and nagar haveli and daman and diu"],
+        "country": ["india"]
+      }
+    ],
+    "Daman & Diu": [
+      {
+        "region": ["daman and diu", "dadra and nagar haveli and daman and diu"],
+        "country": ["india"]
+      }
+    ],
+    "Jammu": [
+      {
+        "region": ["jammu and kashmir"],
+        "country": ["india"]
+      }
+    ],
+    "Odisha": [
+      {
+        "region": ["odisha", "orissa"],
+        "country": ["india"]
+      }
+    ],
+    "Puducherry (Pondicherry)": [
+      {
+        "region": ["puducherry", "pondicherry"],
+        "country": ["india"]
+      }
+    ],
+    "Uttarakhand": [
+      {
+        "region": ["uttarakhand", "uttaranchal"],
+        "country": ["india"]
+      }
+    ],
+    "Gurgaon, India": [
+      {
+        "locality": ["gurgaon", "gurugram"],
+        "country": ["india"]
+      }
+    ],
+    "New Delhi Area, India": [
+      {
+        "locality": ["new delhi", "delhi"],
+        "country": ["india"]
+      },
+      {
+        "region": ["delhi"],
+        "country": ["india"]
+      }
+    ],
+    "Bengaluru Area, India": [
+      {
+        "locality": ["bengaluru", "bangalore"],
+        "country": ["india"]
+      }
+    ],
+    "Kochi, India": [
+      {
+        "locality": ["kochi", "cochin"],
+        "country": ["india"]
+      }
+    ],
+    "Gangnam-gu, Seoul, Korea": [
+      {
+        "locality": ["gangnam-gu", "gangnam", "seoul"],
+        "country": ["south korea"]
+      }
+    ],
+    "Ålborg Area, Denmark": [
+      {
+        "locality": ["aalborg", "ålborg"],
+        "country": ["denmark"]
+      }
+    ],
+    "Århus Area, Denmark": [
+      {
+        "locality": ["aarhus", "århus"],
+        "country": ["denmark"]
+      }
+    ],
+    "Frankfurt Am Main Area, Germany": [
+      {
+        "locality": ["frankfurt am main", "frankfurt"],
+        "country": ["germany"]
+      }
+    ],
+    "Almere Stad Area, Netherlands": [
+      {
+        "locality": ["almere", "almere stad"],
+        "country": ["netherlands"]
+      }
+    ],
+    "Istanbul, Türkiye": [
+      {
+        "locality": ["istanbul"],
+        "country": ["turkey"]
+      },
+      {
+        "region": ["istanbul"],
+        "country": ["turkey"]
+      }
+    ],
+    "Distrito Federal": [
+      {
+        "region": ["distrito federal", "federal district"],
+        "country": ["brazil"]
+      }
+    ],
+    "Quebec": [
+      {
+        "region": ["quebec", "québec"],
+        "country": ["canada"]
+      }
+    ],
+    "Quebec, Canada": [
+      {
+        "region": ["quebec", "québec"],
+        "country": ["canada"]
+      }
+    ],
+    "Montreal, Canada Area": [
+      {
+        "locality": ["montreal", "montréal"],
+        "country": ["canada"]
+      }
+    ],
+    "District Of Columbia": [
+      {
+        "region": ["district of columbia"],
+        "country": ["united states"]
+      }
+    ],
+    "Greater Los Angeles Area": [
+      {
+        "metro": ["los angeles, california"]
+      }
+    ],
+    "Greater San Diego Area": [
+      {
+        "metro": ["san diego, california"]
+      }
+    ],
+    "Orange County, California Area": [
+      {
+        "locality": [
+          "aliso viejo",
+          "anaheim",
+          "brea",
+          "buena park",
+          "costa mesa",
+          "cypress",
+          "dana point",
+          "fountain valley",
+          "fullerton",
+          "garden grove",
+          "huntington beach",
+          "irvine",
+          "la habra",
+          "laguna beach",
+          "laguna hills",
+          "laguna niguel",
+          "lake forest",
+          "mission viejo",
+          "newport beach",
+          "orange",
+          "placentia",
+          "rancho santa margarita",
+          "san clemente",
+          "san juan capistrano",
+          "santa ana",
+          "tustin",
+          "westminster",
+          "yorba linda"
+        ],
+        "region": ["california"],
+        "country": ["united states"]
+      }
+    ],
+    "San Francisco Bay Area": [
+      {
+        "metro": ["san francisco, california", "san jose, california"]
+      }
+    ],
+    "Santa Barbara, California Area": [
+      {
+        "metro": ["santa maria, california"]
+      }
+    ],
+    "Greater Denver Area": [
+      {
+        "metro": ["denver, colorado"]
+      }
+    ],
+    "New London/Norwich, Connecticut Area": [
+      {
+        "metro": ["norwich, connecticut"]
+      }
+    ],
+    "Washington D:C: Metro Area": [
+      {
+        "metro": ["district of columbia"]
+      },
+      {
+        "region": ["district of columbia"],
+        "country": ["united states"]
+      }
+    ],
+    "Daytona Beach, Florida Area": [
+      {
+        "metro": ["deltona, florida"]
+      }
+    ],
+    "Fort Myers, Florida Area": [
+      {
+        "metro": ["cape coral, florida"]
+      }
+    ],
+    "Fort Pierce, Florida Area": [
+      {
+        "metro": ["port st. lucie, florida"]
+      }
+    ],
+    "Melbourne, Florida Area": [
+      {
+        "metro": ["palm bay, florida"]
+      }
+    ],
+    "Miami/Fort Lauderdale Area": [
+      {
+        "metro": ["miami, florida"]
+      }
+    ],
+    "Sarasota, Florida Area": [
+      {
+        "metro": ["north port, florida"]
+      }
+    ],
+    "Tampa/St: Petersburg, Florida Area": [
+      {
+        "metro": ["tampa, florida"]
+      }
+    ],
+    "West Palm Beach, Florida Area": [
+      {
+        "locality": [
+          "west palm beach",
+          "palm beach",
+          "palm beach gardens",
+          "boca raton",
+          "boynton beach",
+          "delray beach",
+          "jupiter",
+          "lake worth",
+          "riviera beach",
+          "royal palm beach",
+          "wellington"
+        ],
+        "region": ["florida"],
+        "country": ["united states"]
+      }
+    ],
+    "Greater Atlanta Area": [
+      {
+        "metro": ["atlanta, georgia"]
+      }
+    ],
+    "Boise, Idaho Area": [
+      {
+        "metro": ["boise city, idaho"]
+      }
+    ],
+    "Greater Chicago Area": [
+      {
+        "metro": ["chicago, illinois"]
+      }
+    ],
+    "Urbana-Champaign, Illinois Area": [
+      {
+        "metro": ["champaign, illinois"]
+      }
+    ],
+    "Greater Boston Area": [
+      {
+        "metro": ["boston, massachusetts"]
+      }
+    ],
+    "Greater Detroit Area": [
+      {
+        "metro": ["detroit, michigan"]
+      }
+    ],
+    "Greater Minneapolis-St: Paul Area": [
+      {
+        "metro": ["minneapolis, minnesota"]
+      }
+    ],
+    "Greater New Orleans Area": [
+      {
+        "metro": ["new orleans, louisiana"]
+      }
+    ],
+    "Greater St: Louis Area": [
+      {
+        "metro": ["st. louis, missouri"]
+      }
+    ],
+    "Greater Omaha Area": [
+      {
+        "metro": ["omaha, nebraska"]
+      }
+    ],
+    "Buffalo/Niagara, New York Area": [
+      {
+        "metro": ["buffalo, new york"]
+      }
+    ],
+    "Greater New York City Area": [
+      {
+        "metro": ["new york, new york"]
+      }
+    ],
+    "Raleigh-Durham, North Carolina Area": [
+      {
+        "metro": ["raleigh, north carolina", "durham, north carolina"]
+      }
+    ],
+    "Cincinnati Area": [
+      {
+        "metro": ["cincinnati, ohio"]
+      }
+    ],
+    "Cleveland/Akron, Ohio Area": [
+      {
+        "metro": ["cleveland, ohio", "akron, ohio"]
+      }
+    ],
+    "Greater Philadelphia Area": [
+      {
+        "metro": ["philadelphia, pennsylvania"]
+      }
+    ],
+    "Greater Pittsburgh Area": [
+      {
+        "metro": ["pittsburgh, pennsylvania"]
+      }
+    ],
+    "Greater Memphis Area": [
+      {
+        "metro": ["memphis, tennessee"]
+      }
+    ],
+    "Greater Nashville Area": [
+      {
+        "metro": ["nashville, tennessee"]
+      }
+    ],
+    "Dallas/Fort Worth Area": [
+      {
+        "metro": ["dallas, texas"]
+      }
+    ],
+    "Greater Salt Lake City Area": [
+      {
+        "metro": ["salt lake city, utah"]
+      }
+    ],
+    "Greensboro/Winston-Salem, North Carolina Area": [
+      {
+        "metro": ["greensboro, north carolina", "winston, north carolina"]
+      }
+    ],
+    "Norfolk, Virginia Area": [
+      {
+        "metro": ["virginia beach, virginia"]
+      }
+    ],
+    "Greater Seattle Area": [
+      {
+        "metro": ["seattle, washington"]
+      }
+    ],
+    "Greater Milwaukee Area": [
+      {
+        "metro": ["milwaukee, wisconsin"]
+      }
+    ],
+    "Hawaiian Islands": [
+      {
+        "region": ["hawaii"],
+        "country": ["united states"]
+      }
+    ]
+  },
+  "languages": {
+    "Chinese - Simplified": ["mandarin"],
+    "Chinese - Traditional": ["mandarin", "cantonese", "taiwanese"],
+    "Chinese": ["mandarin", "cantonese", "taiwanese"],
+    "Malaysian": ["malay"],
+    "Filipino": ["filipino", "tagalog"],
+    "Persian": ["persian", "farsi"],
+    "Farsi": ["persian", "farsi"],
+    "Slovenian": ["slovenian", "slovene"],
+    "Sinhala": ["sinhala", "sinhalese"]
+  }
+}
