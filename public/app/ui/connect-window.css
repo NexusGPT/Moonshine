@@ -485,6 +485,8 @@
   place-items: center;
   width: 24px;
   height: 24px;
+  /* large enough to press, and its line stays as low as its words: a long window must fit a laptop */
+  margin-block: -3px;
   border-radius: 5px;
   color: var(--sub);
   cursor: pointer;
