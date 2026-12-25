@@ -137,7 +137,8 @@
   font-weight: 600;
   color: var(--sub);
 }
-.ck-key {
+.ck-key,
+.ck-list {
   height: 38px;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -147,7 +148,8 @@
   box-shadow: var(--sh-xs);
   outline: 0;
 }
-.ck-key:focus {
+.ck-key:focus,
+.ck-list:focus {
   border-color: var(--ink);
   box-shadow: 0 0 0 3px rgba(20, 20, 20, 0.08);
 }
@@ -573,10 +575,12 @@
   align-items: center;
   gap: 8px;
 }
-.ck-key[aria-invalid="true"] {
+.ck-key[aria-invalid="true"],
+.ck-list[aria-invalid="true"] {
   border-color: var(--bad);
 }
-.ck-key[aria-invalid="true"]:focus {
+.ck-key[aria-invalid="true"]:focus,
+.ck-list[aria-invalid="true"]:focus {
   box-shadow: 0 0 0 3px rgba(179, 38, 30, 0.1);
 }
 .ck-key:read-only {
@@ -705,13 +709,83 @@
   font-weight: 600;
   line-height: 1.25;
 }
-.ck-leaves {
+.ck-leaves,
+.ck-narrower {
   max-width: 44ch;
   margin: 0;
   color: var(--sub);
   font-size: 13px;
   line-height: 1.45;
   text-wrap: balance;
+}
+/* which people to copy: the only part of the panel that is read from the left */
+.ck-choice {
+  display: grid;
+  gap: 8px;
+  justify-self: stretch;
+  min-width: 0;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
+  text-align: left;
+}
+.ck-choice legend {
+  margin-bottom: 8px;
+  padding: 0;
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 600;
+}
+.ck-way {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  justify-self: start;
+  min-height: 24px;
+  cursor: pointer;
+}
+.ck-way input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+.ck-way input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.ck-one {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 38px;
+}
+.ck-one .ck-list {
+  flex: 1;
+  min-width: 0;
+  background: #fff;
+  text-overflow: ellipsis;
+}
+.ck-choice .ck-hint {
+  margin: 0;
+  color: var(--sub);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+.ck-choice .ck-failed {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.ck-choice .ck-failed:empty,
+.ck-narrower:empty {
+  display: none;
+}
+.ck-choice .ck-copy {
+  margin: -3px 0 -3px 4px;
+  vertical-align: middle;
 }
 .ck-account > .ck-actions {
   margin-top: 8px;
@@ -777,7 +851,8 @@
     padding-bottom: calc(20px + env(safe-area-inset-bottom)) !important;
     font-size: 15px;
   }
-  .ck-key {
+  .ck-key,
+  .ck-list {
     height: 44px;
     font-size: 16px;
   }
@@ -789,6 +864,9 @@
   .ck-close {
     width: 44px;
     height: 44px;
+  }
+  .ck-way {
+    min-height: 44px;
   }
   /* the way out stays in sight while the steps scroll under it */
   .ck-wide > .ck-head {

@@ -41,7 +41,7 @@ test("the choice is kept with the CRM's own name for it, shows on the card, and 
   assert.deepEqual(await kept(), chosen);
   assert.deepEqual((await call("groups")).group, chosen);
   const card = await cardOf(connectors.crm, await readDoc(db), { env });
-  assert.deepEqual([card.state, "group" in card && card.group], ["connected", "Candidates"]);
+  assert.deepEqual([card.state, "group" in card && card.group], ["connected", chosen]);
 
   assert.deepEqual(await call("group", { id: null }), { state: "connected", group: null });
   assert.equal(await kept(), null);
@@ -51,8 +51,8 @@ test("a test and a new key of the same account keep the choice; a key of another
   const { call, kept } = await agency();
   await call("test", { key: "invented-key-0001" });
   await call("group", { id: "7" });
-  assert.equal((await call("test")).group, "Candidates");
-  assert.equal((await call("test", { key: "invented-key-0002" })).group, "Candidates");
+  assert.equal((await call("test")).group?.label, "Candidates");
+  assert.equal((await call("test", { key: "invented-key-0002" })).group?.label, "Candidates");
   assert.equal((await kept())?.id, "7");
   crm.account = "Another Agency";
   assert.equal((await call("test", { key: "invented-key-0003" })).group, undefined);

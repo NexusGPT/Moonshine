@@ -44,7 +44,7 @@ function Leave({ c }: { c: Card }) {
   );
 }
 
-/** the service behind the part, then the account it reached or the permission it lacks */
+/** the service behind the part, then the account it reached and the group of its people that is copied, or the permission it lacks */
 function Service({ r }: { r: ReturnType<typeof CONN.rowOf> }) {
   const [lacks, ...more] = r.lacks;
   return (
@@ -58,6 +58,11 @@ function Service({ r }: { r: ReturnType<typeof CONN.rowOf> }) {
       ) : r.who ? (
         <span className="o01cx-who" title={r.who}>
           {r.who}
+        </span>
+      ) : null}
+      {r.group ? (
+        <span className="o01cx-who" title={r.group}>
+          {r.group}
         </span>
       ) : null}
       {r.testAccount ? <span className="o01cx-who">Test account</span> : null}

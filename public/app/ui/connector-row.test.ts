@@ -149,6 +149,9 @@ test("a service nobody chose is not named, nor one that is off; one that waits f
 test("the account and what a key lacks are for the administrator alone", () => {
   assert.equal(row({ account: "Invented agency" }).who, "Invented agency");
   assert.equal(row({ account: "Invented agency" }, { admin: false }).who, "");
+  const group = { id: "7", label: "Candidates" };
+  assert.equal(row({ group }).group, "Candidates");
+  assert.deepEqual([row({}).group, row({ group }, { admin: false }).group], ["", ""]);
   const lacks = { state: "failed", code: "refused", missing: ["Read people"] } satisfies Partial<Card>;
   assert.deepEqual(row(lacks, { admin: false }).lacks, []);
 });

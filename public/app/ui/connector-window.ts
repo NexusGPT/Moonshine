@@ -3,7 +3,13 @@
    the part beside it; picking one opens its window in place of this one. With no CRM in use, the CRMs are asked for first, as
    tiles, and no connector's window is loaded before one is pressed; the last tile imports a file, for a CRM that is not listed. The server tests a service before it switches:
    a window closed before a test leaves the one in use as it was, and one closed during a test says when it did connect. */
-import type { Leaves, TestFacts, WindowCtx, WindowKit } from "../../../server/connectors/contracts/_shapes.ts";
+import type {
+  Leaves,
+  TestFacts,
+  WindowCtx,
+  WindowGroup,
+  WindowKit
+} from "../../../server/connectors/contracts/_shapes.ts";
 import { actOn, type Card } from "./connector-row.ts";
 import type { Choices, Option } from "./connector-pick.ts";
 
@@ -17,6 +23,8 @@ export type KitWindow = {
     reason?: string | null;
     account?: string | null;
     leaves?: Leaves;
+    group?: WindowGroup;
+    copied?: boolean;
   } & TestFacts;
   brand: unknown;
   services?: (Option & { current: boolean })[];
@@ -143,7 +151,10 @@ async function draw(card: Card, d: WindowDeps): Promise<void> {
     const inUse = name === card.name && current === name;
     const state = card.state === "connected" || card.state === "failed" ? card.state : "not-connected";
     const former = d.crms?.find(c => c.name !== name)?.label;
-    const leaves = former ? { leaves: { former } } : {};
+    const leaves = {
+      ...(former ? { leaves: { former } } : {}),
+      ...(d.crms ? { copied: d.crms.some(c => c.name === name) } : {})
+    };
     const frame = kit.open(mod, {
       kind: card.kind,
       name,
@@ -159,7 +170,8 @@ async function draw(card: Card, d: WindowDeps): Promise<void> {
             read: card.read,
             mark: card.mark,
             retryAfter: card.retryAfter,
-            testAccount: card.testAccount
+            testAccount: card.testAccount,
+            ...(card.group ? { group: card.group } : {})
           }
         : { state: "not-connected", last4: null, ...leaves },
       brand: d.brand,

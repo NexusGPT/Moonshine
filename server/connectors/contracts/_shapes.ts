@@ -59,6 +59,8 @@ export type TestFacts = Pick<ConnectTestFailed, "code" | "missing" | "read" | "r
     /** the box the server refused before any test ran */
     field?: string;
   };
+/** A group of people of the CRM, with its name there. */
+export type WindowGroup = { id: string; label: string };
 /** What a connector's own server functions answer its window: a state, a link, or the route's refusal. */
 export type WindowAnswer = TestFacts & {
   state: string;
@@ -70,6 +72,10 @@ export type WindowAnswer = TestFacts & {
   to?: string;
   on?: boolean;
   locked?: boolean;
+  /** the groups of people a CRM offers to copy */
+  groups?: (WindowGroup & { people: number | null })[];
+  /** the group in use; null, or absent: everybody */
+  group?: WindowGroup | null;
   /** the refusal of the app's own server, which asked nobody: its code and its field stand above as well */
   error?: { code?: string; message?: string; field?: string | null };
 };
@@ -114,6 +120,27 @@ export type WindowStep = {
 export type WindowSteps = { title: string; who: string; whoElse?: string; list: WindowStep[] };
 /** A logo as its paths, each with its colour; or one line drawn in the colour of the text. */
 export type WindowLogo = { box: string; paths?: string[][]; line?: string };
+/** Everybody, or one group of the CRM: the words as the service says them, and the two calls. */
+export type WindowChoice = {
+  title: string;
+  all: string;
+  one: string;
+  /** when to choose a group */
+  hint: string;
+  /** in the box while nothing is picked, and while the groups are read */
+  pick: string;
+  reading: string;
+  /** the CRM has no group */
+  none: string;
+  /** who leaves when another group is chosen */
+  narrower: string;
+  noAnswer: string;
+  /** what to do about a missing permission */
+  permissionHint: string;
+  /** asked only once a group is wanted */
+  read: () => Promise<WindowAnswer>;
+  save: (id: string | null) => Promise<WindowAnswer>;
+};
 export type WindowKit = {
   frame: (given: {
     title: string;
@@ -167,10 +194,11 @@ export type WindowKit = {
     stillMissing?: string;
   }) => { el: HTMLElement; set: (answer: Partial<WindowAnswer>) => void; clear: () => void };
   /** The account that was reached, in place of the steps and the boxes, with "Copy now". again: puts back what the body held,
-      for "Use another key", which shows when the window opened on a service in use. */
+      for "Use another key", which shows when the window opened on a service in use. choice: which people are copied, asked above
+      the button. */
   connected: (
-    answer: Pick<WindowAnswer, "account" | "testAccount">,
-    given: { again: () => void }
+    answer: Pick<WindowAnswer, "account" | "testAccount" | "group">,
+    given: { again: () => void; choice?: WindowChoice }
   ) => { el: HTMLElement; focus: () => void };
   pack: (values: string[]) => string;
   testButton: (onTest: () => Promise<void>) => { el: HTMLElement };
@@ -196,7 +224,7 @@ export type KitTools = {
   ctx: {
     name: string;
     brand?: { name?: string };
-    state?: { state?: string; leaves?: Leaves };
+    state?: { state?: string; leaves?: Leaves; copied?: boolean };
     services?: { name: string; label: string; logo?: WindowLogo }[];
     mayType?: boolean;
     done?: (answer: { result: "connected"; next: "copy" }) => void;
@@ -206,7 +234,7 @@ export type KitTools = {
     attrs?: { [name: string]: string } | null,
     ...kids: (Node | string | null)[]
   ) => HTMLElementTagNameMap[K];
-  icon: (name: "key" | "lock" | "cloud" | "clock" | "alert" | "check" | "flask") => Element;
+  icon: (name: "key" | "lock" | "cloud" | "clock" | "alert" | "check" | "flask" | "copy") => Element;
   logoOf: (logo: WindowLogo) => Element;
   letter: (label: string) => Element;
   action: WindowKit["action"];
@@ -229,7 +257,12 @@ export type KitTools = {
 };
 /** What a window is opened with (docs/connectors/connect-window.md). */
 export type WindowCtx = {
-  state: TestFacts & { state?: string; last4?: string; reason?: string; account?: string; leaves?: Leaves };
+  state: TestFacts & { state?: string; last4?: string; reason?: string; account?: string; leaves?: Leaves } & {
+    /** the group of people in use */
+    group?: WindowGroup;
+    /** false: nobody of this CRM is in the lists yet, so nobody can leave them */
+    copied?: boolean;
+  };
   brand: { colour?: string };
   call: (path: string, body: object) => Promise<WindowAnswer>;
   /** false for a member, who tests what an administrator set up */

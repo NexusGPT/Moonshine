@@ -128,11 +128,9 @@ export class ConnectionRefusal extends Error {
 }
 
 const idOf = (kind: string, name: string) => `${kind}/${name}`;
+const groupOf = (e: Entry | undefined) => (e?.group ? { id: e.group.id, label: e.group.label } : null);
 /** The group of people the copy of this CRM reads; null for everybody. */
-export function groupIn(doc: Doc, kind: string, name: string) {
-  const group = doc[idOf(kind, name)]?.group;
-  return group ? { id: group.id, label: group.label } : null;
-}
+export const groupIn = (doc: Doc, kind: string, name: string) => groupOf(doc[idOf(kind, name)]);
 /** The name of the environment's copy of a connector's key. */
 export const envName = (kind: string, name: string) =>
   ENV_PREFIX + `${kind}_${name}`.toUpperCase().replace(/[^A-Z0-9]/g, "_");
@@ -258,7 +256,7 @@ export async function cardOf(
     noAccount: c.connector?.noAccount === true,
     sample: c.connector?.sample === true,
     logo: c.connector?.logo,
-    ...(e.group ? { group: e.group.label } : {})
+    ...(e.group ? { group: groupOf(e) } : {})
   };
   /* nothing to test and no key to type: the connector does nothing */
   if (c.connector?.off === true) return { ...base, state: STATE_WORDS.off, can: [] };
@@ -494,7 +492,7 @@ export async function windowCall({
   const at = now().toISOString();
   /* one test at a time reads the entry again and writes it: another key accepted while this test ran stays, unless this one
      was typed after it */
-  let group: string | undefined;
+  let group: ReturnType<typeof groupOf> = null;
   const replaced = await db.transaction(async tx => {
     await tx.query("select pg_advisory_xact_lock(hashtext($1))", [KEYS_DOC]);
     const before = (await readDoc(tx))[id];
@@ -508,7 +506,7 @@ export async function windowCall({
       Object.assign(entry, { box: seal(secret, id, typed), last4: last4(typed), by, at: typedAt });
       if ((entry.group?.account ?? null) !== (answer.account ?? null)) delete entry.group;
     }
-    group = entry.group?.label;
+    group = groupOf(entry);
     if (admin && passed) entry.paid = { by: by ?? null, at };
     if ((!typed && !trial) || passed) await writeEntry(tx, id, entry, by);
     return false;

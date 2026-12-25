@@ -50,6 +50,20 @@ type Given = {
   brand?: object;
   mayType?: boolean;
   logo?: WindowLogo;
+  /** the window asks which people to copy */
+  choice?: boolean;
+};
+const WORDS = {
+  title: "People to copy",
+  all: "Everybody",
+  one: "One group",
+  hint: "Pick one if clients are among them.",
+  pick: "Pick a group",
+  reading: "Reading your groups",
+  none: "Invented has no group.",
+  narrower: "People outside this group leave.",
+  noAnswer: "Invented did not answer.",
+  permissionHint: "Add it to the key, then try again."
 };
 /** A window as a connector writes it, each press of Connect answered with the next of `answers`; an Error is a server that does
     not answer. The clock and its waits are the test's own: `pass` lets time go by. */
@@ -94,7 +108,12 @@ function page(answers: (Partial<WindowAnswer> | Error)[], given: Given = {}) {
       if (steps) frame.body.prepend(steps.el);
       frame.side.append(boxes.el, failed?.el ?? line.el);
       const reached = (answer: Partial<WindowAnswer>) => {
-        const panel = kit.connected(answer, { again: () => frame.body.replaceChildren(...whole) });
+        const panel = kit.connected(answer, {
+          again: () => frame.body.replaceChildren(...whole),
+          choice: given.choice
+            ? { ...WORDS, read: () => ctx.call("groups", {}), save: id => ctx.call("group", { id }) }
+            : undefined
+        });
         frame.body.replaceChildren(panel.el);
         panel.focus();
       };
@@ -605,4 +624,136 @@ test("above Copy now, the panel says whose people leave, only when another CRM's
       null,
       "nobody leaves, or a member, who copies nothing"
     );
+});
+
+/* which people of the CRM to copy, above "Copy now" */
+const A = { id: "7", label: "Candidates", people: 1180 },
+  B = { id: "9", label: "Newsletter", people: null };
+const GROUPS: Partial<WindowAnswer> = { state: "connected", groups: [A, B] };
+/** The panel of a service in use, or of one just tested, with what the person does in it. */
+function choosing(answers: (Partial<WindowAnswer> | Error)[], state: WindowCtx["state"] = {}, given: Given = {}) {
+  const w = page(answers, {
+    choice: true,
+    state: { state: "connected", account: "Invented agency", ...state },
+    ...given
+  });
+  const select = () => w.doc.querySelector("select");
+  return {
+    ...w,
+    select,
+    ways: () => [...w.doc.querySelectorAll<HTMLInputElement>(".ck-way input")].map(n => n.checked),
+    choose: async (value: "all" | "one") => {
+      input(w.doc, `.ck-way input[value="${value}"]`).click();
+      await wait();
+    },
+    pick: (id: string) => {
+      const box = select();
+      assert.ok(box);
+      box.value = id;
+      box.dispatchEvent(new (w.doc.defaultView?.Event ?? Event)("change"));
+    },
+    press: async (words: string) => {
+      const b = [...w.doc.querySelectorAll<HTMLButtonElement>(".ck-account button")].find(x => x.textContent === words);
+      assert.ok(b, `${words} is there`);
+      b.click();
+      await wait();
+    },
+    options: () => [...(select()?.options ?? [])].map(o => o.textContent),
+    place: () => el(w.doc, ".ck-choice .ck-failed").textContent,
+    leaves: () => el(w.doc, "#ck-narrower").textContent
+  };
+}
+const COPIED = [{ result: "connected", next: "copy" }];
+
+test("everybody is chosen at first: no group is asked for, and Copy now keeps nothing", async () => {
+  const w = choosing([]);
+  assert.deepEqual([w.ways(), w.select()?.hidden, w.doc.activeElement?.textContent], [[true, false], true, "Copy now"]);
+  await w.press("Copy now");
+  assert.deepEqual([w.calls, w.done], [[], COPIED]);
+});
+
+test("one group: read when it is pressed, marked while none is picked, kept before the copy, and who leaves is said", async () => {
+  const w = choosing([GROUPS, { state: "connected" }]);
+  input(w.doc, '.ck-way input[value="one"]').click();
+  assert.deepEqual(w.options(), ["Reading your groups"]);
+  await wait();
+  assert.deepEqual(w.options(), ["Pick a group", "Candidates (1,180)", "Newsletter"]);
+  assert.equal(w.leaves(), "");
+  await w.press("Copy now");
+  assert.deepEqual([w.select()?.getAttribute("aria-invalid"), w.doc.activeElement], ["true", w.select()]);
+  assert.deepEqual([w.calls.length, w.done], [1, []]);
+  w.pick("7");
+  assert.deepEqual([w.select()?.hasAttribute("aria-invalid"), w.leaves()], [false, "People outside this group leave."]);
+  await w.press("Copy now");
+  assert.deepEqual([w.calls, w.done], [["{}", '{"id":"7"}'], COPIED]);
+});
+
+test("opened on the group in use: it stays without a call, and everybody again is a choice to keep", async () => {
+  const w = choosing([GROUPS], { group: { id: "9", label: "Newsletter" } });
+  assert.deepEqual([w.ways(), w.options()], [[false, true], ["Newsletter"]]);
+  await wait();
+  assert.deepEqual([w.select()?.value, w.leaves()], ["9", ""]);
+  await w.press("Copy now");
+  assert.deepEqual([w.calls, w.done], [["{}"], COPIED]);
+
+  const all = choosing([GROUPS, { state: "connected" }], { group: { id: "9", label: "Newsletter" } });
+  await all.choose("all");
+  assert.equal(all.leaves(), "", "nobody leaves");
+  await all.press("Copy now");
+  assert.deepEqual(all.calls, ["{}", '{"id":null}']);
+
+  const gone = choosing([{ state: "connected", groups: [A] }], { group: { id: "9", label: "Newsletter" } });
+  await wait();
+  assert.deepEqual([gone.select()?.value, gone.options()], ["", ["Pick a group", "Candidates (1,180)"]]);
+});
+
+test("a group that is alone is picked by itself; with none, everybody stays chosen; before a first copy nobody leaves", async () => {
+  const alone = choosing([{ state: "connected", groups: [A] }], { copied: false });
+  await alone.choose("one");
+  assert.deepEqual([alone.select()?.value, alone.leaves()], ["7", ""]);
+  const none = choosing([{ state: "connected", groups: [] }]);
+  await none.choose("one");
+  assert.deepEqual([none.ways(), none.place()], [[true, false], "Invented has no group."]);
+  await none.press("Copy now");
+  assert.deepEqual(none.done, COPIED);
+});
+
+test("a missing permission and a silent service: said in place of the box, asked again, and everybody can be copied", async () => {
+  const lacks = failed({ code: "refused", missing: ["groups.read"] });
+  const w = choosing([lacks, failed({ code: "unavailable" }), new Error("no server"), GROUPS]);
+  await w.choose("one");
+  assert.deepEqual([w.select()?.hidden, w.tone()], [true, "bad"]);
+  assert.match(w.place() ?? "", /^Missing: groups\.readAdd it to the key, then try again\./);
+  assert.ok(w.doc.querySelector('[aria-label="Copy groups.read"]'));
+  await w.press("Copy now");
+  assert.deepEqual([w.done, w.doc.activeElement?.textContent], [[], "Try again"]);
+  await w.press("Try again");
+  assert.deepEqual([w.place(), w.tone()], ["Invented did not answer.Try again", "wait"]);
+  await w.press("Try again");
+  assert.equal(w.place(), "Moonshine did not answer.Try again");
+  await w.press("Try again");
+  assert.deepEqual([w.place(), w.doc.activeElement], ["", w.select()]);
+
+  const everybody = choosing([lacks]);
+  await everybody.choose("one");
+  await everybody.choose("all");
+  assert.equal(everybody.place(), "");
+  await everybody.press("Copy now");
+  assert.deepEqual(everybody.done, COPIED);
+});
+
+test("a choice that is not kept copies nothing: a group deleted meanwhile is read again, a silent server is named", async () => {
+  const deleted = { error: { code: "not-found", message: "the CRM has no such group" } };
+  const w = choosing([GROUPS, deleted, { state: "connected", groups: [B] }, new Error("no server")]);
+  await w.choose("one");
+  w.pick("7");
+  await w.press("Copy now");
+  assert.deepEqual([w.select()?.getAttribute("aria-invalid"), w.options()], ["true", ["Pick a group", "Newsletter"]]);
+  w.pick("9");
+  await w.press("Copy now");
+  assert.deepEqual([w.place(), w.done], ["Moonshine did not answer.", []]);
+});
+
+test("a member is not asked which people to copy", () => {
+  assert.equal(choosing([], {}, { mayType: false }).doc.querySelector(".ck-choice"), null);
 });

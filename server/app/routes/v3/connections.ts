@@ -391,7 +391,7 @@ async function cardsOf(ctx: Ctx, a: { admin: boolean }) {
     });
     return a.admin
       ? cards
-      : cards.map(c => forMember<typeof c & { account?: string | null; reason?: string; group?: string }>(c));
+      : cards.map(c => forMember<typeof c & { account?: string | null; reason?: string; group?: unknown }>(c));
   } catch (err) {
     console.error(`${LOG} req=${ctx.requestId} the stored keys could not be read (${faultOf(err).code ?? "fault"})`);
     ctx.fail("unavailable", "the stored keys could not be read: the database did not answer");

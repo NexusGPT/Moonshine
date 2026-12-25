@@ -25,9 +25,9 @@
      testButton(onTest)                 the main button: "Connect", busy while onTest runs, then "Try again" beside
                                         "Cancel" when the test failed (no "Cancel" where failed() or steps() are drawn); Enter in a
                                         box presses it. -> { el }
-     failed(given), connected(answer, { again })
+     failed(given), connected(answer, { again, choice })
                                         what a test that failed says and marks; the account that was reached, in place of the
-                                        steps and the boxes (both in connect-kit-answers.js)
+                                        steps and the boxes, and which of its people to copy (both in connect-kit-answers.js)
      pick(question, options, onPick)    one question, its answers as tiles with a logo; onPick gets the option pressed. An empty
                                         question when the title of the window asks it
      action(text, onPress), row(...els), good(text)
@@ -843,6 +843,8 @@
         b.disabled = true;
         await onPress();
         b.disabled = false;
+        /* a button that waits loses the focus */
+        if (b.isConnected && doc().activeElement === doc().body) b.focus();
       });
       return { el: b };
     };

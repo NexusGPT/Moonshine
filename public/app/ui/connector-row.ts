@@ -1,6 +1,6 @@
 /* One row of Connections in words (connections/row.tsx draws it): the part of the app as a recruiter says it, its state, and
    the one thing to do next, which opens the connector's own window (connector-window.ts). */
-import type { TestFacts } from "../../../server/connectors/contracts/_shapes.ts";
+import type { TestFacts, WindowGroup } from "../../../server/connectors/contracts/_shapes.ts";
 import type { Tone } from "./screen-connections.ts";
 
 export type Logo = { box: string; paths?: string[][] };
@@ -16,6 +16,8 @@ export type Card = Omit<TestFacts, "field"> & {
   last4: string | null;
   /** whose account the last test signed in, in the connector's words */
   account?: string | null;
+  /** the only people of a CRM that are copied; absent: everybody */
+  group?: WindowGroup;
   testedAt?: string | null;
   typedAt?: string | null;
   downAt?: string | null;
@@ -139,6 +141,8 @@ export function connectorRow(c: Card, v: RowView) {
     by: named ? c.label || c.name : "",
     /** for an administrator: the account the service reached, or the permissions it lacks */
     who: named && v.admin && (works || canWait(c)) ? (c.account ?? "") : "",
+    /** for an administrator: the group of people that is copied, when it is not everybody */
+    group: named && v.admin && works ? (c.group?.label ?? "") : "",
     lacks: named && v.admin && look === MISSING ? (c.missing ?? []) : [],
     testAccount: named && v.admin && works && !!c.testAccount,
     tone,
