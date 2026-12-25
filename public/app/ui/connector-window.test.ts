@@ -490,3 +490,24 @@ test("a member sees no box, no service and no way to switch it off", async () =>
     w.restore();
   }
 });
+
+test("a password manager leaves every secret box alone, and no other box is marked", async () => {
+  const own = { current: "folio", file: "folio", options: [option("folio"), option("salesforce")] };
+  const all: Element[] = [];
+  for (const name of ["hubspot", "salesforce"]) {
+    const w = await opened({ name, state: "not connected", last4: null }, { choices: { ...own, current: name } });
+    try {
+      all.push(...w.doc.querySelectorAll("input"));
+    } finally {
+      w.restore();
+    }
+  }
+  const secret = all.filter(b => b.getAttribute("type") === "password"),
+    marks = ["data-1p-ignore", "data-lpignore", "data-bwignore", "data-form-type"];
+  assert.ok(secret.length >= 2 && all.length > secret.length, `${secret.length} of ${all.length}`);
+  for (const box of all)
+    assert.deepEqual(
+      marks.map(m => box.getAttribute(m)),
+      secret.includes(box) ? ["", "true", "", "other"] : [null, null, null, null]
+    );
+});

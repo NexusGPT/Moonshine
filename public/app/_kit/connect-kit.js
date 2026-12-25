@@ -86,6 +86,15 @@
       testing: "Testing…"
     };
 
+  /* a password manager takes the box of a key for a sign-in, and its menu covers "Connect": each one has its own word to leave a box
+     alone, for none of them reads autocomplete="off" on a password */
+  const SECRET = {
+    type: "password",
+    "data-1p-ignore": "",
+    "data-lpignore": "true",
+    "data-bwignore": "",
+    "data-form-type": "other"
+  };
   const lower = (/** @type {string} */ t) => (/^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t);
   const button = (/** @type {Attrs} */ attrs, /** @type {() => void} */ press) =>
     el("button", { type: "button", ...attrs, onclick: press });
@@ -405,7 +414,7 @@
     function keyBox({ label = "Key", last4, help, step } = {}) {
       const input = el("input", {
         class: "ck-key",
-        type: "password",
+        ...SECRET,
         autocomplete: "off",
         spellcheck: "false",
         placeholder: last4
@@ -439,7 +448,7 @@
       const inputs = list.map(f =>
         el("input", {
           class: "ck-key",
-          type: f.type === "secret" ? "password" : f.type,
+          ...(f.type === "secret" ? SECRET : { type: f.type }),
           autocomplete: "off",
           spellcheck: "false",
           placeholder: f.placeholder || "",
