@@ -18,6 +18,7 @@ import { createHash } from "node:crypto";
 import { faultOf } from "../db/database.ts";
 import { statementCount } from "../db/sql-log.ts";
 import { ensureState, stateIsMade } from "./schema.ts";
+import { PERSON } from "./record-ids.ts";
 
 export const PREFIX = "@server/person-photo.";
 export const MAX_BYTES = 200000;
@@ -25,7 +26,6 @@ export const STAMPS_MS = 60000;
 export const CACHE = "private, max-age=86400";
 export type PhotoType = "jpeg" | "png";
 export const TYPES = Object.freeze({ jpeg: "image/jpeg", png: "image/png" });
-const PERSON = /^(candidate|resource):[0-9]{1,18}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const FROM = /^[0-9a-f]{16}$/;
 const NO_TABLE = "42P01";

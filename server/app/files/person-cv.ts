@@ -13,6 +13,7 @@
 
 import type { Database, Rows } from "../db/database.ts";
 import { faultOf } from "../db/database.ts";
+import { PERSON } from "../crm-copy/record-ids.ts";
 export const PREFIX = "@server/person-cv.";
 export const LIST_PREFIX = "@server/person-cvs.";
 const FILE_PREFIX = "@server/person-file.";
@@ -26,8 +27,6 @@ export const LIMITS = Object.freeze({
 });
 /** The most file ids read from one person's list (a guard; a person has a few files). */
 export const MAX_FILES = 100;
-/** A person id as the CRM contract allows it (personKey of src/contracts/crm-connector.ts): the kind, then 1 to 40 letters, digits, "_" or "-". */
-export const PERSON = /^(candidate|resource):[A-Za-z0-9_-]{1,40}$/;
 const NO_TABLE = "42P01";
 const LOG = "[person-cv]";
 
