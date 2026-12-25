@@ -7,6 +7,7 @@ import type { App, Person, SearchRec } from "../../../../src/screen-types.ts";
 import { Html, Icon } from "../../_kit/react/kit.tsx";
 import { Title } from "../../_kit/react/page.tsx";
 import { Window } from "../../_kit/react/window.tsx";
+import { Jobs } from "../person/parts.tsx";
 import { NoContact } from "../table/cells.tsx";
 import { saidOf } from "../verdicts.ts";
 import { R, again, data, nameOf, pos, privOf, sc, str, yn } from "./base.ts";
@@ -73,22 +74,6 @@ function Made({ K, p, v }: { K: App; p: Person; v: number }) {
   );
 }
 
-const Past = ({ of }: { of: { title: string; under: string; text?: string }[] }) =>
-  of.length ? (
-    <ul className="srs-past">
-      {of.map((x, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: two lines of a career can read the same
-        <li key={i}>
-          <b>{x.title}</b>
-          <small>{x.under}</small>
-          {x.text ? <p>{x.text}</p> : null}
-        </li>
-      ))}
-    </ul>
-  ) : (
-    <None />
-  );
-
 export function FullProfile({ K, S, p }: { K: App; S: SearchRec; p: Person }) {
   const [all, setAll] = useState(false),
     f = profOf(p),
@@ -137,25 +122,38 @@ export function FullProfile({ K, S, p }: { K: App; S: SearchRec; p: Person }) {
           </section>
           <section data-sec="exp">
             <Title said={jobs.length || undefined}>Experience</Title>
-            <Past
-              of={jobs.map(x => ({
-                title: x.title || "Role not stated",
-                under: [x.company, spanOf(x.from, x.to), x.location].filter(Boolean).join(" · "),
-                text: str(x.description)
-              }))}
-            />
+            {jobs.length ? (
+              <Jobs
+                K={K}
+                xs={jobs.map(x => ({
+                  title: x.title || "Role not stated",
+                  at: x.company,
+                  site: x.website,
+                  when: [spanOf(x.from, x.to), x.location].filter(Boolean).join(" · "),
+                  text: str(x.description)
+                }))}
+              />
+            ) : (
+              <None />
+            )}
           </section>
           <section data-sec="edu">
             <Title>Education</Title>
-            <Past
-              of={recent(f.ed).map(x => {
-                const degree = [x.degree, x.field].filter(Boolean).join(", ");
-                return {
-                  title: degree || x.school || "Not stated",
-                  under: [degree ? x.school : "", spanOf(x.from, x.to)].filter(Boolean).join(" · ")
-                };
-              })}
-            />
+            {f.ed.length ? (
+              <Jobs
+                K={K}
+                xs={recent(f.ed).map(x => {
+                  const degree = [x.degree, x.field].filter(Boolean).join(", ");
+                  return {
+                    title: degree || x.school || "Not stated",
+                    at: degree ? x.school : "",
+                    when: spanOf(x.from, x.to)
+                  };
+                })}
+              />
+            ) : (
+              <None />
+            )}
           </section>
           <section data-sec="skills">
             <Title said={f.sk.length || undefined}>Skills</Title>

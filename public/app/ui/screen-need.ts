@@ -1827,7 +1827,7 @@ function build() {
         id: "company",
         g: "Profile",
         l: "Company",
-        w: 164,
+        w: 190,
         t: "enum",
         group: true,
         v: p => String(job(p).company || "").trim()

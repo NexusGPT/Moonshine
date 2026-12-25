@@ -124,7 +124,8 @@ export function Clip({ text, lines, marks }: { text: string; lines: number; mark
   );
 }
 
-export type Job = { title: string; at?: string; site?: string | null; when?: string; text?: string };
+/** company: its name alone, when `at` says more than that */
+export type Job = { title: string; at?: string; company?: string; site?: string | null; when?: string; text?: string };
 /** jobs and schools: the mark of the place, what, where and when; without `K` the marks are left out */
 export function Jobs(props: { K?: App; xs: Job[]; first?: number; lines?: number; marks?: Marks | null }) {
   const { K, xs, first, lines = 4, marks } = props;
@@ -136,7 +137,7 @@ export function Jobs(props: { K?: App; xs: Job[]; first?: number; lines?: number
         {shown.map((x, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: a job has no id and the list keeps its order
           <li key={i} data-pn-job="" data-pf-hit={marks?.has([x.title, x.at, x.text].join(" ")) ? "" : undefined}>
-            {K ? <Html html={O01CO(K, x.at || x.title, x.site)} /> : null}
+            {K ? <Html html={O01CO(K, x.company || x.at || x.title, x.site)} /> : null}
             <div>
               <b>{marks ? marks.show(x.title) : x.title}</b>
               {x.at || x.when ? (

@@ -181,12 +181,10 @@ export function profOf(p: Person) {
     .filter(l => l && str(l.name));
   return { ps, ed, sk, lg, about: str(p.summary) };
 }
-/* most recent first: an open end (now) before an end year, then the later end, then the later start; the order given stays for a tie */
+/* the year a job or a study ended; one that goes on ends after every year */
+const endOf = (to: unknown) => (to == null || to === "" || to === "now" ? 1e4 : yr(to) || 0);
+/* most recent first: one that goes on, then the later end, then the later start; the order given stays for a tie */
 export const recent = <T extends { to?: unknown; from?: unknown }>(L: T[]): T[] =>
   L.map((x, k): [T, number] => [x, k])
-    .sort(([a, i], [b, j]) => {
-      const ea = a.to == null || a.to === "" ? 1e4 : yr(a.to) || 0,
-        eb = b.to == null || b.to === "" ? 1e4 : yr(b.to) || 0;
-      return eb - ea || (yr(b.from) || 0) - (yr(a.from) || 0) || i - j;
-    })
+    .sort(([a, i], [b, j]) => endOf(b.to) - endOf(a.to) || (yr(b.from) || 0) - (yr(a.from) || 0) || i - j)
     .map(([x]) => x);

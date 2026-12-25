@@ -4,9 +4,9 @@
 import { useLayoutEffect, useRef, type MouseEvent } from "react";
 import type { App } from "../../../../src/screen-types.ts";
 import { address } from "../../_kit/app.ts";
-import { Html, Icon, Press } from "../../_kit/react/kit.tsx";
-import { O01LOGO } from "../data.ts";
+import { Icon, Press } from "../../_kit/react/kit.tsx";
 import { one } from "../dom.ts";
+import { Logo } from "../need-parts.tsx";
 import { O01NEED, O01NEEDCLOSE } from "../screen-need.ts";
 import { needNext } from "../searches/schedule.ts";
 import { data } from "../search/state.ts";
@@ -110,7 +110,9 @@ function Client({ K, c, open }: { K: App; c: SbClient; open: boolean }) {
           aria-expanded={none ? open : undefined}
           onClick={none ? turn : () => openClient(c.name)}
         >
-          {X.real && !none ? <Html html={O01LOGO(K, { client: c.name, tone: "ink" }, "xs")} /> : null}
+          {none ? null : (
+            <Logo K={K} n={c.needs[0]?.n ?? { client: c.name, domain: "", tone: "ink", clientId: null }} size="xs" />
+          )}
           <span className="nm">{c.name}</span>
         </Press>
         <Press

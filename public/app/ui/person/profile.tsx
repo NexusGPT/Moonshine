@@ -47,6 +47,7 @@ export const fromPerson = (p: Person): Shown => ({
   jobs: (p.positions ?? []).map(x => ({
     title: decode(x.title) || "Not stated",
     at: [decode(x.company), decode(x.industry)].filter(Boolean).join(" · "),
+    company: decode(x.company),
     site: x.website,
     when: [span(x.from, x.to, new Date().getFullYear()), decode(x.location)].filter(Boolean).join(" · "),
     text: decode(x.description)

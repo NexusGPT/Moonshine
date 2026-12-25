@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 import type { App } from "../../../../src/screen-types.ts";
 import { Face, Html, Icon, Press } from "../../_kit/react/kit.tsx";
+import { O01CO } from "../data.ts";
 import { Logo } from "../need-parts.tsx";
 import { O01NEEDPAGE } from "../screen-need.ts";
 import { CopyPhoto } from "../person/parts.tsx";
@@ -147,6 +148,17 @@ function cell(K: App, c: Col<Row>, r: Row): ReactNode {
       return <Text>{about.city(K, r)}</Text>;
     case "exp":
       return <Text>{about.years(r)}</Text>;
+    case "company": {
+      const name = about.company(r);
+      return name ? (
+        <span className="ms-ic">
+          <Html html={O01CO(K, name, p?.positions?.[0]?.website)} />
+          <Text>{name}</Text>
+        </span>
+      ) : (
+        <None />
+      );
+    }
     case "needs":
       return <InNeeds K={K} r={r} />;
     case "best":

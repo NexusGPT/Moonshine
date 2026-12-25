@@ -140,7 +140,7 @@ function Facts({ K, r, full }: { K: App; r: Row; full?: CopyPerson }) {
 }
 
 /** the newest jobs and the diplomas of the full record */
-function Past({ full, more }: { full: CopyPerson; more: () => void }) {
+function Past({ K, full, more }: { K: App; full: CopyPerson; more: () => void }) {
   const jobs = newest(full.positions).map(x => ({
       title: x.title || "Not stated",
       at: x.company,
@@ -152,7 +152,7 @@ function Past({ full, more }: { full: CopyPerson; more: () => void }) {
     <>
       {jobs.length ? (
         <Part title="Experience" said={plural(jobs.length, "job")}>
-          <Jobs xs={jobs.slice(0, 3)} />
+          <Jobs K={K} xs={jobs.slice(0, 3)} />
           {rest > 0 ? <Button size="sm" variant="ghost" label={`${rest} more`} onClick={more} /> : null}
         </Part>
       ) : null}
@@ -341,7 +341,7 @@ export function PersonPanel({ K, r, way }: { K: App; r: Row; way?: Way }) {
         />
         {p ? <InNeeds K={K} p={p} /> : null}
         <Facts K={K} r={r} full={full} />
-        {full ? <Past full={full} more={whole} /> : null}
+        {full ? <Past K={K} full={full} more={whole} /> : null}
         {copyId ? (
           <>
             <History record={record} />

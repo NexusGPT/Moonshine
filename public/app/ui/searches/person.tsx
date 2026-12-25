@@ -7,6 +7,7 @@ import { Token } from "@astryxdesign/core/Token";
 import type { App, Person, SearchRec } from "../../../../src/screen-types.ts";
 import { Html, Icon, Press } from "../../_kit/react/kit.tsx";
 import { Side, Walk } from "../../_kit/react/side.tsx";
+import { Jobs } from "../person/parts.tsx";
 import { NoContact, Pill, StepPill } from "../table/cells.tsx";
 import { saidOf } from "../verdicts.ts";
 import { APPSERVICE, APPWORDS } from "../words.ts";
@@ -188,28 +189,28 @@ function Holds({ K, S, p }: Of) {
       ) : null}
       {jobs.length ? (
         <Part id="exp" name="Experience">
-          <ul className="srs-past">
-            {jobs.map((x, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: two jobs can read the same
-              <li key={i}>
-                <b>{x.title || "Role not stated"}</b>
-                <small>{[x.company, spanOf(x.from, x.to), x.location].filter(Boolean).join(" · ")}</small>
-              </li>
-            ))}
-          </ul>
+          <Jobs
+            K={K}
+            xs={jobs.map(x => ({
+              title: x.title || "Role not stated",
+              at: x.company,
+              site: x.website,
+              when: [spanOf(x.from, x.to), x.location].filter(Boolean).join(" · ")
+            }))}
+          />
         </Part>
       ) : null}
       {schools.length ? (
         <Part id="edu" name="Education">
-          <ul className="srs-past">
-            {schools.map((x, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: two degrees can read the same
-              <li key={i}>
-                <b>{x.school || "School not stated"}</b>
-                <small>{[x.degree, x.field, spanOf(x.from, x.to)].filter(Boolean).join(" · ")}</small>
-              </li>
-            ))}
-          </ul>
+          <Jobs
+            K={K}
+            xs={schools.map(x => ({
+              title: x.school || "School not stated",
+              at: [x.degree, x.field].filter(Boolean).join(", "),
+              company: x.school,
+              when: spanOf(x.from, x.to)
+            }))}
+          />
         </Part>
       ) : null}
       {f.sk.length ? (
