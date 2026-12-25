@@ -8,6 +8,7 @@ import { Token } from "@astryxdesign/core/Token";
 import type { App, Person } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
 import { Edge, Side, Walk } from "../../_kit/react/side.tsx";
+import { dayTime } from "../last-contact.ts";
 import { Logo } from "../need-parts.tsx";
 import { Clip, CvShort, Files, GetFull, Jobs, Part } from "../person/parts.tsx";
 import { between, list, newest, plainText } from "../person/text.ts";
@@ -74,7 +75,7 @@ function InNeeds({ K, p }: { K: App; p: Person }) {
               label={n.need}
               description={[n.client, n.clientTeam].filter(Boolean).join(" · ")}
               endContent={
-                <span className="ms-ic" data-tip={m.at ? `Added ${m.at}` : null}>
+                <span className="ms-ic" data-tip={m.at ? `Added ${dayTime(m.at)}` : null}>
                   {closed ? (
                     <Pill tone="mute" icon="circle-check" label={closed.text} />
                   ) : (
