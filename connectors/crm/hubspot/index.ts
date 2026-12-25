@@ -90,6 +90,7 @@ export const NAMES = {
   person_company: "company",
   person_city: "city",
   person_country: "country",
+  person_no_email: "hs_email_optout",
   person_skills: "" /* a multiple checkboxes property of skills (values joined by ;), none when empty */,
   client_name: "name",
   client_site: "domain",
@@ -320,6 +321,7 @@ export function createHubspot({
     N.person_company,
     N.person_city,
     N.person_country,
+    N.person_no_email,
     N.person_skills
   );
   const CLIENT_PROPS = props(N.client_name, N.client_site);
@@ -336,6 +338,8 @@ export function createHubspot({
   const next = (r: Hs) => r.paging?.next?.after ?? null;
   const text = (v: unknown) => (v == null || String(v).trim() === "" ? null : String(v).trim());
 
+  /** "Unsubscribed from all email": HubSpot leaves it empty for whoever never did. Absent from the answer, nothing is known */
+  const optedOut = (v: string | null | undefined) => (v === undefined ? null : v === "true");
   const person = (c: Hs, notes: Hs[] = []) => {
     const p = c.properties ?? {};
     const title = text(p[N.person_job_title]),
@@ -363,7 +367,8 @@ export function createHubspot({
           text: plainText(n.properties?.[N.note_body])
         }))
         .filter((h: Hist): h is Hist & { at: string } => h.at != null && h.at !== "")
-        .sort((a, b) => b.at.localeCompare(a.at))
+        .sort((a, b) => b.at.localeCompare(a.at)),
+      noEmail: optedOut(p[N.person_no_email])
     };
   };
   const client = (o: Hs) => ({

@@ -150,6 +150,8 @@ export async function checkShapes({
   );
 
   const people = (await ask("the people", () => c.listPeople({})))?.items ?? [];
+  if (people.length)
+    tell(`a contact says whether they opted out of e-mail: ${people.some(p => p.noEmail !== null) ? "yes" : "no"}`);
   await ask("a search", () => c.listPeople({ query: "a" }));
   for (const p of people) if (!notesAsked) await ask("a person", () => c.getPerson({ id: p.id }));
   if (!notesAsked && !stopped) tell("the notes: not asked, none of the first contacts has one");

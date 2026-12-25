@@ -335,7 +335,11 @@ test("the recorded replies have the fields HubSpot answered on a test account", 
       .filter(k => k.startsWith(`GET ${path}`) && replies[k].status === 200)
       .flatMap(k => replies[k].body.results ?? [replies[k].body]);
   const own: [path: string, properties: string][] = [
-    [CONTACTS, "city company country createdate email firstname hs_object_id jobtitle lastmodifieddate lastname"],
+    /* hs_email_optout is from the documentation: no account has answered it yet */
+    [
+      CONTACTS,
+      "city company country createdate email firstname hs_email_optout hs_object_id jobtitle lastmodifieddate lastname"
+    ],
     [COMPANIES, "createdate domain hs_lastmodifieddate hs_object_id name"],
     [DEALS, "createdate dealname dealstage description hs_lastmodifieddate hs_object_id hubspot_owner_id pipeline"]
   ];

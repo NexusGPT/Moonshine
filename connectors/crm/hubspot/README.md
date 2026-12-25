@@ -134,6 +134,7 @@ Each HubSpot name below is in the table `NAMES` at the top of `index.ts`; the se
 | person `name` | `person_first_name: firstname` and `person_last_name: lastname`; the e-mail when both are empty |
 | person `headline` | `person_job_title: jobtitle` |
 | person `email` | `person_email: email` |
+| person `noEmail` | `person_no_email: hs_email_optout` ("Unsubscribed from all email"): `true` opted out, `false` or empty did not; null when HubSpot leaves the property out of its answer. Added on 25 December 2026 from the documentation, not yet read on an account |
 | person `location` | `person_city: city`, `person_country: country` ("city, country") |
 | person `skills` | `person_skills` (none by default): a multiple checkboxes property, its values split on `;` |
 | person `positions` | one position: the job title and `person_company: company`, no days |

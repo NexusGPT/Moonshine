@@ -43,8 +43,31 @@ test("a contact is a person: name, job title, company, city and country, e-mail,
     history: [
       { at: "2026-11-12T09:30", kind: "note", text: "Invented call: open to a planner role." },
       { at: "2026-10-20T15:00", kind: "note", text: "Invented note: met at an invented fair & asked for news." }
-    ]
+    ],
+    noEmail: true
   });
+});
+
+test("a contact who unsubscribed from all e-mail says so, and one HubSpot says nothing of is unknown", async () => {
+  const said = [
+    { hs_email_optout: "true" },
+    { hs_email_optout: "false" },
+    { hs_email_optout: "" },
+    { hs_email_optout: null },
+    {}
+  ];
+  const f = fakeFetch(200, { results: said.map((properties, i) => ({ id: String(i + 1), properties })) });
+  const c = createHubspot({ key: INVENTED_KEY, fetch: f });
+  assert.deepEqual(
+    (await c.listPeople({})).items.map(p => p.noEmail),
+    [true, false, false, false, null]
+  );
+  assert.equal(
+    new URL(f.seen[0].url).searchParams.get("properties"),
+    "firstname,lastname,email,jobtitle,company,city,country,hs_email_optout",
+    "and nothing else is asked for"
+  );
+  assert.equal((await hubspot().getPerson({ id: "51001" })).noEmail, true);
 });
 
 test("a contact with no name is named by its e-mail; empty fields are null", async () => {
