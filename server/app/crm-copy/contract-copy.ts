@@ -94,15 +94,18 @@ const hostOf = (site: string | null) => {
   }
 };
 
+/** The CRM's own id of a record. Some connectors name the kind in it ("candidate:12"): the copy writes the kind itself. */
+const bare = (kind: "candidate" | "company" | "opportunity", id: string) =>
+  id.startsWith(`${kind}:`) ? id.slice(kind.length + 1) : id;
 /** A person of the contract as a row of crm_person: only the contract's fields. */
 export function personRow(p: output<typeof personShape>, connector: string) {
   const words = p.name.trim().split(/\s+/);
   const first = words.length > 1 ? words.slice(0, -1).join(" ") : words[0],
     last = words.length > 1 ? words[words.length - 1] : null;
   return {
-    id: `candidate:${p.id}`,
+    id: `candidate:${bare("candidate", p.id)}`,
     kind: "candidate",
-    crm_id: p.id,
+    crm_id: bare("candidate", p.id),
     first_name: first,
     last_name: last,
     title: text(p.headline),
@@ -112,6 +115,8 @@ export function personRow(p: output<typeof personShape>, connector: string) {
     tools: [],
     raw_list: {
       connector,
+      /* as the connector gave it: getPerson() is asked with it */
+      id: p.id,
       name: p.name,
       /* the past jobs, where and as the built-in copy keeps them: one reader for both (positionsOf) */
       attributes: {
@@ -131,7 +136,7 @@ export function personRow(p: output<typeof personShape>, connector: string) {
 export function clientRow(c: output<typeof clientShape>, connector: string) {
   const domain = hostOf(text(c.site));
   return {
-    crm_id: c.id,
+    crm_id: bare("company", c.id),
     name: c.name,
     state: 1,
     website: text(c.site),
@@ -144,10 +149,10 @@ export function clientRow(c: output<typeof clientShape>, connector: string) {
 /** An open need of the contract as a row of crm_opportunity. */
 export function needRow(n: output<typeof needShape>, connector: string) {
   return {
-    crm_id: n.id,
+    crm_id: bare("opportunity", n.id),
     title: n.title,
     state: OPEN_STATE,
-    company_id: n.client ? n.client.id : null,
+    company_id: n.client ? bare("company", n.client.id) : null,
     description: text(n.description),
     crm_created_at: n.openedOn ? `${n.openedOn}T00:00:00Z` : null,
     raw: { connector, owner: n.owner, client: n.client ? n.client.name : null }

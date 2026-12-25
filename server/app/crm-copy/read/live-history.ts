@@ -22,7 +22,7 @@ export async function readLiveHistory(db: Queryable, id: string, timeout = HISTO
   const {
     rows: [r]
   }: Rows<{ crmId: string; connector: string | null }> = await db.query(
-    "select p.crm_id, p.raw_list ->> 'connector' as connector from crm_person p where p.id = $1",
+    "select coalesce(p.raw_list ->> 'id', p.crm_id) as crm_id, p.raw_list ->> 'connector' as connector from crm_person p where p.id = $1",
     [id]
   );
   if (!r?.connector) return null;
