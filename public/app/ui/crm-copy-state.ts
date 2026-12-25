@@ -90,7 +90,9 @@ export function copyView(copy: CopySeen, product: string, service = "the CRM"): 
       return { ...QUIET, icon: "loader", words: peopleWords(copy.people), said: "Copying", busy: true, act: "copy" };
     case "whole": {
       const lead = at("Copied", copy.at);
-      return { ...QUIET, icon: "check", tone: "good", lead, words: withFigures(lead, copy.lines), act: "copy" };
+      const words = withFigures(lead, copy.lines);
+      const daily = copy.daily ? `${words.replace(/\.$/, "")}. Copied again each day.` : words;
+      return { ...QUIET, icon: "check", tone: "good", lead, words: daily, act: "copy" };
     }
     case "partial":
       return wait("circle-alert", at("Copied in part", copy.at), "copy");

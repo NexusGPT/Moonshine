@@ -110,7 +110,15 @@ The contract test runs `viewPeople()` on the first view `views()` answers, then 
 
 ## The copy
 
-"Copy now" under the CRM row of Connections copies your CRM into Moonshine's own tables (`server/app/crm-copy/contract-copy.ts`), so the People page and the client pages read the copy, not your CRM:
+Your CRM is copied into Moonshine's own tables (`server/app/crm-copy/contract-copy.ts`), so the People page and the client pages read the copy, not your CRM. "Copy now" under the CRM row of Connections does it at once, and the `crm-copy` job of the schedule does it once a day:
+
+- the copy of the day starts at 05:00 in the time zone of `sending_hours` in the settings, or at the first run of the job after it when the server was off. A copy that ended after 05:00, started by hand or not, is the day's;
+- a CRM connected today is copied by itself from the next 05:00 on, so nothing starts while somebody still chooses whom to copy;
+- a refused key is not tried again each night: the copy waits until the key passes a test;
+- the sample connector, and a CRM without its key, are never copied by the job;
+- the first copy an administrator starts after the window said that the sample leaves clears the sample, once it was whole. No other copy deletes a record of the sample.
+
+What a copy does:
 
 - it calls `listPeople()`, `listClients()` and `listNeeds({ state: "open" })`, a page at a time, giving back each page's `next` as `after` until `next` is null;
 - people go to `crm_person`, clients to `crm_company`, open needs to `crm_opportunity`; only the fields of the contract's shapes are stored (a gender, a birth date or an age a connector answers is dropped);

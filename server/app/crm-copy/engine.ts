@@ -11,6 +11,7 @@ import type { ConnectorError } from "../../connectors/errors.ts";
 import { currentConnectors } from "../../connectors/registry.ts";
 import { loadSettings } from "../../settings/load.ts";
 import { createContractCopy, type WholeRun } from "./contract-copy.ts";
+import { readChoices } from "../usecases/connections/connector-choice.ts";
 import { groupIn, readDoc } from "../usecases/connections/connector-keys.ts";
 import { now as serverNow } from "../test-hooks/hooks.ts";
 import { BUILT_IN, copyStateOf, sinceTest } from "./copy-state.ts";
@@ -23,6 +24,7 @@ import { type Database, ensureCrmCopy, type Queryable } from "./schema.ts";
 import { leaveFormer, SAMPLE_CONNECTOR } from "./sources.ts";
 import { clearSampleIn } from "../usecases/setup/clear-sample.ts";
 import { lastWhole } from "./whole-copy.ts";
+import { copiesDaily } from "../schedule/daily.ts";
 
 /** The CRM connector the copy reads, with its name. */
 export type CrmSource = {
@@ -126,6 +128,18 @@ export function engineFor(
         onWhole: wholeCopyOf(s.crm.name),
         group: async () => groupIn(await readDoc(db), "crm", s.crm.name),
         keyTypedAt: async () => (await readDoc(db))[`crm/${s.crm.name}`]?.at ?? null,
+        connectedAt: async () => {
+          const pick = (await readChoices(db)).crm;
+          const typed = (await readDoc(db))[`crm/${s.crm.name}`]?.at;
+          return (
+            [typed, pick?.name === s.crm.name ? pick.at : undefined]
+              .flatMap(at => at ?? [])
+              .sort()
+              .at(-1) ?? null
+          );
+        },
+        passedAt: () => passedAt(db, s),
+        zone: loadSettings().sending_hours.time_zone,
         ...syncClock
       });
   engines.set(db, { with: with_, engine });
@@ -137,7 +151,7 @@ type Wired = Parameters<typeof engineFor>[1];
 async function passedAt(db: Database, s: Wired) {
   const name = s.crm?.name ?? (await settingsCrm())?.name;
   const test = (await readDoc(db))[`crm/${name}`]?.test;
-  return test?.state === "connected" ? test.at : null;
+  return test?.state === "connected" ? (test.at ?? null) : null;
 }
 /** What the engine says of its runs, and how the copy stands. */
 export async function statusOf(db: Database, s: Wired) {
@@ -149,7 +163,10 @@ export async function statusOf(db: Database, s: Wired) {
   if (copy.state === "refused") copy = sinceTest(copy, await passedAt(db, s));
   const whole = await lastWhole(db, name);
   if (whole) copy = { ...copy, whole };
-  if (copy.state === "whole") copy = { ...copy, lines: await linesOfCrm(db, name) };
+  if (copy.state === "whole") {
+    const daily = copiesDaily(serverNow()) && name !== SAMPLE_CONNECTOR && !(await s.crm?.refused?.());
+    copy = { ...copy, lines: await linesOfCrm(db, name), ...(daily ? { daily } : {}) };
+  }
   if (isLate(whole, copy.state === "copying", serverNow())) copy = { ...copy, late: true };
   return { copy: s.crm ? { ...copy, ...(await holdOf(db, s.crm.name)) } : copy, run, last, counts };
 }

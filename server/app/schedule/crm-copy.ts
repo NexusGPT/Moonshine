@@ -1,6 +1,7 @@
-/* The crm-copy job: the tick of the same engine the "Copy now" button uses (crm-copy/engine.ts). It goes on with a run a restart
-   left behind, and with a paused one whose time came. The built-in copy also starts its nightly run here, when none started in the
-   last 20 hours; the copy of a connector is only gone on with. A sample CRM, or one without its key, is left alone.
+/* The crm-copy job: the tick of the same engine the "Copy now" button uses (crm-copy/engine.ts). It starts the copy of the night, and
+   goes on with a run a restart left behind and with a paused one whose time came. The copy of a connector is due from 05:00 of the
+   agency's time (contract-copy.ts nightDue); the built-in one when none started in the last 20 hours. A sample CRM, or one without its
+   key, is left alone.
 
    After it, whatever became of the copy and with no CRM at all, one batch of those the CRM stopped listing 30 days ago is erased
    (crm-copy/erase.ts). */

@@ -20,7 +20,8 @@
             token stands for others than those on hold now, and nobody is removed
      POST /api/v3/crm-sync/tick   body { nightly?: true } -> { resumed: <run id>|null, started: <run id>|null }
             the scheduler's call: it resumes a run whose heartbeat is older than 60 s, and a paused one whose time came; with
-            { nightly: true } the built-in copy starts a nightly run when none started in the last 20 hours. While the CRM waits for its key it does neither, and writes nothing. Guarded like routes/_tick-guard.ts (the app token + the tick secret; else the router's 404).
+            { nightly: true } the copy of the night starts when it is due: a connector's from 05:00 of the agency's time, once a day; the
+            built-in one when none started in the last 20 hours. While the CRM waits for its key it does neither, and writes nothing. Guarded like routes/_tick-guard.ts (the app token + the tick secret; else the router's 404).
 
    Every route but tick needs a signed-in person or the app's own token (401 otherwise, like routes/v3/crm.ts).
    The engine is chosen in crm-copy/engine.ts. Mode "real": the built-in copy. Mode "connector": the copy through the contract of the

@@ -22,6 +22,8 @@ export type CopyState = {
   lines?: { people: number; clients: number; requests: number };
   /** when the last whole copy of this CRM ended; absent when there never was one */
   whole?: string;
+  /** it is copied again each day by itself. Absent where the scheduled jobs do not run, for the sample, and while the CRM has no key */
+  daily?: true;
   /** a whole day passed since then, and none runs */
   late?: true;
   /** how many the CRM no longer lists and nobody removed: a list was suddenly much shorter. An administrator decides */

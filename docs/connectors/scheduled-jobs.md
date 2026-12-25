@@ -4,6 +4,8 @@ A Scheduled jobs connector is the folder `connectors/scheduled-jobs/<name>/`, ch
 
 The job function signature: run(name) -> Promise<{ ok: boolean, note?: string }>. The timer calls run(name) for each job when it is due, every everyMinutes; stop() stops every timer the connector started.
 
+A connector that leaves the timer to a scheduler outside (`connectors/scheduled-jobs/caller/`) runs nothing by itself: have it call `crm-copy` every few minutes. That job starts the copy of the day after 05:00 and goes on with a copy that paused, so one call a day copies the CRM and leaves a paused copy waiting until the next day. Connections says "Copied again each day." only while the job is really called.
+
 ## The folder
 
 - `index.ts` (or `index.mjs`): its default export is the connector object, or a function `create({ settings, env, db })` that answers it. The object has `label` (the words the screens show), `connect.test({ key? })` (answers `{ state: "connected" }` or `{ state: "failed", reason }`) and the functions below.

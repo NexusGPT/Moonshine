@@ -42,7 +42,8 @@
                loses or repeats a page. They are written only where the cursor is still the one the step read: of two loops on one
                run, one wins. A loop writes its heartbeat while it waits for a page. start resumes a run stopped less than
                RESUME_HOURS ago, and since the key in use was typed, at its cursor; start and tick take up a run of this CRM whose
-               heartbeat is old, which a restart left behind. An older run is left as it is: the list has moved on
+               heartbeat is old, which a restart left behind. With tick({ nightly }) the copy of the night starts at the first tick after
+               05:00 of the agency's time (nightDue), from its first page. An older run is left as it is: the list has moved on
                since, so its place in it, and who it saw, say nothing any more.
      logs      the object, counts and a code (log.ts). Never a name, an e-mail, a phone or a text of the CRM. */
 
@@ -55,7 +56,7 @@ import { ConnectorError } from "../../connectors/errors.ts";
 import { faultOf } from "../db/database.ts";
 import { loadRun } from "./run-state.ts";
 import { ensureCrmCopy, ensureState, countOf, countsOf } from "./schema.ts";
-import { IN_PLACE, nextTry } from "./due.ts";
+import { IN_PLACE, lastNightly, nextTry } from "./due.ts";
 import { makeLog, consoleLog } from "./log.ts";
 import { isObject, plain } from "./common.ts";
 import { prefixOf, SAMPLE_CONNECTOR } from "./sources.ts";
@@ -336,6 +337,9 @@ export function createContractCopy({
   sleep = ms => realSleep(ms, undefined, { ref: false }),
   now = Date.now,
   keyTypedAt = async () => null,
+  connectedAt = async () => null,
+  passedAt = async () => null,
+  zone = "UTC",
   group = async () => null,
   onWhole = async () => {},
   pageLimitMs = PAGE_LIMIT_MS
@@ -348,6 +352,12 @@ export function createContractCopy({
   now?: () => number;
   /** when the key in use was typed: a run that ended before may have read another account */
   keyTypedAt?: () => Promise<string | null>;
+  /** when this CRM was connected: its key typed, or itself picked; null when the server's own settings say both */
+  connectedAt?: () => Promise<string | null>;
+  /** when its key last passed a test; null when the last one failed */
+  passedAt?: () => Promise<string | null>;
+  /** the agency's time zone, for the hour of the daily copy */
+  zone?: string;
   /** the group of people chosen now; null: everybody */
   group?: () => Promise<Group | null>;
   /** what follows a run that read its three lists to their end, in the transaction that ends it: both happen, or none */
@@ -786,7 +796,8 @@ export function createContractCopy({
         if (!taken) return { started: false, reason: "already-running" };
         if (taken === "resumed") id = live.id;
       }
-      const last = id ? null : await newest();
+      /* the night reads everything anew: a place kept since yesterday says nothing of who left meanwhile */
+      const last = id || kind === "nightly" ? null : await newest();
       if (last?.fresh && (await goOn(last.id, "tries"))) id = last.id;
       if (id && kind === "first")
         await db.query("update crm_sync_run set kind = 'first', started_by = $2 where id = $1", [id, by]);
@@ -835,13 +846,46 @@ export function createContractCopy({
     return { stopped: true };
   }
 
-  /** The schedule's call: goes on with a run a restart left behind, else with a paused one whose time came. It starts no copy. */
-  async function tick({ autorun = true, at = now() }: { autorun?: boolean; at?: number } = {}) {
+  /** Whether the copy of the last night is still to be made. Never on the day a CRM is connected, when somebody may still be choosing
+      whom to copy; and never again with a key the CRM refused, until it passed a test. */
+  async function nightDue(at: number) {
+    if (name === SAMPLE_CONNECTOR) return false;
+    const night = lastNightly(new Date(at), zone);
+    if (Date.parse((await connectedAt()) ?? "") > night.getTime()) return false;
+    const {
+      rows: [last]
+    }: Rows<{ made: boolean; refused: boolean; endedAt: string | null }> = await db.query(
+      `select started_at >= $2 or (state = 'done' and ended_at >= $2) as made, progress ->> 'error' = 'refused' as refused, ended_at
+       from crm_sync_run where progress ->> 'connector' = $1 order by started_at desc limit 1`,
+      [name, night]
+    );
+    if (last?.made) return false;
+    return !last?.refused || Date.parse((await passedAt()) ?? "") > Date.parse(last.endedAt ?? "");
+  }
+  /** The schedule's call: goes on with a run a restart left behind; else, with `nightly`, starts the copy of the night when it is due;
+      else goes on with a paused run whose time came. */
+  async function tick({
+    nightly = false,
+    autorun = true,
+    at = now()
+  }: {
+    nightly?: boolean;
+    autorun?: boolean;
+    at?: number;
+  } = {}): Promise<{ resumed: string | null; started: string | null }> {
     await ensureCrmCopy(db);
     const run = await liveRun();
     let id: string | null = null;
-    if (run) id = (await takeUp(run)) === "resumed" ? run.id : null;
-    else {
+    if (run) {
+      const taken = await takeUp(run);
+      if (!taken) return { resumed: null, started: null };
+      if (taken === "resumed") id = run.id;
+    }
+    if (!id && nightly && (await nightDue(at))) {
+      const s = await start({ kind: "nightly", by: "schedule", autorun });
+      return { resumed: null, started: s.started ? s.id : null };
+    }
+    if (!run) {
       const last = await newest(),
         due = Date.parse(last?.progress.retryAt ?? "") <= at;
       if (last?.fresh && due && (await goOn(last.id))) id = last.id;

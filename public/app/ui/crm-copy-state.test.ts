@@ -217,6 +217,18 @@ test("what an icon says to the eye is there in words, a running copy's button wa
   assert.equal(said(copyIs("refused"), false).act, undefined);
 });
 
+test("a whole copy says that it is made again each day, only where the server says so", () => {
+  const whole = copyIs("whole", 2),
+    lines = { people: 2, clients: 1, requests: 0 };
+  assert.equal(
+    copyView({ ...whole, lines, daily: true }, "The app").words,
+    "Copied. 2 people, 1 client, 0 requests. Copied again each day."
+  );
+  assert.equal(copyView({ ...whole, daily: true }, "The app").words, "Copied. Copied again each day.");
+  assert.doesNotMatch(copyView({ ...whole, lines }, "The app").words, /each day/);
+  assert.doesNotMatch(copyView({ ...copyIs("partial"), daily: true }, "The app").words, /each day/);
+});
+
 const tick = () => new Promise(r => setImmediate(r));
 const answer = (state: string, people = 0, more = {}) => ({
   available: true,
