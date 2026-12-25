@@ -1,11 +1,10 @@
 /* The page of a person, above the needs: who they are, what the CRM holds, what was said, the team's notes, and their score in each need. */
 import { useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Tab, TabList } from "@astryxdesign/core/TabList";
 import type { App, Person, ScreenView } from "../../../../src/screen-types.ts";
 import { Html, Icon } from "../../_kit/react/kit.tsx";
-import { Head } from "../../_kit/react/page.tsx";
+import { Blank, Head } from "../../_kit/react/page.tsx";
 import { Q, idx, isReal, noContact } from "../people/members.ts";
 import { AddToNeed } from "../people/windows.tsx";
 import { initials } from "../people/said.ts";
@@ -85,19 +84,17 @@ function Top({ K, p }: { K: App; p: Person }) {
 const Nobody = ({ K }: { K: App }) => {
   const none = isReal(K) && !K.P.length;
   return (
-    <div className="ms-screen">
-      <EmptyState
-        headingLevel={2}
-        icon={<Icon name={none ? "users" : "user-x"} size={22} />}
-        title={none ? `No person in ${APPBRAND.name} yet` : "Person not found"}
-        description={
-          none
-            ? "People come from a search or from the CRM."
-            : "No person sits at this place in People. The link may be old."
-        }
-        actions={<Button variant="primary" label={none ? "Go to People" : "Back to People"} data-go="o01-people" />}
-      />
-    </div>
+    <Blank
+      title={none ? `No person in ${APPBRAND.name} yet` : "Person not found"}
+      said={
+        none
+          ? "People come from a search or from the CRM."
+          : "No person sits at this place in People. The link may be old."
+      }
+      does={
+        <Button label={none ? "Go to People" : "Back to People"} icon={<Icon name="users" />} data-go="o01-people" />
+      }
+    />
   );
 };
 

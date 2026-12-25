@@ -2,12 +2,10 @@
    state; every control calls it. */
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { Card } from "@astryxdesign/core/Card";
-import { Heading } from "@astryxdesign/core/Heading";
 import { List, ListItem } from "@astryxdesign/core/List";
 import type { ScreenView } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
-import { Title } from "../../_kit/react/page.tsx";
-import { Sky } from "../../_kit/react/sky.tsx";
+import { Blank, Title } from "../../_kit/react/page.tsx";
 import { SEQ } from "../screen-sequences.ts";
 import { APPBRAND } from "../words.ts";
 import { AddPeople } from "./add.tsx";
@@ -20,39 +18,37 @@ import "./sequences.css";
 
 /** No sequence yet: what one is, and the starts. screen-sequences.ts opens New sequence on a click of data-sq-new. */
 const First = () => (
-  <div className="ms-screen o01sq" data-e29-empty="sequences">
-    <Sky className="first">
-      <Heading level={1}>No sequence yet</Heading>
-      <p>
-        A sequence is a series of messages that {APPBRAND.name} prepares for you, with a wait between each. It stops for
-        a person who replies.
-      </p>
-      <Card className="o01sq-first">
-        <Title>Start from</Title>
-        <List hasDividers>
-          {SEQ.READY.slice(0, 3).map(r => (
-            <ListItem
-              key={r.id}
-              label={r.name}
-              description={r.best}
-              endContent={<small>{length(r)}</small>}
-              onClick={() => {}}
-              data-sq-new=""
-              data-sq-pick={r.id}
-            />
-          ))}
+  <Blank
+    className="o01sq"
+    data-e29-empty="sequences"
+    title="No sequence yet"
+    said={`A sequence is a series of messages that ${APPBRAND.name} prepares for you, with a wait between each. It stops for a person who replies.`}
+  >
+    <Card className="o01sq-first">
+      <Title>Start from</Title>
+      <List hasDividers>
+        {SEQ.READY.slice(0, 3).map(r => (
           <ListItem
-            label="A blank sequence"
-            description="Write every step yourself"
-            endContent={<Icon name="arrow-right" />}
+            key={r.id}
+            label={r.name}
+            description={r.best}
+            endContent={<small>{length(r)}</small>}
             onClick={() => {}}
             data-sq-new=""
-            data-sq-pick="blank"
+            data-sq-pick={r.id}
           />
-        </List>
-      </Card>
-    </Sky>
-  </div>
+        ))}
+        <ListItem
+          label="A blank sequence"
+          description="Write every step yourself"
+          endContent={<Icon name="arrow-right" />}
+          onClick={() => {}}
+          data-sq-new=""
+          data-sq-pick="blank"
+        />
+      </List>
+    </Card>
+  </Blank>
 );
 
 const Sequences: ScreenView = ({ K, state }) => {

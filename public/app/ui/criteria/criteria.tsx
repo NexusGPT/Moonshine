@@ -6,7 +6,7 @@ import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Token } from "@astryxdesign/core/Token";
 import type { App, Criterion, Needs, ScreenView } from "../../../../src/screen-types.ts";
 import { Icon, Press } from "../../_kit/react/kit.tsx";
-import { Head, Title, plus } from "../../_kit/react/page.tsx";
+import { Blank, Head, plus, Title } from "../../_kit/react/page.tsx";
 import { Calibration } from "../calib/calibration.tsx";
 import { Logo } from "../need-parts.tsx";
 import { usePhone } from "../table/table.tsx";
@@ -215,16 +215,12 @@ const Confirmed = ({ K, X }: { K: App; X: Needs }) => {
 };
 
 const NoNeed = () => (
-  <div className="ms-screen">
-    <EmptyState
-      data-cr-noneed=""
-      headingLevel={2}
-      icon={<Icon name="list-checks" size={22} />}
-      title="No need yet"
-      description="Criteria belong to a need. Create a need first, then write its criteria."
-      actions={<Button variant="primary" label="New need" icon={<Icon name="plus" />} data-go="o01-newneed" />}
-    />
-  </div>
+  <Blank
+    data-cr-noneed=""
+    title="No need yet"
+    said="Criteria belong to a need. Create a need first, then write its criteria."
+    does={<Button label="Create a need" icon={<Icon name="plus" />} data-go="o01-newneed" />}
+  />
 );
 const NoCriteria = () => (
   <EmptyState

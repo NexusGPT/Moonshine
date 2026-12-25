@@ -420,12 +420,6 @@
   display: grid;
 }
 .o01ib-pickend,
-.o01ib-connect {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
 .o01ib-wait {
   display: grid;
   align-content: start;

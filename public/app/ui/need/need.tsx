@@ -3,11 +3,10 @@
 import { useEffect, useReducer, useState } from "react";
 import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
-import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Tab, TabList } from "@astryxdesign/core/TabList";
 import type { Need, ScreenView } from "../../../../src/screen-types.ts";
 import { Count, Faces, Icon, Press } from "../../_kit/react/kit.tsx";
-import { Head } from "../../_kit/react/page.tsx";
+import { Blank, Head } from "../../_kit/react/page.tsx";
 import { Beside } from "../../_kit/react/side.tsx";
 import { Logo, NeedState, Ribbon } from "../need-parts.tsx";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
@@ -147,16 +146,12 @@ function Funnel({ n }: { n: Need }) {
 }
 
 const NoNeed = () => (
-  <div className="ms-screen">
-    <EmptyState
-      data-s-noneed=""
-      headingLevel={2}
-      icon={<Icon name="briefcase" size={22} />}
-      title="No need yet"
-      description="A need is a role a client asks you to fill."
-      actions={<Button variant="primary" label="Create a need" icon={<Icon name="plus" />} data-go="o01-newneed" />}
-    />
-  </div>
+  <Blank
+    data-s-noneed=""
+    title="No need yet"
+    said="A need is a role a client asks you to fill."
+    does={<Button label="Create a need" icon={<Icon name="plus" />} data-go="o01-newneed" />}
+  />
 );
 
 const NeedPage: ScreenView = ({ K, state }) => {

@@ -94,15 +94,6 @@
 :where(.o01hm-setup) .astryx-banner {
   margin-top: 10px;
 }
-.o01hm-ways {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-:where(.ms-sky.first) .o01hm-setup {
-  margin-top: 14px;
-  color: var(--ink);
-}
 
 /* four figures, each opens what it counts: Astryx cuts a card at its round corners, these have no box to round */
 :where(.o01hm-four) .ms-figs {

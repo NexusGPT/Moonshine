@@ -7,7 +7,7 @@ import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Tab, TabList } from "@astryxdesign/core/TabList";
 import type { App, Person, ScreenView } from "../../../../src/screen-types.ts";
 import { Html, Icon, Press } from "../../_kit/react/kit.tsx";
-import { Head, Title } from "../../_kit/react/page.tsx";
+import { Blank, Head, Title } from "../../_kit/react/page.tsx";
 import { webLink } from "../dom.ts";
 import { Logo } from "../need-parts.tsx";
 import { Why } from "../need/why.tsx";
@@ -367,26 +367,22 @@ function Side({ K, p }: Of) {
 const Nobody = ({ K }: { K: App }) => {
   const open = !!data(K).open;
   return (
-    <div className="ms-screen">
-      <EmptyState
-        headingLevel={2}
-        data-pf-empty=""
-        icon={<Icon name="user-round-search" size={22} />}
-        title={open ? "No person in this need yet" : "No need yet"}
-        description={
-          open
-            ? `Run a search of this need, or add people ${APPBRAND.name} already has.`
-            : "Create a need, then search for people."
-        }
-        actions={
-          <Button
-            variant="primary"
-            label={open ? "Open the need" : "New need"}
-            data-go={open ? "o01-need" : "o01-newneed"}
-          />
-        }
-      />
-    </div>
+    <Blank
+      data-pf-empty=""
+      title={open ? "No person in this need yet" : "No need yet"}
+      said={
+        open
+          ? `Run a search of this need, or add people ${APPBRAND.name} already has.`
+          : "Create a need, then search for people."
+      }
+      does={
+        open ? (
+          <Button label="Open the need" icon={<Icon name="briefcase" />} data-go="o01-need" />
+        ) : (
+          <Button label="Create a need" icon={<Icon name="plus" />} data-go="o01-newneed" />
+        )
+      }
+    />
   );
 };
 
