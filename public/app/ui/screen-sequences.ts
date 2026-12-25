@@ -18,7 +18,7 @@ import { figuresOf, LIMITS, nextStep, sentByWeek } from "./sequence-figures.ts";
 import { campaignRules } from "./sequences/campaign.ts";
 import { readySequences } from "./sequences/ready.ts";
 import { accountOf, dayAt, figuresOfSteps, fill, gist, initials, linesOf, sector, stopped } from "./sequences/said.ts";
-import { sampleList, sampleSequences } from "./sequences/sample.ts";
+import { firstDoc, sampleList, sampleSequences } from "./sequences/sample.ts";
 import { sendingTimes } from "./sequences/times.ts";
 import { FRESH } from "./sequences/types.ts";
 import { APP } from "../_kit/app.ts";
@@ -98,11 +98,8 @@ function model() {
   function doc(K: App = APP) {
     if (DOC) return DOC;
     if (!K?.P || !shared.O01 || !AppStore) return null;
-    DOC = AppStore.get(
-      KEY,
-      () => ({ list: sample(K), enrolled: { s1: K.P.map(p => pid(K, p)) }, runs: {}, tests: [] }),
-      1
-    );
+    const everyone = K.P.map(p => ({ id: pid(K, p), stage: K.stage(p) }));
+    DOC = AppStore.get(KEY, () => firstDoc(sample(K), everyone, REPLIED), 1);
     if (!Array.isArray(DOC.list)) DOC.list = sample(K);
     /* a sample written before its steps held their texts names each text by its key */
     for (const s of DOC.list) s.steps = withTexts(s.steps || []);

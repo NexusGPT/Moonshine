@@ -181,6 +181,12 @@ export function start() {
        APPSERVICE.messaging the messaging connector's label (the service the accounts connect through)
      With no answer, an answer with no label, or a service nobody chose (state "none"), neutral words: never an outside
      service's name. */
+    const SBARE: { [key: string]: string } = {
+      search: "people search",
+      network: "network",
+      email: "e-mail",
+      messaging: "messaging"
+    };
     const SBASE: { [key: string]: string } = {
       search: "the people search",
       network: "the network",
@@ -189,10 +195,12 @@ export function start() {
     };
     const con = app.connectors || {},
       chans = app.messaging && Array.isArray(app.messaging.channels) ? app.messaging.channels : [];
-    /* a channel label written as a phrase ("a mail", "an invitation") is a plain word, not a name: the neutral words are used */
+    /* a channel label written as a phrase ("a mail", "an invitation") or as the neutral word itself ("E-mail") is a plain word, not a
+       name: the neutral words are used */
     const chan = (id: string) => {
       const c = chans.find((x: { id?: string; label?: string } | null) => x && x.id === id);
-      return c && c.label && !/^(a|an|the)\s/i.test(String(c.label)) ? String(c.label) : null;
+      const label = String(c?.label ?? "");
+      return label && !/^(a|an|the)\s/i.test(label) && label.toLowerCase() !== SBARE[id] ? label : null;
     };
     /* a service nobody connected (the sample one, on own data) has no name to say: the neutral words are used */
     const lab = (k: string) => (con[k]?.label && con[k].state !== "none" ? String(con[k].label) : null);
@@ -201,12 +209,6 @@ export function start() {
        searchName  "Scoutbase" | "people search"       (after "a", "the", "your", "no", "every", or before a noun)
        searchCap   "Scoutbase" | "The people search"   (a sentence's subject)
        searchHead  "Scoutbase" | "People search"       (a label on its own, a title, a column head) */
-    const SBARE: { [key: string]: string } = {
-      search: "people search",
-      network: "network",
-      email: "e-mail",
-      messaging: "messaging"
-    };
     const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
     const given: { [key: string]: string | null } = {
       search: lab("people-search"),

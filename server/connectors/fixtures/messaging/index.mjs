@@ -44,7 +44,7 @@ export default {
   }),
   channels: async () => [
     { id: "email", label: "E-mail" },
-    { id: "network", label: "Network messages" }
+    { id: "network", label: "Network" }
   ],
   repliedSince: async () => ({ replied: false })
 };

@@ -88,6 +88,13 @@ export const layers = (K: App, ns: Need[]) =>
     }))
   ).map((l, i) => ({ ...l, col: DASH.PAL[i] }));
 
+/** The names of the last weeks, each its first day: the newest one holds today and the six days before. */
+const weekNames = (n: number) =>
+  Array.from({ length: n }, (_, i) => {
+    const day = dayAhead((i + 1 - n) * 7 - 6);
+    return `${day.getDate()} ${MON[day.getMonth()]}`;
+  });
+
 /** The people selected in the needs of a signed-in agency, each in the week it happened; the last eight weeks, the newest last. */
 function weeksOfNeeds(X: Needs, ns: Need[]): Needs["weeks"] {
   const picked = ns.flatMap(n =>
@@ -103,10 +110,8 @@ function weeksOfNeeds(X: Needs, ns: Need[]): Needs["weeks"] {
     ),
     weeks = (crm: boolean) => byWeek(picked.filter(x => x.crm === crm).map(x => x.on)),
     search = weeks(false);
-  /* a week is named by its first day: the newest one holds today and the six days before */
-  const day = (i: number) => dayAhead((i - 7) * 7 - 6);
   return {
-    labels: search.map((_, i) => `${day(i).getDate()} ${MON[day(i).getMonth()]}`),
+    labels: weekNames(search.length),
     linkedin: search,
     app: weeks(true),
     recent: 4
@@ -115,11 +120,12 @@ function weeksOfNeeds(X: Needs, ns: Need[]): Needs["weeks"] {
 
 /** SAMPLE: invented totals of the whole team; the needs of the filter get their share of them, by the people they kept. */
 function sampleWeeks(X: Needs): Needs["weeks"] {
-  if (!filtered()) return X.weeks;
+  const labels = weekNames(X.weeks.linkedin.length);
+  if (!filtered()) return { ...X.weeks, labels };
   const kept = (ns: Need[]) => sum(ns.map(n => +(n.kept ?? 0) || 0)),
     share = kept(chosen(X)) / Math.max(1, kept(X.needs.filter(Boolean))),
     of = (a: number[]) => a.map(v => Math.round(v * share));
-  return { ...X.weeks, linkedin: of(X.weeks.linkedin), app: of(X.weeks.app) };
+  return { ...X.weeks, labels, linkedin: of(X.weeks.linkedin), app: of(X.weeks.app) };
 }
 
 /** The people selected in each of the last weeks and in the period chosen; null while nobody was. */
@@ -174,7 +180,7 @@ export function greeting(K: App) {
   const X = data(K),
     hr = new Date().getHours(),
     typed = O01ME?.named ? String(O01ME.name || "").trim() : "",
-    who = X.real ? String(X.teamMe?.()?.first || "").trim() || typed.split(/\s+/)[0] : K.H.member;
+    who = X.real ? String(X.teamMe?.()?.first || "").trim() || typed.split(/\s+/)[0] : K.H.member.split(" ")[0];
   return [hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening", who].filter(Boolean).join(", ");
 }
 

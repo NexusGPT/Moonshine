@@ -1,5 +1,8 @@
 /* The sample team: its members and the needs each one owns. */
 import type { Counts, Member } from "../../../src/screen-types.ts";
+import { dayAhead, dayWords } from "../ui/need-dates.ts";
+import { shared } from "../ui/shared.ts";
+
 export type TeamNeed = Counts & { need: string; client: string; closes: string; state?: string };
 export type TeamExtra = TeamNeed & { owners: number[] };
 export type TeamOther = TeamNeed & { team: string; own: Member[] };
@@ -12,9 +15,12 @@ export type Team = {
   other: TeamOther[];
 };
 export let TEAM: Team;
+const closing = (days: number) => dayWords(dayAhead(days));
 
 /** What this file did when the page loaded: main.ts calls it once, in the page's order. */
 export function start() {
+  /* the first need closes some days after the demo is opened, as the others do */
+  if (shared.DATA) shared.DATA.need.deadline = closing(10);
   TEAM = {
     name: "Projects unit",
     partner: { n: "Marc L.", i: "ML" },
@@ -41,7 +47,7 @@ export function start() {
         contacted: 6,
         replied: 2,
         interview: 1,
-        closes: "18 December",
+        closes: closing(17),
         state: "running"
       },
       {
@@ -54,7 +60,7 @@ export function start() {
         contacted: 2,
         replied: 0,
         interview: 0,
-        closes: "9 January",
+        closes: closing(39),
         state: "running"
       }
     ],
@@ -73,7 +79,7 @@ export function start() {
         contacted: 7,
         replied: 3,
         interview: 2,
-        closes: "15 December"
+        closes: closing(14)
       },
       {
         need: "Risk Analyst",
@@ -86,7 +92,7 @@ export function start() {
         contacted: 4,
         replied: 1,
         interview: 0,
-        closes: "22 December"
+        closes: closing(21)
       }
     ]
   };

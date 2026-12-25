@@ -110,3 +110,13 @@ test("the CRM's copy of the need says the need's title and place", () => {
   assert.match(request.description, /three years/);
   assert.match(request.description, /Dutch and English/);
 });
+
+test("each client the demo's needs name is one of the clients its CRM lists, with those needs open", () => {
+  const demo = readFileSync(path.join(ROOT, "public/app/_data/data.ts"), "utf8"),
+    crmClients = readFileSync(path.join(ROOT, "public/app/ui/copy-sample-clients.ts"), "utf8"),
+    clients = [...new Set([...demo.matchAll(/^ {10}"client": "([^"]+)"/gm)].map(m => m[1]))];
+  assert.equal(clients.length, 3);
+  for (const c of clients) assert.ok(crmClients.includes(`"${c}"`), `${c} is a client of the sample CRM`);
+  for (const [, title] of demo.matchAll(/^ {10}"need": "([^"]+)"/gm))
+    assert.ok(crmClients.includes(`"${title}"`), `${title} is an open request there`);
+});

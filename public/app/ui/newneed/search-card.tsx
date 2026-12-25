@@ -11,6 +11,7 @@ import type { NewNeedSearch, NewNeedValue } from "../../../../src/screen-types-a
 import { Html, Icon } from "../../_kit/react/kit.tsx";
 import { Title } from "../../_kit/react/page.tsx";
 import { AiSampleLine } from "../ai-sample-line.ts";
+import { valuesSaid } from "../criteria/values.ts";
 import { SaidLine } from "../missing.tsx";
 import { many } from "../need/parts.tsx";
 import { nothingConnected, notReady } from "../not-connected.ts";
@@ -471,9 +472,7 @@ export function SearchCard({ X }: { X: Needs }) {
           {view === "bool" ? <AsBoolean s={s} /> : <Manual X={X} s={s} />}
           <div className="nn-row" data-s-rules="">
             <small>Always left out:</small>
-            {leftOut(X).map(v => (
-              <Token key={v} size="sm" label={v} icon={<Icon name="ban" size={12} />} />
-            ))}
+            {valuesSaid(leftOut(X))}
           </div>
           {noAi ? null : <Tweak />}
           <Ways said="Or start over from" list={noAi ? ["similar", "boolean"] : ["jd", "similar", "boolean"]} />
