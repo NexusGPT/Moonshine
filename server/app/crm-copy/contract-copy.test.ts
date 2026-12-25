@@ -2,7 +2,7 @@
 // (server/connectors/fixtures/crm createFixtureCrm), and the seeded sample against a copy over the sample connector; scratch databases
 // <prefix>crm_copy_engine_<pid> and <prefix>crm_copy_engine_<pid>_seed, dropped at the end (prefix: JOURNEYS_DB_PREFIX, else ms_scratch_).
 // DATABASE_URL names the Postgres server (its database is used only to create and drop the scratch ones). Invented data only.
-import { test, before, after } from "node:test";
+import { test, before, after, mock } from "node:test";
 import assert from "node:assert/strict";
 import pg from "pg";
 import { createDatabase } from "../db/index.ts";
@@ -240,6 +240,9 @@ const runOf = async (id: string) => {
   }> = await db.query("select state, cursor, progress from crm_sync_run where id = $1", [id]);
   return rows[0];
 };
+const notFound = async () => {
+  throw Object.assign(new Error("x"), { code: "not-found" });
+};
 const notConnected = async () => {
   throw Object.assign(new Error("x"), { code: "not-connected" });
 };
@@ -389,6 +392,84 @@ test("a copy that stopped 20 hours ago or more starts again from the first page;
   assert.ok(fresh.started);
   assert.notEqual(fresh.id, later.id);
   await copy.stop();
+});
+
+/** A fixture CRM whose first page of people answers when it is told to. */
+function slowCrm() {
+  const fx = createFixtureCrm({ people: PEOPLE, pageSize: 50 });
+  let answer = () => {},
+    asked = () => {};
+  const waiting = new Promise<void>(res => {
+    answer = res;
+  });
+  const reached = new Promise<void>(res => {
+    asked = res;
+  });
+  const listPeople: typeof fx.connector.listPeople = async input => {
+    asked();
+    await waiting;
+    return fx.connector.listPeople(input);
+  };
+  return { connector: { ...fx.connector, listPeople }, reached, answer };
+}
+const until = async (ok: () => Promise<boolean>) => {
+  for (let i = 0; i < 400; i++) {
+    if (await ok()) return;
+    await new Promise(res => setImmediate(res));
+  }
+  assert.fail("it did not come");
+};
+
+test("a page of 90 seconds is not taken for a dead copy", async t => {
+  await emptied();
+  mock.timers.enable({ apis: ["setInterval"] });
+  t.after(() => mock.timers.reset());
+  const slow = slowCrm();
+  const engine = () => createContractCopy({ db, name: "fixture", connector: slow.connector, log: () => {} });
+  const copy = engine();
+  const s = await copy.start({ kind: "manual" });
+  assert.ok(s.started);
+  await slow.reached;
+  await db.query("update crm_sync_run set heartbeat_at = now() - interval '90 seconds' where id = $1", [s.id]);
+  mock.timers.tick(15_000);
+  await until(
+    async () =>
+      (await db.query("select heartbeat_at > now() - interval '30 seconds' as ok from crm_sync_run")).rows[0].ok
+  );
+  assert.deepEqual(await engine().tick(), { resumed: null, started: null }, "another process leaves it alone");
+  slow.answer();
+  await copy.idle();
+  assert.equal((await runOf(s.id)).state, "done");
+});
+
+test("a CRM that never answers a page counts as unavailable: it does not hold the only copy for ever", async () => {
+  await emptied();
+  const never = slowCrm();
+  const connector = { ...never.connector, listClients: notFound, listNeeds: notFound };
+  const copy = createContractCopy({ db, name: "fixture", connector, pageLimitMs: 20, log: () => {} });
+  const s = await copy.start({ kind: "manual" });
+  assert.ok(s.started);
+  await copy.idle();
+  assert.equal((await runOf(s.id)).progress.objects.people.pagesFailed, 1);
+});
+
+test("two loops on one run: one wins, and no page is counted twice", async () => {
+  await emptied();
+  const slow = slowCrm();
+  const engine = () => createContractCopy({ db, name: "fixture", connector: slow.connector, log: () => {} });
+  const one = engine(),
+    two = engine();
+  const s = await one.start({ kind: "manual", autorun: false });
+  assert.ok(s.started);
+  const loops = [one.runLoop(s.id), two.runLoop(s.id)];
+  /* both have read the same place before either page comes */
+  await slow.reached;
+  await new Promise(res => setTimeout(res, 50));
+  slow.answer();
+  const ends = (await Promise.all(loops)).map(l => l.state).sort();
+  assert.deepEqual(ends, ["done", "stopped"]);
+  const run = await runOf(s.id);
+  assert.deepEqual([run.state, run.progress.objects.people.read], ["done", 3]);
 });
 
 test("the built-in copy leaves a connector's run alone, and each engine answers its own runs and lines", async () => {

@@ -29,7 +29,8 @@
      progress  crm_sync_run.progress = { engine: "connector", connector, objects: { people, clients, needs: { read, written, failed,
                pagesFailed, removed } }, error?, reason? }; cursor = { object, after, pages }.
      steps     one step = one page: its lines, the cursor and the progress are written in ONE transaction, so a stop or a crash never
-               loses or repeats a page. start resumes a run stopped less than RESUME_HOURS ago at its cursor; start and tick take up a run
+               loses or repeats a page. They are written only where the cursor is still the one the step read: of two loops on one
+               run, one wins. A loop writes its heartbeat while it waits for a page. start resumes a run stopped less than RESUME_HOURS ago at its cursor; start and tick take up a run
                of this CRM whose heartbeat is old, which a restart left behind. An older run is left as it is: the list has moved on
                since, so its place in it, and who it saw, say nothing any more.
      logs      the object, counts and a code (log.ts). Never a name, an e-mail, a phone or a text of the CRM. */
@@ -38,6 +39,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { id as idShape } from "../../connectors/contracts/_shapes.ts";
 import { person as personShape, client as clientShape, need as needShape } from "../../connectors/contracts/crm.ts";
+import { ConnectorError } from "../../connectors/errors.ts";
 import { faultOf } from "../db/database.ts";
 import { loadRun } from "./run-state.ts";
 import { ensureCrmCopy, countOf, countsOf } from "./schema.ts";
@@ -47,6 +49,10 @@ import { SAMPLE_CONNECTOR } from "./sources.ts";
 import { searchSql } from "./upsert.ts";
 
 export const STALE_HEARTBEAT_SECONDS = 60;
+/** A loop says it lives this often, also while it waits for a slow page. */
+const HEARTBEAT_MS = 15_000;
+/** A page the CRM has not answered by then counts as no answer: it would hold the only copy for ever. */
+const PAGE_LIMIT_MS = 5 * 60_000;
 /** A copy goes on where it stopped within the same day; the daily copy starts a new one after that. */
 const RESUME_HOURS = 20;
 export const OPEN_STATE = 5;
@@ -272,25 +278,33 @@ export function createContractCopy({
   db,
   connector,
   name,
-  log: sink = consoleLog
+  log: sink = consoleLog,
+  pageLimitMs = PAGE_LIMIT_MS
 }: {
   db: Database;
   connector: Partial<CrmLists> | null | (() => Partial<CrmLists> | null | Promise<Partial<CrmLists> | null>);
   name: string;
   log?: import("./log.ts").Sink;
+  pageLimitMs?: number;
 }) {
   const lg = makeLog(sink);
   const getConnector = typeof connector === "function" ? connector : async () => connector;
   const active: Map<string, { stop: boolean; done: Promise<void> }> =
     new Map(); /* run id -> { stop, done } of a loop of THIS process */
 
-  async function save(tx: Queryable, id: string, cursor: Cursor, progress: Progress) {
+  /** Saves a step, or throws Superseded: the run was stopped, or another loop read this page before. `was` is the cursor read. */
+  async function save(tx: Queryable, id: string, was: unknown, cursor: Cursor, progress: Progress) {
     const r = await tx.query(
-      "update crm_sync_run set cursor = $2::jsonb, progress = $3::jsonb, heartbeat_at = now() where id = $1 and state = 'running'",
-      [id, JSON.stringify(cursor), JSON.stringify(progress)]
+      `update crm_sync_run set cursor = $2::jsonb, progress = $3::jsonb, heartbeat_at = now()
+       where id = $1 and state = 'running' and cursor is not distinct from $4::jsonb`,
+      [id, JSON.stringify(cursor), JSON.stringify(progress), was == null ? null : JSON.stringify(was)]
     );
-    return r.rowCount > 0;
+    if (!r.rowCount) throw new Superseded();
   }
+  const beat = (id: string) =>
+    db
+      .query("update crm_sync_run set heartbeat_at = now() where id = $1 and state = 'running'", [id])
+      .catch(() => lg("run", "heartbeat-failed"));
   async function finish(id: string, state: SyncRunRow["state"], progress: Progress) {
     const r = await db.query(
       "update crm_sync_run set state = $2, ended_at = now(), heartbeat_at = now(), progress = $3::jsonb where id = $1 and state = 'running'",
@@ -304,6 +318,19 @@ export function createContractCopy({
       );
   }
 
+  /** What the CRM answers, or "unavailable" when it takes longer than a page may. */
+  async function inTime<T>(answer: Promise<T>): Promise<T> {
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<never>((_, no) => {
+      timer = setTimeout(() => no(new ConnectorError("unavailable")), pageLimitMs);
+    });
+    try {
+      return await Promise.race([answer, late]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   /** Reads one page of the cursor's object. Answers { items } or { code }. */
   async function readPage(
     read: ReadList,
@@ -311,7 +338,7 @@ export function createContractCopy({
     after: string | null
   ): Promise<{ items: unknown[]; next: string | null; code?: undefined } | { code: string }> {
     try {
-      const answer = await read({ ...LISTS[object].args, ...(after ? { after } : {}) });
+      const answer = await inTime(read({ ...LISTS[object].args, ...(after ? { after } : {}) }));
       const page = answer && typeof answer === "object" && Array.isArray(answer.items) ? answer : null;
       if (!page) return { code: "invalid" };
       return { items: page.items, next: typeof page.next === "string" && page.next ? page.next : null };
@@ -420,8 +447,7 @@ export function createContractCopy({
       progress.lastCode = got.code;
       lg(object, "page-failed", { page: cursor.pages + 1 });
       lg(object, "list-incomplete", { read: p.read });
-      await db.transaction(tx => save(tx, id, nextObject(), progress));
-      return { ended: false, state: "running" };
+      return kept(save(db, id, run.cursor, nextObject(), progress));
     }
     /* by key: a page may name a record twice, and one statement cannot write a line twice. What it said last stays */
     const byKey: Map<unknown, CopyRow> = new Map(),
@@ -441,9 +467,8 @@ export function createContractCopy({
     const rows = [...byKey.values()];
     p.read += got.items.length;
     const listDone = !got.next;
-    let stillRunning = true;
-    await db
-      .transaction(async tx => {
+    const end = await kept(
+      db.transaction(async tx => {
         p.before ??= await countOf(tx, `select count(*) as n from ${LISTS[object].table} where ${live(object)}`, [
           name
         ]);
@@ -463,20 +488,18 @@ export function createContractCopy({
             if (name !== SAMPLE_CONNECTOR) await hideSample(tx, object);
           } else lg(object, "list-incomplete", { read: p.read });
         }
-        stillRunning = await save(
+        await save(
           tx,
           id,
+          run.cursor,
           listDone ? nextObject() : { object, after: got.next, pages: cursor.pages + 1 },
           progress
         );
-        if (!stillRunning) throw new Superseded();
       })
-      .catch(e => {
-        if (!(e instanceof Superseded)) throw e;
-      });
-    if (!stillRunning) return { ended: true, state: "stopped" };
-    if (listDone) lg(object, "list-read", { read: p.read, written: p.written, failed: p.failed, removed: p.removed });
-    return { ended: false, state: "running" };
+    );
+    if (listDone && !end.ended)
+      lg(object, "list-read", { read: p.read, written: p.written, failed: p.failed, removed: p.removed });
+    return end;
   }
 
   /** Calls the next step until the run ends or is stopped; `maxSteps` leaves a run half-way (a test's way). */
@@ -489,6 +512,8 @@ export function createContractCopy({
     });
     const rec = { stop: false, done };
     active.set(id, rec);
+    const beats = setInterval(() => beat(id), HEARTBEAT_MS);
+    beats.unref?.();
     const from = {};
     let steps = 0;
     try {
@@ -521,6 +546,7 @@ export function createContractCopy({
         if (r.ended) return { ended: true, state: r.state, steps };
       }
     } finally {
+      clearInterval(beats);
       active.delete(id);
       loopDone();
     }
@@ -680,3 +706,12 @@ export function createContractCopy({
 }
 
 class Superseded extends Error {}
+/** How a step ends once its page is saved: the loop goes on, or ends when the run is no longer its own. */
+const kept = (saved: Promise<void>): Promise<StepEnd> =>
+  saved.then(
+    () => ({ ended: false, state: "running" }),
+    e => {
+      if (!(e instanceof Superseded)) throw e;
+      return { ended: true, state: "stopped" };
+    }
+  );
