@@ -39,6 +39,7 @@ const NOTHING: Answer = {
   skipped: [],
   parts: { crm: part({ logos: [FOLIO, LEDGER] }), "people-search": part(), messaging: part(), "ai-steps": part() },
   copy: null,
+  fromFile: 0,
   sample: false
 };
 type Given = Partial<Omit<Answer, "steps" | "parts">> & {
@@ -149,6 +150,27 @@ test("who the copy kept is said once on Home: in the CRM's row while the card sh
   for (const state of ["copying", "whole", "partial", "stopped", "waiting"] as const)
     assert.equal(copyLine({ ...done, copy: { state, people: 3, at: null } }), null, `the night's copy, ${state}`);
   for (const copy of [null, "unread"] as const) assert.equal(copyLine({ admin: false, copy }), null);
+});
+
+test("an agency with no CRM whose people came from a file: the row is done and says how many", () => {
+  for (const given of [{}, { skipped: ["crm" as const] }]) {
+    const state = answer({ ...given, fromFile: 1240 }),
+      row = crm(state);
+    assert.deepEqual([row.name, row.done, row.account, row.act], ["Your CRM", true, "1,240 people from a file", null]);
+    assert.deepEqual(
+      names(state, false),
+      ["People search", "Network messages", "AI", "First need"],
+      "above the figures"
+    );
+  }
+  assert.equal(names(answer({ skipped: ["crm"] }))?.includes("Your CRM"), false, "done without, and no file");
+});
+
+test("a CRM somebody began to connect is not done because of a file, and its copy says its own", () => {
+  const waits = answer({ fromFile: 240, parts: { crm: part({ state: "waits for its key" }) } });
+  assert.equal(crm(waits).act?.says, "Connect");
+  const running = { ...copying("copying", 3), fromFile: 240 };
+  assert.deepEqual([crm(running).done, crm(running).account], [false, "Example Talent"]);
 });
 
 test("connected with invented data is not done", () => {

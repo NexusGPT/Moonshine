@@ -73,6 +73,8 @@ export type SetupAnswer =
       parts: { [kind in "crm" | "people-search" | "messaging" | "ai-steps"]: SetupPart };
       /** null when no CRM is connected */
       copy: CopyState | null;
+      /** how many people came from an imported file and are here now */
+      fromFile: number;
       /** the sample agency's records are still there */
       sample: boolean;
     };

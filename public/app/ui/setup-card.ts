@@ -68,9 +68,16 @@ const crmName = () => partState("crm")?.label.split(":")[0];
 const saidOf = (now: CopySeen, admin: boolean) => homeSaid(now, admin, does, copy?.mine(), crmName());
 const does = { start: () => void copy?.start(), again: () => copy?.again() };
 
-const isDone = ({ steps, copy: c }: Setup, step: keyof Setup["steps"]) =>
-  steps[step] || (step === "crm" && !!c && c !== "unread" && c.state === "whole");
+/** No CRM is connected, or the agency does without one, and its people came from a file: they are here, so this step is done. */
+const byFile = ({ parts, skipped, fromFile }: Setup) =>
+  fromFile > 0 && (skipped.includes("crm") || parts.crm.state === "not connected");
+const isDone = (state: Setup, step: keyof Setup["steps"]) => {
+  const { steps, copy: c } = state;
+  return steps[step] || (step === "crm" && ((!!c && c !== "unread" && c.state === "whole") || byFile(state)));
+};
 
+const fromFileSaid = ({ fromFile: n }: Setup) =>
+  `${n.toLocaleString("en")} ${n === 1 ? "person" : "people"} from a file`;
 function partRow(state: Setup, { kind, step, skip }: (typeof ORDER)[number]): Row {
   const { account, logo, logos } = state.parts[kind],
     network = APPSERVICE.networkHead,
@@ -92,6 +99,8 @@ function partRow(state: Setup, { kind, step, skip }: (typeof ORDER)[number]): Ro
         : done
           ? saidOf(state.copy, true)
           : (saidOf(state.copy, true) ?? copySaid(lineView(state.copy, APPBRAND.name, crmName()), true, does));
+  if (kind === "crm" && !state.steps.crm && byFile(state))
+    return { ...row, done, logos: [], account: fromFileSaid(state) };
   if (done && !line) return { ...row, done, logos: logo ? [logo] : [] };
   if (line) {
     const { act = null, ...said } = line;
@@ -134,9 +143,9 @@ const NEED: Row = {
 export function setup({ empty = false }: { empty?: boolean } = {}, state: Seen = seen()) {
   if (!state.admin) return null;
   const { steps, skipped, sample } = state;
-  const rows = ORDER.filter(p => !skipped.some(s => s === p.kind) && (empty || !isDone(state, p.step))).map(p =>
-    partRow(state, p)
-  );
+  const rows = ORDER.filter(
+    p => (!skipped.some(s => s === p.kind) || (p.kind === "crm" && byFile(state))) && (empty || !isDone(state, p.step))
+  ).map(p => partRow(state, p));
   if (empty || !steps.need) rows.push(NEED);
   return rows.length || sample ? { rows, sample } : null;
 }

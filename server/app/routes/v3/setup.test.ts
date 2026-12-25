@@ -33,6 +33,7 @@ const answer = ({ cards = [], ...given }: Partial<Given> = {}) =>
     docs: {},
     skipped: [],
     copy: null,
+    fromFile: 0,
     logos: NO_LOGOS,
     ...given
   });

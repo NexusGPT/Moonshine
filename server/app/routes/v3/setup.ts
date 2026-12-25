@@ -7,6 +7,7 @@
             skipped       the parts the agency does without, while they are not connected
             parts         each service: the word of its card, the account, its logo and the logos to pick from
             copy          how the copy of the CRM stands (crm-copy/engine.ts), null when no CRM is connected
+            fromFile      how many people of an imported file are here
             sample        the sample agency's records are still there
    PUT  /api/v3/setup/skip          the administrator, { part: "crm" | "ai-steps" } -> { ok, skipped }: the agency does without
           that part; skipped is what the next GET answers. Nothing undoes it but connecting the part.
@@ -23,7 +24,9 @@ import { loadSettings, ROOT } from "../../../settings/load.ts";
 import type { Settings } from "../../../settings/schema.ts";
 import { copyForMember } from "../../crm-copy/copy-state.ts";
 import { copyNow } from "../../crm-copy/engine.ts";
-import { ensureState } from "../../crm-copy/schema.ts";
+import { ensureCrmCopy, ensureState } from "../../crm-copy/schema.ts";
+import { NOT_OF_A_FILE } from "../../crm-copy/sources.ts";
+import type { Rows } from "../../db/database.ts";
 import type { Ctx as RouterCtx } from "../../router.ts";
 import { readCards, STATE_WORDS } from "../../usecases/connections/connector-keys.ts";
 import { clearSample, type Docs, holdsSample } from "../../usecases/setup/clear-sample.ts";
@@ -89,6 +92,7 @@ export function setupOf(given: {
   docs: Docs;
   skipped: Skippable[];
   copy: CopyState | null;
+  fromFile: number;
   logos: Logos;
 }): Extract<SetupAnswer, { admin: true }> {
   const { connectors, cards, docs, copy } = given;
@@ -121,6 +125,7 @@ export function setupOf(given: {
       "ai-steps": part("ai-steps")
     },
     copy,
+    fromFile: given.fromFile,
     sample: holdsSample(docs)
   };
 }
@@ -154,12 +159,19 @@ async function setupNow(ctx: RouterCtx) {
     [["x.needs", "data"]]
   );
   const docs: Docs = Object.fromEntries(rows.map(r => [r.key, r.doc]));
+  await ensureCrmCopy(ctx.db);
+  const {
+    rows: [file]
+  }: Rows<{ n: number }> = await ctx.db.query(
+    `select count(*)::int as n from crm_person where removed_at is null and not (${NOT_OF_A_FILE})`
+  );
   return setupOf({
     connectors,
     cards,
     docs,
     skipped: await skippedParts(ctx.db),
     copy,
+    fromFile: file.n,
     logos: await logosOf(settings)
   });
 }
