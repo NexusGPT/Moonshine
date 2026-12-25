@@ -142,6 +142,17 @@ describe("an e-mail step for someone who opted out", () => {
     assert.deepEqual([m.sent, (await runOf("ada")).steps[0].skipped], [[], SKIPPED]);
   });
 
+  it("'Do not contact' still stops every channel, for someone found on the web who shares their second address with the CRM", async () => {
+    await line("1", ["ada.home@example.com"], { noEmail: null, dnc: true });
+    const ada = person("ada", { contact: { workEmail: "ada@example.com", personalEmails: ["ada.home@example.com"] } });
+    for (const steps of [STEPS, [{ ch: "msg", d: 0, b: "Hello {first}." }]]) {
+      await enrol([ada], { steps });
+      const m = service();
+      await run(m);
+      assert.deepEqual([m.sent, (await runOf("ada")).held], [[], "marked do not contact in the CRM"]);
+    }
+  });
+
   it("a line removed from the CRM still counts; the record of an earlier dry run gives way once sending is real", async () => {
     await line("1", ["ada@example.com"], { removed: "2026-12-01" });
     const dry = { ch: "out", on: "2026-12-08T10:00:00.000Z", dry: true, by: "timer" };

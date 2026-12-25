@@ -94,7 +94,7 @@ test("someone of the CRM by their record, someone found on the web by the record
   const ada = { id: "a", bo: { id: "candidate:1" } },
     web = { id: "web-1" },
     other = { id: "web-2" };
-  const K = part({ P: [ada, web, other, { id: "b", bo: { id: "candidate:9" } }] });
+  const K = part({ P: [ada, web, other, { id: "b", bo: { id: "candidate:9" } }], redraw() {} });
   assert.deepEqual(marksOf(K, part(ada)), said(false, false, false), "nothing is known yet");
   assert.equal(canEmail(K, part(ada)), true);
   await settled();
@@ -113,11 +113,11 @@ test("someone of the CRM by their record, someone found on the web by the record
 
 test("a mark the app kept stands with those of the copy; one the copy gained since shows once a copy ended", async () => {
   const p = { id: "c", bo: { id: "candidate:3", doNotContact: true } },
-    K = part({ P: [p] });
+    K = part({ P: [p], redraw() {} });
   assert.deepEqual(await known(K, part(p)), said(true, false, false));
   assert.equal(canEmail(K, part(p)), false);
   const q = { id: "d", bo: { id: "candidate:4" } },
-    L = part({ P: [q] });
+    L = part({ P: [q], redraw() {} });
   assert.deepEqual(await known(L, part(q)), said(false, false, false));
   server.marks = { "candidate:4": said(false, true, false) };
   O01COPY.forget();
@@ -126,7 +126,7 @@ test("a mark the app kept stands with those of the copy; one the copy gained sin
 
 test("the copy that does not answer takes no mark away", async () => {
   const p = { id: "e", bo: { id: "candidate:5" } },
-    K = part({ P: [p] });
+    K = part({ P: [p], redraw() {} });
   server.marks = { "candidate:5": said(false, true, false) };
   assert.equal((await known(K, part(p))).noEmail, true);
   server.down = true;
@@ -136,7 +136,7 @@ test("the copy that does not answer takes no mark away", async () => {
 
 test("another copy may bring someone found on the web: they are compared again", async () => {
   const web = { id: "web-7" },
-    K = part({ P: [web] });
+    K = part({ P: [web], redraw() {} });
   assert.equal((await known(K, part(web))).noEmail, false);
   Object.assign(server, {
     version: "of the night",
@@ -155,7 +155,7 @@ test("on screen: none, one or two marks, and Do not contact alone; in a list the
     "candidate:14": said(false, false, true)
   };
   const P = [10, 11, 12, 13, 14].map(n => ({ id: `p${n}`, bo: { id: `candidate:${n}` } })),
-    K = part({ P }),
+    K = part({ P, redraw() {} }),
     page = document.createElement("div"),
     root = createRoot(page);
   const draw = (small: boolean) =>

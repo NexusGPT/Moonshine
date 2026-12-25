@@ -23,6 +23,7 @@ import type {
   SearchField
 } from "../../../src/screen-types.ts";
 import { DATA_VERSION } from "../_data/data.ts";
+import { marksOf } from "./contact-marks.ts";
 import { APPBOOT, AppStore } from "./store.ts";
 import { APPSERVICE, APPWORDS } from "./words.ts";
 import { TEAM } from "../_kit/team.ts";
@@ -1251,8 +1252,7 @@ export function start() {
     const critBack = () => {
       if (!CUR) return;
       crit.forEach(c => POOL.set(c.id, c));
-      const wait = (CUR.ids || []).filter(id => !POOL.has(id));
-      CUR.ids = [...crit.map(c => c.id), ...wait];
+      CUR.ids = [...crit.map(c => c.id), ...(CUR.ids || []).filter(id => !POOL.has(id))];
       CUR.so = scored.map(c => c.id);
     };
     const critFill = (st: { ids: string[] | undefined; so: string[] | undefined; readonly S: ScoreSettings }) => {
@@ -2370,7 +2370,7 @@ export function start() {
     }
     X.hideSequences = L => (!REAL || !HIDE_SAMPLE || !Array.isArray(L) ? L : hideList(L, s => sampleSeq(s)));
     X.real = REAL;
-    X.canContact = p => !(p && p.bo && p.bo.doNotContact === true);
+    X.canContact = p => !p || !marksOf(K, p).doNotContact;
     return X;
   };
   /* The icon lies over the letter tile (edge = the width of its border), hidden until it has loaded; a failed icon is

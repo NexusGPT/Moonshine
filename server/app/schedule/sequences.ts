@@ -447,6 +447,7 @@ export function mailsOf(p: JobPerson) {
     .map(v => str(typeof v === "string" ? v : v?.address))
     .filter(Boolean);
 }
+const everyMail = (p: JobPerson) => [...mailsOf(p), str(p.contact?.email)];
 /** Where a step goes: the person's first e-mail address, else their profile link. */
 export function addressOf(p: JobPerson, channel: string) {
   if (channel !== "email") return PROFILE_RE.test(str(p.linkedin)) ? str(p.linkedin) : null;
@@ -528,10 +529,15 @@ function planOf(
   };
 }
 
-/** The person as the contact rules read one: a LinkedIn handle, an e-mail address, their employers now. */
+/** The person's record in the CRM, by what the app keeps of it. */
+const crmIdOf = (p: JobPerson) => (p.bo?.id == null ? null : String(p.bo.id));
+/** The person as the contact rules read one: a LinkedIn handle, an e-mail address, their employers now, and by what else the CRM
+    may know them. */
 export const ruleOf = (p: JobPerson, url: string | null, email: string | null) => ({
   url,
   email,
+  crmId: crmIdOf(p),
+  mails: everyMail(p),
   experience: (Array.isArray(p.positions) ? p.positions : []).map(x => ({
     company: x?.company,
     current: x?.to == null
@@ -755,11 +761,7 @@ export async function runSequences({
   });
   /* by all that is known of them, not only by the address written to */
   const optedOut = (who: JobPerson) =>
-    noEmail(db, {
-      crmId: who.bo?.id == null ? null : String(who.bo.id),
-      handle: handleOf(who),
-      mails: [...mailsOf(who), str(who.contact?.email)]
-    });
+    noEmail(db, { crmId: crmIdOf(who), handle: handleOf(who), mails: everyMail(who) });
   for (const p of plans) {
     const who = ctx.people.get(p.person),
       old = recordOf(D0, p);

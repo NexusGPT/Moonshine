@@ -497,7 +497,7 @@ function model() {
 
   /* ---------- the state of the address ---------- */
   const contacted = (K: App, p: Person) => K.stage(p) === REPLIED || K.stage(p) === "Interview";
-  const tickAll = (K: App) => new Set(K.P.filter(p => !contacted(K, p)).map(K.idx));
+  const tickAll = (K: App) => new Set(K.P.filter(p => !contacted(K, p) && data(K).canContact(p)).map(K.idx));
   function reset(K: App, st: string) {
     const D0 = doc(K);
     if (!D0) throw new Error("The sequences document is not loaded");
@@ -734,7 +734,7 @@ function model() {
     async addPeople(K: App) {
       if (notReady("messaging")) return;
       const s = openSeq(),
-        ps = [...Q.add].flatMap(i => K.P[i] ?? []);
+        ps = [...Q.add].flatMap(i => K.P[i] ?? []).filter(p => data(K).canContact(p));
       set(K, { asking: true });
       const go = await O01REASON.askSequence(K, O01X, ps, s.name);
       Q.asking = false;

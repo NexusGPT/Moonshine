@@ -59,6 +59,8 @@ async function read(K: App) {
   if (now === said) return;
   said = now;
   for (const tell of heard) tell();
+  /* what a page offers someone hangs on their marks too */
+  K.redraw();
 }
 
 /** What is known of them now; asks for the rest, and useMarks draws again once it is there. */

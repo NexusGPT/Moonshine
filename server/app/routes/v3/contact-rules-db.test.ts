@@ -69,6 +69,37 @@ describe("the wait between contacts", () => {
   });
 });
 
+describe("do not contact in the CRM", () => {
+  let s;
+  before(async () => {
+    s = await scratch();
+  });
+  after(async () => {
+    if (s) assert.equal(await s.drop(), 0, "0 scratch databases left");
+  });
+
+  it("is asked of all that is known of a person: their record, and each of their addresses", async () => {
+    const DNC = "marked do not contact in the CRM";
+    await s.db.query(
+      `insert into crm_person (id, kind, crm_id, first_name, emails, do_not_contact)
+       values ('candidate:zz-cr', 'candidate', 'zz-cr', 'Invented', '["Marked.Home@example.com", ""]', true)`
+    );
+    const { refusal } = await contactRules(s.db, NOW);
+    const known = { url: at("known-to-the-web-invented") };
+    assert.equal(await refusal({ ...known, crmId: "candidate:zz-cr" }), DNC);
+    assert.equal(
+      await refusal({ ...known, email: "work@example.com", mails: ["work@example.com", "marked.home@example.com "] }),
+      DNC
+    );
+    assert.equal(await refusal({ ...known, email: "marked.home@example.com" }), DNC);
+    assert.equal(
+      await refusal({ ...known, crmId: "candidate:other", email: "work@example.com", mails: ["", "work@example.com"] }),
+      null
+    );
+    assert.equal(await refusal(known), null);
+  });
+});
+
 /* The sequences' sends, which only their run records hold (schedule/sequences.ts: a step the timer sent with the own setup, or one the
    service's campaign sent, recorded by the messaging events job or the campaign sync): they start the wait too, for every other
    sequence and for the similar run; a sequence's own steps never hold its next one. */
