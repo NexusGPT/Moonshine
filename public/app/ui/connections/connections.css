@@ -84,6 +84,9 @@
   margin-right: 8px;
   color: var(--text);
 }
+.o01cx-who:not(:last-child) {
+  margin-right: 8px;
+}
 /* the name of an account can be long: it stays on its line, whole on hover; a missing permission is always whole */
 .o01cx-is:has(.o01cx-who):not(:has(code)) {
   overflow: hidden;
