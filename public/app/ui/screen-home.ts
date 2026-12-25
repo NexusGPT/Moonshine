@@ -203,6 +203,7 @@ export async function readCopied(K: App) {
 
 /** A copy ended: what was counted is not true any more. */
 export function recount(K: App) {
+  O01COPY.forget();
   copied.asked = false;
   if (document.querySelector("[data-o01hf]")) void readCopied(K);
 }
