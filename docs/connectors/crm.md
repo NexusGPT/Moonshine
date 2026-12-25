@@ -97,9 +97,12 @@ The contract test runs `viewPeople()` on the first view `views()` answers, then 
 - people go to `crm_person`, clients to `crm_company`, open needs to `crm_opportunity`; only the fields of the contract's shapes are stored (a gender, a birth date or an age a connector answers is dropped);
 - a second copy writes the same lines again: nothing is doubled, only the times change;
 - a line your CRM no longer lists is marked removed, never deleted, and only when its whole list was read with no failed page;
+- an empty list removes nobody. People, or clients, wait when more than one in five of them, and at least ten, would go in one copy: they stay until your CRM lists them again, or until an administrator presses "Remove them" on Connections or on Home;
+- a line whose record does not hold the contract's shape is not written, and still counts as listed, so answer its `id` whatever else is wrong. When a record has no `id` that can be read, that copy removes nobody from that list;
+- another CRM or another key put in place during a copy ends it: nothing of the new one is written under the old one's name;
 - a page that throws counts 1 failed for its object and ends that list; the copy goes on with the next object. A copy that read nothing ends "failed" with a plain reason;
 - a page that throws `not-connected` (the CRM lost its key half-way) stops the copy at its place: no other list is read, that page does not count as failed, and nobody is marked removed. Once the CRM has its key again, "Copy now" goes on from the same page;
-- under the CRM's row, Connections shows how many people were read so far, then how the copy ended: a green check only when every page of every list was read, "Copied in part" when a page could not be, "The copy stopped." when it ended before its lists did or never started. The History holds the time of the last copy and, per object, read, written and failed. Stop and start again resume at the cursor of the page reached, and so does "Copy now" after a restart of the server that cut a copy short.
+- under the CRM's row, Connections shows how many people were read so far, then how the copy ended: a green check only when every page of every list was read, "Copied in part" when a page could not be, "The copy stopped." when it ended before its lists did or never started. The History holds the time of the last copy and, per object, read, written and failed. Stop and start again resume at the cursor of the page reached, and so does "Copy now" after a restart of the server that cut a copy short; after 20 hours a copy starts again from the first page.
 
 The log lines of the copy carry the object, counts and a code: never a name, an e-mail, a phone or a text of your CRM.
 
