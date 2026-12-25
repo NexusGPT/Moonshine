@@ -734,7 +734,7 @@ function model() {
         : "<b>Inbox</b>";
     },
     acts: K =>
-      `<span class="o01ib-sy">${linked() ? `<i class="live"></i>${K.esc(linked())} connected` : "No account connected"}</span><button class="btn" data-go="o01-connections">${K.ic("plug")}<span class="lbl">Accounts</span></button>${data(K).real ? "" : `<button class="btn ${Q.sel ? "" : "pri"}" data-s-new>${K.ic("pen-line")}<span class="lbl">New message</span></button>`}`,
+      `<span class="o01ib-sy">${linked() ? `${K.esc(linked())} connected` : "No account connected"}</span><button class="btn" data-go="o01-connections">${K.ic("plug")}<span class="lbl">Accounts</span></button>${data(K).real ? "" : `<button class="btn ${Q.sel ? "" : "pri"}" data-s-new>${K.ic("pen-line")}<span class="lbl">New message</span></button>`}`,
     esc(K) {
       if (Q.nt) set(K, { nt: null });
       else if (Q.add) set(K, { add: false, pick: null });
