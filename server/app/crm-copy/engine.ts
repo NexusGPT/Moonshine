@@ -83,8 +83,9 @@ export async function source() {
 }
 
 /** What follows a whole copy of a CRM, whatever it holds: the sample leaves when an administrator started the copy (kind "first",
-    routes/v3/crm-sync.ts) after reading that it would. No other copy deletes anything of it. Then the former CRM's people and clients
-    leave, but for one that lists nobody: an empty CRM is a permission or a filter more often than an agency with no people. */
+    routes/v3/crm-sync.ts) after reading that it would. No other copy deletes anything of it. Then the former CRM's lines leave, each
+    kind only when this CRM lists some of it: an empty list of people, of clients or of requests is a permission or a filter more often
+    than an agency that has none. */
 export const wholeCopyOf = (name: string) => async (tx: Queryable, run: WholeRun) => {
   const said = makeLog(consoleLog);
   if (run.kind === "first" && name !== SAMPLE_CONNECTOR) {
@@ -98,8 +99,7 @@ export const wholeCopyOf = (name: string) => async (tx: Queryable, run: WholeRun
       said("run", "sample-kept");
     }
   }
-  if (!run.people) return;
-  const lines = await leaveFormer(tx, name);
+  const lines = await leaveFormer(tx, name, run.wrote);
   if (lines) said("run", "former-left", { lines });
 };
 

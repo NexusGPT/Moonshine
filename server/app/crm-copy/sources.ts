@@ -7,6 +7,7 @@
 
 import { z } from "zod";
 import type { Queryable, Rows } from "../db/database.ts";
+import type { CopyObject } from "./contract-copy.ts";
 
 /** The sample CRM connector's name in the settings (connectors/crm/sample). */
 export const SAMPLE_CONNECTOR = "sample";
@@ -75,16 +76,35 @@ export async function prefixOf(tx: Queryable, connector: string): Promise<string
 /** The CRM's own number of a line, from its key's: "s2-51001" is record 51001. */
 export const crmNumberOf = (id: string) => id.replace(/^s[1-9]\d*-/, "");
 
+const [PEOPLE, CLIENTS, CONTACTS, REQUESTS, PROPOSALS, ACTIONS] = LINES;
+/** What leaves with each list of a new CRM, in the order of LINES: an action goes with what it is about. */
+const FORMER: readonly { list: CopyObject; line: (typeof LINES)[number]; about?: string }[] = [
+  { list: "people", line: PEOPLE },
+  { list: "clients", line: CLIENTS },
+  { list: "clients", line: CONTACTS },
+  { list: "needs", line: REQUESTS },
+  { list: "people", line: PROPOSALS },
+  { list: "people", line: ACTIONS, about: "coalesce(about_kind, '') not in ('company', 'contact', 'opportunity')" },
+  { list: "clients", line: ACTIONS, about: "about_kind in ('company', 'contact')" },
+  { list: "needs", line: ACTIONS, about: "about_kind = 'opportunity'" }
+];
+
 /**
- * The lines of every CRM but this one leave the lists, for a copy that read this one whole. Nothing is deleted: whoever is in a need
- * stays there, and a copy of the former CRM brings its lines back under the same keys. The sample removes nobody of the agency's own.
+ * The lines of every CRM but this one leave the lists, for a copy that read this one whole; `wrote` is how many lines of each list it
+ * wrote. A list that brought none removes none of the others'. Nothing is deleted: whoever is in a need stays there, and a copy
+ * of the former CRM brings its lines back under the same keys. The sample removes nobody of the agency's own.
  */
-export async function leaveFormer(tx: Queryable, connector: string): Promise<number> {
+export async function leaveFormer(
+  tx: Queryable,
+  connector: string,
+  wrote: Record<CopyObject, number>
+): Promise<number> {
   let left = 0;
   if (connector === SAMPLE_CONNECTOR) return left;
-  for (const line of LINES) {
+  for (const { list, line, about = "true" } of FORMER) {
+    if (!wrote[list]) continue;
     const { rowCount } = await tx.query(
-      `update ${line.table} set removed_at = now() where removed_at is null and ${others(line)}`,
+      `update ${line.table} set removed_at = now() where removed_at is null and ${about} and ${others(line)}`,
       [connector]
     );
     left += rowCount;

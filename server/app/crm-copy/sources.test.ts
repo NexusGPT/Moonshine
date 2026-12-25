@@ -232,11 +232,46 @@ test("the former CRM's lines leave all at once, after a whole copy of the new on
   assert.deepEqual(await crmsHere(db), ["beta"]);
 });
 
-test("a new CRM that holds nobody removes nobody, and the copy says that yours were kept", async () => {
-  await copied("alpha", listsOf("Alpha"));
-  await copied("beta", { ...listsOf("Beta", 2), people: [] });
-  assert.deepEqual(await live(), { alpha: 15, beta: 4 });
-  assert.deepEqual(await holdOf(db, "beta"), { empty: { people: 5, clients: 0, requests: 0 } });
+test("an empty list of a new CRM removes nobody of that kind, and the copy says that yours were kept", async () => {
+  for (const [list, empty] of [
+    ["people", { people: 5, clients: 0, requests: 0 }],
+    ["clients", { people: 0, clients: 5, requests: 0 }],
+    ["needs", { people: 0, clients: 0, requests: 5 }]
+  ] as const) {
+    await copied("alpha", listsOf("Alpha"));
+    await copied("beta", { ...listsOf("Beta", 2), [list]: [] });
+    assert.deepEqual(await live(), { alpha: 5, beta: 4 }, list);
+    assert.deepEqual(await holdOf(db, "beta"), { empty });
+    await db.query(`truncate ${COPY_TABLES.join(", ")}`);
+  }
+});
+
+test("contacts leave with the former CRM's clients, and what was noted with whoever it is about", async () => {
+  const former = async () => {
+    await byHand("90", null);
+    await db.query("insert into crm_company (crm_id, name) values ('90', 'By Hand')");
+    await db.query("insert into crm_contact (crm_id, company_id) values ('90', '90')");
+    await db.query("insert into crm_opportunity (crm_id) values ('90')");
+    await db.query("insert into crm_positioning (crm_id, person_id) values ('90', 'candidate:90')");
+    for (const kind of ["candidate", "company", "opportunity"])
+      await db.query("insert into crm_action (crm_id, about_kind, about_id) values ($1, $1, '90')", [kind]);
+  };
+  const here = async () => {
+    const { rows }: Rows<{ line: string }> = await db.query(
+      `select line from (${LINES.map(
+        l => `select '${l.table}' || ${l.table === "crm_action" ? "' ' || about_kind" : "''"} as line, removed_at, raw_of
+          from (select *, ${l.raw} ->> 'connector' as raw_of from ${l.table}) t`
+      ).join(" union all ")}) x where removed_at is null and raw_of is null order by 1`
+    );
+    return rows.map(r => r.line.replace("crm_", ""));
+  };
+  await former();
+  await copied("beta", { ...listsOf("Beta", 2), clients: [] });
+  assert.deepEqual(await here(), ["action company", "company", "contact"]);
+  await db.query(`truncate ${COPY_TABLES.join(", ")}`);
+  await former();
+  await copied("beta", { people: listsOf("Beta", 2).people });
+  assert.deepEqual(await here(), ["action company", "action opportunity", "company", "contact", "opportunity"]);
 });
 
 test("the CRM is changed while the last page of its copy is read: that copy ends, and nobody of the CRM in use leaves", async () => {

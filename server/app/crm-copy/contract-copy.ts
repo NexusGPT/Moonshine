@@ -15,7 +15,7 @@
                of another connector: that one counts 1 failed.
      removed   a line of this connector the CRM no longer lists gets removed_at, never deleted, and only when its whole list was read
                in this run with no failed page; a line that comes back gets removed_at emptied. The lines of another CRM leave
-               together, once this one was read whole (onWhole, engine.ts). closeList holds back the rest: an empty list removes nobody; people or clients that go many at a time get
+               together, once this one was read whole: each kind only when this CRM lists some of it (onWhole, engine.ts). closeList holds back the rest: an empty list removes nobody; people or clients that go many at a time get
                missing_since and stay, until the CRM lists them again or an administrator removes them (hold.ts); a record that does
                not hold still counts as listed. The sample the start seeds is the sample connector's own lines (raw.connector "sample", scripts/seed-sample.ts):
                a copy over the sample connector finds them as its lines; the first whole list of another CRM marks the sample's
@@ -138,8 +138,8 @@ export type Progress = {
 type Loop = { connector?: Partial<CrmLists> | null; prefix?: string; tries?: number; stopped?: Promise<void> };
 /** Whose lines a row belongs to: the connector's name, and what goes before each number in its keys (sources.ts). */
 type From = { connector: string; prefix?: string };
-/** A run whose three lists were read to their end: how it was started and by whom, and how many people it wrote. */
-export type WholeRun = { kind: string; by: string | null; people: number };
+/** A run whose three lists were read to their end: how it was started and by whom, and how many lines of each list it wrote. */
+export type WholeRun = { kind: string; by: string | null; wrote: Record<CopyObject, number> };
 type Refusal = { code: string; retryAfter?: number; missing?: string[] };
 
 const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
@@ -531,8 +531,13 @@ export function createContractCopy({
       const end = await kept(
         db.transaction(async tx => {
           /* the lines first, then the run: the order every writer of the copy takes them in */
-          if (OBJECTS.every(o => progress.objects[o].whole))
-            await onWhole(tx, { kind: run.kind, by: run.startedBy, people: progress.objects.people.written });
+          const { people, clients, needs } = progress.objects;
+          if (people.whole && clients.whole && needs.whole)
+            await onWhole(tx, {
+              kind: run.kind,
+              by: run.startedBy,
+              wrote: { people: people.written, clients: clients.written, needs: needs.written }
+            });
           if (!(await finish(id, "done", progress, tx))) throw new Superseded();
         })
       );

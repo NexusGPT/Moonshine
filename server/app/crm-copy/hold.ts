@@ -19,7 +19,7 @@ const NAMES = 3;
 /** The lines of one CRM that are not removed; $1 is its name. */
 const live = (object: CopyObject) => `removed_at is null and ${LISTS[object].raw} ->> 'connector' = $1`;
 /** How many lines of a list were kept by an empty one: those there, when the last list read to its end held nothing. The former CRM's
-    count too: a new one that lists nobody removes nobody. */
+    count too: a new one's empty list removes none of that kind, whatever its other lists hold (engine.ts). */
 const emptySql = (object: CopyObject, only = "") =>
   `case when (select progress -> 'objects' -> '${object}' ->> 'read' from crm_sync_run
      where progress ->> 'connector' = $1 and progress -> 'objects' -> '${object}' ->> 'whole' = 'true'
