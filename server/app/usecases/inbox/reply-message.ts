@@ -7,7 +7,8 @@
    (outreach/sample-text.ts), and a person a send-message would not write to either, read in the same
    statement as the conversation: a rule of contact on them or their client (outreach/block-sql.ts ruleSql, the firm's or the
    caller's team's), a "no" of theirs in the last SAID_NO_MONTHS (saidNoSql), both in blockOf's words; or the CRM's "Do not
-   contact" mark on the CRM person of the same LinkedIn handle.
+   contact" mark on the CRM person of the same LinkedIn handle. On an e-mail conversation, someone who opted out of e-mail
+   (outreach/no-email.ts, asked last, right before the send), and someone nobody can tell apart: no LinkedIn handle to ask it of.
    With real sending off the connector answers a dry run: nothing is written, and the screen keeps its own dry-run line.
    Sent: the message is written to the conversation (out, live, the service's id), keyed by account and the service's id, so
    the same key asked again (the service answers the same send) writes it once. After the write: `message.sent` to the caller.
@@ -29,15 +30,18 @@ export type Conversation = {
   rule: RuleOfContact | null;
   saidNo: string | null;
   crmDoNotContact: boolean;
+  channel: string;
+  profileUrl: string | null;
 };
 import { InboxError } from "./receive-message.ts";
 import { faultOf } from "../../db/database.ts";
 import { messageIdFor } from "./ids.ts";
 import messaging from "../../../connectors/contracts/messaging.ts";
 import { ruleSql, saidNoSql, blockOf } from "../outreach/block-sql.ts";
+import { OPTED_OUT, noEmail } from "../outreach/no-email.ts";
 import { SAY, SAID_NO_MONTHS, monthsBefore } from "../outreach/constants.ts";
 import { isSampleText } from "../outreach/sample-text.ts";
-import { handleSql } from "../../found/identity.ts";
+import { handleOfValue, handleSql } from "../../found/identity.ts";
 
 /** The app_state row that keeps a conversation's thread at the messaging service: SERVICE_THREAD + the conversation's id. A key
     starting "@" never reaches the screens' state (routes/v3/state.ts). */
@@ -49,7 +53,7 @@ const threadSql = (
   crm: boolean
 ) => `select t.id, t.status, t.sample, t.connection_id, c.member_id, c.provider_account_id as account_id, s.value as kept,
     ${ruleSql("p", "$3")} as rule, ${saidNoSql("p", "$4")} as said_no,
-    ${crm ? `exists (select 1 from crm_person b where b.do_not_contact and ${handleSql("b.linkedin_url")} = ${handleSql("p.profile_url")})` : "false"} as crm_do_not_contact
+    ${crm ? `exists (select 1 from crm_person b where b.do_not_contact and ${handleSql("b.linkedin_url")} = ${handleSql("p.profile_url")})` : "false"} as crm_do_not_contact, t.channel, p.profile_url
   from thread t join connection c on c.id = t.connection_id join person p on p.id = t.person_id left join app_state s on s.key = $2 where t.id = $1`;
 const LOG = "[app:inbox]";
 
@@ -60,6 +64,8 @@ export const SAY_REPLY = {
   sample: "Not sent: a sample conversation sends nothing.",
   sampleText: "Not sent: this is a sample text. Write your own message.",
   crmDoNotContact: "Not sent: the CRM marks this person Do not contact.",
+  optedOut: `Not sent: ${OPTED_OUT}.`,
+  whoIsThis: "Not sent: no LinkedIn address says who this is, so an e-mail opt-out cannot be checked.",
   noThread:
     "Not sent: this conversation is not linked to its LinkedIn thread yet. Answer it on LinkedIn, or here after their next reply.",
   notConnected: "Not sent: your LinkedIn account is not connected. Sign in again on Connections.",
@@ -122,6 +128,12 @@ export async function replyMessage(
   const kept = t.kept && typeof t.kept === "object" ? t.kept : {};
   if (typeof kept.threadId !== "string" || !kept.threadId || !t.accountId || kept.accountId !== t.accountId)
     throw new InboxError("refused", SAY_REPLY.noThread, "threadId");
+  if (t.channel === "email") {
+    const handle = handleOfValue(t.profileUrl);
+    if (!handle) throw new InboxError("refused", SAY_REPLY.whoIsThis, "threadId");
+    if (await noEmail(db, { crmId: null, handle, mails: [] }))
+      throw new InboxError("refused", SAY_REPLY.optedOut, "threadId");
+  }
 
   let answer;
   try {

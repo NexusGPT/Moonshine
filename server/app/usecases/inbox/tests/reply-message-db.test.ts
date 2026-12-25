@@ -26,17 +26,17 @@ describe("reply-message on a database: who may be answered", () => {
   });
 
   /** An open conversation on Lena's own LinkedIn account with a new invented person at `handle`, its service thread kept. */
-  async function open(handle) {
+  async function open(handle: string | null, channel = "LinkedIn") {
     n += 1;
     const person = `person-zz-rp-${n}`,
       thread = `thr-zz-rp-${n}`;
     await s.db.query(
       "insert into person (id, first_name, last_name, headline, location, profile_url, languages, experiences, education, notice, fetched_at, sample) values ($1, 'Invented', $2, null, null, $3, '[]', '[]', '[]', null, $4, false)",
-      [person, `Replycase${n}`, `https://www.linkedin.com/in/${handle}/`, NOW.toISOString()]
+      [person, `Replycase${n}`, handle && `https://www.linkedin.com/in/${handle}/`, NOW.toISOString()]
     );
     await s.db.query(
-      "insert into thread (id, connection_id, person_id, channel, source_kind, owner_member_id, status, sample) values ($1, 'conn-zz-li', $2, 'LinkedIn', null, $3, 'open', false)",
-      [thread, person, LENA]
+      "insert into thread (id, connection_id, person_id, channel, source_kind, owner_member_id, status, sample) values ($1, 'conn-zz-li', $2, $4, null, $3, 'open', false)",
+      [thread, person, LENA, channel]
     );
     await addMessage(s.db, {
       id: `m-zz-rp-${n}`,
@@ -66,6 +66,37 @@ describe("reply-message on a database: who may be answered", () => {
     text: "Invented answer.",
     key: `reply-invented-key-${n}`,
     now: NOW
+  });
+
+  it("someone who opted out of e-mail in the CRM: an e-mail is refused with its reason, on LinkedIn the answer goes", async () => {
+    await s.db.query(
+      "insert into crm_person (id, kind, crm_id, first_name, linkedin_url, no_email, removed_at) values ('candidate:zz-mail', 'candidate', 'zz-mail', 'Invented', 'https://linkedin.com/in/No-Mail-Invented', true, now())"
+    );
+    const refusedWith = async (handle: string | null, words: RegExp, db = s.db) => {
+      const m = connector(),
+        { thread } = await open(handle, "email");
+      await assert.rejects(replyMessage({ db, publish: () => {}, messaging: m }, ask(thread)), (e: Thrown) =>
+        words.test(e.message)
+      );
+      assert.equal(m.asked.length, 0);
+    };
+    await refusedWith("no-mail-invented", /^Not sent: opted out of e-mail in the CRM\.$/);
+    await refusedWith(null, /^Not sent: no LinkedIn address says who this is/);
+    const down = {
+      ...s.db,
+      query: (sql: string, params?: unknown[]) =>
+        /no_email/.test(sql) ? Promise.reject(new Error("connection lost")) : s.db.query(sql, params)
+    };
+    await refusedWith("someone-else-by-mail", /connection lost/, down);
+    for (const [handle, channel] of [
+      ["no-mail-invented", "LinkedIn"],
+      ["someone-else-by-mail", "email"]
+    ]) {
+      const m = connector(),
+        { thread } = await open(handle, channel);
+      await replyMessage({ db: s.db, publish: () => {}, messaging: m }, ask(thread));
+      assert.equal(m.asked.length, 1, `${handle} on ${channel}`);
+    }
   });
 
   it("a person the CRM marks Do not contact, in a conversation still open: refused, 0 connector calls", async () => {
