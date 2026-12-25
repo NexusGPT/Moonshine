@@ -9,6 +9,7 @@ import { Figure, Figures } from "../../_kit/react/page.tsx";
 import { Logo } from "../need-parts.tsx";
 import { DASH } from "../screen-dash.ts";
 import { CREW, type MemberRow } from "../screen-team.ts";
+import { ServiceMark } from "../service-mark.tsx";
 import { APPWORDS } from "../words.ts";
 import { accountsOf, remind } from "./edits.ts";
 
@@ -67,12 +68,16 @@ const STATE: { [state: string]: { variant: "success" | "error" | "warning" | "ne
   warn: { variant: "warning", label: "Not connected" },
   none: { variant: "neutral", label: "No seat" }
 };
+/** the logo of the service an account is at, when its connector has one, else an icon */
+export const AccountMark = ({ of: a, size }: { of: ReturnType<typeof accountsOf>[number]; size: number }) =>
+  a.logo ? <ServiceMark {...a.logo} size={size} /> : <Icon name={a.icon} size={size} />;
+
 /** A member's three accounts: the state, what is wrong and the button that asks for it, and today's sends against the limits. */
 export const Accounts = ({ m }: { m: MemberRow }) => (
   <div className="o01cw-accs">
     {accountsOf(m).map(a => (
       <div key={a.name} data-tm-acc={a.state}>
-        <Icon name={a.icon} size={16} />
+        <AccountMark of={a} size={16} />
         <div>
           <b>{a.name}</b>
           {/* a detail that only says the state again is left out */}

@@ -3,7 +3,7 @@ import type { App } from "../../../../src/screen-types.ts";
 import { APP } from "../../_kit/app.ts";
 import { CREW, type DocMember, type MemberRow } from "../screen-team.ts";
 import { O01TLIST } from "../team-list.ts";
-import { APPWORDS } from "../words.ts";
+import { APPSERVICE, APPWORDS } from "../words.ts";
 
 const { ui } = CREW;
 
@@ -12,6 +12,7 @@ export const accountsOf = (m: MemberRow) =>
   m.acc.map(([state, detail], j) => ({
     name: CREW.ACC[j][0],
     icon: CREW.ACC[j][1],
+    logo: j === 0 ? APPSERVICE.networkLogo : undefined,
     state,
     detail,
     today:
