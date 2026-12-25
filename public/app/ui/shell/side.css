@@ -35,6 +35,19 @@
   height: 40px;
   padding: 0 2px 0 6px;
 }
+.side .ib {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--sub);
+}
+.side .ib:hover {
+  background: rgba(16, 24, 40, 0.06);
+  color: var(--text);
+}
 .side .brand .ib {
   margin-left: auto;
 }
@@ -62,7 +75,7 @@
 .side .sfield:hover {
   border-color: #d5d9e0;
 }
-.side .sfield > span:first-of-type {
+.side .sfield .sf-t {
   flex: 1;
   text-align: left;
 }
@@ -201,7 +214,7 @@
 .collapsed .side.astryx-side-nav {
   width: 61px;
 }
-.collapsed .side :is(.prod, .logo, .kbds, .sfield > span, .me .t, .me .ic) {
+.collapsed .side :is(.prod, .logo, .kbds, .sfield .sf-t, .me .t, .me .ic) {
   display: none;
 }
 .collapsed .side .lockup {
@@ -292,6 +305,36 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* what the phone adds to the top bar */
+  .o01tb-back {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--r-md);
+    color: var(--ink);
+  }
+  .top :is(.o01tb-main, .o01tb-more) {
+    flex: none;
+    min-width: 44px;
+    height: 44px;
+    font-size: 14px;
+  }
+  .o01tb-back .ic {
+    width: 20px;
+    height: 20px;
+  }
+  .o01tb-more .ic {
+    width: 14px;
+    height: 14px;
+  }
+  .o01tb-io .o01tb-main {
+    padding: 0;
+  }
+  .o01tb-io .o01tb-main > span:first-child > span + span {
+    display: none;
   }
   /* the two sheets */
   dialog:has(.ms-sheet)::backdrop {

@@ -24,8 +24,11 @@
 .o01cl-h .sp {
   flex: 1;
 }
-.o01cl-h .ib {
+.o01cl-h .ib.sm {
+  width: 22px;
+  height: 22px;
   margin: -6px -4px -6px 0;
+  border-radius: 6px;
 }
 .o01cl-scr {
   flex: 1 1 auto;
@@ -270,7 +273,7 @@
   width: 14px;
   height: 14px;
 }
-.o01cl :is(.o01cl-k, .add) .ic {
+.o01cl :is(.o01cl-k, .add, .ib) .ic {
   width: 13px;
   height: 13px;
 }

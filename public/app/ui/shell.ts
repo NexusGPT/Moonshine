@@ -31,7 +31,7 @@ export function start() {
       if (
         e.key !== "Escape" ||
         (e.target instanceof Element && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) ||
-        one(document, "dialog[open],[aria-haspopup=menu][aria-expanded=true],[data-ck-veil]")
+        one(document, "dialog[open],[aria-haspopup][aria-expanded=true],[data-ck-veil]")
       )
         return;
       const id = (((one(document, "#view .scr") || {}).className || "").match(/v-(\S+)/) || [])[1],

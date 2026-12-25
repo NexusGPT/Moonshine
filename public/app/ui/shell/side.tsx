@@ -5,7 +5,7 @@ import { SideNav, SideNavItem, SideNavSection } from "@astryxdesign/core/SideNav
 import type { App } from "../../../../src/screen-types.ts";
 import { address } from "../../_kit/app.ts";
 import { APPMARK } from "../../_kit/brand.ts";
-import { Html, Icon } from "../../_kit/react/kit.tsx";
+import { Html, Icon, Press } from "../../_kit/react/kit.tsx";
 import { O01INBOX } from "../screen-inbox.ts";
 import { data } from "../search/state.ts";
 import { shared } from "../shared.ts";
@@ -118,11 +118,11 @@ export function Pages({ K, rail, skip }: { K: App; rail?: boolean; skip?: string
 }
 
 export const SearchButton = ({ K }: { K: App }) => (
-  <button type="button" className="sfield" aria-label="Search or run" onClick={() => show({ search: true, sheet: "" })}>
+  <Press label="Search or run" className="sfield" onClick={() => show({ search: true, sheet: "" })}>
     <Icon name="search" />
-    <span>Search or run…</span>
+    <span className="sf-t">Search or run…</span>
     <Html html={K.kbd("mod K")} />
-  </button>
+  </Press>
 );
 
 export function Side({ K }: { K: App }) {
@@ -135,16 +135,15 @@ export function Side({ K }: { K: App }) {
       header={
         <div className="brand">
           <Html html={APPMARK.named()} />
-          <button
-            type="button"
+          <Press
+            label={`${rail ? "Open" : "Collapse"} the menu`}
             className="ib"
             data-act="collapse"
             data-tip={`${rail ? "Open" : "Collapse"}  [`}
-            aria-label={`${rail ? "Open" : "Collapse"} the menu`}
             aria-expanded={!rail}
           >
             <Icon name="panel-left" />
-          </button>
+          </Press>
         </div>
       }
       topContent={<SearchButton K={K} />}

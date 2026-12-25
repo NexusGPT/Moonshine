@@ -30,7 +30,7 @@ function onKey(e: KeyboardEvent, two: Two) {
   const t = e.target instanceof HTMLElement ? e.target : null,
     k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
-  if (document.querySelector("dialog[open], [aria-modal='true']")) return;
+  if (document.querySelector("dialog[open], [aria-modal='true']:not(dialog)")) return;
   if (t?.closest("input, textarea, select, [contenteditable='true']")) return;
   /* a focused button keeps its own Enter and Space */
   if ((k === "Enter" || k === " ") && t?.closest("button, a, [tabindex]")) return;

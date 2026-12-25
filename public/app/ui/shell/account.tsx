@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { DropdownMenu, DropdownMenuItem } from "@astryxdesign/core/DropdownMenu";
 import type { App } from "../../../../src/screen-types.ts";
-import { Icon } from "../../_kit/react/kit.tsx";
+import { Icon, Press } from "../../_kit/react/kit.tsx";
 import { DEMO_URL } from "../demo.ts";
 import { data } from "../search/state.ts";
 import { AppStore } from "../store.ts";
@@ -67,10 +67,10 @@ export function Account({ K, wide }: { K: App; wide?: boolean }) {
         </div>
       }
       renderTrigger={trigger => (
-        <button {...trigger} type="button" className="me" data-me-menu="" aria-label={`Account of ${name}`}>
+        <Press {...trigger} label={`Account of ${name}`} className="me" data-me-menu="">
           {chip}
           <Icon name="chevrons-up-down" />
-        </button>
+        </Press>
       )}
     >
       {step === "going" ? (

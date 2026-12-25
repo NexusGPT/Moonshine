@@ -37,23 +37,17 @@
   .top .crumbs {
     display: none;
   }
-  .o01tb-back,
   .o01tb-mark {
     display: inline-grid;
     place-items: center;
     width: 44px;
     height: 44px;
     flex: none;
-    border: 0;
-    background: transparent;
     border-radius: var(--r-md);
     color: var(--ink);
-    cursor: pointer;
   }
-  .o01tb-back .ic,
-  .o01tb-back svg {
-    width: 20px;
-    height: 20px;
+  .top [data-o01tb] {
+    display: contents;
   }
   .o01tb-mark [data-brand-mark],
   .o01tb-mark img {
@@ -73,7 +67,7 @@
     margin-left: 0;
     gap: 4px;
   }
-  .top .tacts > *:not(.btn.pri):not(.o01tb-more) {
+  .top .tacts > *:not(.btn.pri, [data-o01tb]) {
     display: none;
   }
   .top .tacts .btn {
@@ -85,15 +79,11 @@
   .top .tacts .btn.pri .lbl {
     display: inline;
   }
-  .top .tacts .btn.pri.o01tb-io {
+  .o01tb-io .tacts .btn.pri {
     padding: 0;
   }
-  .top .tacts .btn.pri.o01tb-io .lbl {
+  .o01tb-io .tacts .btn.pri .lbl {
     display: none;
-  }
-  .top .tacts .btn.o01tb-more {
-    padding: 0;
-    width: 44px;
   }
   .kbds,
   .top [data-act="help"] {

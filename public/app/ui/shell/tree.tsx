@@ -4,7 +4,7 @@
 import { useLayoutEffect, useRef, type MouseEvent } from "react";
 import type { App } from "../../../../src/screen-types.ts";
 import { address } from "../../_kit/app.ts";
-import { Html, Icon } from "../../_kit/react/kit.tsx";
+import { Html, Icon, Press } from "../../_kit/react/kit.tsx";
 import { O01LOGO } from "../data.ts";
 import { one } from "../dom.ts";
 import { O01NEED, O01NEEDCLOSE } from "../screen-need.ts";
@@ -73,22 +73,21 @@ function Info({ K, x }: { K: App; x: SbNeed }) {
 
 const NeedLine = ({ x, on }: { x: SbNeed; on: boolean }) => (
   <div className={`o01cl-n ${on ? "on" : ""}`} data-sb-n={x.key}>
-    <button type="button" className="o01cl-go" data-tip={x.n.need} onClick={() => O01NEED.open(x.key)}>
+    <Press label={x.n.need} className="o01cl-go" data-tip={x.n.need} onClick={() => O01NEED.open(x.key)}>
       <span className={`o01cl-d ${x.dot}`} />
       <span className="t">{x.n.need}</span>
       {on ? null : <Waits n={x.w} />}
-    </button>
-    <button
-      type="button"
+    </Press>
+    <Press
+      label={`Actions on ${x.n.need}`}
       className="o01cl-dots"
       data-sb-dots=""
       aria-haspopup="menu"
       aria-expanded="false"
-      aria-label={`Actions on ${x.n.need}`}
       onClick={e => O01NEEDCLOSE.menu(e.currentTarget, x.n)}
     >
       <Icon name="ellipsis" />
-    </button>
+    </Press>
   </div>
 );
 
@@ -102,35 +101,27 @@ function Client({ K, c, open }: { K: App; c: SbClient; open: boolean }) {
   return (
     <>
       <div className="o01cl-c" data-exp={open} data-sb-c={c.name}>
-        <button
-          type="button"
-          className="o01cl-tg"
-          data-sb-tg=""
-          aria-expanded={open}
-          aria-label={`Needs of ${c.name}`}
-          onClick={turn}
-        >
+        <Press label={`Needs of ${c.name}`} className="o01cl-tg" data-sb-tg="" aria-expanded={open} onClick={turn}>
           <Icon name="chevron-right" className="chv" />
-        </button>
-        <button
-          type="button"
+        </Press>
+        <Press
+          label={c.name}
           className="o01cl-lk"
           aria-expanded={none ? open : undefined}
           onClick={none ? turn : () => openClient(c.name)}
         >
           {X.real && !none ? <Html html={O01LOGO(K, { client: c.name, tone: "ink" }, "xs")} /> : null}
           <span className="nm">{c.name}</span>
-        </button>
-        <button
-          type="button"
+        </Press>
+        <Press
+          label="New need for this client"
           className="add"
           data-sb-add=""
           data-tip="New need for this client"
-          aria-label="New need for this client"
           onClick={() => newNeed(c.name)}
         >
           <Icon name="plus" size={13} />
-        </button>
+        </Press>
         <Waits n={c.w} all={c.needs.length} />
       </div>
       <div className="o01cl-b" data-sb-b={c.name}>
@@ -141,9 +132,7 @@ function Client({ K, c, open }: { K: App; c: SbClient; open: boolean }) {
           {c.needs.length ? null : (
             <div className="o01cl-e">
               <b>No need yet</b>
-              <button type="button" onClick={() => newNeed(c.name)}>
-                New need for this client
-              </button>
+              <Press label="New need for this client" onClick={() => newNeed(c.name)} />
             </div>
           )}
         </div>
@@ -173,15 +162,11 @@ function None({ K }: { K: App }) {
     <div className="o01cl-e none">
       <b>No client yet.</b> A client appears here with its first need.
       <br />
-      <button type="button" onClick={() => newNeed()}>
-        New need
-      </button>
+      <Press label="New need" onClick={() => newNeed()} />
       {asked ? (
         <>
           {" · "}
-          <button type="button" onClick={() => newNeed()}>
-            {asked} open requests in the CRM
-          </button>
+          <Press label={`${asked} open requests in the CRM`} onClick={() => newNeed()} />
         </>
       ) : null}
     </div>
@@ -201,23 +186,14 @@ export function Clients({ K, list }: { K: App; list: SbClient[] }) {
     <div className="o01cl" id="o01cl">
       <div className="o01cl-h">
         <b>
-          <button type="button" onClick={() => K.go("o01-clients")}>
-            Clients
-          </button>
+          <Press label="Clients" onClick={() => K.go("o01-clients")} />
         </b>
         {list.length ? <span className="n">{list.length}</span> : null}
         <span className="sp" />
         {list.length ? (
-          <button
-            type="button"
-            className="ib sm"
-            data-sb-new=""
-            data-tip="New need"
-            aria-label="New need"
-            onClick={() => newNeed()}
-          >
+          <Press label="New need" className="ib sm" data-sb-new="" data-tip="New need" onClick={() => newNeed()}>
             <Icon name="plus" />
-          </button>
+          </Press>
         ) : null}
       </div>
       {list.length ? (

@@ -5,17 +5,24 @@ import { must } from "../dom.ts";
 import { data } from "../search/state.ts";
 import { AppStore } from "../store.ts";
 
-export const FRAME = {
+type Frame = {
+  search: boolean;
+  help: boolean;
+  /** on a phone: the side bar ("more") or the other actions of the top bar ("acts"), as a sheet from the bottom */
+  sheet: "" | "more" | "acts";
+  collapsed: boolean;
+  /** draws the frame again; main.ts sets it once React is on the page */
+  draw(): void;
+};
+export const FRAME: Frame = {
   search: false,
   help: false,
-  /** on a phone: the side bar ("more") or the other actions of the top bar ("acts"), as a sheet from the bottom */
-  sheet: "" as "" | "more" | "acts",
+  sheet: "",
   collapsed: false,
-  /** draws the frame again; main.ts sets it once React is on the page */
   draw() {}
 };
 
-export function show(part: Partial<Pick<typeof FRAME, "search" | "help" | "sheet">>) {
+export function show(part: Partial<Pick<Frame, "search" | "help" | "sheet">>) {
   Object.assign(FRAME, part);
   FRAME.draw();
 }

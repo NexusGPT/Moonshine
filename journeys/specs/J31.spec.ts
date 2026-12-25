@@ -448,7 +448,7 @@ test("J31: Welcome, sign in and sign out", async ({ page, app, repoCopy }: Fixtu
   await step("J31#5", async () => {
     const msg = "J31: expected: the account menu opens above the chip with the name, the e-mail and Sign out";
     const signOut = page.locator("[data-me-out]");
-    await expect(chip, msg).toHaveAttribute("aria-haspopup", "menu");
+    await expect(chip, msg).toHaveAttribute("aria-haspopup", "dialog");
     await expect(chip, msg).toHaveAttribute("aria-expanded", "false");
     expect(await chip.evaluate(e => e.tagName), msg).toBe("BUTTON");
     await chip.click();
