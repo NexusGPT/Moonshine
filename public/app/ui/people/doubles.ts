@@ -64,9 +64,10 @@ export const DB: {
   byName: new Map()
 };
 
-/** the doubtful pairs, read again when the window opens and after each decision */
+/** the doubtful pairs, but not the sample agency's own people, who are in the sample CRM on purpose; read again when the window opens and after each decision */
 export async function readPairs(K: App) {
   const refs = outside(K)
+      .filter(p => !/^sample-\d+$/.test(String(p.id)))
       .map(p => String(p.id))
       .slice(0, 200),
     { j } = await askDoubles("", { offset: 0, limit: 50, refs });

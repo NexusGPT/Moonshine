@@ -8,6 +8,7 @@ import type { Need, ScreenView } from "../../../../src/screen-types.ts";
 import { Count, Faces, Icon, Press } from "../../_kit/react/kit.tsx";
 import { Blank, Head } from "../../_kit/react/page.tsx";
 import { Beside } from "../../_kit/react/side.tsx";
+import { closingSaid } from "../need-dates.ts";
 import { Logo, NeedState, Ribbon } from "../need-parts.tsx";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
 import { APPSERVICE } from "../words.ts";
@@ -33,7 +34,7 @@ function About({ n }: { n: Need }) {
           ? `filled on ${P.dayTxt(String(n.filledAt).slice(0, 10))}`
           : ""
         : n.closes
-          ? `closes ${factOf(n, "closes").said}`
+          ? closingSaid(factOf(n, "closes").said, !P.shut(n))
           : ""
     ].filter(Boolean);
   return (

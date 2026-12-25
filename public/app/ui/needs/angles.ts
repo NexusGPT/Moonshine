@@ -5,11 +5,17 @@ import type { Need } from "../../../../src/screen-types.ts";
 const WEEK = 7 * 864e5;
 
 /** How many people were added to a need in each of the last weeks of seven days, the newest last. */
-export function addedByWeek(n: Pick<Need, "added">, now = Date.now(), weeks = 8, step = 0): number[] {
+export const addedByWeek = (n: Pick<Need, "added">, now = Date.now(), weeks = 8) =>
+  byWeek(
+    (n.added ?? []).map(a => (a && typeof a === "object" ? (a.at ?? "") : "")),
+    now,
+    weeks
+  );
+/** How many of these days fall in each of the last weeks, the newest week last; a text that is no day is not counted. */
+export function byWeek(days: string[], now = Date.now(), weeks = 8): number[] {
   const by: number[] = Array(weeks).fill(0);
-  for (const a of n.added ?? []) {
-    if (!a || typeof a !== "object" || (a.s ?? 0) < step) continue;
-    const back = Math.floor((now - Date.parse(a.at ?? "")) / WEEK);
+  for (const day of days) {
+    const back = Math.floor((now - Date.parse(day)) / WEEK);
     if (back >= 0 && back < weeks) by[weeks - 1 - back]++;
   }
   return by;

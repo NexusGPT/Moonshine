@@ -161,6 +161,11 @@ async function plantHead({ plant, ids }) {
 }
 
 test("J20: Find anyone in the People database", async ({ page, app, ids, plant }) => {
+  if (typeof app.signIn === "function") await app.signIn(page, "R1");
+  // a new agency: the ten people of the sample are in its sample CRM on purpose, so they are no duplicates
+  await page.goto("/app/ui/index.html?view=o01-people");
+  await expect(page.locator("[data-t-row]"), M("the sample's ten people")).toHaveCount(10);
+  await expect(page.locator("#view"), M("no duplicate in the sample")).toContainText("No duplicates");
   const head = await plantHead({ plant, ids });
   const L = k => (LOC[k][0] === "css" ? page.locator(LOC[k][1]) : page.getByText(LOC[k][1]));
   const stored = async key => (await plant.sql("select value from app_state where key = $1", [key]))[0]?.value;
@@ -188,7 +193,6 @@ test("J20: Find anyone in the People database", async ({ page, app, ids, plant }
   };
   let dupTileBefore: string | null = null;
 
-  if (typeof app.signIn === "function") await app.signIn(page, "R1");
   await page.goto("/app/ui/index.html");
 
   await step("J20#1", async () => {

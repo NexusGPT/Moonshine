@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { searchDue } from "../../../server/app/schedule/when.ts";
 import {
   closesIn,
+  closingSaid,
   dayNth,
   daysLeft,
   dueOf,
@@ -34,6 +35,13 @@ test("a written year and an ISO day are read as written", () => {
   assert.equal(daysLeft("2026-12-25", NOW), 2);
   assert.equal(daysLeft("soon", NOW), null);
   assert.equal(daysLeft("", NOW), null);
+});
+
+test("the header of an open need says how late it is", () => {
+  assert.equal(closingSaid("2026-12-11", true, NOW), "was due 11 December 2026, 12 days late");
+  assert.equal(closingSaid("2026-12-23", true, NOW), "closes 23 December 2026");
+  assert.equal(closingSaid("2026-12-11", false, NOW), "closes 11 December 2026", "a closed need is not late");
+  assert.equal(closingSaid("spring", true, NOW), "closes spring");
 });
 
 test("a day that has passed says so", () => {

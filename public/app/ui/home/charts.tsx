@@ -33,8 +33,8 @@ export function Weeks({ K, X }: { K: App; X: Needs }) {
               value={String(w.days)}
               onChange={d => home.choose(K, { days: +d })}
             >
-              <SegmentedControlItem value="7" label="7 days" data-s-days="7" />
-              <SegmentedControlItem value="30" label="30 days" data-s-days="30" />
+              <SegmentedControlItem value="7" label="1 week" data-s-days="7" />
+              <SegmentedControlItem value="30" label="4 weeks" data-s-days="30" />
             </SegmentedControl>
           ) : null
         }
@@ -45,7 +45,7 @@ export function Weeks({ K, X }: { K: App; X: Needs }) {
         <>
           <div className="o01hm-sum">
             <b className="num">{w.now}</b>
-            <span>in the last {w.days} days</span>
+            <span>in the last {w.days === 7 ? "week" : "4 weeks"}</span>
             {w.more == null ? null : (
               <Badge
                 variant={w.more > 0 ? "success" : "neutral"}
@@ -54,7 +54,7 @@ export function Weeks({ K, X }: { K: App; X: Needs }) {
               />
             )}
             <small>
-              {w.before} in the {w.days} days before
+              {w.before} in the {w.days === 7 ? "week" : "4 weeks"} before
             </small>
             <Legend
               of={[
