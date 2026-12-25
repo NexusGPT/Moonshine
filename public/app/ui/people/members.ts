@@ -116,8 +116,7 @@ const ranks = perDraw(() => {
   const list = [...APP.P].sort((a, b) => (b.score || 0) - (a.score || 0));
   return {
     list,
-    pos: new Map(list.map((p, i) => [p, i])),
-    sent: APP.P.find(x => APP.stage(x) === "Interview")
+    pos: new Map(list.map((p, i) => [p, i]))
   };
 });
 /** every person, the best score first */
@@ -127,13 +126,6 @@ export const here = (K: App) => ranked().filter(p => !Q.removed.has(idx(K, p)));
 
 /* ---- the needs of a person ---- */
 
-/** the stage of a person of the sample in its first need */
-function sampleStep(K: App, p: Person) {
-  const s = K.stage(p),
-    { KEY } = APPWORDS;
-  if (p === ranks().sent) return 5;
-  return s === "Interview" ? 4 : s === KEY.replied ? 3 : s === KEY.contacted ? 2 : s === "Kept" ? 1 : 0;
-}
 /** the sample puts everyone in its first need, contract managers also in "Bid Manager" and safety people in "HSE Advisor" */
 function sampleMembers(K: App) {
   const { needs } = data(K),
@@ -149,7 +141,7 @@ function sampleMembers(K: App) {
         m: Place[] = [
           {
             n: 0,
-            s: sampleStep(K, p),
+            s: O01NEEDPPL.step(needs[0], p),
             sc: p.score ?? null,
             t: 20 - rank,
             at: rank < 5 ? `Today ${O01CLOCK.todayAt(240)}` : "1 December"

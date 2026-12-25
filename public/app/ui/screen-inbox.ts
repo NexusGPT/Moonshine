@@ -22,6 +22,7 @@ import { APPBRAND, APPSERVICE, APPWORDS } from "./words.ts";
 import { O01CLOCK } from "./data.ts";
 import { O01CONN } from "./screen-connections.ts";
 import { O01TEAM } from "./screen-team.ts";
+import { O01NEEDPPL } from "./screen-need.ts";
 import { O01PEOPLE } from "./screen-people.ts";
 import { APP } from "../_kit/app.ts";
 import { shared } from "./shared.ts";
@@ -69,7 +70,8 @@ function model() {
   const here = () => document.body?.dataset.cur === VIEW,
     /* the screens that show a conversation or a colleague's name */
     redraw = () => {
-      if (/^o01-(inbox|people|person|profile)$/.test(document.body?.dataset.cur || "")) APP?.redraw();
+      if (/^o01-(inbox|people|person|profile|need|needs|dash|home)$/.test(document.body?.dataset.cur || ""))
+        APP?.redraw();
     };
   /* in real mode the page holds the reader only, so the colleagues come from the Team screen's read, asked once */
   let mates: Team | null = null;
@@ -459,7 +461,6 @@ function model() {
     const p = K.P[t.p],
       need = needOf(t),
       fits = couldFit(t),
-      ms = needsOf(K, p),
       before = new Map<Who, { by: Who; day: string; via?: string }>();
     t.msgs.forEach((m, i) => {
       if (m.by != null && m.by !== "them" && !before.has(m.by))
@@ -471,8 +472,8 @@ function model() {
       fits,
       /* only the open need of the page has criteria read for each person */
       crit: (need || fits)?.i === XX.open.i ? XX.model.crit.map(c => ({ c, r: XX.model.read(p, c) })) : null,
-      stage: APPWORDS.stages[ms.find(m => m.n === need?.i)?.s ?? -1] ?? APPWORDS.stageOf(K.stage(p)),
-      also: ms
+      stage: need ? APPWORDS.stage(O01NEEDPPL.step(need, p)) : "",
+      also: needsOf(K, p)
         .filter(m => m.n !== need?.i)
         .map(m => ({ need: XX.needs[m.n], score: m.nc || m.sc == null ? null : m.sc }))
         .sort((a, b) => Number(!XX.needOpen(a.need)) - Number(!XX.needOpen(b.need))),
@@ -876,8 +877,8 @@ function model() {
           messages: said,
           name: p ? p.short || p.name : "Someone",
           need: needOf(t) ? (c.need ?? null) : null,
+          applied: !!t.kind,
           channel: CH[t.ch].name,
-          channelKey: CH[t.ch].kind,
           time: t.time || "",
           last: l?.text || "",
           lastBy: l?.by || "",

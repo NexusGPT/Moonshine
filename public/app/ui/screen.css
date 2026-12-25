@@ -154,39 +154,29 @@ html.still .o01 * {
   overflow: auto;
   position: relative;
 }
-/* tables of this version */
+/* the mark of one criterion: an icon in the colour of its answer */
 .o01mk {
   display: inline-grid;
   place-items: center;
-  width: 22px;
+  width: 18px;
   height: 22px;
-  border-radius: 7px;
-  border: 1px solid transparent;
   flex: none;
 }
 .o01mk .ic {
-  width: 13px;
-  height: 13px;
+  width: 15px;
+  height: 15px;
 }
 .o01mk.t-good {
-  background: var(--good-soft);
   color: var(--good);
-  border-color: var(--good-line);
 }
 .o01mk.t-info {
-  background: var(--blue-soft);
   color: var(--blue-ink);
-  border-color: var(--blue-line);
 }
 .o01mk.t-warn {
-  background: var(--warn-soft);
   color: var(--warn);
-  border-color: var(--warn-line);
 }
 .o01mk.t-bad {
-  background: var(--bad-soft);
   color: var(--bad);
-  border-color: var(--bad-line);
 }
 /* the panel beside a list: a need, a person */
 @keyframes o01side {

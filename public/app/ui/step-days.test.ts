@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Person } from "../../../src/screen-types.ts";
-import { reached, selectedOn } from "./step-days.ts";
+import { reached, selectedOn, withReply } from "./step-days.ts";
 
 const day = (d: number) => new Date(Date.UTC(2026, 11, d));
 const iso = (d: number) => day(d).toISOString();
@@ -35,4 +35,15 @@ test("a person counts as selected on the day they were, not on the day a search 
   assert.equal(selectedOn(p, "7", found), iso(20));
   assert.equal(selectedOn(p, "8", { s: 1, at: iso(3) }), iso(3), "added before the days were kept");
   assert.equal(selectedOn(p, "8"), "");
+});
+
+test("a reply moves a person up to Replied, unless their step was set by hand after it", () => {
+  const at = day(5).getTime();
+  assert.equal(withReply(0, undefined, undefined), 0, "no reply: nothing moves");
+  assert.equal(withReply(0, undefined, at), 3);
+  assert.equal(withReply(2, iso(4), at), 3, "contacted, then they replied");
+  assert.equal(withReply(1, iso(6), at), 1, "put back to Selected after the reply: it stays");
+  assert.equal(withReply(4, iso(4), at), 4, "a reply never moves anyone back");
+  assert.equal(withReply(0, undefined, Number.NaN), 3, "a reply with no time still counts");
+  assert.equal(withReply(1, iso(6), Number.NaN), 1, "a step set by hand wins over a reply with no time");
 });
