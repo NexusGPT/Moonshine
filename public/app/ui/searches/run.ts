@@ -17,9 +17,9 @@ export const PDL_MS = 25000; /* the server waits up to 25 s for People Data Labs
  answer: when it runs out the request in flight is cut, no ask is left waiting, and RUN_STILL says so with the key kept, so Run now
  asks with it again; only "Start a new search" (data-run-new) makes a new key. A run whose people search asked to wait is asked again
  at its retryAt (RUN_WAIT_MS when it names none). */
-const RUN_POLL_MS = 3000,
-  RUN_FOLLOW_MS = 300000,
-  RUN_WAIT_MS = 10000;
+export const RUN_POLL_MS = 3000,
+  RUN_FOLLOW_MS = 300000;
+const RUN_WAIT_MS = 10000;
 export const RUN_STILL =
   "No answer from the server yet: this search may still be running. Open it again later to see its people.";
 /* an answer that counts: a list of people, and a run's id and progress when it names progress (a cut or broken body is no answer) */
