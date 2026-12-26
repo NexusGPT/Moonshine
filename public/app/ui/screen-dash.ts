@@ -23,7 +23,7 @@ type Fig = {
 
 import { O01NEEDSHUT, O01X } from "./data.ts";
 import { daysLeft } from "./need-dates.ts";
-import { weeksIn } from "./needs/angles.ts";
+import { byWeek, weeksIn } from "./needs/angles.ts";
 import { repliesByNeed } from "./replies-waiting.ts";
 import { O01INBOX } from "./screen-inbox.ts";
 import { O01NEED, O01NEEDPPL } from "./screen-need.ts";
@@ -104,9 +104,8 @@ function model() {
   const addedThisWeek = (n: Need) =>
     new Set(
       (n.added || []).filter(isAdded).flatMap(a => {
-        const d = daysLeft(a.at),
-          who = a.who || a.id;
-        return who && d != null && d > -7 ? [who] : [];
+        const who = a.who || a.id;
+        return who && byWeek([a.at ?? ""], Date.now(), 1)[0] ? [who] : [];
       })
     );
   /** how many people reached each step */
@@ -214,7 +213,7 @@ function model() {
   const byClient = (X: Needs) => clients(X).map(name => ({ name, needs: X.needs.filter(n => n.client === name) }));
   /** the people who came from the CRM, at each step */
   const crmOf = (needs: Need[], p: string) =>
-    reach(needs.flatMap(n => counted(n, p).people.filter(x => x.p.src === "crm")));
+    reach(needs.flatMap(n => counted(n, p).people.filter(x => x.p.src === "crm" || !!x.p.bo)));
   /** how many people stand at each step now, from how many reached it */
   const now = (c: number[]) => c.map((v, i) => Math.max(0, v - (c[i + 1] || 0)));
   /** the needs whose closing day is between `from` and `to` days away, the first to close first */

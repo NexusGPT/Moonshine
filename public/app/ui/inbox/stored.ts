@@ -2,15 +2,12 @@
    conversation is named only after the person whose own id it stored; a stored place in the list names nobody. */
 import type { App, Needs, Person } from "../../../../src/screen-types.ts";
 import type { Who } from "../inbox-team.ts";
+import { whoOf } from "../need-people.ts";
 import { dayLabel, hhmm, msOf, timeOf } from "./times.ts";
 import type { Entry, InboxDoc, Made, Msg, ServerThread, Thread } from "./types.ts";
 
 /** the person's own id as a conversation stores it: "bo:<CRM id>" of a person read from the firm's database, else "id:<id>" */
-export const whoOf = (p: Person | undefined) => {
-  if (!p) return null;
-  if (p.bo && p.bo.id != null && p.bo.id !== "") return `bo:${p.bo.id}`;
-  return p.id != null && p.id !== "" ? `id:${p.id}` : null;
-};
+export { whoOf };
 /** the place each person stands at now, by their own id */
 export const placesOf = (P: Person[]) => {
   const at = new Map<string, number>();

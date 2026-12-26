@@ -25,20 +25,24 @@ function Due({ of }: { of: Needs["tasks"][number] }) {
 export function Tasks({ K, X }: { K: App; X: Needs }) {
   const [all, setAll] = useState(false),
     /* a hidden sample task leaves a hole in the list: flatMap skips it, and each task keeps its place */
+    about = X.open || X.needs.find(Boolean),
     tasks = X.tasks.flatMap((t, i) => ({ t, i }));
   return (
     <section className="o01hm-tasks">
       <Title
         said={tasks.length || null}
         end={
-          <Button
-            size="sm"
-            variant="ghost"
-            label="Add reminder"
-            icon={<Icon name="plus" />}
-            data-s-rem=""
-            onClick={() => home.addReminder(K)}
-          />
+          about ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              label="Remind me tomorrow"
+              tooltip={`Follow up on ${about.need}`}
+              icon={<Icon name="plus" />}
+              data-s-rem=""
+              onClick={() => home.addReminder(K, about)}
+            />
+          ) : null
         }
       >
         Tasks

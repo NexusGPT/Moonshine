@@ -27,7 +27,6 @@ const LOC: { [name: string]: [string, string, string, string, boolean] } = {
   tileRemoved: ["css", '[data-pp-open="removed"]', "screen-people.ts:603|data-pp-open", "people", true],
   tileFurthest: ["text", "Furthest step", "screen-people.ts:145|Furthest step", "people", true],
   restoreAll: ["text", "Restore all", "screen-people.ts:685|Restore all", "people-removed", true],
-  daysLeft: ["text", "days left", "screen-people.ts:683|days left", "people-removed", true],
   noMatch: ["text", "No one matches", "screen-table.ts:256|No one matches", "people-filter", true],
   tileCrm: ["text", "Sources", "screen-people.ts:600|Sources", "people", true],
   row: ["css", ".pp [data-t-row]", "table/table.tsx|data-t-row", "people", true],
@@ -360,7 +359,6 @@ test("J20: Find anyone in the People database", async ({ page, app, ids, plant }
     await L("tileRemoved").click();
     await expect(page.getByText(p[9].name).first(), m).toBeVisible();
     await expect(page.getByText("Ilse Marvent").first(), m).toBeVisible();
-    await expect(L("daysLeft").first(), m).toBeVisible();
     await expect(L("restoreAll").first(), m).toBeVisible();
     await L("restore").first().click();
     await page.keyboard.press("Escape");

@@ -10,6 +10,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import type { App } from "../../../../src/screen-types.ts";
 import { Html, Icon } from "../../_kit/react/kit.tsx";
 import { Window } from "../../_kit/react/window.tsx";
+import { dayTime } from "../last-contact.ts";
 import { Logo } from "../need-parts.tsx";
 import { APPBRAND, APPSERVICE, plural } from "../words.ts";
 import { SAMPLES, addPerson, addToNeed, inIt, remove, restore } from "./actions.ts";
@@ -206,7 +207,7 @@ function NewPersonForm({ K }: { K: App }) {
   );
 }
 
-/** who a person removed here (30 days to take back), and who the CRM no longer lists */
+/** who a person removed here, and who the CRM no longer lists */
 function Removed({ K }: { K: App }) {
   const mine = [...Q.removed].filter(([i]) => K.P[i]),
     gone = mode.copy ? (CP.gone?.people ?? []) : [],
@@ -238,18 +239,9 @@ function Removed({ K }: { K: App }) {
               key={i}
               startContent={<Html html={K.av(K.P[i], 30)} />}
               label={K.P[i].short}
-              description={`${r.why}${r.by ? `, by ${r.by}` : ""}, ${r.at}`}
+              description={`${r.why}${r.by ? `, by ${r.by}` : ""}, ${dayTime(r.at)}`}
               endContent={
-                <span className="pp-two">
-                  <small className="num">{r.left} days left</small>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    label="Restore"
-                    data-pp-restore={i}
-                    onClick={() => restore(i)}
-                  />
-                </span>
+                <Button size="sm" variant="secondary" label="Restore" data-pp-restore={i} onClick={() => restore(i)} />
               }
             />
           ))}
@@ -273,7 +265,7 @@ function Removed({ K }: { K: App }) {
           description={
             mode.copy
               ? "A person the CRM no longer lists stays here and in the search."
-              : "A removed person leaves every need, and stays here 30 days."
+              : "A removed person leaves every need, and stays here until you restore them."
           }
         />
       )}
@@ -286,7 +278,7 @@ const Remove = ({ K }: { K: App }) => (
     isOpen
     onOpenChange={shut}
     title={`Remove ${people(Q.rm.length)} from ${APPBRAND.name}?`}
-    description={`${Q.rm.map(i => K.P[i]?.short).join(", ")} ${Q.rm.length === 1 ? "leaves" : "leave"} every need and every search. The messages are kept and the CRM stays as it is. You can restore them for 30 days.`}
+    description={`${Q.rm.map(i => K.P[i]?.short).join(", ")} ${Q.rm.length === 1 ? "leaves" : "leave"} every need and every search. The messages are kept and the CRM stays as it is. You can restore them at any time.`}
     actionLabel="Remove"
     actionVariant="destructive"
     onAction={() => remove(K)}
