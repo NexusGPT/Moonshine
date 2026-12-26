@@ -347,6 +347,29 @@ const limitedCrm = (no: (call: number) => boolean, retryAfter?: number) => {
   return { connector, calls: () => calls };
 };
 
+test("a page the CRM takes minutes to answer does not read as a copy that stopped: the heartbeat goes on", async t => {
+  await emptied();
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const fx = createFixtureCrm({ people: PEOPLE });
+  let alive = false;
+  const connector = {
+    ...fx.connector,
+    listPeople: async (input: { after?: string }) => {
+      await db.query("update crm_sync_run set heartbeat_at = now() - interval '2 minutes'");
+      t.mock.timers.tick(20_000);
+      for (let i = 0; i < 100 && !alive; i++)
+        alive = (await db.query("select heartbeat_at > now() - interval '1 minute' as alive from crm_sync_run")).rows[0]
+          .alive;
+      return fx.connector.listPeople(input);
+    }
+  };
+  const copy = createContractCopy({ db, name: "fixture", connector, log: () => {}, sleep: atOnce });
+  await copy.start({ kind: "first" });
+  await copy.idle();
+  assert.equal(alive, true);
+  assert.equal((await lastRun()).state, "done");
+});
+
 test("a page the CRM is too busy for is asked again after the wait the CRM named, and nobody is missed", async () => {
   await emptied();
   const crm = limitedCrm(n => n === 2, 7);

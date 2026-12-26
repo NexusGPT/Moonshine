@@ -33,8 +33,9 @@
                pagesFailed, removed } }, error?, reason? }; cursor = { object, after, pages }.
      steps     one step = one page: its lines, the cursor and the progress are written in ONE transaction, so a stop or a crash never
                loses or repeats a page. start resumes a stopped run at its cursor; start and tick take up a run of this CRM whose
-               heartbeat is old, which a restart left behind. A run started before the CRM's key last changed ends instead: the
-               key may be of another account, where its place says nothing.
+               heartbeat is old, which a restart left behind: a loop writes it each BEAT_MS, however long a page takes. A run
+               started before the CRM's key last changed ends instead: the key may be of another account, where its place says
+               nothing.
      logs      the object, counts and a code (log.ts). Never a name, an e-mail, a phone or a text of the CRM. */
 
 import { randomUUID } from "node:crypto";
@@ -42,7 +43,7 @@ import { person as personShape, client as clientShape, need as needShape } from 
 import { ConnectorError } from "../../connectors/errors.ts";
 import { faultOf } from "../db/database.ts";
 import { loadRun } from "./run-state.ts";
-import { NIGHTLY_GAP_HOURS } from "./run.ts";
+import { BEAT_MS, NIGHTLY_GAP_HOURS } from "./run.ts";
 import { ensureCrmCopy, countsOf } from "./schema.ts";
 import { makeLog, consoleLog } from "./log.ts";
 import { isObject, plain } from "./common.ts";
@@ -267,7 +268,7 @@ const REASON: Record<string, string> = {
 
 /** How long a page waits before it is asked again when the CRM names no time, one a try; a longer wait than MAX_WAIT is not sat out. */
 const WAITS = [2_000, 10_000, 30_000];
-const MAX_WAIT = 30_000; /* well under STALE_HEARTBEAT_SECONDS: a run that waits is not taken for a dead one */
+const MAX_WAIT = 30_000; /* a longer wait is left to the next start */
 const BUSY = new Set(["rate-limited", "unavailable", "busy"]);
 
 export function createContractCopy({
@@ -477,6 +478,12 @@ export function createContractCopy({
     });
     const rec = { stop: false, done };
     active.set(id, rec);
+    /* a page may take the CRM minutes: the run says it is alive while it waits for one */
+    const beat = setInterval(() => {
+      db.query("update crm_sync_run set heartbeat_at = now() where id = $1 and state = 'running'", [id]).catch(
+        () => {}
+      );
+    }, BEAT_MS);
     let steps = 0;
     try {
       for (;;) {
@@ -510,6 +517,7 @@ export function createContractCopy({
         for (let left = r.wait ?? 0; left > 0 && !rec.stop; left -= 1000) await sleep(Math.min(left, 1000));
       }
     } finally {
+      clearInterval(beat);
       active.delete(id);
       loopDone();
     }
