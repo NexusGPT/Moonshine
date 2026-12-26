@@ -7,7 +7,9 @@ import type { ConnectorError } from "../../connectors/errors.ts";
 import { currentConnectors } from "../../connectors/registry.ts";
 import { loadSettings } from "../../settings/load.ts";
 import type { Database } from "../db/database.ts";
+import { idOf, readDoc } from "../usecases/connections/connector-keys.ts";
 import { createContractCopy } from "./contract-copy.ts";
+import { ensureState } from "./schema.ts";
 import { createSyncEngine } from "./run.ts";
 
 /** The CRM connector the copy reads, with its name. */
@@ -87,6 +89,10 @@ export function engineFor(
         connector: async () => {
           const now = await settingsCrm();
           return now?.name === s.crm.name ? now.connector() : null;
+        },
+        keyedAt: async () => {
+          await ensureState(db);
+          return (await readDoc(db))[idOf("crm", s.crm.name)]?.at;
         },
         ...(syncClock ? { sleep: syncClock.sleep } : {})
       });
