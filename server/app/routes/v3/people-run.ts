@@ -566,8 +566,11 @@ async function advance(ctx: Ctx, pc: PeopleDoor, run: Run, pages: number, id: st
     }
     run.pages = (run.pages || 0) + 1;
     if (Array.isArray(r.notSearched) && !run.notSearched) run.notSearched = r.notSearched;
-    if (typeof r.filtered === "number" && Number.isInteger(r.filtered)) run.filtered = (run.filtered || 0) + r.filtered;
-    if (Array.isArray(r.leftOutBy)) run.leftOutBy = addLeftOut(run.leftOutBy, r.leftOutBy);
+    const recounts = pc.connector.recountsLeftOut === true,
+      left = run.filtered || 0;
+    if (typeof r.filtered === "number" && Number.isInteger(r.filtered))
+      run.filtered = recounts ? Math.max(left, r.filtered) : left + r.filtered;
+    if (Array.isArray(r.leftOutBy)) run.leftOutBy = addLeftOut(run.leftOutBy, r.leftOutBy, recounts);
     if (r.asksNotShown) run.asksNotShown = true;
     if (r.leavesOut) run.leavesOut = r.leavesOut;
     if (run.found == null && Number.isInteger(r.total)) run.found = r.total;

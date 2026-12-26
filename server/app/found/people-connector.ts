@@ -13,7 +13,8 @@
                                      one page of a search: searchCriteria({ criteria, page }) when the connector has it (and criteriaFirst is
                                      not false), else search({ ...(query || queryOf(criteria)), page }) as a connector without it has always
                                      been asked; exclude and size (the contract's RUN_PARTS) go with it when the caller gives them
-   addLeftOut(a, b)               -> the lines of leftOutBy of two pages added up by label (the well-shaped lines only)
+   addLeftOut(a, b, again?)       -> the lines of leftOutBy of two pages added up by label (the well-shaped lines only); again: the second
+                                     page counts the people of the first again (recountsLeftOut), so the larger count of each stands
    personOf(raw, source)          -> the app's person of a rawPerson (no gender, no birth date, no age: the contract keeps none);
                                      the contract's url is also its linkedin, the field the Searches screen and the found store read; its
                                      optional parts only when they hold in the contract's shape (holds, fitOf): picture (https), summary, totalYears as years
@@ -115,13 +116,13 @@ const CALLS: Map<string, number> = new Map();
 const wrapped: WeakMap<object, PeopleSearchConnector> = new WeakMap();
 export const connectorCalls = (name: string, fn: string) => CALLS.get(`${name}.${fn}`) || 0;
 export const forgetConnectorCalls = () => CALLS.clear();
-/** Tests only: plant a function of a connector (a slow profile read, an answer out of credits); impl null: the connector has no such
+/** Tests only: plant a function of a connector (a slow profile read, an answer out of credits), or true for one of its declarations; impl null: the connector has no such
     function; plantForTests() takes every plant out. */
-const PLANTED: Map<string, ((...args: never[]) => unknown) | null> = new Map();
+const PLANTED: Map<string, ((...args: never[]) => unknown) | true | null> = new Map();
 export const plantForTests = (
   name: string | null = null,
   fn: string = "",
-  impl: ((...args: never[]) => unknown) | null = null
+  impl: ((...args: never[]) => unknown) | true | null = null
 ) => {
   if (!name) PLANTED.clear();
   else PLANTED.set(`${name}.${fn}`, impl);
@@ -252,11 +253,16 @@ const leftOutLine = (x: Partial<LeftOut> | null | undefined): x is LeftOut =>
   typeof x.notShown === "number" &&
   Number.isInteger(x.notShown) &&
   x.notShown >= 0;
-export function addLeftOut(a: Partial<LeftOut>[] | null | undefined, b: Partial<LeftOut>[] | null | undefined) {
+export function addLeftOut(
+  a: Partial<LeftOut>[] | null | undefined,
+  b: Partial<LeftOut>[] | null | undefined,
+  again = false
+) {
+  const sum = (x: number, y: number) => (again ? Math.max(x, y) : x + y);
   const m: Map<string, LeftOut> = new Map();
   for (const x of [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])].filter(leftOutLine)) {
     const y = m.get(x.label) || { label: x.label, notMet: 0, notShown: 0 };
-    m.set(x.label, { label: x.label, notMet: y.notMet + x.notMet, notShown: y.notShown + x.notShown });
+    m.set(x.label, { label: x.label, notMet: sum(y.notMet, x.notMet), notShown: sum(y.notShown, x.notShown) });
   }
   return [...m.values()];
 }

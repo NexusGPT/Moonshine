@@ -288,4 +288,7 @@ export type PeopleSearchConnector = import("./_shapes.ts").ConnectorOf<typeof sp
   /** true: a place goes to it as the recruiter wrote it. Without it a place must be one of the screens' own list: any other is left out
       of the search, and the screens name it before the search runs (public/app/ui/searches/body.ts listVal). */
   typedPlaces?: boolean;
+  /** true: each page of a search counts again the people the pages before it left out, so a run says its largest filtered and leftOutBy.
+      Without it a page counts its own, and a run adds them up. */
+  recountsLeftOut?: boolean;
 };

@@ -64,6 +64,7 @@ const plant = async (extra?) => {
   const c = await prism(extra);
   DOOR.plantForTests("fixture", "search", c.search);
   DOOR.plantForTests("fixture", "searchCriteria", c.searchCriteria);
+  DOOR.plantForTests("fixture", "recountsLeftOut", c.recountsLeftOut);
 };
 
 let DB, JOBS;
@@ -169,6 +170,34 @@ test("a run that reached its number says the service has more, and one read to i
   while (all.status === "running") all = await goOn(a.runId);
   assert.deepEqual([all.status, all.progress.more], ["done", undefined]);
   assert.ok(all.progress.taken > 10);
+});
+
+test("people the checks left out are counted again on each page of the service, so a run says each of them once", async () => {
+  const first = S.recorded("search-page1.json"),
+    second = S.recorded("search-more.json");
+  const removed = (n, shown) => [
+    { requirement: "locations: Antwerp", not_met: n, not_shown: shown },
+    { requirement: "languages: Dutch", not_met: 2, not_shown: 0 }
+  ];
+  S.script.push(
+    { status: 200, body: { ...first, removed: removed(14, 3) } },
+    { status: 200, body: { ...second, removed: removed(15, 3) } }
+  );
+  try {
+    const a = await start({ max: 100 });
+    assert.equal(a.progress.filtered, 17);
+    const b = await goOn(a.runId);
+    assert.equal(b.progress.filtered, 18);
+    assert.deepEqual(
+      b.progress.leftOutBy.map(x => [x.notMet, x.notShown]),
+      [
+        [15, 3],
+        [2, 0]
+      ]
+    );
+  } finally {
+    S.script.length = 0;
+  }
 });
 
 test("a run answers after its first page, so its people show while the next page is read", async () => {
