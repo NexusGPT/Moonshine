@@ -15,7 +15,7 @@ import { O01NEEDPPL } from "./screen-need.ts";
 import { O01CONN } from "./screen-connections.ts";
 import { O01TEAM } from "./screen-team.ts";
 import { spread, weekdays } from "./needs/angles.ts";
-import { figuresOf, LIMITS, nextStep, sentByWeek } from "./sequence-figures.ts";
+import { figuresOf, LIMITS, nextStep, sentByWeek, sentSteps } from "./sequence-figures.ts";
 import { campaignRules } from "./sequences/campaign.ts";
 import { readySequences } from "./sequences/ready.ts";
 import { accountOf, dayAt, figuresOfSteps, fill, gist, initials, linesOf, sector, stopped } from "./sequences/said.ts";
@@ -767,13 +767,12 @@ function model() {
         ps.map(p => pid(K, p))
       );
       Q.D.enrolled[s.id] = ids;
+      if (s.state !== "active") s.owner = AppStore.me()?.userId;
       Object.assign(s, {
         people: ids.length,
         state: "active",
         real: true /* step 1 is the sequences job's to send and record */,
-        sent: Object.values(Q.D.runs[s.id] || {}).flatMap(r =>
-          Object.values(r.steps || {}).filter(x => x?.dry === false)
-        ).length
+        sent: sentSteps(Q.D.runs[s.id])
       });
       save();
       K.toast(`${s.people} people in the sequence. ${firstStep(s)}`);
