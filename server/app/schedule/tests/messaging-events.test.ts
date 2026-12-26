@@ -82,6 +82,8 @@ function tables() {
       });
       return { rows: [{ id: p[0] }] };
     }
+    if (s.startsWith("select m.id from message m"))
+      return { rows: [...t.messages].filter(([, m]) => m.out && m.service === p[1]).map(([id]) => ({ id })) };
     if (s.startsWith("insert into thread")) {
       const prev = t.threads.get(p[0]);
       t.threads.set(p[0], {
@@ -701,4 +703,29 @@ test("the campaign's own messages before a reply join its conversation, once eac
     [["Invented step.", "2026-12-17T10:00:00.000Z", "msg_1"]]
   );
   assert.equal(new Set([...db.messages.values()].map(m => m.thread)).size, 1, "one conversation");
+});
+
+test("a message of the Inbox that failed later is kept as failed; a campaign's step no conversation holds is another event", async () => {
+  const db = tables(),
+    failed = (id: string, messageId: string): Event => ({
+      id,
+      at: "2026-12-18T11:00:00.000Z",
+      type: "send",
+      accountId: "acc_1",
+      messageId,
+      state: "failed",
+      reason: "they are not a connection"
+    });
+  const sent = [{ id: "msg_1", at: "2026-12-17T10:00:00.000Z", text: "Invented answer." }];
+  const events = [said("evt_1", "Invented: yes.", { sent }), failed("evt_2", "msg_1"), failed("evt_3", "msg_step")];
+  const out = await runMessagingEvents({
+    db,
+    messaging: connector({ "": { events, after: "evt_3", more: false } }),
+    now: NOW
+  });
+  assert.match(out.note, /, 1 other events/);
+  assert.deepEqual(
+    [...db.state].filter(([k]) => k.startsWith("@server/message-state.")).map(([, v]) => v),
+    [{ state: "failed", reason: "they are not a connection" }]
+  );
 });

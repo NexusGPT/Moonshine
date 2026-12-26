@@ -1,6 +1,7 @@
 /* SQL pieces of the inbox read. The read is ONE statement that returns one row
    with one json column `data`; keys inside are the wire (camelCase) names of the payload schema.
    Its parameters: $1 the caller's member id, $2 now (ISO), $3 silenceCount, $4 noBlockMonths. */
+import { MESSAGE_STATE } from "./reply-message.ts";
 
 /** A timestamptz as ISO UTC with Z (the contract's moment). */
 export const iso = (expr: string) => `to_char((${expr}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
@@ -25,7 +26,7 @@ export const VISIBLE_THREADS = `
              and m.at > coalesce((select max(m2.at) from message m2 where m2.thread_id = vt.id and m2.direction = 'in'), '-infinity'::timestamptz))::int as unanswered
       from vt left join message m on m.thread_id = vt.id group by vt.id),
   tlast as (
-    select distinct on (m.thread_id) m.thread_id, m.text, m.at, m.direction, m.send_mode
+    select distinct on (m.thread_id) m.thread_id, m.id, m.text, m.at, m.direction, m.send_mode
       from message m join vt on vt.id = m.thread_id order by m.thread_id, m.at desc, m.id desc)`;
 
 /** The end of a refusal's block: the "no" plus $4 months, counted in UTC, so a summer or winter time change between the two never moves the end by an hour. */
@@ -43,10 +44,15 @@ export const contactJson = `json_build_object('unanswered', coalesce(s.unanswere
 export const takerJson = (b: string, at = "null") =>
   `case when ${b}.id is null then null else json_build_object('memberId', ${b}.id, 'name', ${b}.name, 'at', ${at}) end`;
 
+/** What the messaging service said later of a message sent from here that did not go; null once it went. */
+export const undeliveredJson = (id: string) =>
+  `(select k.value from app_state k where k.key = '${MESSAGE_STATE}' || ${id})`;
+
 /** One message row json, message alias `m`, its thread `mt`, account `mc`, author member `mb`. */
 export const messageJson = `json_build_object('id', m.id, 'threadId', m.thread_id, 'direction', m.direction, 'text', m.text,
   'at', ${iso("m.at")}, 'sendMode', m.send_mode, 'channel', mt.channel, 'connectionId', m.connection_id,
-  'author', case when m.direction = 'out' then ${takerJson("mb")} end, 'mine', mc.member_id = $1, 'sample', m.sample)`;
+  'author', case when m.direction = 'out' then ${takerJson("mb")} end, 'mine', mc.member_id = $1, 'sample', m.sample,
+  'undelivered', ${undeliveredJson("m.id")})`;
 
 /** The open thread pane for thread alias `vt` (a row of VISIBLE_THREADS) and stats `s`. */
 export const openThreadJson = `json_build_object(

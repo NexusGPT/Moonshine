@@ -43,6 +43,8 @@ import { handleSql } from "../../found/identity.ts";
 /** The app_state row that keeps a conversation's thread at the messaging service: SERVICE_THREAD + the conversation's id. A key
     starting "@" never reaches the screens' state (routes/v3/state.ts). */
 export const SERVICE_THREAD = "@server/messaging-thread.";
+/** The app_state row of a sent message the service holds or did not send: MESSAGE_STATE + the message's id; none once it went. */
+export const MESSAGE_STATE = "@server/message-state.";
 const PUT = `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3)
   on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by`;
 /* $1 the conversation, $2 its kept thread's key, $3 the caller's team, $4 the start of the said-no window; crm: the CRM copy is there */
@@ -94,6 +96,27 @@ export async function keepServiceThread(
     JSON.stringify({ threadId: serviceThread, accountId, ...(meaning ? { meaning } : {}) }),
     "schedule"
   ]);
+}
+
+/** What became of a message sent from here, as the service says it later; false when it is no message of the Inbox (a campaign's step). */
+export async function keepSendState(
+  db: Queryable,
+  {
+    accountId,
+    messageId,
+    state,
+    reason
+  }: Pick<Extract<Event, { type: "send" }>, "accountId" | "messageId" | "state" | "reason">
+) {
+  const { rows }: Rows<{ id: string }> = await db.query(
+    `select m.id from message m join connection c on c.id = m.connection_id
+      where c.provider_account_id = $1 and m.provider_message_id = $2 and m.direction = 'out'`,
+    [accountId, messageId]
+  );
+  for (const { id } of rows)
+    if (state === "sent") await db.query("delete from app_state where key = $1", [MESSAGE_STATE + id]);
+    else await db.query(PUT, [MESSAGE_STATE + id, JSON.stringify({ state, reason }), "schedule"]);
+  return rows.length > 0;
 }
 
 export async function replyMessage(

@@ -54,6 +54,7 @@ const Name = ({ K, t, unread, quiet }: Of & { unread: boolean; quiet?: boolean }
 function Line({ K, t, under }: Of & { under?: boolean }) {
   const c = INBOX.entry(t),
     said = INBOX.last(K, t),
+    note = t.msgs.at(-1)?.note,
     means = INBOX.waited(t) == null ? "" : meansOf(t);
   return (
     <ListItem
@@ -77,6 +78,7 @@ function Line({ K, t, under }: Of & { under?: boolean }) {
             <Whose K={K} t={t} />
             <span>
               {means ? <b data-ib-means="">{means}: </b> : null}
+              {note ? <b data-ib-undelivered="">{note} </b> : null}
               {said?.by ? `${said.by}: ` : ""}
               {said?.text}
             </span>

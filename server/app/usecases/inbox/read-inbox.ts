@@ -8,6 +8,7 @@ import { SOURCE_KINDS } from "../../../../src/contracts/index.ts";
 import { SERVICE_THREAD } from "./reply-message.ts";
 import {
   VISIBLE_THREADS,
+  undeliveredJson,
   contactJson,
   personJson,
   takerJson,
@@ -36,7 +37,7 @@ with ${VISIBLE_THREADS},
              'source', coalesce(vt.source_kind, 'reply'), 'status', vt.status, 'owner', ${takerJson("ob")},
              'ownedByMe', vt.owner_member_id = $1, 'connectionId', vt.connection_id, 'product', vt.product,
              'lastMessage', case when l.thread_id is null then null else json_build_object('text', l.text, 'at', ${iso("l.at")},
-               'direction', l.direction, 'sendMode', l.send_mode) end,
+               'direction', l.direction, 'sendMode', l.send_mode, 'undelivered', ${undeliveredJson("l.id")}) end,
              'meaning', case when l.direction = 'in' then (select k.value ->> 'meaning' from app_state k where k.key = '${SERVICE_THREAD}' || vt.id) end,
              'waiting', coalesce(vt.status = 'open' and l.direction = 'in', false), 'contact', ${contactJson},
              'noMatchYet', not exists (select 1 from pipeline_entry pe where pe.person_id = vt.person_id),

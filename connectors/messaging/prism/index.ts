@@ -36,7 +36,8 @@
                                      reads the account's status now (GET /accounts/{id}), with the sign-in link it came
                                      through as linkId (its connect_link_id); a person of a campaign moved reads
                                      them (GET /campaigns/{id}/people/{id}): the steps done (the step they are on, and it too
-                                     once its send went) and where they stand; any other event is { type: "other" }.
+                                     once its send went) and where they stand; a message that waits, failed or expired reads
+                                     it (GET /messages/{id}) for where it stands now and why; any other event is { type: "other" }.
      ensureClient, ensureRole, startCampaign, addPeople, setCampaignStatus, removePerson: one request each (POST /clients,
                                      POST /roles, POST /campaigns, POST /campaigns/{id}/people, PATCH /campaigns/{id}, DELETE
                                      /campaigns/{id}/people/{id}). A role or a campaign goes with the caller's key as its
@@ -88,6 +89,7 @@ import {
   Thread,
   wordsOf
 } from "./lib/answers.ts";
+import { WHY } from "./lib/why.ts";
 
 export type MessagingConnector = import("../../../server/connectors/contracts/messaging.ts").MessagingConnector;
 export type Event = import("../../../server/connectors/contracts/messaging.ts").Event;
@@ -114,6 +116,8 @@ const ROUTE_OF: Record<string, string | undefined> = {
 const ACCEPTED: Set<unknown> = new Set(["queued", "sending", "sent", "held"]);
 const PROFILE = /^(https?:\/\/)?([a-z0-9-]+\.)?linkedin\.com\/in\/[^/?#\s]+\/?([?#]\S*)?$/i;
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+/** The events of a message this app sent, once it was taken. */
+const SEND_EVENTS = new Set(["message.sent", "message.held", "message.failed", "message.expired"]);
 const ACCOUNT_EVENTS = new Set(["account.connected", "account.status_changed", "account.disconnected"]);
 /** The service's account status -> the core's connection state, and why. */
 const STATE_OF: Record<string, [Extract<Event, { type: "account" }>["state"], string | null] | undefined> = {
@@ -312,6 +316,23 @@ export default function create({
     };
   }
 
+  /* where a message this app sent stands now; one gone at the service is null (read as other) */
+  async function sendOf(id: string): Promise<Pick<Extract<Event, { type: "send" }>, "state" | "reason"> | null> {
+    const got = await call("GET", `/messages/${enc(id)}`).catch(err => {
+      if (codeOf(err) === "not-found") return null;
+      throw err;
+    });
+    if (!got) return null;
+    const { status, error } = Made.parse(got),
+      reason = error?.code ? (WHY.get(error.code) ?? `the messaging service answered ${error.code}`) : null;
+    if (error?.code === "send_outcome_unknown") return { state: "unknown", reason };
+    if (status === "held") return { state: "waiting", reason };
+    if (status === "expired") return { state: "failed", reason: "it waited too long" };
+    return status === "failed" || status === "cancelled"
+      ? { state: "failed", reason }
+      : { state: "sent", reason: null };
+  }
+
   async function eventOf(head: { id: string; at: string }, type: unknown, d: EventDataRead): Promise<Event> {
     if (type === "message.received" && filled(d.thread_id) && filled(d.message_id)) {
       const reply = await replyOf(head, { ...d, thread_id: d.thread_id, message_id: d.message_id }).catch(err => {
@@ -331,6 +352,10 @@ export default function create({
         reason,
         ...(filled(d.connect_link_id) ? { linkId: d.connect_link_id } : {})
       };
+    }
+    if (typeof type === "string" && SEND_EVENTS.has(type) && filled(d.id) && filled(d.account_id)) {
+      const now = type === "message.sent" ? { state: "sent" as const, reason: null } : await sendOf(d.id);
+      if (now) return { ...head, type: "send", accountId: d.account_id, messageId: d.id, ...now };
     }
     if (type === "campaign.person_updated" && filled(d.id) && filled(d.campaign_id)) {
       const got = await call("GET", `/campaigns/${enc(d.campaign_id)}/people/${enc(d.id)}`).catch(err => {

@@ -6,7 +6,9 @@ export type Thrown = { name?: string; code?: string; message: string };
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { scratch, addMessage } from "./_harness.ts";
-import { replyMessage, keepServiceThread } from "../reply-message.ts";
+import { inboxPayloadSchema } from "../../../../../src/contracts/screens/api-inbox.ts";
+import { readInbox } from "../read-inbox.ts";
+import { replyMessage, keepSendState, keepServiceThread } from "../reply-message.ts";
 
 const LENA = "member-lena";
 const NOW = new Date("2026-12-21T10:00:00Z");
@@ -137,6 +139,36 @@ describe("reply-message on a database: who may be answered", () => {
         ["out", "live", "Invented answer."]
       ]
     );
+  });
+
+  it("an answer that failed at the service after it was taken: the conversation says so, until it goes", async () => {
+    const { thread } = await open("failed-later-invented");
+    await replyMessage({ db: s.db, publish: () => {}, messaging: connector() }, ask(thread));
+    const at = { accountId: "acc_zz", messageId: `msg_svc_1_${n}` };
+    const shown = async () => {
+      const feed = inboxPayloadSchema.parse(
+        await readInbox(
+          { db: s.db },
+          {
+            memberId: LENA,
+            now: NOW.toISOString(),
+            limits: { silenceCount: 3, noBlockMonths: 6 },
+            threadId: thread,
+            applicationId: null
+          }
+        )
+      );
+      const item = feed.items.find(x => x.kind === "thread" && x.threadId === thread);
+      assert.ok(item?.kind === "thread");
+      return [feed.openThread?.messages.at(-1)?.undelivered, item.lastMessage?.undelivered];
+    };
+    assert.deepEqual(await shown(), [null, null]);
+    const failed = { state: "failed" as const, reason: "they are not a connection" };
+    assert.equal(await keepSendState(s.db, { ...at, ...failed }), true);
+    assert.deepEqual(await shown(), [failed, failed]);
+    assert.equal(await keepSendState(s.db, { ...at, state: "sent", reason: null }), true);
+    assert.deepEqual(await shown(), [null, null]);
+    assert.equal(await keepSendState(s.db, { ...at, messageId: "msg_step", ...failed }), false, "not one of ours");
   });
 });
 

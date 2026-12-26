@@ -80,3 +80,22 @@ test("a read that fails keeps the last message on the page", async () => {
   await readMessages(items, "t-1", () => assert.fail("nothing to draw again"));
   assert.deepEqual(drawn(items), [["them", "Tell me more."]]);
 });
+
+test("a message that did not go says so, with why and what is still open", () => {
+  const out = { direction: "out", text: "First answer.", at: "2026-12-18T11:00:00.000Z", mine: true },
+    noteOf = (state: string, reason: string | null, sendMode = "live") =>
+      storedThreads(
+        K,
+        X,
+        { c: {} },
+        [{ ...item(), messages: [{ ...out, sendMode, undelivered: state ? { state, reason } : null }] }],
+        "m-lena",
+        {}
+      )[0].msgs.at(-1)?.note;
+  assert.equal(noteOf("failed", "they are not a connection"), "Not sent: they are not a connection.");
+  assert.equal(noteOf("waiting", "your account is signed out"), "Not sent yet: your account is signed out.");
+  assert.equal(noteOf("unknown", "look on the network"), "It may not have gone: look on the network.");
+  assert.equal(noteOf("failed", null), "Not sent.");
+  assert.equal(noteOf("", null, "dry run"), "Not sent: dry run.");
+  assert.equal(noteOf("", null), undefined);
+});

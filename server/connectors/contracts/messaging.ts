@@ -26,7 +26,8 @@ export const thread = z
    messages the service itself sent into that thread (a campaign's steps; id as reply() answers it), never what the member wrote elsewhere; reply-unread: a reply the service named that could not be read
    yet (to be asked again: whether it asks not to be contacted is not known); account: the state of an account now (the core's connection
    states); campaign-person: a person of a campaign moved: the steps done, and whether they still go, replied (or asked not to
-   be written to) or ended for another reason; other: anything else, by the service's name for it. */
+   be written to) or ended for another reason; send: a message this app sent (messageId as reply() or send() answered it): it went, it waits, it
+   failed or whether it went is not known, and why, in words for its sender; other: anything else, by the service's name for it. */
 /** What a person meant by a reply, when the service reads it. */
 export const MEANINGS = [
   "interested",
@@ -86,6 +87,17 @@ export const event = z.discriminatedUnion("type", [
       personId: id,
       done: z.number().int().min(0),
       state: z.enum(["going", "replied", "ended"]),
+      reason: z.string().nullable()
+    })
+    .strict(),
+  z
+    .object({
+      id,
+      at: isoTime,
+      type: z.literal("send"),
+      accountId: id,
+      messageId: id,
+      state: z.enum(["sent", "waiting", "failed", "unknown"]),
       reason: z.string().nullable()
     })
     .strict(),

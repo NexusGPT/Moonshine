@@ -17,6 +17,8 @@ export type Msg = {
   t?: string;
   via?: string;
   file?: string[];
+  /** it did not go, or not yet, and why */
+  note?: string;
   /** written in another language than it is shown in */
   tr?: boolean;
 };
@@ -65,10 +67,15 @@ export type Made = {
   mode?: string;
 };
 export type StoredMsg = { at?: string; day?: string; t?: string; by?: unknown };
-export type ServerMessage = {
+export type LastMessage = {
   at: string;
   direction: string;
   text: string;
+  sendMode?: string | null;
+  /** what the messaging service said later of one that did not go */
+  undelivered?: { state: string; reason: string | null } | null;
+};
+export type ServerMessage = LastMessage & {
   /** on the reader's own account */
   mine?: boolean;
   /** the member whose account sent it */
@@ -82,7 +89,7 @@ export type ServerThread = {
   threadId: string;
   connectionId?: string;
   mine?: boolean;
-  lastMessage?: { at: string; direction: string; text: string };
+  lastMessage?: LastMessage;
   /** every message of it, read when it is opened, and when that was asked */
   messages?: ServerMessage[];
   readAt?: number;

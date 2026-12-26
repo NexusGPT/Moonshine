@@ -29,6 +29,9 @@
               run record, as a real send of the campaign (by "campaign", dry false), so the Sequences screen counts it and
               draws where they stand; replied (or asked not to be written to) stops them as replied; an end for another
               reason stops them with its words. A campaign or a person the documents do not name is counted as other.
+     send     a message of the Inbox that waits or failed after the service took it, and why: kept beside the message (usecases/
+              inbox/reply-message.ts keepSendState), so the conversation says so until it goes. A campaign's step, which no
+              conversation holds yet, is counted as other.
      other    counted, left as it is.
    The cursor, the id of the last event read, is the app_state row CURSOR_KEY, written after each page: the next tick reads
    on from it. An event read twice writes nothing twice (each use case keeps one of each). At most PAGES pages a tick. */
@@ -54,7 +57,7 @@ import { faultOf } from "../db/database.ts";
 import { messageIdFor } from "../usecases/inbox/ids.ts";
 import { receiveMessage } from "../usecases/inbox/receive-message.ts";
 import { closeThread } from "../usecases/inbox/close-thread.ts";
-import { keepServiceThread } from "../usecases/inbox/reply-message.ts";
+import { keepSendState, keepServiceThread } from "../usecases/inbox/reply-message.ts";
 import { applyStateReport } from "../usecases/connections/apply-state-report.ts";
 import { linkUsed, resumeSignIns } from "../usecases/connections/request-sign-in.ts";
 import { handleOf, handleOfValue, handleSql } from "../found/identity.ts";
@@ -317,6 +320,8 @@ export async function runMessagingEvents({
         if (r.left) leave(e, r.left);
         if (r.written) n.replies++;
         if (r.refused) n.refused++;
+      } else if (e.type === "send") {
+        if (!(await keepSendState(db, e))) n.other++;
       } else if (e.type !== "campaign-person") n.other++;
     }
     /* a reply not read yet: the cursor stays right before it */

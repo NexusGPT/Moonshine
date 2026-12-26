@@ -3,7 +3,7 @@
 import type { App, Needs, Person } from "../../../../src/screen-types.ts";
 import type { Who } from "../inbox-team.ts";
 import { dayLabel, hhmm, msOf, timeOf } from "./times.ts";
-import type { Entry, InboxDoc, Made, Msg, ServerThread, Thread } from "./types.ts";
+import type { Entry, InboxDoc, LastMessage, Made, Msg, ServerThread, Thread } from "./types.ts";
 
 /** the person's own id as a conversation stores it: "bo:<CRM id>" of a person read from the firm's database, else "id:<id>" */
 export const whoOf = (p: Person | undefined) => {
@@ -104,6 +104,16 @@ function saved(K: App, X: Needs, doc: InboxDoc, channels: { [channel: string]: u
   return out;
 }
 
+const HELD = new Map([
+  ["waiting", "Not sent yet"],
+  ["unknown", "It may not have gone"]
+]);
+/** under a message that did not go, or not yet: that, and why */
+const noteOf = ({ undelivered: u, sendMode }: LastMessage) => {
+  if (sendMode === "dry run") return { note: "Not sent: dry run." };
+  return u ? { note: `${HELD.get(u.state) ?? "Not sent"}${u.reason ? `: ${u.reason}` : ""}.` } : {};
+};
+
 /** a conversation of the app's database, with its messages (the last one alone until it is opened) and what was sent from here since it was read */
 function received(K: App, it: ServerThread, me: Who): Thread | null {
   const p = K.P.findIndex(x => x?.id != null && String(x.id) === String(it.person.id));
@@ -119,14 +129,15 @@ function received(K: App, it: ServerThread, me: Who): Thread | null {
       t: x.text
     })),
     wait = !!it.waiting && !since.length,
-    said: { by: Who; at: string; ms: number; t: string }[] = (it.messages ?? []).map(m => ({
+    said: (Msg & { ms: number })[] = (it.messages ?? []).map(m => ({
       by: m.direction === "in" ? "them" : m.mine ? me : (m.author?.memberId ?? 0),
       at: hhmm(Date.parse(m.at)),
       ms: Date.parse(m.at),
-      t: m.text
+      t: m.text,
+      ...noteOf(m)
     })),
     msgs: Msg[] = [];
-  if (!said.length && lm) said.push({ by: theirs ? "them" : (own ?? 0), at: hhmm(ms), ms, t: lm.text });
+  if (!said.length && lm) said.push({ by: theirs ? "them" : (own ?? 0), at: hhmm(ms), ms, t: lm.text, ...noteOf(lm) });
   let day = "";
   for (const m of [...said, ...since]) {
     if (dayLabel(m.ms) !== day) msgs.push({ day: dayLabel(m.ms) });

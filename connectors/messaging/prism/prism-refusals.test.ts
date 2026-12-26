@@ -103,3 +103,48 @@ test("a reply brings the messages the service sent into its thread before it, ne
   assert.equal(e.text, "Tell me more.");
   assert.deepEqual(e.sent, [{ id: "msg_2", at: "2026-12-17T10:00:00.000Z", text: "Invented step." }]);
 });
+
+test("a message that waits, fails or expires after it was taken says so with its reason; one that went needs no read", async () => {
+  const ev = (n: number, type: string, id: string) => ({
+    id: `evt_${n}`,
+    type,
+    created_at: "2026-12-18T10:00:00.000Z",
+    data: { id, account_id: "acc_1" }
+  });
+  const c = over({
+    "GET /events": [
+      200,
+      {
+        data: [
+          ev(1, "message.held", "msg_1"),
+          ev(2, "message.failed", "msg_2"),
+          ev(3, "message.expired", "msg_3"),
+          ev(4, "message.failed", "msg_4"),
+          ev(5, "message.held", "msg_5"),
+          ev(6, "message.sent", "msg_6"),
+          ev(7, "message.failed", "msg_gone")
+        ]
+      }
+    ],
+    "GET /messages/msg_1": [200, { id: "msg_1", status: "held", error: { code: "account_needs_reconnect" } }],
+    "GET /messages/msg_2": [200, { id: "msg_2", status: "failed", error: { code: "recipient_not_connected" } }],
+    "GET /messages/msg_3": [200, { id: "msg_3", status: "expired", error: null }],
+    "GET /messages/msg_4": [200, { id: "msg_4", status: "failed", error: { code: "send_outcome_unknown" } }],
+    "GET /messages/msg_5": [200, { id: "msg_5", status: "sent", error: null }]
+  });
+  const out = await c.events({});
+  assert.ok(contract.functions.events.output.safeParse(out).success, JSON.stringify(out));
+  assert.deepEqual(
+    out.events.map(e => (e.type === "send" ? [e.messageId, e.state, e.reason] : e.type)),
+    [
+      ["msg_1", "waiting", "your LinkedIn account is signed out: sign in again on Connections"],
+      ["msg_2", "failed", "they are not a connection of your LinkedIn account"],
+      ["msg_3", "failed", "it waited too long"],
+      ["msg_4", "unknown", "look at the conversation on LinkedIn before you write again"],
+      ["msg_5", "sent", null],
+      ["msg_6", "sent", null],
+      "other"
+    ]
+  );
+  assert.ok(!calls.some(x => x.path === "/messages/msg_6"));
+});

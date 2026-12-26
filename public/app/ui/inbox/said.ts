@@ -55,6 +55,7 @@ export const sayings = ({ CH, entry, holder, isMe, firstOf, waits }: Rules) => (
           ? `Waiting${since}; nobody took it yet.`
           : `Waiting on ${isMe(holder(t)) ? "you" : firstOf(K, holder(t))}${since}.`
       );
+    else if (ms[ours]?.note) out.push(`The last message here: ${ms[ours].note}`);
     else if (ours >= 0)
       out.push(
         `Answered ${whenIn(dayOf(t, ours))} by ${isMe(ms[ours].by) ? "you" : firstOf(K, ms[ours].by)}.`.replace(
