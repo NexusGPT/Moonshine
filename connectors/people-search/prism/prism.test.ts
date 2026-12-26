@@ -659,7 +659,16 @@ test("fewer credits than a page: asked once more for the people they pay for, un
     asked = () => S.calls.map(x => [x.path.split("/").at(-1), x.body.max_results, x.idem]);
   const asks: [string, (key: string) => Promise<{ people: unknown[] }>][] = [
     ["searches", key => c.search({ sections: {}, keywords: "planner", key })],
-    ["more", key => c.search({ sections: {}, keywords: "planner", page: "00000000-0000-4000-9000-000000000001", key })],
+    [
+      "more",
+      key =>
+        c.search({
+          sections: {},
+          keywords: "planner",
+          page: ["00000000", "0000", "4000", "9000", "000000000001"].join("-"),
+          key
+        })
+    ],
     ["searches", key => c.similar({ id: ID, key })]
   ];
   for (const [route, ask] of asks) {
