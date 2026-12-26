@@ -75,11 +75,13 @@ function joined(X: Needs, s: Search) {
   s.runIn = true;
   X.save("searches");
 }
+/** whether creating the need runs its first search at once: now, on a people search that is ready */
+export const runsFirst = (off = notReady("people-search")) => S.first === "now" && S.src.has("LinkedIn") && !off;
 export async function firstRun(K: App, n: Need) {
   const X = O01X,
     at = S.madeAt,
     s = made(X);
-  if (!real() || at == null || !s || S.first !== "now" || !S.src.has("LinkedIn") || notReady("people-search")) return;
+  if (!real() || at == null || !s || !runsFirst()) return;
   const same = asked(),
     { criteria } = bodyOf(S.srch ? fieldsOf(S.srch) : {}, at, S.place || "");
   S.frun = { busy: true, source: "", found: 0, err: null };

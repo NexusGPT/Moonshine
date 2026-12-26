@@ -17,7 +17,8 @@ for (const [name, value] of Object.entries({
 }))
   Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
 const words = await import("../words.ts"),
-  { pages, ranOn, runSaid } = await import("./run.ts");
+  { pages, ranOn, runSaid, runsFirst } = await import("./run.ts"),
+  { S } = await import("./state.ts");
 
 const page = (n: number, status: string, more: object = {}) => ({
   ...{ runId: "run-invented", status, at: `2026-12-01T09:00:0${n}.000Z` },
@@ -72,4 +73,15 @@ test("the first search says it runs only while pages are read; ended, it says ho
   });
   assert.equal(run({ busy: true, source: "" }).state, "Starting");
   assert.equal(run({ source: "", err: "No answer." }).state, "Not run");
+});
+
+test("a first search runs only now, on a people search that is ready: the last button promises no other", () => {
+  Object.assign(S, { first: "now", src: new Set(["LinkedIn", "CRM"]) });
+  assert.equal(runsFirst(), true);
+  assert.equal(runsFirst(true), false, "no people search is ready: a CRM alone runs nothing");
+  S.first = "tomorrow";
+  assert.equal(runsFirst(), false, "it runs tomorrow");
+  S.first = "now";
+  S.src.delete("LinkedIn");
+  assert.equal(runsFirst(), false, "only the CRM is searched");
 });
