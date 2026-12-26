@@ -8,7 +8,7 @@ import { runSearches } from "../searches.ts";
 import { runCampaigns } from "../sequence-campaigns.ts";
 import { scratchDatabase, putDoc, getDoc } from "./_scratch.ts";
 
-const NOW = new Date(2026, 11, 9, 12, 3);
+const NOW = new Date("2026-12-09T11:03Z");
 const PERSON = {
   id: "ps-1",
   name: "Invented Person",

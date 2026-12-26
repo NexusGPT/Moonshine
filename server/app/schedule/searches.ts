@@ -1,5 +1,5 @@
 /* The searches job: every search of x.searches whose schedule (set by a person: the item's f) has a time after its
-   last scheduled run and at or before now starts its run on the people-search connector of the settings.
+   last scheduled run and at or before now, on the clock of the sending hours' time zone, starts its run on the people-search connector of the settings.
 
    A run is one search() of the connector with the values of the search (sections of "Select manually" and the
    keywords): the page after the one the run before read, when that page named a cursor (the chain below), else the first.
@@ -42,7 +42,8 @@ import {
 } from "../found/people-connector.ts";
 import { claim, unclaim } from "../routes/v3/people-run.ts";
 import { criteriaOf } from "../routes/v3/people-search.ts";
-import { closingPassed, searchDue } from "./when.ts";
+import { loadSettings } from "../../settings/load.ts";
+import { type Hours, closingPassed, searchDue } from "./when.ts";
 import { readDoc, updateDoc, JOB_WRITER } from "./docs.ts";
 
 export const KEY = "x.searches";
@@ -159,13 +160,13 @@ function askOf(item: StoredSearch, door: Door) {
 
 /** Whether the search's need still wants people: not closed, paused, filled or gone, nor past its closing day when the schedule
     ends there. A search of no need always does. */
-function needRuns(item: StoredSearch, needs: (JobNeed | null)[], now: Date) {
+function needRuns(item: StoredSearch, needs: (JobNeed | null)[], now: Date, zone: string) {
   if (item.need == null) return true;
   const n = needs[Number(item.need)];
   return (
     !!n &&
     !/^(closed|paused|filled)/.test(n.state ?? "") &&
-    !(item.f?.until === "close" && closingPassed(n.closes, now))
+    !(item.f?.until === "close" && closingPassed(n.closes, now, zone))
   );
 }
 
@@ -174,15 +175,16 @@ export function dueOf(
   item: StoredSearch | null | undefined,
   now: Date,
   periodMinutes: number,
-  needs: (JobNeed | null)[]
+  needs: (JobNeed | null)[],
+  zone: string
 ) {
-  if (!item || typeof item !== "object" || !item.f || item.paused || item.archived || !needRuns(item, needs, now))
+  if (!item || typeof item !== "object" || !item.f || item.paused || item.archived || !needRuns(item, needs, now, zone))
     return null;
   if (/^\s*crm\s*$/i.test(String(item.src ?? ""))) return null;
   const ran = dateOf(item.ranAt),
     made = dateOf(item.at);
   const since = valid(ran) ? ran : valid(made) ? made : new Date(now.getTime() - (periodMinutes + 1) * 60000);
-  return searchDue(item.f, { since, now, anchor: valid(made) ? made : undefined });
+  return searchDue(item.f, { since, now, anchor: valid(made) ? made : undefined, zone });
 }
 
 /** Writes what a run gives on the search it ran for, unless another writer renamed it or ran it for that time. */
@@ -198,13 +200,17 @@ export async function runSearches({
   db,
   peopleSearch,
   now,
-  periodMinutes
+  periodMinutes,
+  hours = loadSettings().sending_hours
 }: {
   db: Database;
   peopleSearch: import("../../connectors/contracts/people-search.ts").PeopleSearchConnector & { name?: string };
   now: Date;
   periodMinutes: number;
+  /** the settings' sending_hours: a schedule's days and hours are read on the clock of their zone */
+  hours?: Hours;
 }) {
+  const zone = hours.time_zone;
   const read = async () => {
     const [doc, needs] = await Promise.all([readDoc(db, KEY), readDoc(db, "x.needs")]);
     return { list: listOf(doc?.value) || [], needs: listOf(needs?.value) || [] };
@@ -217,7 +223,7 @@ export async function runSearches({
   for (const [i, item] of list.entries()) {
     /* the sample need's own search shows the app at work: nobody asked a paid service to run it */
     if (item?.need != null && needs[Number(item.need)]?.seed === "sample" && !peopleSearch.sample) continue;
-    const due = dueOf(item, now, periodMinutes, needs);
+    const due = dueOf(item, now, periodMinutes, needs, zone);
     if (!due) continue;
     const asks = askOf(item, door);
     if (!asks) {
@@ -233,7 +239,11 @@ export async function runSearches({
     try {
       /* that other run may have saved it since the list was read */
       const again = await read();
-      if (!again.list.some(x => x && chainKey(x) === ck && +(dueOf(x, now, periodMinutes, again.needs) ?? 0) === +due))
+      if (
+        !again.list.some(
+          x => x && chainKey(x) === ck && +(dueOf(x, now, periodMinutes, again.needs, zone) ?? 0) === +due
+        )
+      )
         continue;
       /* Go on where the last run stopped; a new chain (the first page) only when the criteria changed since. A cursor is kept
          when a page names no next (nothing more now may be more next time); a page number is never kept, since a connector may
