@@ -8,6 +8,7 @@ import { Html, Icon } from "../../_kit/react/kit.tsx";
 import { AiSampleLine } from "../ai-sample-line.ts";
 import { SaidLine } from "../missing.tsx";
 import { missing, unread } from "../search-asked.ts";
+import { upTo } from "../searches/cost.ts";
 import { PSV } from "../searches/why.ts";
 import { O01RUNMAX, critOf, critSet, editRead } from "../screen-search-read.ts";
 import { APPSERVICE } from "../words.ts";
@@ -95,6 +96,13 @@ function Cost({ R, max }: { R: Read; max: number }) {
               ? `This run takes the first ${fmt(max)}: ${fmt(max)} credits.`
               : `A run takes all of them: ${fmt(c.total)} credits.`}
         </small>
+        {c.line ? <small data-run-place="">{c.line}</small> : null}
+      </p>
+    );
+  if (c?.credits)
+    return (
+      <p data-count-state="upto">
+        <b data-s-upto="">{upTo(max)}</b>
         {c.line ? <small data-run-place="">{c.line}</small> : null}
       </p>
     );
@@ -217,7 +225,7 @@ export function ReadBox({ K, R, change }: { K: App; R: Read; change: () => void 
                 ? `Run the search for up to ${fmt(max)} people? The cost shows when the people search answers.`
                 : R.count?.rn
                   ? `Read up to ${fmt(max)} people for about ${fmt(calls + max)} credits (${fmt(calls)} for the search and ${fmt(max)} for their full records)?`
-                  : `Take ${fmt(take)} people for ${fmt(take)} credits?`}
+                  : `Take ${R.count?.credits ? "up to " : ""}${fmt(take)} people for ${fmt(take)} credits${R.count?.credits ? " at most" : ""}?`}
             </span>
             <Button
               size="sm"

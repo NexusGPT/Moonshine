@@ -58,6 +58,8 @@ export interface RunAnswer {
   gone?: boolean;
   reason?: string;
   unknown?: boolean;
+  /** no count is given, and a run costs credits */
+  credits?: boolean;
   available?: boolean;
   filtered?: number;
   leftOutBy?: LeftOut[];

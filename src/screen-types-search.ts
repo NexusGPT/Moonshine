@@ -211,7 +211,8 @@ export interface SearchRec {
   kgo?: KeywordOffer[];
   aiRead?: AiRead | null;
   when?: { [fieldId: string]: string } | null;
-  count?: { sig: string; total: number; line: string };
+  /** total null: the people search counts nothing before a paid run */
+  count?: { sig: string; total: number | null; line: string };
   countAsked?: string;
   run?: SearchRun;
   runId?: string;

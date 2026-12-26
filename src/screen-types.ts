@@ -481,7 +481,8 @@ export interface Search {
   kwCut?: { groups: number; words: number; long: number };
   aiRead?: AiRead;
   when?: { [fieldId: string]: string };
-  count?: { sig: string; total: number; line: string };
+  /** total null: the people search counts nothing before a paid run */
+  count?: { sig: string; total: number | null; line: string };
   wd?: Widen;
   wdOK?: boolean;
   vend?: string;

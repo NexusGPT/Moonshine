@@ -14,8 +14,10 @@ import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
 import { start as places } from "./li-places.ts";
 import { start as picks, O01PK } from "./place-pick.ts";
 import { dfltPlace, listOut, notAsked, pdlBody } from "./searches/body.ts";
+import { costOf, askCost } from "./searches/cost.ts";
 import { counters, notUsed, runNotes, toRead, unsaid } from "./searches/notes.ts";
-import { missText, rnRun, zeroOf } from "./searches/why.ts";
+import { HELD } from "./searches/base.ts";
+import { PSV, missText, rnRun, zeroOf } from "./searches/why.ts";
 import { shared } from "./shared.ts";
 import { APPSEARCH, start as words } from "./words.ts";
 
@@ -499,4 +501,30 @@ test("how many more a run can read: the rest of a known total, a hundred of an u
   assert.equal(left({ taken: 25, found: null }), 0, "read to its end");
   assert.equal(left({ taken: 25, found: null, more: true, done: false }), 0, "still reading");
   assert.equal(left({ taken: 25, found: null, more: true }, ""), 0, "no run to go on with");
+});
+
+test("a people search that takes credits and gives no count: the most the run can take and cost is said before it runs", async () => {
+  page();
+  Object.assign(X, { count: () => 0 });
+  HELD.m = part({ n: 0, real: true, L: [] });
+  PSV.v = "invented";
+  setWindow({ __appPdlCountAsk: true });
+  const answers = [
+    { total: null, unknown: true, credits: true },
+    { total: null, unknown: true }
+  ];
+  globalThis.fetch = async () => Response.json(answers.shift());
+  const price = async (o = {}) => {
+    const S = part({ mine: true, src: "LinkedIn", crit: crit({ titles: ["Planner"] }), ...o });
+    askCost(part({}), S);
+    await new Promise(ok => setTimeout(ok, 20));
+    return costOf(part({}), S)?.text ?? null;
+  };
+  try {
+    assert.equal(await price({ max: 40 }), "A run takes up to 40 people: up to 40 credits.");
+    assert.equal(await price(), null, "a search that names no price: none is said");
+  } finally {
+    HELD.m = null;
+    PSV.v = null;
+  }
 });

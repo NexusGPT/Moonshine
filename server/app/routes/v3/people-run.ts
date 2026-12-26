@@ -777,7 +777,12 @@ export const routes = [
       /* A count costs nothing: the contract has no count, so it is the total of a first search() page, asked only of a connector whose
          cost() says a search costs 0. A paying connector, or one that names no cost: no call, total unknown. */
       const price = await ask(ctx, () => costOf(pc, "search"));
-      if (price.amount !== 0) return { total: null, unknown: true, why: COUNT_UNKNOWN, ...rk };
+      if (price.amount !== 0)
+        return {
+          ...{ total: null, unknown: true, why: COUNT_UNKNOWN, ...rk },
+          /* a run of it is paid in credits: the screen says the most it can take and cost before the click */
+          ...(price.amount && price.unit === "credits" ? { credits: true } : {})
+        };
       if (isEmpty(query))
         return {
           total: null,

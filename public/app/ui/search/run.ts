@@ -70,7 +70,7 @@ export function askCount(K: App) {
         ? { sig, rn: true }
         : j && !j.unknown && j.total != null && Number.isFinite(+j.total)
           ? { sig, total: +j.total, line }
-          : { sig };
+          : { sig, line, credits: j?.credits === true };
       K.redraw();
     });
 }

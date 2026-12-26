@@ -276,7 +276,10 @@ for (const name of ["fixture", "sample"]) {
         unit: "credits"
       }));
       const b = await call("POST", "/api/v3/people-search/count", CRIT[name]);
-      assert.deepEqual([b.total, b.unknown, b.why], [null, true, RUN.COUNT_UNKNOWN]);
+      assert.deepEqual([b.total, b.unknown, b.why, b.credits], [null, true, RUN.COUNT_UNKNOWN, true]);
+      DOOR.plantForTests(name, "cost", async () => ({ amount: null, unit: null }));
+      const c = await call("POST", "/api/v3/people-search/count", CRIT[name]);
+      assert.deepEqual([c.unknown, c.credits], [true, undefined], "no price named: no credits said");
       assert.equal(calls("search"), 1, "no paid page for a count");
     });
 
