@@ -95,7 +95,6 @@ export const S: {
   open: boolean;
   kind: string;
   person: Person | null;
-  opts: WriteOpts;
   F: Fld[];
   choose: boolean;
   /** the field being changed, and what is typed in it */
@@ -111,7 +110,6 @@ export const S: {
   open: false,
   kind: "candidate",
   person: null,
-  opts: {},
   F: [],
   choose: false,
   edit: null,
@@ -424,7 +422,6 @@ export function drop() {
   S.edit = null;
   draw();
 }
-export const asNote = () => open({ ...who(), crmId: S.crmId ?? undefined }, { ...S.opts, kind: "note" });
 
 /* ---------- open and close ---------- */
 async function show() {
@@ -447,7 +444,6 @@ function open(person: Person | null | undefined, opts?: WriteOpts) {
     open: true,
     kind,
     person,
-    opts: o,
     F: fieldsOf(kind, person, o),
     choose: false,
     edit: null,
