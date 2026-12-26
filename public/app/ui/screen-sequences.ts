@@ -21,6 +21,7 @@ import { readySequences } from "./sequences/ready.ts";
 import { accountOf, dayAt, figuresOfSteps, fill, gist, initials, linesOf, sector, stopped } from "./sequences/said.ts";
 import { firstDoc, sampleOf } from "./sequences/sample.ts";
 import { joinable, joinedSaid, offeredOf } from "./sequences/joining.ts";
+import { ownerIn } from "./sequences/owner.ts";
 import { sendingTimes } from "./sequences/times.ts";
 import { FRESH } from "./sequences/types.ts";
 import { APP } from "../_kit/app.ts";
@@ -110,7 +111,9 @@ function model() {
     return DOC;
   }
   /* the states "draft" and "add" of the drawings work on a copy, so opening them never adds a draft to the database */
-  const save = () => {
+  /** `s`: what it sends changed, so it sends as this person from now on; the server writes the same */
+  const save = (s?: Seq) => {
+    if (s) s.owner = AppStore.me()?.userId;
     if (!Q.copy) AppStore.save(KEY);
   };
   /** in real mode the sample's sequences a store kept are hidden by a view (data.ts hideSequences); nothing is written. The view keeps a
@@ -247,7 +250,7 @@ function model() {
     const s = openSeq();
     if (locked(s)) return void K.toast(LOCKED);
     does(s.steps[Q.step], s);
-    save();
+    save(s);
     if (redraw) K.redraw();
   };
 
@@ -260,12 +263,12 @@ function model() {
     return kit || { n: "You", i: "Y", me: true };
   };
   const member = (K: App, i: number) => {
-    const B = K.T?.members || [],
-      b = B[i % (B.length || 1)];
+    const b = K.T?.members[i % (K.T.members.length || 1)];
     return b?.me ? me(K) : b;
   };
-  const owners = (K: App, s: Seq) => s.own.map(i => member(K, i)).filter(Boolean);
-  const ownerOf = (K: App, s: Seq, p: Person) => member(K, s.own[K.idx(p) % s.own.length]);
+  const sender = (K: App, s: Seq) => ownerIn(s, me(K), AppStore.me()?.userId, O01TEAM.ofUser);
+  const owners = (K: App, s: Seq) => (data(K).real ? [sender(K, s)] : s.own.map(i => member(K, i)).filter(Boolean));
+  const ownerOf = (K: App, s: Seq, p: Person) => owners(K, s)[K.idx(p) % s.own.length] ?? sender(K, s);
   const needOf = (K: App, s: Seq) => (s.need == null ? null : data(K).needs[s.need]);
   /** a sequence whose need is closed stays in the list with the Needs page's own words; it leaves the figures of the running
    *  sequences, and nothing on it adds people or starts it again */
@@ -294,7 +297,7 @@ function model() {
       role: p ? (pos(p).title || p.current || "").trim() : "",
       title: n ? n.need : "consultant",
       sector: sector(n, data(K).real),
-      me: me(K).n.split(" ")[0]
+      me: sender(K, s).n.split(" ")[0]
     };
   };
   const people = (K: App, s: Seq) => {
@@ -350,10 +353,7 @@ function model() {
     list().filter(s =>
       tab === "all" ? !["draft", "archived"].includes(s.state) : s.state === (tab === "arch" ? "archived" : tab)
     );
-  const rows = (K: App) => {
-    const mine = (K.T?.members || []).findIndex(b => b.me);
-    return listed().filter(s => Q.scope !== "mine" || s.own.includes(mine));
-  };
+  const rows = (K: App) => listed().filter(s => Q.scope !== "mine" || owners(K, s).some(b => b.me));
   function overview(K: App) {
     const S = listed("all").filter(s => !needClosed(K, s)),
       { enrolled, runs } = Q.D,
@@ -456,7 +456,7 @@ function model() {
       Object.assign(x, { b: asTemplate(r.text, v).slice(0, c.max || 5000), ok: false, ai: true });
       if (c.subj && r.subject) x.subj = asTemplate(r.subject, v);
       Q.ai = { step: x };
-      save();
+      save(openSeq());
       K.toast(`Written by AI. Check it${dryRuns() ? ": every send stays a dry run" : ""}`);
     }
     if (document.body.dataset.cur === VIEW) K.redraw();
@@ -648,7 +648,7 @@ function model() {
     setRule(K: App, k: number, on: boolean) {
       const s = openSeq();
       s.rules = [0, 1, 2, 3].map(j => (j === k ? on : rule(s, j)));
-      save();
+      save(s);
       K.redraw();
     },
     setLang(K: App, lang: string) {
@@ -889,6 +889,7 @@ function model() {
     goesFirst,
     me,
     owners,
+    sender,
     ownerOf,
     needOf,
     needClosed,

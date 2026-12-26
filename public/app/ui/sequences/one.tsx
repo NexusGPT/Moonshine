@@ -236,7 +236,8 @@ function Steps({ K, s }: Of) {
 }
 
 function SendsFrom({ K, s }: Of) {
-  const from = [...new Set(s.steps.map(x => SEQ.CH[x.ch].from))];
+  const from = [...new Set(s.steps.map(x => SEQ.CH[x.ch].from))],
+    who = SEQ.sender(K, s);
   return (
     <section>
       <Title
@@ -254,9 +255,21 @@ function SendsFrom({ K, s }: Of) {
       </Title>
       {from.map(f => {
         const a = SEQ.account(f);
+        if (!who.me)
+          return (
+            <div key={f} className="ms-who o01sq-acc">
+              <Face who={who} size={24} />
+              <span>
+                <b>
+                  {who.n}, {a.name}
+                </b>
+                <small>They set it up. Change a step or a rule, and it sends from your account</small>
+              </span>
+            </div>
+          );
         return (
           <div key={f} className="ms-who o01sq-acc">
-            {a.is === "on" || a.is === "sample" ? <Face who={SEQ.me(K)} size={24} /> : <Icon name="plug" size={16} />}
+            {a.is === "on" || a.is === "sample" ? <Face who={who} size={24} /> : <Icon name="plug" size={16} />}
             <span>
               {a.is === "on" || a.is === "sample" ? (
                 <>

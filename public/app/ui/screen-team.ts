@@ -95,6 +95,8 @@ export let O01TEAM: {
   accounts(id: string | number): Acc[] | null;
   me(): { idx: number; n: string } | null;
   rules(): Rules;
+  /** the member with this account; undefined until the server has answered, and for one who left */
+  ofUser(userId: string): { n: string } | undefined;
 };
 export let CREW: ReturnType<typeof model>;
 
@@ -763,6 +765,7 @@ export function start() {
   O01TEAM = {
     rows: K => CREW.members(K),
     names: K => new Set((CREW.signedIn() ? CREW.serverMembers() : K.T.members).map(m => m.n)),
+    ofUser: userId => CREW.serverMembers().find(m => m.userId === userId),
     accounts: id => CREW.serverAcc(id),
     me() {
       const K = APP;
