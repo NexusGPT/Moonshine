@@ -186,6 +186,14 @@ test("the invited person becomes active after the sign-up; an invitation whose c
   assert.equal(line(await team(), "Otto Old").access, "ended");
 });
 
+test("a person who already has an account is not invited: nobody could use the code", async () => {
+  const before = (await team()).members.length;
+  const r = await invite(" Rex.Recruiter@example.com ", "Rex Recruiter");
+  assert.equal(r.status, 409, JSON.stringify(r.body));
+  assert.match(r.body.error.message, /already a member/);
+  assert.equal((await team()).members.length, before, "no second line for the same person");
+});
+
 test("an invitation can be made with the team lead role", async () => {
   const r = await invite("pia.partner@example.com", "Pia Partner", "partner");
   assert.equal(r.status, 200, JSON.stringify(r.body));
