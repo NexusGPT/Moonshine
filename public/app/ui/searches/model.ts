@@ -325,7 +325,9 @@ export function model(K: App) {
       s.pool = Math.max(s.pool ?? 0, s.found);
     }
   });
-  const L = [...SEEDS, ...XS];
+  /* a run under way writes on its own record: a list made again meanwhile (a colleague's change, a copy) keeps that one */
+  const going = (HELD.m?.L ?? []).filter(s => s.o01skGo && s.at != null);
+  const L = [...SEEDS, ...XS.map(s => going.find(g => g.at === s.at && g.created === s.created) ?? s)];
   L.forEach(s => {
     s.sched = s.sched0 || schedText(s.f);
   });

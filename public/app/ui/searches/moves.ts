@@ -175,7 +175,7 @@ export function duplicate(K: App, S: SearchRec) {
   };
   X.searches.push(copy);
   X.save("searches");
-  HELD.m = undefined;
+  if (HELD.m) HELD.m.n = -1; /* the list is made again */
   openAt(model(K).L.findIndex(x => x.at === X.searches.length - 1));
   K.toast(`Duplicated: ${copy.name}`);
   K.redraw();
@@ -274,7 +274,7 @@ export function saveFields(K: App, S: SearchRec) {
   });
   put(K, S, ["fields", "src", "ic"]);
   /* one that names both sources is read again: it may be asked of the CRM alone now */
-  if (src !== "CRM" && askedOf(src) === "crm") HELD.m = undefined;
+  if (src !== "CRM" && askedOf(src) === "crm" && HELD.m) HELD.m.n = -1;
   R.fd = null;
   K.toast(
     `${nameOf(S)}: ${S.crit.length} search criteria saved${src === "Moonshine" ? `. Run it to read the people in ${APPBRAND.name}` : ""}`

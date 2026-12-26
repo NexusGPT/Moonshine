@@ -3,7 +3,8 @@
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { shared } from "../shared.ts";
-import { HELD, R } from "./base.ts";
+import { HELD, R, data } from "./base.ts";
+import { model } from "./model.ts";
 import { askPDL } from "./run.ts";
 
 /* the few parts of a page's object that a test needs */
@@ -55,4 +56,32 @@ test("a connection lost between two pages: the run is asked to go on, and nobody
     ["p0", "p1", "p2", "p3", "p4", "p5"]
   );
   assert.equal(S.state, "Done");
+});
+
+test("the list of searches is made again while a run is asked: the run goes on in its own search", async t => {
+  Object.assign(globalThis, { window: { __appPdlAsk: true }, location: { search: "?nopdl=1" } });
+  let answer = (_: object) => {};
+  mock.method(globalThis, "fetch", () => new Promise(ok => (answer = ok)));
+  const at = "2026-12-01T09:00:00.000Z",
+    searches = [{ name: "Planners", src: "LinkedIn", at, f: { rep: "once" } }],
+    K = part({ P: [], redraw() {}, state: () => "one", view: "o01-searches", toast() {} });
+  Object.assign(data(K), { searches, count: (l: unknown[]) => l.length }); /* the page reads its document once */
+  HELD.m = undefined;
+  const S = model(K).L[0];
+  t.after(() => S.o01skCancel?.());
+  R.run = part({ s: 0, read: 0, tot: 1 });
+  askPDL(K, 0);
+  searches.push({ name: "A colleague's", src: "LinkedIn", at, f: { rep: "once" } });
+  assert.equal(model(K).L.length, 2);
+  const body = {
+    runId: "run-2",
+    status: "done",
+    at: "t1",
+    progress: { taken: 1, total: 1, done: true },
+    people: [person(1)]
+  };
+  answer({ ok: true, status: 200, json: async () => body });
+  for (let j = 0; j < 30; j++) await Promise.resolve();
+  assert.equal(model(K).L[0].people.length, 1);
+  assert.equal(model(K).L[0].state, "Done");
 });
