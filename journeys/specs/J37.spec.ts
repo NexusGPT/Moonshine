@@ -253,12 +253,13 @@ test("J37: Found people keep their marks", async ({ page, app, ids }: Fixtures) 
 
   await step("J37#7", async () => {
     const m = "J37: expected: the search that ran shows the same people after a reload, and nothing is asked again";
+    const before = paid.length;
     await page.reload();
     await expect(people, m).toHaveCount(kept6.length);
     expect(await names(), m).toEqual(kept6);
     expect(starts(), m).toBe(2);
     expect(
-      paid.filter(b => b.includes('"runId"')),
+      paid.slice(before).filter(b => b.includes('"runId"')),
       m
     ).toEqual([]);
     expect(await runDocs(), m).toBe(runsAfter);

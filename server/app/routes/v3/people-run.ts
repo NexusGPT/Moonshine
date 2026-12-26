@@ -1,7 +1,7 @@
 /* A search run: every page of the people-search connector of the settings (server/app/found/people-connector.ts) for one search
    (its searchCriteria() from the criteria when it has one, else its search()),
-   up to the run's maximum. One request reads at most RUN_PAGES pages of search() and answers the people of these pages; the next request
-   (the open screen, or the tick route when the screen is closed) goes on from the next page the connector named.
+   up to the run's maximum. One request of the screen reads ONE page of search() and answers its people, so they show while the next is read;
+   the next request (the open screen, or the tick route when the screen is closed) goes on from the next page the connector named.
 
    POST /api/v3/people-search/run    { criteria, exclude?, runId?, max? }  start a run (no runId) or go on with it (a higher max raises it)
         200 { runId, progress: { taken, total, done, pages, found, max }, status, people: [people of THIS request], from, source, ranked, error?,
@@ -121,6 +121,7 @@ import {
 
 export const RUN_PREFIX = "@server/people-run.";
 import { productName } from "../../../settings/load.ts";
+/** The pages one tick reads of a run; a request of the screen reads one. */
 export const RUN_PAGES = 5;
 export const TICK_RUNS = 5;
 /** The most people one run takes when the request names no max. */
@@ -664,7 +665,7 @@ export const routes = [
           if (run.status === "done" && run.next != null) run.status = "running";
         }
         const from = run.taken || 0;
-        const got = run.status === "running" ? await advance(ctx, pc, run, RUN_PAGES, b.runId) : [];
+        const got = run.status === "running" ? await advance(ctx, pc, run, 1, b.runId) : [];
         await saveRun(ctx.db, b.runId, run);
         return answerOf(b.runId, run, got, from);
       }
@@ -716,7 +717,7 @@ export const routes = [
         ...run,
         lease: new Date(Date.now() + LEASE_SECONDS * 1000).toISOString()
       });
-      const got = await advance(ctx, pc, run, RUN_PAGES, id);
+      const got = await advance(ctx, pc, run, 1, id);
       await saveRun(ctx.db, id, run);
       console.log(`${LOG} run=${id} started source=${pc.name} taken=${run.taken} status=${run.status}`);
       return answerOf(id, run, got, 0);

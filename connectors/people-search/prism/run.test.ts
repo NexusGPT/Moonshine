@@ -117,9 +117,18 @@ async function call(method, p, body?, params = {}) {
   });
   return JSON.parse(JSON.stringify(answer ?? null)); /* as it arrives over HTTP */
 }
-const startRun = extra =>
+const start = extra =>
   call("POST", "/api/v3/people-search/run", { criteria: { fields: { loc: { inc: ["Antwerp"] } } }, ...extra });
 const goOn = runId => call("POST", "/api/v3/people-search/run", { runId });
+/* RUN_PAGES pages of a run, a request each, as the open screen asks them: the last answer, with the people of all of them */
+const pagesOf = async a => {
+  for (let i = 1; i < RUN.RUN_PAGES && a.status === "running" && !a.waiting; i++) {
+    const b = await goOn(a.runId);
+    a = { ...b, people: [...a.people, ...b.people] };
+  }
+  return a;
+};
+const startRun = async extra => pagesOf(await start(extra));
 const kept = async runId =>
   (await DB.db.query("select value from app_state where key = $1", [RUN.RUN_PREFIX + runId])).rows[0].value;
 const posts = () => S.calls.filter(c => c.method === "POST");
@@ -156,20 +165,30 @@ test("the last page asks the service only for the room left: a run of 30 pays fo
 test("a run that reached its number says the service has more, and one read to its end does not", async () => {
   const a = await startRun({ max: 10 });
   assert.deepEqual([a.status, a.progress.found, a.progress.more], ["done", null, true]);
-  const b = await call("POST", "/api/v3/people-search/run", { runId: a.runId, max: 1000 });
-  const all = b.status === "done" ? b : await goOn(a.runId);
+  let all = await call("POST", "/api/v3/people-search/run", { runId: a.runId, max: 1000 });
+  while (all.status === "running") all = await goOn(a.runId);
   assert.deepEqual([all.status, all.progress.more], ["done", undefined]);
   assert.ok(all.progress.taken > 10);
+});
+
+test("a run answers after its first page, so its people show while the next page is read", async () => {
+  await plant({ [PAGE_VAR]: "2" });
+  const a = await start({ max: 6 });
+  assert.deepEqual([a.status, a.people.length, posts().length], ["running", 2, 1]);
+  const b = await goOn(a.runId);
+  assert.deepEqual([b.status, b.people.length, posts().length], ["running", 2, 2]);
+  const t = await call("POST", "/api/v3/people-search/tick", {});
+  assert.deepEqual([t.runs[0].status, t.runs[0].progress.taken], ["done", 6], "the tick still reads several");
 });
 
 test("a restart between pages: the run goes on with its own chain, from the cursor kept in its document", async () => {
   await plant({ [PAGE_VAR]: "2" });
   const a = await startRun({ max: 14 });
-  assert.deepEqual([a.status, a.people.length], ["running", 2 * RUN.RUN_PAGES], "one request reads RUN_PAGES pages");
+  assert.deepEqual([a.status, a.people.length], ["running", 2 * RUN.RUN_PAGES], "RUN_PAGES pages read");
   const { next } = await kept(a.runId);
   await plant({ [PAGE_VAR]: "2" });
   S.calls.length = 0;
-  const b = await goOn(a.runId);
+  const b = await pagesOf(await goOn(a.runId));
   assert.equal(S.calls[0].path, `/api/v1/searches/${next}/more`, "more of the search of the page before");
   assert.deepEqual([b.status, b.progress.taken, b.error], ["done", 14, undefined]);
   assert.deepEqual(
@@ -186,14 +205,14 @@ test("two runs of the same criteria each go on with their own chain: the first o
   const b = await startRun({ max: 14 }); /* the same criteria, nobody held: another chain */
   const mine = new Set([...held, ...a.people.map(p => p.id)]),
     from = S.charged.length;
-  const a2 = await goOn(a.runId);
+  const a2 = await pagesOf(await goOn(a.runId));
   assert.deepEqual(
     S.charged.slice(from).filter(x => mine.has(x)),
     [],
     "run A's next pages pay for nobody it holds or left out"
   );
   assert.deepEqual([a2.status, a2.progress.taken], ["done", 14]);
-  const b2 = await goOn(b.runId);
+  const b2 = await pagesOf(await goOn(b.runId));
   assert.deepEqual([b2.status, new Set([...b.people, ...b2.people].map(p => p.id)).size], ["done", 14]);
 });
 
@@ -423,7 +442,7 @@ test("a page whose search is still running when its reading fails stays the run'
   const wait = RUN.WAIT.busyMs;
   RUN.WAIT.busyMs = 0;
   try {
-    const a = await startRun({ max: 3 });
+    const a = await start({ max: 3 });
     assert.deepEqual([a.status, a.error], ["running", undefined], "a wait, not a failure");
     assert.equal(posts()[0].idem, `page-${a.runId}-0`, "the page's key is made of what the run's document keeps");
     S.script.push({ status: 200, body: page });
@@ -449,7 +468,7 @@ test("a page whose reading failed keeps its body for its retries: with max raise
   const wait = RUN.WAIT.busyMs;
   RUN.WAIT.busyMs = 0;
   try {
-    const a = await startRun({ max: 3 });
+    const a = await start({ max: 3 });
     assert.equal(a.status, "running");
     S.script.push({ status: 200, body: page });
     await call("POST", "/api/v3/people-search/run", { runId: a.runId, max: 10 });
@@ -615,7 +634,7 @@ test("two requests advancing the same run at once (a continue and the tick): one
   const wait = RUN.WAIT.busyMs;
   RUN.WAIT.busyMs = 0;
   try {
-    const a = await startRun({ max: 3 });
+    const a = await start({ max: 3 });
     assert.equal(a.status, "running");
     S.calls.length = 0;
     /* the service answers slowly, so the two requests overlap; the one refused with its key reused (as the service refuses a key whose
