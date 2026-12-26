@@ -131,12 +131,13 @@ const GONE =
 /** Said of a campaign the service did not take a change of. */
 export const UNSURE = "its campaign could not be changed and may still be sending";
 const STOPPED = "its campaign was stopped: start a new sequence";
+const SAID_NO = "said no";
 /* why the campaign did not take a person (addPeople's skipped reason, the contract's words: docs/connectors/messaging.md):
    its own plain words; stop: they said no, so they are stopped and never asked again; again: it can change by itself, so they
    are asked again a day later. Any other reason waits until the sequence or the person changes (the run keeps it on their
    record as refused, with what it was asked from). A reason not named here is asked again a day later, with its words. */
 const SKIPPED: { [reason: string]: { stop?: string; why?: Why; again?: boolean } } = {
-  "said-no": { stop: "said no" },
+  "said-no": { stop: SAID_NO },
   "in-another-campaign": { why: "in another campaign of the team: asked again once a day", again: true },
   "missing-values": { why: "the campaign found a value of the steps' {variables} empty for them" },
   "text-refused": { why: "the campaign refused the text filled in for them: change the sequence's words" },
@@ -298,7 +299,7 @@ async function freshOf(
 
 /**
  * A person's place in a campaign shown on their run record (the screen's line): each step that went done, by the campaign and
- * not a dry run; replied stops them as replied; an end for another reason stops them with its words. zone: the time zone of the settings' sending_hours, the clock of a record's "HH:MM".
+ * not a dry run; replied stops them as replied; a no as said no, for good; an end for another reason stops them with its words. zone: the time zone of the settings' sending_hours, the clock of a record's "HH:MM".
  */
 export function applyMove(
   s: Pick<Sequence, "steps">,
@@ -331,7 +332,9 @@ export function applyMove(
       };
   }
   if (accepted) r.accepted = true;
-  if (state === "replied") r.stopped = "replied";
+  /* a no is never written over: the person is not written to again */
+  if (r.stopped === SAID_NO || reason === SAID_NO) r.stopped = SAID_NO;
+  else if (state === "replied") r.stopped = "replied";
   else if (state === "ended" && !r.stopped) r.stopped = reason || "ended in the campaign";
   delete r.held;
 }

@@ -25,8 +25,8 @@ export const thread = z
    optOut when they asked not to be contacted again, meaning, what the service read in it (absent: not read, or unsure), and sent, the
    messages the service itself sent into that thread (a campaign's steps; id as reply() answers it), never what the member wrote elsewhere; reply-unread: a reply the service named that could not be read
    yet (to be asked again: whether it asks not to be contacted is not known); account: the state of an account now (the core's connection
-   states); campaign-person: a person of a campaign moved: the steps done, whether they accepted the invitation (accepted; absent: not known), and whether they still go, replied (or asked not to
-   be written to) or ended for another reason; send: a message this app sent (messageId as reply() or send() answered it): it went, it waits, it
+   states); campaign-person: a person of a campaign moved: the steps done, whether they accepted the invitation (accepted; absent: not known), and whether they still go, replied, or ended
+   and why (reason "said no": they asked not to be written to); send: a message this app sent (messageId as reply() or send() answered it): it went, it waits, it
    failed or whether it went is not known, and why, in words for its sender; other: anything else, by the service's name for it. */
 /** What a person meant by a reply, when the service reads it. */
 export const MEANINGS = [

@@ -9,6 +9,14 @@ export const WHY = new Map([
   ["linkedin_unavailable", "LinkedIn cannot be reached for now: it goes by itself later"],
   ["recipient_not_connected", "they are not a connection of your LinkedIn account"],
   ["recipient_unreachable", "LinkedIn does not let your account write to them"],
+  ["invitation_pending", "an invitation to them already waits"],
   ["recipient_opted_out", "they asked not to be contacted"],
-  ["send_outcome_unknown", "look at the conversation on LinkedIn before you write again"]
+  ["send_outcome_unknown", "look at the conversation on LinkedIn before you write again"],
+  /* why a person was taken out of a campaign */
+  ["campaign_stopped", "the campaign was stopped at the messaging service"],
+  ["removed", "taken out of the campaign"],
+  ["messaged_directly", "someone of the team wrote to them directly"],
+  ["in_another_campaign", "they are in another campaign of the team"],
+  ["cancelled", "their next step was cancelled at the messaging service"],
+  ["role_closed", "the role was closed at the messaging service"]
 ]);

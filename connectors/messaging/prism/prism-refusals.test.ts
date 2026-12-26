@@ -186,3 +186,24 @@ test("an accepted invitation is said of the person, in the event and in the list
     [true, true, false, false]
   );
 });
+
+test("why a person ended is the service's own reason, and a no is never a reply", async () => {
+  const said = async (status: string, reason: string | null) => {
+    const [e, m] = await standing({ status, reason });
+    assert.deepEqual([e.state, e.reason], [m.state, m.reason], "the event and the list say the same");
+    return [e.state, e.reason];
+  };
+  assert.deepEqual(await said("opted_out", null), ["ended", "said no"]);
+  assert.deepEqual(await said("replied", null), ["replied", null]);
+  assert.deepEqual(await said("stopped", "role_closed"), ["ended", "the role was closed at the messaging service"]);
+  assert.deepEqual(await said("stopped", "messaged_directly"), ["ended", "someone of the team wrote to them directly"]);
+  assert.deepEqual(await said("failed", "recipient_unreachable"), [
+    "ended",
+    "LinkedIn does not let your account write to them"
+  ]);
+  assert.deepEqual(await said("failed", "a_later_code"), [
+    "ended",
+    "the campaign could not reach them (a_later_code at the messaging service)"
+  ]);
+  assert.deepEqual(await said("stopped", null), ["ended", "taken out of the campaign"]);
+});

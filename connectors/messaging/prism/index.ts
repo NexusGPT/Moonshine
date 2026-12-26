@@ -153,17 +153,23 @@ const SKIP_OF: Record<string, string | undefined> = {
   already_in_campaign: "already-in"
 };
 /**
- * A person's status in a campaign -> where they stand for the core: still going, replied (or asked not to be written to),
- * or ended for another reason
+ * A person's status in a campaign -> where they stand for the core: still going, replied, or ended, said no (asked not to be
+ * written to) or for another reason, which the service names itself for the last two (standOf)
  */
 const PERSON_OF: Record<string, [Extract<Event, { type: "campaign-person" }>["state"], string | null] | undefined> = {
   active: ["going", null],
   finished: ["going", null],
   replied: ["replied", null],
-  opted_out: ["replied", null],
+  opted_out: ["ended", "said no"],
   not_accepted: ["ended", "the invitation was not accepted"],
   stopped: ["ended", "taken out of the campaign"],
   failed: ["ended", "the campaign could not reach them"]
+};
+
+const standOf = ({ status, reason }: import("./lib/answers.ts").CampaignPersonRead) => {
+  const [state, words] = PERSON_OF[status ?? ""] ?? ["going", null],
+    named = status === "stopped" || status === "failed" ? reason : null;
+  return { state, reason: named ? (WHY.get(named) ?? `${words} (${named} at the messaging service)`) : words };
 };
 
 const filled = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
@@ -365,8 +371,7 @@ export default function create({
       const one = CampaignPerson.parse(got);
       if (one.step !== undefined && Number.isInteger(one.step)) {
         const sent = one.current_send?.status === "sent",
-          sentAt = one.current_send?.sent_at,
-          [state, reason] = PERSON_OF[one.status ?? ""] ?? ["going", null];
+          sentAt = one.current_send?.sent_at;
         return {
           ...head,
           at: (sent && filled(sentAt) && sentAt) || head.at,
@@ -374,8 +379,7 @@ export default function create({
           campaignId: d.campaign_id,
           personId: d.id,
           done: one.step + (sent ? 1 : 0),
-          state,
-          reason,
+          ...standOf(one),
           accepted: filled(one.accepted_at)
         };
       }
@@ -631,15 +635,13 @@ export default function create({
         .map(x => CampaignPerson.parse(x))
         .flatMap(({ id, person, ...x }) => (filled(id) && filled(person) ? [{ id, person, ...x }] : []))
         .map(x => {
-          const sent = x.current_send?.status === "sent",
-            [state, reason] = PERSON_OF[x.status ?? ""] ?? ["going", null];
+          const sent = x.current_send?.status === "sent";
           return {
             id: x.id,
             person: x.person,
             active: x.status === "active",
             done: (x.step !== undefined && Number.isInteger(x.step) ? x.step : 0) + (sent ? 1 : 0),
-            state,
-            reason,
+            ...standOf(x),
             accepted: filled(x.accepted_at),
             joinedAt: filled(x.created_at) ? x.created_at : null
           };

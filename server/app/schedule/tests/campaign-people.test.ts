@@ -28,3 +28,12 @@ test("an invitation accepted in the campaign counts as accepted, from an event a
   await tick(db, { ...S, listPeople });
   assert.equal(personOf(db).accepted, true);
 });
+
+test("a person who said no stays so, whatever the campaign says after or said before", () => {
+  const no = { state: "ended", reason: "said no" };
+  assert.equal(after({ stopped: "said no" }, { state: "replied" }).stopped, "said no");
+  assert.equal(after({ stopped: "replied" }, no).stopped, "said no");
+  assert.equal(after({}, no).stopped, "said no");
+  assert.equal(after({ stopped: "taken out" }, { state: "replied" }).stopped, "replied");
+  assert.equal(after({ stopped: "replied" }, { state: "ended", reason: "taken out" }).stopped, "replied");
+});

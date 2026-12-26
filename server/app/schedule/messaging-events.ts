@@ -27,7 +27,7 @@
      campaign-person  a person of a sequence's campaign (sequence-campaigns.ts: the campaign's id on runs[<sequence>]
               [CAMPAIGN], the person's on their run record, enrolment) moved: each step that went is recorded done on their
               run record, as a real send of the campaign (by "campaign", dry false), so the Sequences screen counts it and
-              draws where they stand; replied (or asked not to be written to) stops them as replied; an end for another
+              draws where they stand; replied stops them as replied, asked not to be written to as said no; an end for another
               reason stops them with its words. A campaign or a person the documents do not name is counted as other.
      send     a message of the Inbox that waits or failed after the service took it, and why: kept beside the message (usecases/
               inbox/reply-message.ts keepSendState), so the conversation says so until it goes. A campaign's step, which no
