@@ -501,7 +501,7 @@ test("after a change of CRM the pages show the new one's people only; an empty o
   assert.deepEqual(await copyOf("another", broken), olds);
   assert.deepEqual(
     await copyOf("another", fresh),
-    olds.map(id => id.replace("candidate:", "candidate:new-"))
+    olds.map(id => String(id).replace("candidate:", "candidate:new-"))
   );
   assert.deepEqual(await copyOf("fixture", old), olds);
 });
