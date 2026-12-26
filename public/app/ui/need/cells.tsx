@@ -5,6 +5,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
 import type { App, Criterion, Person } from "../../../../src/screen-types.ts";
 import { Face, Html, Icon, Press } from "../../_kit/react/kit.tsx";
+import { O01CO } from "../data.ts";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
 import { NoContact, None, Pill, Profile, StepPill, Text, Tokens, Two } from "../table/cells.tsx";
 import type { Col } from "../table/model.ts";
@@ -197,21 +198,24 @@ function Crm({ K, p }: { K: App; p: Person }) {
   );
 }
 
-function Company({ p }: { p: Person }) {
+function Company({ K, p }: { K: App; p: Person }) {
   const { T } = P,
-    { company, industry } = P.job(p),
+    { company, industry, website } = P.job(p),
     name = String(company || "").trim();
   return name ? (
-    <Press
-      label={name}
-      className="ms-lnk"
-      data-t-pick="company"
-      data-v={name}
-      data-tip={`Show only the people of ${name}${industry ? `, ${industry}` : ""}`}
-      onClick={() => T.pick("company", [name])}
-    >
-      {name}
-    </Press>
+    <span className="ms-ic">
+      <Html html={O01CO(K, name, website)} />
+      <Press
+        label={name}
+        className="ms-lnk"
+        data-t-pick="company"
+        data-v={name}
+        data-tip={`Show only the people of ${name}${industry ? `, ${industry}` : ""}`}
+        onClick={() => T.pick("company", [name])}
+      >
+        {name}
+      </Press>
+    </span>
   ) : (
     <None />
   );
@@ -224,7 +228,7 @@ function cell(K: App, c: Col<Person>, p: Person): ReactNode {
     case "title":
       return <Text>{P.job(p).title || ""}</Text>;
     case "company":
-      return <Company p={p} />;
+      return <Company K={K} p={p} />;
     case "score":
       return <Match K={K} p={p} />;
     case "exp": {

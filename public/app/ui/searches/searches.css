@@ -324,7 +324,6 @@
 .srs-text {
   white-space: pre-line;
 }
-.srs-past,
 .srs-ways,
 .srs-made,
 .srs-cps,
@@ -332,17 +331,6 @@
   display: grid;
   gap: 10px;
   font-size: 13px;
-}
-:where(.srs-past, .srs-past > li) {
-  overflow-wrap: anywhere;
-}
-:where(.srs-past) > li {
-  display: grid;
-}
-:where(.srs-past) p {
-  margin-top: 4px;
-  white-space: pre-line;
-  color: var(--sub);
 }
 .srs-ways {
   gap: 2px;

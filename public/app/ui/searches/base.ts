@@ -3,7 +3,7 @@ import type { App, Needs, Person, PersonPrivate, SearchRec } from "../../../../s
 import { O01SNAME } from "../data.ts";
 import { shared } from "../shared.ts";
 import { AppStore } from "../store.ts";
-import { APPWORDS } from "../words.ts";
+import { O01NEEDPPL } from "../screen-need.ts";
 
 export const RUNS = (v: unknown) =>
   AppStore && typeof AppStore.listOf === "function"
@@ -30,20 +30,10 @@ export const EV = {
 export const yn = (r: { status: string }) =>
     r.status === "not_met" ? "No" : r.status === "not_stated" ? "Unsure" : "Yes",
   pc = (v: number) => Math.round(v * 100);
-export const sub = (K: App) => K.P.find(p => K.stage(p) === "Interview");
+/** the step of a person on the open need: the need page's own, so the two never disagree */
 export const pst = (K: App, p: Person) => {
-  const s = K.stage(p);
-  return p === sub(K)
-    ? 5
-    : s === "Interview"
-      ? 4
-      : s === APPWORDS.KEY.replied
-        ? 3
-        : s === APPWORDS.KEY.contacted
-          ? 2
-          : s === "Kept"
-            ? 1
-            : 0;
+  const { open } = data(K);
+  return open ? O01NEEDPPL.step(open, p) : 0;
 };
 export const ST = () => AppStore;
 export const sc = (K: App, p: Person) =>
