@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
-import { parseArgs, ensureEnv, signInOf, openLine, SECRET_NAMES } from "./up.ts";
+import { parseArgs, ensureEnv, envWith, signInOf, openLine, SECRET_NAMES } from "./up.ts";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const UP = path.join(ROOT, "scripts", "up.ts");
@@ -92,6 +92,24 @@ test("the arguments: --settings, --port, --name, --down; defaults otherwise", ()
   );
   assert.equal(parseArgs(["--down"]).down, true);
   assert.throws(() => parseArgs(["--port", "x"]), /port/);
+});
+
+test("MOONSHINE_SETTINGS and MOONSHINE_PORT count from the shell and from .env; the shell wins, an option wins over both", () => {
+  const dir = scratch(),
+    file = path.join(dir, ".env");
+  assert.deepEqual(envWith(file, { MOONSHINE_PORT: "4100" }), { MOONSHINE_PORT: "4100" }, "no .env yet");
+  writeFileSync(file, "MOONSHINE_PORT=4200\nMOONSHINE_SETTINGS=mine.yaml\n");
+  const picked = (argv: string[], shell: NodeJS.ProcessEnv) => {
+    const { settings, port } = parseArgs(argv, envWith(file, shell));
+    return [settings, port];
+  };
+  assert.deepEqual(picked([], {}), ["mine.yaml", 4200]);
+  assert.deepEqual(picked([], { MOONSHINE_SETTINGS: "shell.yaml" }), ["shell.yaml", 4200]);
+  assert.deepEqual(picked(["--settings", "typed.yaml", "--port", "4300"], { MOONSHINE_PORT: "4100" }), [
+    "typed.yaml",
+    4300
+  ]);
+  rmSync(dir, { recursive: true, force: true });
 });
 
 test("the sign-in of a settings file is read without a package (a fresh machine has none)", () => {

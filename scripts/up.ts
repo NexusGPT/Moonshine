@@ -8,8 +8,8 @@
      4. runs the database steps in the app; the installation starts empty, and the first administrator may choose a sample
         agency on the page that names the team;
      5. prints "Moonshine is open at http://localhost:<port>" once that address answers 200.
-   Options: --settings <file of this copy> (default moonshine.settings.yaml), --port <n> (default 4000, or
-   MOONSHINE_PORT), --name <project> (default moonshine: the containers' names start with it), --down (stop them; the
+   Options: --settings <file of this copy> (default MOONSHINE_SETTINGS, else moonshine.settings.yaml), --port <n>
+   (default MOONSHINE_PORT, else 4000; both from the shell or .env), --name <project> (default moonshine: the containers' names start with it), --down (stop them; the
    data stays in its volume).
    Node's own modules only: a fresh machine has Node and a container tool, and no node_modules. */
 
@@ -34,9 +34,9 @@ export const openLine = (port: number) => `Moonshine is open at http://localhost
 export type Tool = { tool: string; label: string; answers: boolean; compose?: boolean };
 export type Options = { settings: string; port: number; name: string; down: boolean };
 export type RunOptions = { timeout?: number; env?: NodeJS.ProcessEnv };
-export function parseArgs(argv: string[], env: { MOONSHINE_PORT?: string } = {}) {
+export function parseArgs(argv: string[], env: { MOONSHINE_PORT?: string; MOONSHINE_SETTINGS?: string } = {}) {
   const o = {
-    settings: "moonshine.settings.yaml",
+    settings: env.MOONSHINE_SETTINGS || "moonshine.settings.yaml",
     port: Number(env.MOONSHINE_PORT || 4000),
     name: "moonshine",
     down: false
@@ -55,6 +55,12 @@ export function parseArgs(argv: string[], env: { MOONSHINE_PORT?: string } = {})
   if (!o.settings) throw new Error("--settings: the settings file of this copy");
   return o;
 }
+
+/** The environment as docker compose reads it: the .env file, and the shell's own values over it. */
+export const envWith = (file: string, shell: NodeJS.ProcessEnv): NodeJS.ProcessEnv => ({
+  ...(existsSync(file) ? parseEnv(readFileSync(file, "utf8")) : {}),
+  ...shell
+});
 
 /** The sign-in connector a settings file names (its `sign-in:` line), read without a YAML package. */
 export function signInOf(text: string) {
@@ -251,7 +257,7 @@ async function answers(url: string) {
 async function main(argv: string[]) {
   let o: Options;
   try {
-    o = parseArgs(argv, process.env);
+    o = parseArgs(argv, envWith(ENV_FILE, process.env));
   } catch (e) {
     say(e instanceof Error ? e.message : String(e));
     process.exit(2);
