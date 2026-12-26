@@ -1337,7 +1337,7 @@ test("a campaign stays on the account it was started from: another owner, the ow
     [
       { owner: "user-2" },
       { ...OWNED["@members"], ...OTHER },
-      "Joris changed what this sequence sends, but its campaign can only send from Ines's LinkedIn, the account it started from: start a new sequence to send from Joris's"
+      "Joris changed what this sequence sends, but its campaign can only send from Ines's LinkedIn, the account it started from: Ines can take it back by pausing it and starting it again, or start a new sequence to send from Joris's"
     ],
     [
       {},

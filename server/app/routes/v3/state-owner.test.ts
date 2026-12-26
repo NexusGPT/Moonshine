@@ -158,7 +158,7 @@ test("member B adds or takes out people of A's sequence (the page's count of the
   assert.deepEqual(owners(db), { "s-p": "user-a", "s-q": "user-a" });
 });
 
-test("member B changes a rule (approval), the state or the need of A's sequence: B becomes its owner; its name (no person written to reads it) or an older sent count is no change", async () => {
+test("member B changes a rule (approval) or the need of A's sequence: B becomes its owner; a pause, its name (no person written to reads it) or an older sent count is no change", async () => {
   const db = dbOf({
     "x.sequences": doc([
       { id: "s-r", owner: "user-a", steps: STEPS, rules: [true, true, true, false], sent: 4 },
@@ -181,7 +181,25 @@ test("member B changes a rule (approval), the state or the need of A's sequence:
       gen: M.MIN_GEN
     })
   );
-  assert.deepEqual(owners(db), { "s-r": "user-b", "s-s": "user-b", "s-d": "user-b", "s-n": "user-a", "s-c": "user-a" });
+  assert.deepEqual(owners(db), { "s-r": "user-b", "s-s": "user-a", "s-d": "user-b", "s-n": "user-a", "s-c": "user-a" });
+});
+
+test("member B pauses and resumes A's sequence: A stays its owner; B who starts A's draft becomes it; A who starts one again takes back the campaign it started", async () => {
+  const save = async (stored: object, page: object, writer: string, runs = {}) => {
+    const db = dbOf({ "x.sequences": doc([{ id: "s-a", steps: STEPS, ...stored }], runs) });
+    await PUT.handler(
+      ctxOf(db, writer, { value: doc([{ id: "s-a", steps: STEPS, ...page }]), base: "v0", gen: M.MIN_GEN })
+    );
+    return owners(db)["s-a"];
+  };
+  const mine = { owner: "user-a" },
+    campaign = { "s-a": { "@campaign": { campaign: "cmp_1", owner: "user-a" } } };
+  assert.equal(await save({ ...mine, state: "active" }, { state: "paused" }, "user-b"), "user-a");
+  assert.equal(await save({ ...mine, state: "paused" }, { state: "active" }, "user-b"), "user-a");
+  assert.equal(await save({ ...mine, state: "paused" }, { state: "archived" }, "user-b"), "user-a");
+  assert.equal(await save({ ...mine, state: "draft" }, { state: "active" }, "user-b"), "user-b");
+  assert.equal(await save({ owner: "user-b", state: "paused" }, { state: "active" }, "user-a", campaign), "user-a");
+  assert.equal(await save({ owner: "user-b", state: "paused" }, { state: "active" }, "user-c", campaign), "user-b");
 });
 
 test("the runs are the job's: a page's runs are dropped, even an older copy saved without base; a page can only stop a person", async () => {

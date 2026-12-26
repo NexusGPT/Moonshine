@@ -184,10 +184,11 @@ const answerMe = (me: Me) => ({ userId: me.userId, email: me.email });
 /* x.sequences (public/app/ui/screen-sequences.ts), in the value a page saves, against the stored version (read under the write's
    own row lock, putSequences):
    - owner: the user id of the member who last changed what a sequence sends (SENDS: its steps and texts, its rules, approval
-     and weekdays included, its state, its need). Adding or taking out people, renaming it or any count of the page changes no
-     owner: a teammate who adds people to a running sequence never takes it over (its steps go from its owner's accounts). A new
+     and weekdays included, its need, and the start of a draft). Adding or taking out people, renaming it, a pause, a resume,
+     an archive or any count of the page changes no owner: a teammate who adds people to a running sequence never takes it over (its steps go from its owner's accounts). A new
      sequence, or one whose sends the save changes, gets the writer, whatever the page sent; any other keeps its stored owner
-     (none for one made before owners were kept, until someone changes it).
+     (none for one made before owners were kept, until someone changes it). A sequence taken over while its campaign sends from
+     the account of the member who started it goes back to that member when they start it again.
    - runs: the sequences job's alone. Whatever a page sends under runs is dropped and the stored runs stay as they are, with one
      page action: a person stopped on the page (stopped: true, "Stopped by you"), when they are not stopped yet.
    In place; the value is answered. */
@@ -210,7 +211,8 @@ const stable = (v: unknown) =>
         )
       : x
   );
-/** The one list of the fields of a sequence that decide what it sends: a change of one makes the writer its owner, and the
+/** The one list of the fields of a sequence that decide what it sends: a change of one makes the writer its owner (of the state,
+    only the start of a draft), and the
     sequences job's plans are made from them (schedule/sequences.ts and sequence-campaigns.ts madeFrom, with the owner).
     The name is not one: no person written to ever reads it (a step's text holds only the person's, the need's and the
     owner's values; in campaign mode the campaign's name stays inside the team's own account at the service, which fills a
@@ -227,7 +229,13 @@ export function keepSequences(value: unknown, stored: unknown, writer: string | 
   const D = inner(value),
     S = inner(stored);
   if (!isObj(D)) return value;
-  const what = (s: Obj) => stable(SENDS.map(k => s[k] ?? null));
+  const what = (s: Obj) => stable(SENDS.map(k => (k === "state" ? s.state !== "draft" : (s[k] ?? null))));
+  /* the writer starts again a sequence whose campaign sends from their own account */
+  const takesBack = (id: string, s: Obj, old: Obj) =>
+    s.state === "active" &&
+    old.state !== "active" &&
+    !!writer &&
+    own(own(own(S, "runs"), id), "@campaign")?.owner === writer;
   const before = new Map(
     (isObj(S) && Array.isArray(S.list) ? S.list : [])
       .filter(s => s && safeKey(String(s.id)))
@@ -236,7 +244,8 @@ export function keepSequences(value: unknown, stored: unknown, writer: string | 
   for (const s of Array.isArray(D.list) ? D.list : []) {
     if (!s || typeof s !== "object" || !safeKey(String(s.id))) continue;
     const old = before.get(String(s.id));
-    s.owner = !old || what(s) !== what(old) ? (writer ?? null) : (old.owner ?? null);
+    s.owner =
+      !old || what(s) !== what(old) || takesBack(String(s.id), s, old) ? (writer ?? null) : (old.owner ?? null);
   }
   const runs = structuredClone(own(S, "runs") ?? {});
   for (const [seq, people] of Object.entries(own(D, "runs") ?? {})) {

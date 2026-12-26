@@ -224,7 +224,7 @@ const rebound: (rec: CampaignRecord, s: Sequence, h: Goes) => Why | null = (rec,
   const from = rec.ownerName || "another member",
     who = str(h.owner?.name).split(/\s+/)[0] || "a teammate";
   if (rec.owner !== String(s.owner))
-    return `${who} changed what this sequence sends, but its campaign can only send from ${from}'s LinkedIn, the account it started from: start a new sequence to send from ${who}'s`;
+    return `${who} changed what this sequence sends, but its campaign can only send from ${from}'s LinkedIn, the account it started from: ${from} can take it back by pausing it and starting it again, or start a new sequence to send from ${who}'s`;
   return rec.account !== h.account
     ? `${from}'s LinkedIn is signed in as another account than the one its campaign started from, and a campaign keeps its account: start a new sequence`
     : null;
