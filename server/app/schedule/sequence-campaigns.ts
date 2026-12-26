@@ -27,8 +27,8 @@
    Right before a campaign starts, resumes or takes people, the sequence, its need and its owner's account are read again.
    The campaign's record, runs[<sequence>][CAMPAIGN] (the server's own: a page never writes runs, routes/v3/state.ts, and
    CAMPAIGN is no person id), keeps its id, its status at the service, the owner and account it was asked from, the
-   connector that made it (by), any ask pending, and held: why it does not send while its sequence runs (the Sequences
-   screen shows it on the sequence). The people already in a campaign that does not send are held with the same why.
+   connector that made it (by), any ask pending, and held: why it does not send while its sequence runs, a refusal of the
+   service included (the Sequences screen shows it on the sequence); taken away once it goes. The people already in a campaign that does not send are held with the same why.
    A campaign keeps this installation's id (INSTALL_KEY) in its metadata, and only campaigns that keep it are ever found,
    adopted, paused or stopped: another installation's, or another tool's, on the same key are left alone.
    Only ids the state route keeps (safeKey) are read or written. */
@@ -78,6 +78,8 @@ export type Settled = {
   want: CampaignStatus;
   h: Waits | (Omit<Goes, "why"> & { why?: Why | null }) | null;
   status: string | null | undefined;
+  /** the people about to join, once fill knows them */
+  going?: Wanted[];
 };
 import { createHash, randomUUID } from "node:crypto";
 import { faultOf } from "../db/database.ts";
@@ -393,15 +395,17 @@ export async function runCampaigns({
       plans.set(seq, await settle(seq));
     } catch (e) {
       failed.push(`${seq}: ${why(e)}`);
-      if (cleanup)
-        await save(
-          db,
-          seq,
-          one(CAMPAIGN, {
+      const fields: Fields | null = cleanup
+        ? {
             unsafe: true,
             held: `its campaign at the earlier messaging connection may still be sending: give that connection its key on Connections (${why(e)})`
-          })
-        ).catch(() => {});
+          }
+        : listed.has(seq)
+          ? {
+              held: `its campaign could not be changed and may still be sending: ${why(e)}. It is tried again by itself`
+            }
+          : null;
+      if (fields) await save(db, seq, one(CAMPAIGN, fields)).catch(() => {});
     }
   }
   /* 2. then who is in each campaign, and what starts */
@@ -411,6 +415,14 @@ export async function runCampaigns({
         await fill(seq, plan);
       } catch (e) {
         failed.push(`${seq}: ${why(e)}`);
+        /* a campaign that runs goes on for the people in it: only those who could not join wait */
+        const runs = plan.rec.campaign && plan.status === "active",
+          held = `${runs ? "they could not join the campaign" : "the campaign could not go"}: ${why(e)}. It is tried again by itself`;
+        await save(
+          db,
+          seq,
+          runs ? new Map((plan.going ?? []).map(w => [w.id, { held }])) : one(CAMPAIGN, { held })
+        ).catch(() => {});
       }
     }
   return {
@@ -543,7 +555,8 @@ export async function runCampaigns({
    * list that cannot be read, or a taking out that fails, keeps the campaign paused. Only while it may run: the campaign
    * made once, resumed, and the people wanted who are not in it at all (never one who ended in it) join.
    */
-  async function fill(seq: string, { s, rec, runs, want, h, status }: Settled): Promise<void> {
+  async function fill(seq: string, plan: Settled): Promise<void> {
+    const { s, rec, runs, want, h } = plan;
     if (!s || s.state === "archived") return;
     const ids = own(D0?.enrolled, seq),
       enrolled = (Array.isArray(ids) ? ids : []).map(String).filter(safeKey),
@@ -555,13 +568,13 @@ export async function runCampaigns({
       };
     /* a campaign paused for a failure keeps why on its record, so the screen never shows it running */
     const pause = async (x: Why) => {
-      if (rec.campaign && status !== "paused" && status !== "stopped")
-        status = await setStatus(seq, rec.campaign, "paused");
-      if (rec.campaign && x) await save(db, seq, one(CAMPAIGN, { status, held: x }));
+      if (rec.campaign && plan.status !== "paused" && plan.status !== "stopped")
+        plan.status = await setStatus(seq, rec.campaign, "paused");
+      if (rec.campaign && x) await save(db, seq, one(CAMPAIGN, { status: plan.status, held: x }));
     };
     /* why the campaign of a running sequence does not send now, shown on the people already in it too: null while it may */
     let waitWhy =
-      s.state !== "active" ? null : want !== "active" ? (h?.why ?? OFF) : status === "stopped" ? STOPPED : null;
+      s.state !== "active" ? null : want !== "active" ? (h?.why ?? OFF) : plan.status === "stopped" ? STOPPED : null;
     if (!waitWhy && s.state === "active" && rec.campaign && h?.account) waitWhy = await restOf(h.account);
     const { wanted, refused } = await wantedOf(seq, D0, hold);
     let present: Map<
@@ -594,7 +607,7 @@ export async function runCampaigns({
       }
       return w;
     };
-    if (rec.campaign && status !== "stopped") {
+    if (rec.campaign && plan.status !== "stopped") {
       let members;
       try {
         members = (await messaging.listPeople({ campaignId: rec.campaign })).people;
@@ -649,6 +662,7 @@ export async function runCampaigns({
       }
     }
     const going = [...wanted.values()].filter(w => !present.has(handleOfValue(w.to)));
+    plan.going = going;
     if (s.state !== "active") return save(db, seq, holds);
     if (!h || h.why) {
       for (const w of going) hold(w.id, h?.why ?? OFF);
@@ -657,15 +671,15 @@ export async function runCampaigns({
     }
     /* the team's daily limits (Team screen) on the owner's account: it sends nothing, so it goes with the switch off too */
     if (typeof messaging.setDailyLimits === "function" && !limited.has(h.account)) {
-      limited.add(h.account);
       await messaging.setDailyLimits({ accountId: h.account, invitations: lim("inv"), messages: lim("msg") });
+      limited.add(h.account);
     }
     if (want !== "active") {
       for (const w of going) hold(w.id, OFF);
       if (rec.held !== OFF) holds.set(CAMPAIGN, { held: OFF });
       return save(db, seq, holds);
     }
-    if (rec.held && status === "active") holds.set(CAMPAIGN, { held: null });
+    if (rec.held && plan.status === "active") holds.set(CAMPAIGN, { held: null });
     /* the people who join now: not reached by this sequence already through the own setup, not contacted by another sequence in
        90 days, with the values of the steps' {variables} */
     const used = [...new Set(h.steps.flatMap(x => (x.text ?? "").match(/\{\w+\}/g) ?? []))].map(v => v.slice(1, -1));
@@ -693,7 +707,11 @@ export async function runCampaigns({
     }
     await save(db, s.id, holds);
     holds.clear();
-    if (!rec.campaign && !joining.length) return;
+    plan.going = joining;
+    if (!rec.campaign && !joining.length)
+      return rec.held
+        ? save(db, seq, one(CAMPAIGN, { held: null }))
+        : undefined; /* nobody to start it for: no refusal stands */
     /* each object made once, its id written as soon as it comes; a role or a campaign asked for is written first (pending, with
        its key: the hash of its Moonshine object and what is asked), so a run that stops in between finds it again */
     if (!rec.client) {
@@ -719,8 +737,8 @@ export async function runCampaigns({
       rec.role = (await messaging.ensureRole({ ...pending.input, key: pending.key })).id;
       await save(db, seq, one(CAMPAIGN, { role: rec.role, pendingRole: null }));
     }
-    const plan = { from: madeFrom(s), account: h.account };
-    let f = await freshOf(db, seq, plan);
+    const from = { from: madeFrom(s), account: h.account };
+    let f = await freshOf(db, seq, from);
     if (f.why) return pause(f.why);
     if (!(await freshOut(f))) return save(db, seq, holds);
     if (!rec.campaign) {
@@ -756,13 +774,13 @@ export async function runCampaigns({
         account: pending.input.accountId,
         ownerName: pending.ownerName
       });
-      status = c.status;
+      plan.status = c.status;
       await save(
         db,
         seq,
         one(CAMPAIGN, {
           campaign: rec.campaign,
-          status,
+          status: plan.status,
           owner: rec.owner,
           account: rec.account,
           ownerName: rec.ownerName,
@@ -772,16 +790,16 @@ export async function runCampaigns({
         })
       );
       n.started++;
-    } else if (status === "paused" || status === "unknown") {
-      status = await setStatus(seq, rec.campaign, "active");
-      await save(db, seq, one(CAMPAIGN, { status, held: null }));
-    } else if (status === "stopped") {
+    } else if (plan.status === "paused" || plan.status === "unknown") {
+      plan.status = await setStatus(seq, rec.campaign, "active");
+      await save(db, seq, one(CAMPAIGN, { status: plan.status, held: null }));
+    } else if (plan.status === "stopped") {
       for (const w of joining) hold(w.id, STOPPED);
       return save(db, seq, holds);
     }
     if (!joining.length) return;
     /* right before adding them: the sequence, its need and the account again, and each still allowed, on fresh records */
-    f = await freshOf(db, seq, plan);
+    f = await freshOf(db, seq, from);
     if (f.why) return pause(f.why);
     const w = await freshOut(f);
     if (!w) return save(db, seq, holds);
