@@ -358,8 +358,9 @@ test("a page the CRM takes minutes to answer does not read as a copy that stoppe
       await db.query("update crm_sync_run set heartbeat_at = now() - interval '2 minutes'");
       t.mock.timers.tick(20_000);
       for (let i = 0; i < 100 && !alive; i++)
-        alive = (await db.query("select heartbeat_at > now() - interval '1 minute' as alive from crm_sync_run")).rows[0]
-          .alive;
+        alive =
+          (await db.query("select heartbeat_at > now() - interval '1 minute' as alive from crm_sync_run")).rows[0]
+            .alive === true;
       return fx.connector.listPeople(input);
     }
   };
