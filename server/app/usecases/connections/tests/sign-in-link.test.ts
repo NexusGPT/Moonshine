@@ -383,3 +383,33 @@ test("one button for both: the member's own row shows when the connector signs i
     [true, false, false]
   );
 });
+
+test("a sign-in the messaging service refuses says why, and one with no key says who types it; only a server without its settings is not set up", async () => {
+  const said = async (fault: Error | null) => {
+    const signInLink = async () => {
+      throw fault;
+    };
+    const db = tables();
+    return requestSignIn(
+      db,
+      { memberId: "member-lena", product: "LinkedIn", origin: "https://example.com", now: NOW, env: {} },
+      {
+        unipile: { requestSignInLink: async () => assert.fail("not asked") },
+        publish: () => {},
+        messaging: fault ? async () => ({ signInLink, readSignInLink: async () => ({ state: "pending" }) }) : null
+      }
+    ).then(
+      () => assert.fail("a link came"),
+      e => apiErrorOf(e)
+    );
+  };
+  assert.deepEqual(await said(new ConnectorError("refused", "the team is full: remove an account there")), {
+    code: "refused",
+    message: "The sign-in could not start: the team is full: remove an account there.",
+    field: null
+  });
+  assert.match((await said(new ConnectorError("not-connected", "APP_X")))?.message ?? "", /administrator types it/);
+  const silent = await said(new ConnectorError("unavailable"));
+  assert.deepEqual([silent?.code, silent?.field], ["unavailable", null]);
+  assert.equal((await said(null))?.field, "setup");
+});

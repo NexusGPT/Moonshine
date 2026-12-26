@@ -244,8 +244,7 @@ export function keepSequences(value: unknown, stored: unknown, writer: string | 
   for (const s of Array.isArray(D.list) ? D.list : []) {
     if (!s || typeof s !== "object" || !safeKey(String(s.id))) continue;
     const old = before.get(String(s.id));
-    s.owner =
-      !old || what(s) !== what(old) || takesBack(String(s.id), s, old) ? (writer ?? null) : (old.owner ?? null);
+    s.owner = !old || what(s) !== what(old) || takesBack(String(s.id), s, old) ? (writer ?? null) : (old.owner ?? null);
   }
   const runs = structuredClone(own(S, "runs") ?? {});
   for (const [seq, people] of Object.entries(own(D, "runs") ?? {})) {

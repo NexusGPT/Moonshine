@@ -90,7 +90,7 @@ import {
   Thread,
   wordsOf
 } from "./lib/answers.ts";
-import { WHY } from "./lib/why.ts";
+import { WHY, notSent, saysOf } from "./lib/why.ts";
 
 export type MessagingConnector = import("../../../server/connectors/contracts/messaging.ts").MessagingConnector;
 export type Event = import("../../../server/connectors/contracts/messaging.ts").Event;
@@ -214,7 +214,7 @@ export default function create({
     const use = k || (await keyNow());
     if (!use) throw new ConnectorError("not-connected", NO_KEY);
     try {
-      return await prismCall({ base, key: use, method, route, body, idem, who: "the messaging service" });
+      return await prismCall({ base, key: use, method, route, body, idem, who: "the messaging service", says: saysOf });
     } catch (e) {
       if (!(e instanceof ConnectorError) || e.code !== "busy") throw e;
       throw Object.assign(new ConnectorError("rate-limited", e.message), { ...e, code: "rate-limited" });
@@ -436,11 +436,7 @@ export default function create({
       const r = Made.parse(await call("POST", route, body, { idem: randomUUID() }));
       if (!filled(r.id))
         throw new ConnectorError("unavailable", "the messaging service answered the send without an id");
-      if (!ACCEPTED.has(r.status))
-        throw new ConnectorError(
-          "refused",
-          `Not sent: the messaging service answered ${r.status}${filled(r.error?.code) ? ` (${r.error.code})` : ""}`
-        );
+      if (!ACCEPTED.has(r.status)) throw new ConnectorError("refused", notSent(r.status, r.error?.code));
       return { id: r.id, state: "sent" };
     },
 
@@ -460,11 +456,7 @@ export default function create({
       const r = Made.parse(await call("POST", "/messages", { account_id, thread_id: threadId, text }, { idem: key }));
       if (!filled(r.id))
         throw new ConnectorError("unavailable", "the messaging service answered the send without an id");
-      if (!ACCEPTED.has(r.status))
-        throw new ConnectorError(
-          "refused",
-          `Not sent: the messaging service answered ${r.status}${filled(r.error?.code) ? ` (${r.error.code})` : ""}`
-        );
+      if (!ACCEPTED.has(r.status)) throw new ConnectorError("refused", notSent(r.status, r.error?.code));
       return { id: r.id, state: "sent" };
     },
 

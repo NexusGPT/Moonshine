@@ -140,8 +140,10 @@ export async function signInPage(
     return {
       problem: "The sign-in cannot report back: this app has no public address yet. Ask the administrator to set it."
     };
-  if (j?.error?.code === "unavailable")
+  if (j?.error?.field === "setup")
     return { problem: "Signing in is not set up on this server yet. Ask the administrator." };
+  if (j?.error?.code === "unavailable")
+    return { problem: "The messaging service does not answer right now. Try again in a few minutes." };
   return { problem: say(j?.error?.message, "The sign-in could not start.") };
 }
 /** Opens the sign-in page beside the app; null when the browser held it back. */

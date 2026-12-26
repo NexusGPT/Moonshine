@@ -242,7 +242,7 @@ test("errors: the service's refusals become the contract's words, naming the mes
     "GET /accounts/acc_1": () => [200, ACC("acc_1")],
     "POST /messages": () => [202, { id: "msg_9", status: "failed", error: { code: "recipient_opted_out" } }]
   });
-  await assert.rejects(live().send(hello), { code: "refused", message: /recipient_opted_out/ });
+  await assert.rejects(live().send(hello), { code: "refused", message: /asked not to be contacted/ });
   const off = create({ settings: {}, env: { APP_PRISM_KEY_FILE: NO_FILE, APP_LIVE_SENDS: "on" } });
   await assert.rejects(off.send(hello), { code: "not-connected" });
   assert.deepEqual(await off.listThreads({}), { threads: [] });

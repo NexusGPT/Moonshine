@@ -1,6 +1,6 @@
 /* Use case `connect-connection`: one hosted sign-in link for one of the member's own accounts.
    In: the member id, a product, Moonshine's public origin. Computation: (1) refuse `unavailable`, naming
-   the first unset variable, before any write or request, and (field origin) when no public address is set and the
+   the first unset variable (field setup), before any write or request, and (field origin) when no public address is set and the
    request came to this machine or a private network, where the callback can never arrive; (2) in one transaction, the member's row of
    that product, created "not connected" when absent; (3) the link from the Unipile adapter: a sign
    in again (`reconnect`) when Unipile knows the account, else a first sign-in; its callback address
@@ -32,7 +32,7 @@ import { randomUUID } from "node:crypto";
 import { LINE_OF, LOG, NOTIFY_PATH, PUBLIC_URL_VAR } from "./constants.ts";
 import { callbackUnreachable, firstMissingForSignIn } from "./config.ts";
 import { ConnectionsError } from "./errors.ts";
-import { codeOf } from "../../../connectors/errors.ts";
+import { ConnectorError, codeOf } from "../../../connectors/errors.ts";
 import { signToken } from "./notify-token.ts";
 import { applyStateReport } from "./apply-state-report.ts";
 
@@ -59,6 +59,19 @@ const stamp = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 const INSERT_SQL = `insert into connection (id, member_id, provider, product, provider_account_id, state, last_sync_at, last_test_at,
   recruiter_contract, inmail_credits_left, sample) values ($1, $2, $3, $4, null, 'not connected', null, null, null, null, false)
   returning *`;
+
+/** Why the messaging service gave no sign-in link, in words the member can act on; any other error as it is. */
+function refusedSignIn(err: unknown) {
+  if (!(err instanceof ConnectorError)) return err;
+  if (err.code === "not-connected")
+    return new ConnectionsError(
+      "refused",
+      "The messaging service has no key yet: an administrator types it on Connections."
+    );
+  return err.code === "refused" || err.code === "invalid"
+    ? new ConnectionsError("refused", `The sign-in could not start: ${err.message}.`)
+    : err;
+}
 
 export async function requestSignIn(
   db: Database,
@@ -100,7 +113,8 @@ export async function requestSignIn(
   if (missing)
     throw new ConnectionsError(
       "unavailable",
-      `Unipile is not configured: the environment variable ${missing} is not set`
+      `Unipile is not configured: the environment variable ${missing} is not set`,
+      "setup"
     );
   if (!hosted && callbackUnreachable(origin, env)) {
     throw new ConnectionsError(
@@ -141,6 +155,9 @@ export async function requestSignIn(
         /* removed there, or a key of another team: the member signs in as a new account */
         kind = "create";
         return hosted.signInLink({ member: memberId });
+      })
+      .catch(err => {
+        throw refusedSignIn(err);
       });
     await db.query(PENDING_ADD, [
       PENDING_KEY,

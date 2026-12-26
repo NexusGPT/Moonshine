@@ -5,6 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import contract from "../../../server/connectors/contracts/messaging.ts";
+import { codeOf } from "../../../server/connectors/errors.ts";
 import { LIVE_VAR } from "../../../server/connectors/live-sends.ts";
 import create from "./index.ts";
 
@@ -215,4 +216,43 @@ test("the sending hours of a campaign are changed with one request, in the hours
   assert.deepEqual(calls, [
     { method: "PATCH", path: "/campaigns/cmp_1", body: { schedule: { ...schedule, in_recipient_time: false } } }
   ]);
+});
+
+test("a refusal says what happened and what to do, never that a search was refused", async () => {
+  const account = { "GET /accounts/acc_1": [200, { id: "acc_1", status: "active" }] } satisfies Answers;
+  const ask = { account: "acc_1", threadId: "thr_1", text: "Invented answer.", key: "reply-invented-key-0001" };
+  const refused = async (status: number, error: object) => {
+    const c = over({ ...account, "POST /messages": [status, { error }] });
+    return c.reply(ask).then(
+      () => assert.fail("it went"),
+      e => [codeOf(e), e instanceof Error ? e.message : ""]
+    );
+  };
+  assert.deepEqual(await refused(400, { code: "invalid_request", message: "A blank was never filled in: {first}." }), [
+    "refused",
+    "the messaging service refused this: A blank was never filled in: {first}."
+  ]);
+  assert.deepEqual(await refused(400, { code: "invalid_request", message: "Unknown field.", param: "text" }), [
+    "refused",
+    "the messaging service refused this request: its field text is missing or wrong"
+  ]);
+  assert.deepEqual(await refused(409, { code: "recipient_opted_out", message: "listed" }), [
+    "refused",
+    "they asked not to be contacted"
+  ]);
+  assert.deepEqual(await refused(429, { code: "send_backlog_full", message: "full" }), [
+    "rate-limited",
+    "too many messages already wait on this LinkedIn account: try again once some have gone"
+  ]);
+  assert.deepEqual(await refused(404, { code: "not_found", message: "gone" }), [
+    "not-found",
+    "the messaging service does not have this any more"
+  ]);
+  const failed = over({
+    ...account,
+    "POST /messages": [202, { id: "msg_1", status: "failed", error: { code: "recipient_not_connected" } }]
+  });
+  await assert.rejects(failed.reply(ask), {
+    message: "Not sent: they are not a connection of your LinkedIn account"
+  });
 });

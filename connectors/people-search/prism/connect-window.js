@@ -25,7 +25,7 @@ export default function mount(kit, ctx) {
     line.set("testing");
     const r = await ctx.call("test", { key: key.value() });
     line.set(r.state, r.reason);
-    if (r.state === "connected") ctx.done({ result: "connected", sending: r.sending });
+    if (r.state === "connected") ctx.done({ result: "connected", ...(r.sending ? { sending: r.sending } : {}) });
   });
   frame.body.append(key.el, cost.el, test.el, line.el);
   return frame;

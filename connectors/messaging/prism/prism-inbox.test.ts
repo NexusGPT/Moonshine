@@ -111,7 +111,7 @@ test("reply: a thread not on the account, a refused send and a missing key are t
     "GET /accounts/acc_mine": () => [200, ACC("acc_mine")],
     "POST /messages": () => [202, { id: "msg_2", status: "failed", error: { code: "recipient_opted_out" } }]
   });
-  await assert.rejects(live().reply(ASK), { code: "refused", message: /recipient_opted_out/ });
+  await assert.rejects(live().reply(ASK), { code: "refused", message: /asked not to be contacted/ });
   await assert.rejects(live().reply({ ...ASK, key: "" }), { code: "invalid" });
   await assert.rejects(live().reply({ ...ASK, text: " " }), { code: "invalid" });
   const keyless = create({ settings: {}, env: { APP_PRISM_KEY_FILE: NO_FILE, [LIVE_VAR]: "on" } });

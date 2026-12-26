@@ -12,6 +12,22 @@ export const WHY = new Map([
   ["invitation_pending", "an invitation to them already waits"],
   ["recipient_opted_out", "they asked not to be contacted"],
   ["send_outcome_unknown", "look at the conversation on LinkedIn before you write again"],
+  ["recipient_already_connected", "they are a connection of your LinkedIn account already: write a message instead"],
+  ["send_backlog_full", "too many messages already wait on this LinkedIn account: try again once some have gone"],
+  [
+    "unauthorized",
+    "the messaging service refused the key: it is wrong or revoked, and an administrator types a new one on Connections"
+  ],
+  ["account_disabled", "the team is switched off at the messaging service: ask the service to open it again"],
+  [
+    "account_limit_reached",
+    "the team has as many LinkedIn accounts at the messaging service as it may: remove one there first"
+  ],
+  [
+    "connect_unavailable",
+    "signing in to LinkedIn does not work at the messaging service right now: try again in a few minutes"
+  ],
+  ["not_found", "the messaging service does not have this any more"],
   /* why a person was taken out of a campaign */
   ["campaign_stopped", "the campaign was stopped at the messaging service"],
   ["removed", "taken out of the campaign"],
@@ -20,3 +36,14 @@ export const WHY = new Map([
   ["cancelled", "their next step was cancelled at the messaging service"],
   ["role_closed", "the role was closed at the messaging service"]
 ]);
+
+/** What a refusal of the service says: its code's words; a request it could not take, its own reason, or the field at fault. */
+export const saysOf = (code: string, { message, param }: { message: string | null; param: string | null }) =>
+  code !== "invalid_request"
+    ? WHY.get(code)
+    : param
+      ? `the messaging service refused this request: its field ${param} is missing or wrong`
+      : `the messaging service refused this${message ? `: ${message}` : " request"}`;
+/** A send it answered as not going. */
+export const notSent = (status: unknown, code: string | undefined) =>
+  `Not sent: ${WHY.get(code ?? "") ?? `the messaging service answered ${status}${code ? ` (${code})` : ""}`}`;
