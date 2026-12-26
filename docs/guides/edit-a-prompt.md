@@ -26,7 +26,7 @@ Check a folder without running anything: `node scripts/cases.ts --check-folder <
 
 ## The runner
 
-The settings file names the runner of each step under `ai_steps:`. Today every step uses `canned`: it calls no model and replays the step's own cases. With `canned`, `pnpm run cases` runs nothing and says so, one line per case. An answer from `canned` for an input that is not a case is a sample answer, and the screen labels it as one. The runners `nexus` and `direct` in `connectors/ai-steps/` call a model and need your own key: `pnpm run cases <step> --runner direct`.
+The settings file names the runner of each step under `ai_steps:`. By default every step uses `canned`: it calls no model and replays the step's own cases. With `canned`, `pnpm run cases` runs nothing and says so, one line per case. In the app, `canned` answers only when the database holds the sample agency (`node scripts/seed-sample.ts`), and the screen labels an answer for an input that is not a case as a sample answer. On any other installation no AI is connected, and no step answers. The runners `nexus` and `direct` in `connectors/ai-steps/` call a model and need your own key: `pnpm run cases <step> --runner direct`.
 
 ## Rules
 
