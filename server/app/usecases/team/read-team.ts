@@ -3,6 +3,7 @@
    Each member line also carries who may come in, for the Team screen's one list:
      invited       true while the row is an invitation nobody has signed up with (identity_kind local-pending);
      email         the account's e-mail (the sign-in library's table "user"), or the invited e-mail;
+     userId        the account of an active member: what a sequence keeps as its owner;
      access        "active" (the row is bound to an account, or to a Nexus identity), "invited" (its one-time code still
                    works: not taken, not past its end, fewer than ten wrong tries) or "ended" (the code ran out or closed);
      inviteEndsAt  the moment the invitation's code ends, while it is invited.
@@ -24,6 +25,7 @@ select jsonb_build_object(
                                  'invited', b.identity_kind = 'local-pending',
                                  'email', case when b.identity_kind = 'local-pending' then b.identity
                                                else (select u.email from "user" u where u.id = b.identity) end,
+                                 'userId', case when b.identity_kind <> 'local-pending' then b.identity end,
                                  'access', case when b.identity_kind <> 'local-pending' then 'active'
                                                 when exists (select 1 from verification v where ${OPEN_CODE}) then 'invited'
                                                 else 'ended' end,

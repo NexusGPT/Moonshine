@@ -140,11 +140,11 @@ export function namesOf(own: Own = {}) {
   });
 }
 
-/** A HubSpot time (ISO 8601, or milliseconds since 1970) -> YYYY-MM-DDThh:mm (UTC), or null. */
+/** A HubSpot time (ISO 8601, or milliseconds since 1970) -> YYYY-MM-DDThh:mmZ, or null. */
 export function isoTime(v: string | number | null | undefined) {
   if (v == null || v === "") return null;
   const d = /^\d+$/.test(String(v)) ? new Date(Number(v)) : new Date(v);
-  return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 16);
+  return Number.isNaN(d.getTime()) ? null : `${d.toISOString().slice(0, 16)}Z`;
 }
 const isoDay = (v: string | number | null | undefined) => isoTime(v)?.slice(0, 10) ?? null;
 

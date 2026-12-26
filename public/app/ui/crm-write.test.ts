@@ -25,7 +25,12 @@ const crm = await import("./crm-write.ts"),
 const settled = () => new Promise(r => setTimeout(r));
 /** the panel on an invented person */
 async function open(kind = "candidate") {
-  const p = Object.assign(Object.create(null), { name: "Sam Example", headline: "Planner", skills: ["Rail"] });
+  const p = Object.assign(Object.create(null), {
+    name: "Sam Example",
+    headline: "Planner",
+    skills: ["Rail"],
+    positions: [{ title: "Planner", company: "Invented Works", location: "Ghent, Belgium", from: "2019", to: null }]
+  });
   crm.AppCrmWrite.open(p, { kind, text: "A call" });
   await settled();
 }
@@ -39,9 +44,16 @@ test("a field left out is named and its value is not sent; what is being typed i
   await crm.write();
   assert.deepEqual(posts.at(-1)?.leftOut, ["comment"]);
   assert.equal("comment" in (posts.at(-1)?.fields ?? {}), false);
-  assert.deepEqual(posts.at(-1)?.fields.skills, ["Rail", "Tenders"]);
+  assert.equal(posts.at(-1)?.fields.skills, "Rail, Tenders");
   assert.equal(S.phase, "written");
   assert.equal(S.crmId, "12");
+  const { fields = {} } = posts.at(-1) ?? {};
+  assert.equal(fields.role1, "Planner, Invented Works, Ghent, 2019 to today");
+  assert.ok(
+    Object.values(fields).every(v => typeof v === "string"),
+    "the server writes texts only: each field counted as written is one"
+  );
+  assert.equal(S.sent, Object.keys(fields).length);
 });
 
 test("Escape leaves a value as it was, and a refusal keeps the changes and names its field", async () => {

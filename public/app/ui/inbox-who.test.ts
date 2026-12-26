@@ -14,7 +14,7 @@ import { postReply, readThreads } from "./inbox/server.ts";
 import { sampleThreads } from "./inbox/sample.ts";
 import { entryOf, joinPeople, madeAt, newest, placesOf, storedThreads, whoOf } from "./inbox/stored.ts";
 import { tab } from "./inbox/tab.ts";
-import { dayLabel } from "./inbox/times.ts";
+import { asleep, dayLabel, tomorrowAt9 } from "./inbox/times.ts";
 import { colleagues, firstName, nameIn } from "./inbox-team.ts";
 import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
 
@@ -57,7 +57,9 @@ function page(
     nameIn,
     askNeed,
     askReply,
+    asleep,
     dayLabel,
+    tomorrowAt9,
     dayOf,
     joinPeople,
     madeAt,
@@ -269,6 +271,7 @@ test("what an older page stored by place names nobody, is nobody's own, and stay
     before = JSON.stringify(saved),
     t = await readBy(saved, "m-ilse");
   assert.equal(t.mine, false);
+  assert.equal(t.myTurn, t.wait, "one nobody holds waits on whoever looks, on the client page as in the Inbox");
   assert.deepEqual(writers(t), ["", "Someone on your team"]);
   assert.equal(JSON.stringify(saved), before);
 });

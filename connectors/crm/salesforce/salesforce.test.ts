@@ -54,9 +54,9 @@ test("a Contact comes back as a person: name, title, account, mailing city and c
   assert.deepEqual(
     p.history.map(h => [h.at, h.kind]),
     [
-      ["2025-11-12T10:00", "event"],
-      ["2025-11-05T14:02", "task"],
-      ["2025-11-03T09:30", "task"]
+      ["2025-11-12T10:00Z", "event"],
+      ["2025-11-05T14:02Z", "task"],
+      ["2025-11-03T09:30Z", "task"]
     ]
   );
   const bare = await sf().getPerson({ id: "003INVENTED0000003" });
@@ -420,5 +420,5 @@ test("create(): the address of the settings, else of the environment; the key of
   assert.equal(await waits({ env: { MOONSHINE_SALESFORCE_URL: instance, MOONSHINE_KEY_CRM_SALESFORCE: KEY } }), false);
   const own = { address: ADDRESS, testHosts: HOST };
   assert.equal(await waits({ own, env: {}, key: KEY }), true, "a setting names no other host");
-  assert.equal(isoTime("2025-11-03T09:30:00.000+0100"), "2025-11-03T08:30");
+  assert.equal(isoTime("2025-11-03T09:30:00.000+0100"), "2025-11-03T08:30Z");
 });

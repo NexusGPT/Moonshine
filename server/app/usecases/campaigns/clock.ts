@@ -1,4 +1,4 @@
-import { localParts } from "../settings/clock.ts";
+import { localParts } from "../../../../src/zone-clock.ts";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 

@@ -87,7 +87,9 @@ export type Entry = {
   unread?: boolean;
   own?: Who | null;
   status?: string;
+  /** when it comes back, an ISO time; one stored in words before the time was kept is over */
   snooze?: string | null;
+  snoozedAt?: number;
   archived?: boolean;
   need?: number | null;
   person?: number | null;
@@ -163,6 +165,8 @@ export type InboxLine = {
   lastBy: string;
   wait: boolean;
   mine: boolean;
+  /** it waits on the reader: theirs, or nobody's yet */
+  myTurn: boolean;
   unread: boolean;
   closed: boolean;
 };

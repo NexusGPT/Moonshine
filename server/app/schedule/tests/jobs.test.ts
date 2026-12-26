@@ -12,7 +12,7 @@ import { JOB_NAMES, createRunner, startSchedule, stopSchedule } from "../index.t
 import { scratchDatabase, putDoc, getDoc } from "./_scratch.ts";
 
 const FIXTURE_SETTINGS = "server/connectors/fixtures/settings.yaml";
-const NOW = new Date(2026, 11, 9, 12, 3); /* Wednesday 9 December 2026, 12:03 local */
+const NOW = new Date("2026-12-09T11:03Z"); /* Wednesday 9 December 2026, 12:03 in Brussels */
 const SEQ_NOW = new Date(
   "2026-12-09T11:03:00Z"
 ); /* the same Wednesday, 12:03 in Brussels: inside the send window, which is Brussels time */
@@ -196,11 +196,7 @@ describe("the job registry", () => {
     assert.doesNotThrow(() => jobResult.parse(r));
     assert.equal(r.ok, true, r.note);
     const L = (await getDoc(db, "x.searches")).value;
-    assert.equal(
-      L[0].ranAt,
-      new Date(2026, 11, 9, 12, 0).toISOString(),
-      "the run is stamped with the time of the schedule it ran for"
-    );
+    assert.equal(L[0].ranAt, "2026-12-09T11:00:00.000Z", "the run is stamped with the time of the schedule it ran for");
     assert.equal(L[0].found, 1);
     assert.deepEqual(L[0].ids, ["ps-1"]);
     assert.equal(L[0].fresh, 1);

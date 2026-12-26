@@ -68,14 +68,17 @@ function Top({ K, p }: { K: App; p: Person }) {
       </span>
       <span className="ms-end pe-acts">
         <GetFull K={K} p={p} />
-        <Button
-          size="sm"
-          variant="secondary"
-          label={id ? "Note in the CRM" : "Add to the CRM"}
-          icon={<Icon name={id ? "sticky-note" : "database"} />}
-          data-crm-write={id ? "note" : "candidate"}
-          data-crm-person={idx(K, p)}
-        />
+        {/* the server writes a new record only, never a note on one the CRM holds */}
+        {id ? null : (
+          <Button
+            size="sm"
+            variant="secondary"
+            label="Add to the CRM"
+            icon={<Icon name="database" />}
+            data-crm-write="candidate"
+            data-crm-person={idx(K, p)}
+          />
+        )}
       </span>
     </Head>
   );

@@ -41,8 +41,8 @@ test("a contact is a person: name, job title, company, city and country, e-mail,
     skills: [],
     positions: [{ title: "Freight planner", company: "Tindrabel Freight", from: null, to: null }],
     history: [
-      { at: "2026-11-12T09:30", kind: "note", text: "Invented call: open to a planner role." },
-      { at: "2026-10-20T15:00", kind: "note", text: "Invented note: met at an invented fair & asked for news." }
+      { at: "2026-11-12T09:30Z", kind: "note", text: "Invented call: open to a planner role." },
+      { at: "2026-10-20T15:00Z", kind: "note", text: "Invented note: met at an invented fair & asked for news." }
     ]
   });
 });

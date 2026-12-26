@@ -1,6 +1,5 @@
 /* The dates of a need: its closing day against today, and when its searches last ran. */
 import type { Needs, Search } from "../../../src/screen-types.ts";
-import type { Sched } from "../../../src/screen-types-search.ts";
 
 const MONTHS = [
   "January",
@@ -67,8 +66,7 @@ export function closingSaid(closes: string, open: boolean, now: Date = new Date(
 }
 
 /** The day `n` days from today, at that time. */
-export function dayAhead(n: number, hour = 0, minute = 0): Date {
-  const d = new Date();
+export function dayAhead(n: number, hour = 0, minute = 0, d: Date = new Date()): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, hour, minute);
 }
 
@@ -99,39 +97,6 @@ export function lastRunAt(searches: Search[], foundAt: (string | null | undefine
     .map(v => (/^\d{4}-\d{2}-\d{2}/.test(v || "") ? Date.parse(v || "") : NaN))
     .filter(Number.isFinite);
   return times.length ? new Date(Math.max(...times)).toISOString() : null;
-}
-
-const weekday = (d: Date) => (d.getDay() + 6) % 7;
-const dayNo = (d: Date) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
-const every = (count: number, n: number) => ((count % n) + n) % n === 0;
-
-/** The next `k` runs of a repeating schedule: the times the server's searchDue (server/app/schedule/when.ts) runs it at, counted like it
-    from when the search was made. None for one that runs once. */
-export function nextDates(f: Sched, k: number, made: Date | number, now: Date = new Date()): Date[] {
-  if (f.rep === "once") return [];
-  const first = f.first ? new Date(f.first) : null,
-    out = first && first > now ? [first] : [],
-    after = out[0] || now,
-    base = Number.isFinite(+made) && +made > 0 ? new Date(made) : new Date(1970, 0, 5),
-    [hh, mm] = f.at.split(":").map(Number);
-  for (let d = 0; d < 800 && out.length < k; d++) {
-    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d),
-      ok =
-        f.rep === "week"
-          ? (f.days || []).includes(weekday(day)) &&
-            every((dayNo(day) - weekday(day) - dayNo(base) + weekday(base)) / 7, f.n)
-          : f.rep === "month"
-            ? day.getDate() === f.dom &&
-              every((day.getFullYear() - base.getFullYear()) * 12 + day.getMonth() - base.getMonth(), f.n)
-            : (!f.only || f.only.includes(weekday(day))) && (f.rep === "hour" || every(dayNo(day) - dayNo(base), f.n));
-    if (!ok) continue;
-    for (let h = hh; h <= (f.rep === "hour" ? 18 : hh); h += f.n) {
-      const t = new Date(day);
-      t.setHours(h, mm, 0, 0);
-      if (t > after && out.length < k) out.push(t);
-    }
-  }
-  return out;
 }
 
 /** When a task of Home is due, against today. A reminder of before its day was kept has no day to say. */
