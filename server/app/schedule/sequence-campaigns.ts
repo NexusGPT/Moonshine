@@ -9,8 +9,8 @@
         sequence runs, no hold applies to it (a step a campaign cannot take: an e-mail, a paid message, an invitation with a
         note or not first, a sample letter; "Ask me before each send"; no owner, an owner not a member or with no own LinkedIn
         account connected;
-        its need not found or closed) and its campaign is bound to its owner's account now; stopped for a sequence archived
-        or no longer in the list; else paused. A campaign of the sequence other than its own is stopped. A pause and a stop
+        its need not found or closed) and its campaign is bound to its owner's account now; stopped for a sequence no longer
+        in the list (a stop is final, and an archived sequence can be restored); else paused. A campaign of the sequence other than its own is stopped. A pause and a stop
         always go: they only send less.
      2. then its people, from the service's list (every page, compared by LinkedIn handle): each one active there who is no
         longer wanted (not enrolled, stopped on the page, not one person, refused by the rules of contact on their profile
@@ -493,7 +493,7 @@ export async function runCampaigns({
 
   /**
    * The status a sequence's campaign must have now, put right at the service: active only while real sending is on, the
-   * sequence runs with no hold and from the account the campaign was bound to; stopped for a sequence archived or gone; else
+   * sequence runs with no hold and from the account the campaign was bound to; stopped for a sequence gone; else
    * paused. Any other campaign the service holds for the sequence is stopped.
    */
   async function settle(seq: string): Promise<Settled> {
@@ -526,8 +526,7 @@ export async function runCampaigns({
     }
     for (const c of theirs) if (c.id !== rec.campaign) await setStatus(seq, c.id, "stopped");
     let h = s && h0 && !h0.why ? { ...h0, why: rebound(rec, s, h0) } : h0,
-      want: CampaignStatus =
-        !s || s.state === "archived" ? "stopped" : live && s.state === "active" && h && !h.why ? "active" : "paused";
+      want: CampaignStatus = !s ? "stopped" : live && s.state === "active" && h && !h.why ? "active" : "paused";
     let status: string | null = null;
     if (typeof rec.campaign === "string") {
       status = await messaging.readCampaign({ campaignId: rec.campaign }).then(

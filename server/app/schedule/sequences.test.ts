@@ -1233,12 +1233,12 @@ test("a step a campaign cannot take, or a rule it cannot keep, holds the whole s
   assert.equal(S.campaigns.size, 0);
 });
 
-test("the campaign follows the sequence: paused, a draft or any other state pauses it, archived stops it, with the switch off too; a person stopped on the page is taken out", async () => {
+test("the campaign follows the sequence: paused, a draft, archived or any other state pauses it, with the switch off too; a person stopped on the page is taken out", async () => {
   for (const [state, want] of [
     ["paused", "paused"],
     ["draft", "paused"],
     ["waiting-for-review", "paused"],
-    ["archived", "stopped"]
+    ["archived", "paused"]
   ]) {
     const db = campaignWorld({ state }, { "@campaign": BOUND }),
       S = service(false);
@@ -1655,7 +1655,7 @@ test("(a) the messaging connector switched to another: a running campaign is pau
   assert.deepEqual(mm2.sends, [], "no step goes while its campaign may still be sending");
 });
 
-test("(b) a taking out that fails never keeps an archived sequence's campaign from stopping", async () => {
+test("(b) a taking out that fails never keeps an archived sequence's campaign from pausing", async () => {
   const db = campaignWorld(
       { state: "archived" },
       { "@campaign": BOUND, "roster-1": { steps: {}, enrolment: "enr_0", to: YSOLDE.linkedin, stopped: true } }
@@ -1666,7 +1666,7 @@ test("(b) a taking out that fails never keeps an archived sequence's campaign fr
     throw new Error("the service did not answer");
   };
   await run(db, S);
-  assert.equal(statusOf(S), "stopped");
+  assert.equal(statusOf(S), "paused");
 });
 
 test("(c) a join whose answer was lost, then a new profile link, then stopped: the person the service holds under the old link is taken out", async () => {

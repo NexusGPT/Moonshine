@@ -51,3 +51,15 @@ test("people a running campaign could not take wait with why, and the sequence s
   await tick(db, S);
   assert.equal(personOf(db).held, undefined);
 });
+
+test("a sequence archived, restored and started again goes on with its own campaign", async () => {
+  const db = campaignWorld({ state: "archived" }, { "@campaign": BOUND }),
+    S = service();
+  S.hold("cmp_1", "active");
+  const status = () => S.campaigns.get("cmp_1")?.status;
+  await tick(db, S);
+  assert.equal(status(), "paused");
+  db.doc("x.sequences").d.list[0].state = "active";
+  await tick(db, S);
+  assert.deepEqual([status(), campOf(db).held], ["active", undefined]);
+});
