@@ -453,6 +453,41 @@ test("the timer's job copies the CRM the settings name, and leaves the sample on
   }
 });
 
+test("a CRM picked while a copy of another runs ends that copy: not one line of the new CRM is read under the old name", async () => {
+  await emptied();
+  const old = createFixtureCrm({ people: PEOPLE, pageSize: 1 });
+  const fresh = createFixtureCrm({ people: PEOPLE.map(p => ({ ...p, id: `new-${p.id}` })), pageSize: 1 });
+  const picked = { name: "another", connector: async () => fresh.connector };
+  const switching = {
+    ...old.connector,
+    listPeople: async (input: { after?: string }) => {
+      wireCrmSyncConnector(async () => picked); /* while the first page is read */
+      return old.connector.listPeople(input);
+    }
+  };
+  const crm = { name: "fixture", connector: async () => switching };
+  try {
+    wireCrmSyncConnector(async () => crm);
+    const engine = engineFor(db, { crm });
+    const s = await engine.start({ kind: "first" });
+    assert.ok(s.started);
+    await engine.idle();
+    const run = await runOf(s.id);
+    assert.deepEqual([run.state, run.progress.objects.people.read], ["stopped", 1]);
+    assert.deepEqual(
+      (await people()).map(p => p.id),
+      ["candidate:f1"]
+    );
+    const next = engineFor(db, { crm: picked });
+    const own = await next.start({ kind: "first" });
+    assert.ok(own.started && own.id !== s.id, "the CRM picked has a run of its own");
+    await next.idle();
+    assert.equal((await runOf(own.id)).progress.objects.people.read, 3);
+  } finally {
+    wireCrmSyncConnector(null);
+  }
+});
+
 test("a person's history is asked of the CRM when a page opens them: no CRM gives it in its lists; a refusal is told, never an empty history", async () => {
   await emptied();
   const fx = createFixtureCrm({ people: PEOPLE });

@@ -26,7 +26,8 @@
      nightly   tick({ nightly: true }) goes on with a run a rate limit stopped, and copies again a CRM whose last run started more than
                20 hours ago. It never starts a CRM's first copy: a person does.
      no key    a page that answers not-connected ends the run "stopped" before anything is counted: no other list is asked, no line is
-               marked removed, and the cursor stays where it is for the next start.
+               marked removed, and the cursor stays where it is for the next start. A connector that answers null (another CRM
+               was picked) ends it the same way.
      progress  crm_sync_run.progress = { engine: "connector", connector, objects: { people, clients, needs: { read, written, failed,
                pagesFailed, removed } }, error?, reason? }; cursor = { object, after, pages }.
      steps     one step = one page: its lines, the cursor and the progress are written in ONE transaction, so a stop or a crash never
@@ -258,7 +259,7 @@ const REASON: Record<string, string> = {
   invalid: "the CRM's answer was not in the contract's shape",
   internal: "the CRM connector failed",
   "rate-limited": "the CRM asks to wait before the next call",
-  "not-wired": "no CRM connector is loaded"
+  "not-wired": "the CRM of this copy is not in use now"
 };
 
 /** How long a page waits before it is asked again when the CRM names no time, one a try; a longer wait than MAX_WAIT is not sat out. */
@@ -379,11 +380,15 @@ export function createContractCopy({
     } catch (e) {
       c = null;
     }
-    const read = c?.[LISTS[object].fn];
+    if (!c) {
+      await finish(id, "stopped", { ...progress, lastCode: "not-wired", reason: REASON["not-wired"] });
+      return { ended: true, state: "stopped" };
+    }
+    const read = c[LISTS[object].fn];
     const got =
       typeof read === "function"
         ? await readPage(input => read.call(c, input), object, cursor.after)
-        : { code: "not-wired" };
+        : { code: "internal" };
     if (got.code === "not-connected") {
       await finish(id, "stopped", { ...progress, lastCode: got.code, reason: REASON[got.code] });
       return { ended: true, state: "stopped" };
