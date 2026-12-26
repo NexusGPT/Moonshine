@@ -63,7 +63,7 @@ export const CODES: Readonly<
   ],
   account_disabled: ["refused", (s, who) => `the account at ${who} is switched off: contact ${who}`],
   not_found: ["not-found", (s, who) => `no person or search with this id at ${who}`],
-  account_disconnected: ["not-found", (s, who) => `this LinkedIn account was deleted at ${who}: sign it in again`],
+  account_disconnected: ["not-found", (_, who) => `this LinkedIn account was deleted at ${who}: sign it in again`],
   method_not_allowed: ["unavailable", (s, who) => `${who} does not take this request`],
   idempotency_key_reused: ["refused", (s, who) => `${who} refused a repeated request key`],
   /* busy, only with the status the service gives these codes (a third entry: the status a code needs): nothing was started or

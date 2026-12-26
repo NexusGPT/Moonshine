@@ -81,7 +81,7 @@ optional: the do-not-contact list optOut() writes to now, as a short fingerprint
 
 ### signInLink() (optional)
 
-optional: a link where a member signs in their own account (accountId: that account again), with no address of this app called back; not-connected with no key.
+optional: a link where a member signs in their own account (accountId: that account again), with no address of this app called back; not-found when that account is not there any more (asked again without it, the member signs in anew); not-connected with no key.
 
 - input: `{ member: text, accountId: text (optional) }`
 - answer: `{ id: text, url: text (https), expiresAt: text }`
