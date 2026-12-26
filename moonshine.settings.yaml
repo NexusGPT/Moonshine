@@ -37,9 +37,9 @@ contact_rules:
   max_open_needs_per_person: 2
   contact_own_clients_people: false
 
-# The connector of each kind: a folder connectors/<kind>/<name>/ with an index.mjs.
-# A new installation starts on the connectors that need no key, and empty: the invented people of the sample ones come only
-# with the sample agency, which the first administrator may choose on "Name your team".
+# The connector of each kind: a folder connectors/<kind>/<name>/ with an index.ts.
+# A new installation starts on the connectors that need no key, and empty: the sample ones, dry-run and canned answer only in
+# a test database that holds the sample agency (node scripts/seed-sample.ts). Elsewhere they stay "Not connected".
 # Beside each line: the other connectors of that kind.
 # Check one before you choose it: pnpm run test:connector <kind> <name>
 connectors:

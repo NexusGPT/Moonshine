@@ -5,9 +5,9 @@
         (BETTER_AUTH_SECRET), the keys secret (APP_KEYS_SECRET), the database password and the app's DATABASE_URL;
      3. starts the two services of docker-compose.yml, the app (Dockerfile) and a Postgres: through `<tool> compose`
         when the tool has it, else with plain `<tool>` commands that make the same two containers;
-     4. runs the database steps in the app; the installation starts empty, and the first administrator may choose a sample
-        agency on the page that names the team;
-     5. prints "Moonshine is open at http://localhost:<port>" once that address answers 200.
+     4. runs the database steps in the app; the installation starts empty;
+     5. while no account exists, prints the setup code the first screen asks for, read from the app's log;
+     6. prints "Moonshine is open at http://localhost:<port>" once that address answers 200.
    Options: --settings <file of this copy> (default moonshine.settings.yaml), --port <n> (default 4000, or
    MOONSHINE_PORT), --name <project> (default moonshine: the containers' names start with it), --down (stop them; the
    data stays in its volume).
@@ -30,6 +30,15 @@ const DB_NAME = "moonshine";
 export const SECRET_NAMES = ["BETTER_AUTH_SECRET", "APP_KEYS_SECRET", "POSTGRES_PASSWORD", "DATABASE_URL"];
 
 export const openLine = (port: number) => `Moonshine is open at http://localhost:${port}`;
+
+/** The setup code of the last start in the app's log (server/app/identity/invitations.ts prints it), or null. */
+export const setupCodeIn = (log: string) =>
+  log
+    .split("\n")
+    .findLast(l => l.includes("SETUP CODE"))
+    ?.split(": ")
+    .at(-1)
+    ?.trim() ?? null;
 
 export type Tool = { tool: string; label: string; answers: boolean; compose?: boolean };
 export type Options = { settings: string; port: number; name: string; down: boolean };
@@ -248,6 +257,17 @@ async function answers(url: string) {
   }
 }
 
+/** Whether the first account of this app still waits for its setup code (GET /api/welcome). */
+async function asksSetupCode(base: string) {
+  try {
+    const r = await fetch(`${base}/api/welcome`, { signal: AbortSignal.timeout(3000) });
+    const welcome: { signUpCode?: string | null } = JSON.parse(await r.text());
+    return welcome.signUpCode === "setup";
+  } catch {
+    return false;
+  }
+}
+
 async function main(argv: string[]) {
   let o: Options;
   try {
@@ -338,7 +358,17 @@ async function main(argv: string[]) {
     say(`app: its first page answers ${first || "nothing"}, not 200`);
     process.exit(1);
   }
-  say(`To stop it: pnpm run up --down${o.name === "moonshine" ? "" : ` --name ${o.name}`}`);
+  const stopName = o.name === "moonshine" ? "" : ` --name ${o.name}`;
+  if (signIn === "local" && (await asksSetupCode(base))) {
+    const l = services.logs();
+    const code = setupCodeIn(l.stdout + l.stderr);
+    say(
+      code
+        ? `Setup code of the first account, asked on the first screen: ${code}`
+        : `The first account needs a setup code, and the app's last lines no longer show it. For a new one: pnpm run up --down${stopName}, then start again.`
+    );
+  }
+  say(`To stop it: pnpm run up --down${stopName}`);
   say(openLine(o.port));
 }
 

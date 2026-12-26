@@ -174,7 +174,7 @@ HubSpot lists sensitive variants beside these; none is needed. The Connect windo
 - The access token of an old private app with the same scopes is sent the same way, and works until HubSpot ends those apps. HubSpot no longer lets a new account make one.
 - Leave the key's automatic rotation off, as HubSpot has it at first. A rotation ends the old key, and the connection with it, until the new key is pasted on Connections.
 
-Give it to Moonshine on Connections (HubSpot's Connect window), or in the environment as `MOONSHINE_KEY_CRM_HUBSPOT`; a key typed on Connections wins. The key goes in the `Authorization: Bearer` header of each call and nowhere else: it is never logged, never in an answer or an error, never written to a file. With no key the connector answers from `recorded/replies.json` (invented replies) and calls nothing.
+Give it to Moonshine on Connections (HubSpot's Connect window), or in the environment as `MOONSHINE_KEY_CRM_HUBSPOT`; a key typed on Connections wins. The key goes in the `Authorization: Bearer` header of each call and nowhere else: it is never logged, never in an answer or an error, never written to a file. With no key the running app refuses it as not connected. Only the tests, which load the connector alone, get its answers from `recorded/replies.json` (invented replies); nothing is called.
 
 ## What is not built
 
