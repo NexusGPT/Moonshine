@@ -4,7 +4,7 @@ import type { SearchCrit, SearchFieldState } from "../../../../src/screen-types-
 import type { App, Needs } from "../../../../src/screen-types.ts";
 import { critOf } from "../screen-search-read.ts";
 import { O01SRGO } from "../screen-searches.ts";
-import { listOut, pdlBody } from "../searches/body.ts";
+import { notAsked, pdlBody } from "../searches/body.ts";
 import { PSV, psVendor } from "../searches/why.ts";
 import { AppStore } from "../store.ts";
 import { parseB } from "./lists.ts";
@@ -33,9 +33,9 @@ export const canRun = (K: App, st: string) => {
   return WAYS.some(x => x[0] === w) || !!(st === "file" ? M.fq.trim() || M.file : M.q.trim());
 };
 
-/** what the people search's list does not hold is left out of the search, and named under the count */
-const outLine = (c: SearchCrit[]) => {
-  const out = listOut(c);
+/** what the people search's list does not hold is left out of the search, and named before the run, counted or not */
+export const outLine = (c: SearchCrit[]) => {
+  const out = notAsked({ crit: c });
   return out.length ? `Not searched, not a value of the people search's list: ${out.join(", ")}.` : "";
 };
 
@@ -69,8 +69,8 @@ export function askCount(K: App) {
       R.count = j?.rn
         ? { sig, rn: true }
         : j && !j.unknown && j.total != null && Number.isFinite(+j.total)
-          ? { sig, total: +j.total, line: [line, outLine(c)].filter(Boolean).join(" ") }
-          : { sig };
+          ? { sig, total: +j.total, line }
+          : { sig, line, credits: j?.credits === true };
       K.redraw();
     });
 }

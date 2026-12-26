@@ -10,7 +10,7 @@ import { JSDOM, VirtualConsole } from "jsdom";
 import { el } from "../../../server/page-of.ts";
 import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
 import { fitOf } from "./searches/judged.ts";
-import { pdlPerson } from "./searches/person.ts";
+import { pdlPerson, spanOf } from "./searches/person.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const PIC = "https://pics.example.com/invented-person.jpg";
@@ -94,4 +94,35 @@ test("the search's own judgment: its number, its reason and one line for each ch
     "nothing judged: nothing to draw"
   );
   assert.equal(fitOf({}), null);
+});
+
+test("a job the service says is over never stands as the current one: no 'now' without an end, and the job held today comes first", () => {
+  const past = { title: "Planner", company: "Invented Works", from: "2015-03-01", to: null, current: false },
+    today = { title: "Bid manager", company: "Invented Bids", from: "2020-01-01", to: null, current: true };
+  const p = pdlPerson(
+    { id: "p1", name: "Invented One", title: "Bid manager", company: "Invented Bids", experience: [past, today] },
+    0
+  );
+  assert.deepEqual(
+    (p.positions ?? []).map(j => [j.title, j.company, spanOf(j.from, j.to)]),
+    [
+      ["Bid manager", "Invented Bids", "2020 to now"],
+      ["Planner", "Invented Works", "2015 to unknown"]
+    ]
+  );
+});
+
+test("a person with no job today is named by their headline, not by a job that is over", () => {
+  const past = { title: "Planner", company: "Invented Works", from: "2015-03-01", to: "2019-01-01", current: false },
+    x = { id: "p2", name: "Invented Two", headline: "Bid manager, open to work", experience: [past] };
+  const p = pdlPerson(x, 0);
+  assert.deepEqual([p.headline, p.current], ["Bid manager, open to work", "Bid manager, open to work"]);
+  assert.deepEqual(
+    (p.positions ?? []).map(j => [j.title, j.company]),
+    [
+      ["Bid manager, open to work", ""],
+      ["Planner", "Invented Works"]
+    ]
+  );
+  assert.equal(pdlPerson({ id: "p3", name: "Invented Three" }, 0).current, "Role not given");
 });

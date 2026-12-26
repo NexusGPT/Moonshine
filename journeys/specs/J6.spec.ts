@@ -423,7 +423,7 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
     await expect.poll(async () => listLen(await needsStored()), { message: m + " (3 needs before Create)" }).toBe(3);
     await hit(page.locator(sel("next")).filter({ hasText: /Create/ }), m, "click");
     await expect(page.locator(sel("done")), m).toContainText(/created/i);
-    await expect(page.locator(sel("done")), m).toContainText(/running|Started/i);
+    await expect(page.locator(sel("done")), m).toContainText(/first search .* (runs|is done)/i);
     await expect(page.locator(sel("done")), m).toContainText("Review people");
     for (const t of ["Platform engineer, Payments", "Belgium", "Learns fast", "Saturday", "12:00"])
       await expect(page.locator(sel("done")), m).toContainText(t); // "What you set"

@@ -81,6 +81,8 @@ export interface RunProgress {
   fl?: number;
   fw?: number;
   budgetStop?: boolean;
+  /** the run stopped at its number and the people search has more */
+  more?: boolean;
   calls?: number;
   budget?: number;
   /** the people search can also answer people whose profile does not mention a criterion; notShown: this run asked for them */
@@ -209,7 +211,8 @@ export interface SearchRec {
   kgo?: KeywordOffer[];
   aiRead?: AiRead | null;
   when?: { [fieldId: string]: string } | null;
-  count?: { sig: string; total: number; line: string };
+  /** total null: the people search counts nothing before a paid run */
+  count?: { sig: string; total: number | null; line: string };
   countAsked?: string;
   run?: SearchRun;
   runId?: string;

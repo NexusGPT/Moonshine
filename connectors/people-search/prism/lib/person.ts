@@ -104,6 +104,7 @@ export function toPerson(raw: unknown, base: string): RawPerson {
         company: str(e.company),
         from: dateOf(e.start_date),
         to: dateOf(e.end_date),
+        ...(typeof e.is_current === "boolean" ? { current: e.is_current } : {}),
         ...(str(e.description) ? { description: upTo(e.description, LIMITS.description) } : {})
       })),
     education: records(r.education)

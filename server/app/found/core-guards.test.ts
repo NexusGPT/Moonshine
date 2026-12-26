@@ -8,7 +8,7 @@
    - out of credits: its own sentence, the people already read kept
    - the count costs nothing: on a connector whose search costs, no search is asked
    - contact: true reads no e-mail and no phone, and the cost line has no contact price
-   - a bad max is refused before any call; one request reads at most RUN_PAGES pages; the tick moves only its caller's runs
+   - a bad max is refused before any call; one request reads one page, a tick at most RUN_PAGES; the tick moves only its caller's runs
    - the call budget: a run whose filter keeps nobody stops at callBudget(max) calls
    - the one-page search takes a whole page number only: a caller never hands a connector a cursor
    - a page with nobody is not the end of a run; busy waits until the connector's retryAfter, the RUN_WAITS-th busy fails the run
@@ -27,7 +27,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { scratch } from "./_harness.ts";
+import { pagesOf as pagesOfRun, scratch } from "./_harness.ts";
 import { MARK } from "../usecases/setup/start.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -116,8 +116,10 @@ for (const name of ["fixture", "sample"]) {
         await S.db.query("delete from found_person");
       }
     });
+    const goOn = runId => call("POST", "/api/v3/people-search/run", { runId });
+    const pagesOf = a => pagesOfRun(a, goOn, RUN.RUN_PAGES);
     const startRun = async (extra = {}) =>
-      call("POST", "/api/v3/people-search/run", { ...CRIT[name], max: 10, ...extra });
+      pagesOf(await call("POST", "/api/v3/people-search/run", { ...CRIT[name], max: 10, ...extra }));
 
     it("pay once: a second Get full info of the same person makes no getProfile() call and costs 0; a list asks each person once", async () => {
       const r = await startRun();
@@ -193,8 +195,10 @@ for (const name of ["fixture", "sample"]) {
       const solo = await startRun();
       const one = calls("search");
       DOOR.forgetConnectorCalls();
-      const [a, b] = await Promise.all([startRun({ key: "click-guard-0001" }), startRun({ key: "click-guard-0001" })]);
+      const asked = { ...CRIT[name], max: 10, key: "click-guard-0001" };
+      const [a, b] = await Promise.all([1, 2].map(() => call("POST", "/api/v3/people-search/run", asked)));
       assert.equal(a.runId, b.runId);
+      await pagesOf(a); /* one screen goes on: two at once would share the later pages between them */
       assert.notEqual(a.runId, solo.runId);
       assert.equal(calls("search"), one, "the search calls of one run");
       assert.deepEqual(
@@ -267,7 +271,7 @@ for (const name of ["fixture", "sample"]) {
         unit: "credits"
       }));
       const b = await call("POST", "/api/v3/people-search/count", CRIT[name]);
-      assert.deepEqual([b.total, b.unknown, b.why], [null, true, RUN.COUNT_UNKNOWN]);
+      assert.deepEqual([b.total, b.unknown, b.why, b.credits], [null, true, RUN.COUNT_UNKNOWN, true]);
       assert.equal(calls("search"), 1, "no paid page for a count");
     });
 
@@ -298,7 +302,7 @@ for (const name of ["fixture", "sample"]) {
       assert.equal(r.progress.taken, 1);
     });
 
-    it("one request reads at most RUN_PAGES pages; raising the max goes on from where it stopped, no person twice; the tick moves only its caller's runs", async () => {
+    it("one request reads one page and a tick at most RUN_PAGES; raising the max goes on from where it stopped, no person twice; the tick moves only its caller's runs", async () => {
       const person = n => ({
         id: `inv-pg-${n}`,
         name: `Invented Person ${n}`,
@@ -326,7 +330,7 @@ for (const name of ["fixture", "sample"]) {
       assert.equal(t.runs[0].runId, r.runId);
       assert.equal(t.runs[0].progress.taken, 15);
       assert.equal(t.runs[0].status, "done", "the tick stops at the max");
-      const d = await call("POST", "/api/v3/people-search/run", { runId: r.runId, max: 22 });
+      const d = await pagesOf(await call("POST", "/api/v3/people-search/run", { runId: r.runId, max: 22 }));
       assert.equal(d.progress.taken, 22);
       assert.equal(d.status, "done");
       const all = await call("GET", "/api/v3/people-search/run/:id", null, { params: { id: r.runId } });
@@ -503,7 +507,6 @@ for (const name of ["fixture", "sample"]) {
     });
 
     const runAt = id => call("GET", "/api/v3/people-search/run/:id", null, { params: { id } });
-    const goOn = runId => call("POST", "/api/v3/people-search/run", { runId });
     const sleep = ms => new Promise(ok => setTimeout(ok, ms));
     const until = async ok => {
       for (let k = 0; k < 500 && !ok(); k++) await sleep(10);
@@ -594,8 +597,8 @@ for (const name of ["fixture", "sample"]) {
           if (page > 1) throw new ConnectorError("busy");
           return { people: [person(9)], total: null, next: 2 };
         });
-        const c = await startRun();
-        for (let k = 2; k < RUN.RUN_WAITS; k++) assert.deepEqual([(await goOn(c.runId)).status, k], ["running", k]);
+        const c = await call("POST", "/api/v3/people-search/run", { ...CRIT[name], max: 10 });
+        for (let k = 1; k < RUN.RUN_WAITS; k++) assert.deepEqual([(await goOn(c.runId)).status, k], ["running", k]);
         const end = await goOn(c.runId);
         assert.deepEqual(
           [end.status, end.error, calls("search") - 1],

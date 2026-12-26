@@ -383,12 +383,14 @@ for (const p of LISTEN.ports) {
   servers.push(srv);
 }
 
-// A deploy stops the container with SIGTERM: stop taking requests, then close the pool so
-// Postgres sees clean disconnects instead of dropped sockets.
+// A deploy stops the container with SIGTERM: take no new request, let those being answered end (a page of a search cut
+// here leaves its run held for minutes), then close the pool so Postgres sees clean disconnects instead of dropped sockets.
 process.once("SIGTERM", () => {
-  for (const srv of servers) srv.close();
-  stopSchedule()
-    .catch(() => {})
+  const closed = Promise.all(servers.map(srv => new Promise(ok => srv.close(ok))));
+  setInterval(() => {
+    for (const srv of servers) srv.closeIdleConnections();
+  }, 100).unref();
+  Promise.all([stopSchedule().catch(() => {}), Promise.race([closed, new Promise(ok => setTimeout(ok, 4_000))])])
     .then(() => appDb.close())
     .then(
       () => process.exit(0),

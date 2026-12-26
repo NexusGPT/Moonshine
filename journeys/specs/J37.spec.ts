@@ -253,12 +253,13 @@ test("J37: Found people keep their marks", async ({ page, app, ids }: Fixtures) 
 
   await step("J37#7", async () => {
     const m = "J37: expected: the search that ran shows the same people after a reload, and nothing is asked again";
+    const before = paid.length;
     await page.reload();
     await expect(people, m).toHaveCount(kept6.length);
     expect(await names(), m).toEqual(kept6);
     expect(starts(), m).toBe(2);
     expect(
-      paid.filter(b => b.includes('"runId"')),
+      paid.slice(before).filter(b => b.includes('"runId"')),
       m
     ).toEqual([]);
     expect(await runDocs(), m).toBe(runsAfter);
@@ -293,11 +294,14 @@ test("J37: Found people keep their marks", async ({ page, app, ids }: Fixtures) 
       "J37: expected: people left out only for what their profile does not mention come with one press, in one new run";
     await page.unroute("**/api/v3/people-search/run");
     /* the invented people search has no checks of its own: its answers are given those of one that has */
+    let notShown = false;
     await page.route("**/api/v3/people-search/run", async r => {
       const answer = await r.fetch(),
         body = await answer.json(),
-        notShown = r.request().postDataJSON().notShown === true,
+        asked = r.request().postDataJSON(),
         lb = [{ label: "Locations: Ghent", notMet: 6, notShown: 4 }];
+      /* the request that starts a run says it; the run keeps it for its next pages */
+      if (!asked.runId) notShown = asked.notShown === true;
       Object.assign(body.progress, { filtered: 10, leftOutBy: lb, asksNotShown: true, notShown });
       await r.fulfill({ response: answer, json: body });
     });

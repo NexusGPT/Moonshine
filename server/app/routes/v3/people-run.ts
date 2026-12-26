@@ -1,7 +1,7 @@
 /* A search run: every page of the people-search connector of the settings (server/app/found/people-connector.ts) for one search
    (its searchCriteria() from the criteria when it has one, else its search()),
-   up to the run's maximum. One request reads at most RUN_PAGES pages of search() and answers the people of these pages; the next request
-   (the open screen, or the tick route when the screen is closed) goes on from the next page the connector named.
+   up to the run's maximum. One request of the screen reads ONE page of search() and answers its people, so they show while the next is read;
+   the next request (the open screen, or the tick route when the screen is closed) goes on from the next page the connector named.
 
    POST /api/v3/people-search/run    { criteria, exclude?, runId?, max? }  start a run (no runId) or go on with it (a higher max raises it)
         200 { runId, progress: { taken, total, done, pages, found, max }, status, people: [people of THIS request], from, source, ranked, error?,
@@ -121,6 +121,7 @@ import {
 
 export const RUN_PREFIX = "@server/people-run.";
 import { productName } from "../../../settings/load.ts";
+/** The pages one tick reads of a run; a request of the screen reads one. */
 export const RUN_PAGES = 5;
 export const TICK_RUNS = 5;
 /** The most people one run takes when the request names no max. */
@@ -565,8 +566,11 @@ async function advance(ctx: Ctx, pc: PeopleDoor, run: Run, pages: number, id: st
     }
     run.pages = (run.pages || 0) + 1;
     if (Array.isArray(r.notSearched) && !run.notSearched) run.notSearched = r.notSearched;
-    if (typeof r.filtered === "number" && Number.isInteger(r.filtered)) run.filtered = (run.filtered || 0) + r.filtered;
-    if (Array.isArray(r.leftOutBy)) run.leftOutBy = addLeftOut(run.leftOutBy, r.leftOutBy);
+    const recounts = pc.connector.recountsLeftOut === true,
+      left = run.filtered || 0;
+    if (typeof r.filtered === "number" && Number.isInteger(r.filtered))
+      run.filtered = recounts ? Math.max(left, r.filtered) : left + r.filtered;
+    if (Array.isArray(r.leftOutBy)) run.leftOutBy = addLeftOut(run.leftOutBy, r.leftOutBy, recounts);
     if (r.asksNotShown) run.asksNotShown = true;
     if (r.leavesOut) run.leavesOut = r.leavesOut;
     if (run.found == null && Number.isInteger(r.total)) run.found = r.total;
@@ -617,6 +621,8 @@ const progressOf = (run: Partial<Run>) => ({
   pages: run.pages || 0,
   found: run.found ?? null,
   max: run.max,
+  /* it stopped at its number and the people search has more: a raised max goes on (a search with no total says it no other way) */
+  ...(run.status === "done" && run.next != null ? { more: true } : {}),
   ...(Number.isInteger(run.filtered) ? { filtered: run.filtered } : {}),
   ...(Array.isArray(run.leftOutBy) ? { leftOutBy: run.leftOutBy } : {}),
   ...(run.asksNotShown ? { asksNotShown: true } : {}),
@@ -662,7 +668,7 @@ export const routes = [
           if (run.status === "done" && run.next != null) run.status = "running";
         }
         const from = run.taken || 0;
-        const got = run.status === "running" ? await advance(ctx, pc, run, RUN_PAGES, b.runId) : [];
+        const got = run.status === "running" ? await advance(ctx, pc, run, 1, b.runId) : [];
         await saveRun(ctx.db, b.runId, run);
         return answerOf(b.runId, run, got, from);
       }
@@ -714,7 +720,7 @@ export const routes = [
         ...run,
         lease: new Date(Date.now() + LEASE_SECONDS * 1000).toISOString()
       });
-      const got = await advance(ctx, pc, run, RUN_PAGES, id);
+      const got = await advance(ctx, pc, run, 1, id);
       await saveRun(ctx.db, id, run);
       console.log(`${LOG} run=${id} started source=${pc.name} taken=${run.taken} status=${run.status}`);
       return answerOf(id, run, got, 0);
@@ -774,7 +780,12 @@ export const routes = [
       /* A count costs nothing: the contract has no count, so it is the total of a first search() page, asked only of a connector whose
          cost() says a search costs 0. A paying connector, or one that names no cost: no call, total unknown. */
       const price = await ask(ctx, () => costOf(pc, "search"));
-      if (price.amount !== 0) return { total: null, unknown: true, why: COUNT_UNKNOWN, ...rk };
+      if (price.amount !== 0)
+        return {
+          ...{ total: null, unknown: true, why: COUNT_UNKNOWN, ...rk },
+          /* a run of it is paid in credits: the screen says the most it can take and cost before the click */
+          ...(price.amount && price.unit === "credits" ? { credits: true } : {})
+        };
       if (isEmpty(query))
         return {
           total: null,

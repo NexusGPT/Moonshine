@@ -14,13 +14,12 @@ import { arrive, enter } from "./arrive.ts";
 import { judging, undecided } from "./calibrate.ts";
 import { Calibrate } from "./calibrate.tsx";
 import { loadCopy } from "./copy.ts";
-import { noSource } from "./counts.ts";
 import { create } from "./create.ts";
 import { Criteria } from "./criteria.tsx";
 import { Done } from "./done.tsx";
 import { Text } from "./jd.tsx";
 import { ClientLogo } from "./parts.tsx";
-import { firstRun, readRun } from "./run.ts";
+import { firstRun, readRun, runsFirst } from "./run.ts";
 import { Schedule } from "./schedule.tsx";
 import { scheduleSaid } from "./schedule.ts";
 import { Client } from "./start.tsx";
@@ -172,12 +171,12 @@ function Foot({ K, step }: { K: App; step: string }) {
         variant={step === "calibrate" && judging() ? "secondary" : "primary"}
         label={
           last
-            ? noSource()
-              ? "Create the need"
-              : "Create the need and run the search"
+            ? runsFirst()
+              ? "Create the need and run the search"
+              : "Create the need"
             : `Next: ${STEPS[at + 1].label.toLowerCase()}`
         }
-        icon={last && !noSource() ? <Icon name="play" /> : undefined}
+        icon={last && runsFirst() ? <Icon name="play" /> : undefined}
         endContent={last ? undefined : <Icon name="arrow-right" />}
         isDisabled={blocked}
         data-s-next=""

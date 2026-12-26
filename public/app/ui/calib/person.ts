@@ -3,12 +3,12 @@ import type { App, Person } from "../../../../src/screen-types.ts";
 import type { Profile } from "./types.ts";
 
 const year = (v?: number | string | null) => /\d{4}/.exec(String(v ?? ""))?.[0] ?? "";
-/** "2019 to 2022", "2019 to today" */
+/** "2019 to 2022", "2019 to today", "2019 to unknown" for a past job with no end year */
 export function span(from?: number | string | null, to?: number | string | null) {
   const a = year(from),
     z = year(to);
   if (!a) return z;
-  return a === z ? a : `${a} to ${z || "today"}`;
+  return a === z ? a : `${a} to ${z || (to === "unknown" ? to : "today")}`;
 }
 type Said = string | { name?: string; language?: string; label?: string; title?: string } | null | undefined;
 /** the word of a skill, a language or a diploma, however the record writes it */

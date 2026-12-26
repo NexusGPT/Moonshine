@@ -19,6 +19,7 @@ import { labOf } from "./keywords.ts";
 import { put } from "./keep.ts";
 import { model } from "./model.ts";
 import { confirmRun } from "./moves.ts";
+import { notUsed } from "./notes.ts";
 import { best } from "./own.ts";
 import { backTo } from "./score.tsx";
 import { Mode } from "./strip.tsx";
@@ -187,6 +188,13 @@ export function Confirm({ K, S, i, hosted }: { K: App; S: SearchRec; i: number; 
             </CritRows>
           </section>
           <div className="srs-says">
+            {crm || S.src === "Moonshine"
+              ? null
+              : notUsed(S).map(x => (
+                  <small key={x.k} {...{ [x.k === "not" ? "data-not-searched" : "data-asked-loosely"]: "" }}>
+                    {x.text}
+                  </small>
+                ))}
             <Aside S={S} state="confirm" />
           </div>
         </div>

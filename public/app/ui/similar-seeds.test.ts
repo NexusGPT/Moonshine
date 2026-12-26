@@ -47,12 +47,18 @@ test("the people this search already holds are left out, by the same ids", () =>
   ]);
 });
 
+test("the places go as they were written, any one of them, whatever the country: none is cut to its first part", () => {
+  const of = (inc: string[]) => JSON.parse(JSON.stringify(simFilter(part({ parts: { loc: { inc } } }))));
+  assert.deepEqual(of(["United States"]), { towns: ["United States"] });
+  assert.deepEqual(of(["Austria", "Birmingham, United Kingdom"]), { towns: ["Austria", "Birmingham, United Kingdom"] });
+});
+
 test("the cost estimate is asked with the run's own filter, so it refuses what the run refuses", () => {
   assert.deepEqual(
     JSON.parse(
       JSON.stringify(simFilter(part({ parts: { loc: { inc: ["Ghent", "Belgium"] }, lang: { inc: ["Dutch"] } } })))
     ),
-    { countries: ["belgium"], towns: ["Ghent"], languages: ["Dutch"] }
+    { towns: ["Ghent", "Belgium"], languages: ["Dutch"] }
   );
   const src = fs.readFileSync(path.join(HERE, "search/similar.ts"), "utf8"),
     cost = declarationsOf(src, "spCost")[0];

@@ -15,6 +15,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { readdirSync, statSync } from "node:fs";
+import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -166,6 +167,35 @@ test("with MOONSHINE_LISTEN=all the server says so first, then tries PORT, 3000 
         `the server must try port ${p} on every interface`
       );
     }
+  } finally {
+    await s.stop();
+  }
+});
+
+test("a request being sent when the server is told to stop is still answered", async () => {
+  const s = boot({
+    DATABASE_URL: undefined,
+    APP_TWIN: undefined,
+    MOONSHINE_LISTEN: undefined,
+    MOONSHINE_TEST_HOOKS: "1"
+  });
+  try {
+    await s.ready;
+    const sock = net.connect(PORT, "127.0.0.1");
+    let got = "";
+    sock.on("data", d => {
+      got += d;
+    });
+    const over = new Promise(ok => sock.once("close", ok));
+    sock.on("error", () => {});
+    sock.write("GET /api/healthz HTTP/1.1\r\nHost: 127.0.0.1\r\n");
+    await new Promise(ok => setTimeout(ok, 200));
+    const stopped = s.stop();
+    await new Promise(ok => setTimeout(ok, 700));
+    sock.write("Connection: close\r\n\r\n");
+    await over;
+    await stopped;
+    assert.match(got, /^HTTP\/1\.1 200 /);
   } finally {
     await s.stop();
   }

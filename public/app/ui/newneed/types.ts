@@ -28,7 +28,15 @@ export type Tweak = {
   why?: string;
 };
 /** the first search of the need just made */
-export type FirstRun = { busy: boolean; source: string; found: number; err: string | null };
+/** The first search of the need. busy: it starts; reading: more pages are being read now; left: this page reads no more of it, and more is there. */
+export type FirstRun = {
+  busy: boolean;
+  source: string;
+  found: number;
+  err: string | null;
+  reading?: boolean;
+  left?: boolean;
+};
 
 /** what the form keeps while the person types, so that a reload gives it back */
 export type Kept = {

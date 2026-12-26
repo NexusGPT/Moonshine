@@ -1,7 +1,7 @@
 {
   "file-lines": {
     "connectors/messaging/prism/prism.test.ts": 114,
-    "journeys/seed-drives/_vendor-live/drive-renidly-info.mjs": 395,
+    "journeys/seed-drives/_vendor-live/drive-renidly-info.mjs": 394,
     "journeys/seed-drives/drive-empty-view-2.mjs": 10,
     "journeys/seed-drives/needs-pointer-property.test.ts": 189,
     "journeys/specs/J15.spec.ts": 17,
@@ -14,7 +14,7 @@
     "server/app/crm-copy/tests/doubles.test.ts": 78,
     "server/app/identity/tests/hardening.test.ts": 122,
     "server/app/keywords/sector-words.ts": 344,
-    "server/app/routes/v3/ai-read-search.test.ts": 456,
+    "server/app/routes/v3/ai-read-search.test.ts": 398,
     "server/app/routes/v3/ai-reasons.test.ts": 792,
     "server/app/routes/v3/crm-copy.test.ts": 97,
     "server/app/routes/v3/people-search.test.ts": 1056,

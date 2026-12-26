@@ -13,9 +13,12 @@ import { fileURLToPath } from "node:url";
 import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
 import { start as places } from "./li-places.ts";
 import { start as picks, O01PK } from "./place-pick.ts";
-import { dfltPlace, listOut, listVal, pdlBody } from "./searches/body.ts";
-import { counters, notUsed, runNotes, unsaid } from "./searches/notes.ts";
-import { missText, rnRun, zeroOf } from "./searches/why.ts";
+import { dfltPlace, listOut, notAsked, pdlBody } from "./searches/body.ts";
+import { costOf, askCost } from "./searches/cost.ts";
+import { lzEmpty, lzStart } from "./searches/loosen.ts";
+import { counters, notUsed, runNotes, toRead, unsaid } from "./searches/notes.ts";
+import { HELD } from "./searches/base.ts";
+import { PSV, missText, rnRun, zeroOf } from "./searches/why.ts";
 import { shared } from "./shared.ts";
 import { APPSEARCH, start as words } from "./words.ts";
 
@@ -42,6 +45,7 @@ function page({
   wizard = false,
   asked = [],
   picker = false,
+  typed = false,
   off = []
 }: {
   defaultPlace?: unknown;
@@ -51,15 +55,16 @@ function page({
   wizard?: boolean;
   asked?: unknown[];
   picker?: boolean;
+  typed?: boolean;
   off?: string[];
 } = {}): { [global: string]: ReturnType<typeof JSON.parse> } {
   Object.assign(X, { needs, searches });
   const win: { [global: string]: ReturnType<typeof JSON.parse> } = {
-    APPBOOT: { app: { words: {}, brand: {}, ...(defaultPlace != null ? { search: { defaultPlace } } : {}) } },
+    APPBOOT: { app: { words: {}, brand: {}, search: { typedPlaces: typed, defaultPlace } } },
     O01: () => X,
     APP: { P: [] },
     O01SRC: { groups: () => [] },
-    listVal,
+    notAsked,
     pdlBody,
     notReady: (kind: string) => off.includes(kind),
     ...(lists ? { O01LISTS: lists } : {})
@@ -102,7 +107,7 @@ const WIZARD = `with (window) {
         .replace(/^export (?=const|function|async)/gm, "")
     )
     .join("\n")}
-  Object.assign(window, { countPeople, bodyOf, askedFields });
+  Object.assign(window, { countPeople, bodyOf, fieldsOf });
 }`;
 const cr = (id, inc, exc: string[] = []) => ({ id, inc, exc, range: null });
 const crit = (o = {}) => Object.entries(o).map(([id, inc]) => cr(id, inc));
@@ -398,7 +403,7 @@ test("a place the picker offered is used as written, whatever the page's own pla
     [],
     "New search's confirm view names nothing as not searched"
   );
-  const f = w.askedFields({
+  const f = w.fieldsOf({
     location: [{ value: at }],
     languages: [],
     keywords: [],
@@ -407,12 +412,8 @@ test("a place the picker offered is used as written, whatever the page's own pla
     schools: [],
     fieldsOfStudy: []
   });
-  assert.deepEqual(
-    JSON.parse(JSON.stringify(f)),
-    { fields: { loc: { inc: [at] } }, out: [] },
-    "New need's count and first run keep it"
-  );
-  await w.countPeople(f.fields, "");
+  assert.deepEqual(JSON.parse(JSON.stringify(f)), { loc: { inc: [at] } }, "New need's count and first run keep it");
+  await w.countPeople(f, "");
   assert.deepEqual(asked[0].criteria.locations, [at]);
   const T = { crit: crit({ titles: ["Planner"], loc: ["Invented Town"] }) };
   assert.deepEqual(
@@ -421,6 +422,39 @@ test("a place the picker offered is used as written, whatever the page's own pla
     "a typed place neither the list nor the picker holds is still left out"
   );
   assert.match(said(notUsed(part(T))), /Not used by this search: Invented Town\./);
+});
+
+test("a people search that takes typed places gets the place as it was written, from every screen, and nothing is named as not used", async () => {
+  const asked: { criteria: { locations: string[] } }[] = [],
+    given = {
+      picker: true,
+      wizard: true,
+      asked,
+      needs: [{ need: "Invented planner", place: "Boston" }],
+      searches: [{ need: 0 }]
+    },
+    S = v => part({ crit: crit({ titles: ["Planner"], loc: [v] }) });
+  const w = page({ ...given, typed: true });
+  for (const v of ["London", "Berlin", "Waterloo", "Invented Town"]) {
+    assert.deepEqual(placesOf(S(v)), { locations: [v], loc: { inc: [v], exc: [], range: null } }, v);
+    assert.deepEqual(notUsed(S(v)), [], v);
+    await w.countPeople({ loc: { inc: [v] } }, "");
+    assert.deepEqual(asked.pop()?.criteria.locations, [v], `New need: ${v}`);
+  }
+  const ofNeed = part({ crit: crit({ titles: ["Planner"] }), at: 0 });
+  assert.deepEqual([placesOf(ofNeed).locations, chipOf(ofNeed)], [["Boston"], "Boston"], "a need's own place too");
+  /* one whose places are its own list is not asked for the place, and it is named before the run */
+  page(given);
+  assert.deepEqual(placesOf(S("London")), { locations: [], loc: null });
+  assert.deepEqual(notAsked(S("London")), ["London"]);
+  assert.deepEqual(notAsked(ofNeed), ["Boston (the need's place)"]);
+});
+
+test("New need: a place named and not taken is named, and no default place comes in its stead", async () => {
+  const asked: { criteria: { locations: string[] } }[] = [],
+    w = page({ picker: true, wizard: true, asked, defaultPlace: "Portugal" });
+  await w.countPeople({ titles: { inc: ["Planner"] }, loc: { inc: ["London"] } }, "Ghent");
+  assert.deepEqual(asked[0].criteria.locations, []);
 });
 
 test("people left out only for what their profile does not mention are offered, until a run asked for them; who is never listed is said", () => {
@@ -458,4 +492,64 @@ test("people left out only for what their profile does not mention are offered, 
   const notes = said(runNotes(ran({ asksNotShown: true, notShown: true, leavesOut: "People written to before" })));
   assert.match(notes, /Never listed: People written to before/);
   assert.match(notes, /does not mention a criterion are included/);
+});
+
+test("how many more a run can read: the rest of a known total, a hundred of an unknown one that has more, none otherwise", () => {
+  const left = (o, runId: string | undefined = "run-invented") => toRead(part({ runId, runP: { done: true, ...o } }));
+  assert.equal(left({ taken: 100, found: 130 }), 30);
+  assert.equal(left({ taken: 25, found: null, more: true }), 100, "the people search gives no total, and has more");
+  assert.equal(left({ taken: 9950, found: null, more: true }), 50, "never past the most a run takes");
+  assert.equal(left({ taken: 25, found: null }), 0, "read to its end");
+  assert.equal(left({ taken: 25, found: null, more: true, done: false }), 0, "still reading");
+  assert.equal(left({ taken: 25, found: null, more: true }, ""), 0, "no run to go on with");
+});
+
+test("a people search that takes credits and gives no count: the most the run can take and cost is said before it runs", async () => {
+  page();
+  Object.assign(X, { count: () => 0 });
+  HELD.m = part({ n: 0, real: true, L: [] });
+  PSV.v = "invented";
+  setWindow({ __appPdlCountAsk: true });
+  const answers = [
+    { total: null, unknown: true, credits: true },
+    { total: null, unknown: true }
+  ];
+  globalThis.fetch = async () => Response.json(answers.shift());
+  const price = async (o = {}) => {
+    const S = part({ mine: true, src: "LinkedIn", crit: crit({ titles: ["Planner"] }), ...o });
+    askCost(part({}), S);
+    await new Promise(ok => setTimeout(ok, 20));
+    return costOf(part({}), S)?.text ?? null;
+  };
+  try {
+    assert.equal(await price({ max: 40 }), "A run takes up to 40 people: up to 40 credits.");
+    assert.equal(await price(), null, "a search that names no price: none is said");
+  } finally {
+    delete HELD.m;
+    PSV.v = null;
+  }
+});
+
+test("what to loosen shows for a run that kept nobody, whatever its people search answered; with no counts one change is ticked and none is counted again", async () => {
+  page();
+  const S = part({
+    ...{
+      mine: true,
+      src: "LinkedIn",
+      people: [],
+      crit: crit({ titles: ["Planner"], ind: ["Rail"], loc: ["Ghent, Belgium"] })
+    },
+    pdlMiss: zeroOf(rnRun(part({ source: "invented", progress: { taken: 0 }, notSearched: [] })))
+  });
+  assert.equal(lzEmpty(S, false), true);
+  assert.equal(lzEmpty({ ...S, people: [part({})] }, false), false, "a list that holds people is not empty");
+  assert.equal(lzEmpty({ ...S, pdlMiss: { t: "error" } }, false), false);
+  let counted = 0;
+  globalThis.fetch = async () => {
+    counted++;
+    return Response.json({ total: null, unknown: true, credits: true });
+  };
+  const z = lzStart(part({}), part({ groups: [] }), S);
+  await new Promise(ok => setTimeout(ok, 20));
+  assert.deepEqual([z.busy, z.list.length, [...z.tick], z.tot, counted], [false, 3, [0], null, 3]);
 });

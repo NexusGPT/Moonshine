@@ -7,7 +7,7 @@ export type Writer = {
   kgl?: (string | null)[];
   kgf?: boolean[];
   kgo?: KeywordOffer[];
-  count?: { sig?: string; total?: number; rn?: boolean; wait?: boolean; line?: string } | null;
+  count?: { sig?: string; total?: number; rn?: boolean; wait?: boolean; line?: string; credits?: boolean } | null;
   max?: number;
   maxOver?: boolean;
   unreach?: boolean;

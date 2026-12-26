@@ -791,7 +791,7 @@ test("B14 GET /api/v3/boot?with=app answers words.roles, words.stages, brand.nam
      settings' words, brand and the connectors' names and labels only, no view and no channel (no connector call); with a session: all. */
   assert.deepEqual(
     app.search,
-    { defaultPlace: "", contact: false, feedback: false },
+    { defaultPlace: "", contact: false, feedback: false, typedPlaces: false },
     "no default place in the settings: a search with no place looks everywhere; the fixture people search gives no contact details"
   );
   /* no connectors' names either, nor what is skipped */

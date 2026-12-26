@@ -4,7 +4,7 @@ import { newOwner } from "../need-owner.ts";
 import { O01X } from "../data.ts";
 import { O01NEEDMADE, O01NEEDTPL } from "../screen-need.ts";
 import { readOf } from "../search/sentence.ts";
-import { askedFields, bodyOf } from "./counts.ts";
+import { bodyOf } from "./counts.ts";
 import { closing, schedule, scheduleSaid } from "./schedule.ts";
 import { fieldsOf } from "./search.ts";
 import { S, clientOf, draftAt, keepMade, real, request } from "./state.ts";
@@ -109,7 +109,7 @@ function firstSearch(X: Needs, n: Need) {
     };
   X.searches[at] = s;
   /* its scheduled runs ask what the first run asks */
-  if (real() && S.srch) Object.assign(s, { ask: bodyOf(askedFields(S.srch).fields, at, S.place || "").criteria });
+  if (real() && S.srch) Object.assign(s, { ask: bodyOf(fieldsOf(S.srch), at, S.place || "").criteria });
   X.save("searches");
   if (read) X.save("needs");
   S.madeAt = at;

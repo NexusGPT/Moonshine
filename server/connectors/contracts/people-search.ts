@@ -57,7 +57,13 @@ export const rawPerson = z
     headline: maybeText,
     location: maybeText,
     url: maybeText,
-    positions: z.array(position.extend({ description: upTo(LIMITS.description).nullable().optional() })),
+    /** current: whether the person holds the job today, when the service says it; else a job with no end is a current one */
+    positions: z.array(
+      position.extend({
+        description: upTo(LIMITS.description).nullable().optional(),
+        current: z.boolean().optional()
+      })
+    ),
     education: z.array(z.object({ school: z.string(), degree: maybeText, field: maybeText }).strict()),
     skills: z.array(z.string()),
     languages: z.array(language),
@@ -278,4 +284,14 @@ export type SimilarInput = z.infer<typeof spec.functions.similar.input>;
 /** What an example is built from: the search of the connector the contract runs on. */
 export type Searches = { search: (input: SearchInput) => Promise<{ people: { id: string }[]; search?: string }> };
 
-export type PeopleSearchConnector = import("./_shapes.ts").ConnectorOf<typeof spec>;
+export type PeopleSearchConnector = import("./_shapes.ts").ConnectorOf<typeof spec> & {
+  /** true: a place goes to it as the recruiter wrote it. Without it a place must be one of the screens' own list: any other is left out
+      of the search, and the screens name it before the search runs (public/app/ui/searches/body.ts listVal). */
+  typedPlaces?: boolean;
+  /** true: each page of a search counts again the people the pages before it left out, so a run says its largest filtered and leftOutBy.
+      Without it a page counts its own, and a run adds them up. */
+  recountsLeftOut?: boolean;
+  /** true: it searches a broad role ("consultant") through the kind of its employers too (the titles criterion's employer), so the other
+      titles the AI adds to that role are not needed. Without it they stay, and nothing says the search was widened. */
+  employerKinds?: boolean;
+};

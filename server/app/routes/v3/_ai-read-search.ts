@@ -260,7 +260,7 @@ export const LEVEL_CONCEPTS: {
    `industries` AND of one of the title classes `subroles`). The titles the task ADDED that hold none of the forms (an invented title such as
    "Business Analyst") are dropped, why EMPLOYER_WHY; an added title holding a form (a translation such as "Conseiller") stays. One reason line
    is added. ONE row:
-   none other was asked. A role outside the table: unchanged. */
+   none other was asked. A role outside the table: unchanged, as is every role on a people search that has no such filter (employerKinds). */
 export const ROLE_CONCEPTS: {
   [concept: string]: {
     forms: readonly string[];
@@ -558,7 +558,8 @@ export type Checked =
       research: Research[];
       shares: { [field: string]: number };
     };
-export function checkAnswer(sentence: string, answer: Answer, fields: Field[]): Checked {
+/** byEmployer: the people search also searches a role through its kind of employer (the connector's employerKinds). */
+export function checkAnswer(sentence: string, answer: Answer, fields: Field[], byEmployer: boolean): Checked {
   const fault = formFault(answer);
   if (fault) return { ok: false, fault };
   const ctx = {
@@ -634,7 +635,7 @@ export function checkAnswer(sentence: string, answer: Answer, fields: Field[]): 
           keep.include.some(v => v.value === d.value && v.origin === "added" && v.sure === false)
         )
       );
-      const said = keep.include.find(v => v.origin === "said" && roleConcept(v.value));
+      const said = byEmployer && keep.include.find(v => v.origin === "said" && roleConcept(v.value));
       if (said) {
         const concept = roleConcept(said.value) ?? "",
           row = ROLE_CONCEPTS[concept];
