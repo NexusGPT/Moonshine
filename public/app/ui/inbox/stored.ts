@@ -104,7 +104,7 @@ function saved(K: App, X: Needs, doc: InboxDoc, channels: { [channel: string]: u
   return out;
 }
 
-/** a conversation of the app's database, with its last message and what was sent from here since it was read */
+/** a conversation of the app's database, with its messages (the last one alone until it is opened) and what was sent from here since it was read */
 function received(K: App, it: ServerThread, me: Who): Thread | null {
   const p = K.P.findIndex(x => x?.id != null && String(x.id) === String(it.person.id));
   if (p < 0) return null;
@@ -119,7 +119,20 @@ function received(K: App, it: ServerThread, me: Who): Thread | null {
       t: x.text
     })),
     wait = !!it.waiting && !since.length,
-    day = lm ? dayLabel(ms) : "";
+    said: { by: Who; at: string; ms: number; t: string }[] = (it.messages ?? []).map(m => ({
+      by: m.direction === "in" ? "them" : m.mine ? me : (m.author?.memberId ?? 0),
+      at: hhmm(Date.parse(m.at)),
+      ms: Date.parse(m.at),
+      t: m.text
+    })),
+    msgs: Msg[] = [];
+  if (!said.length && lm) said.push({ by: theirs ? "them" : (own ?? 0), at: hhmm(ms), ms, t: lm.text });
+  let day = "";
+  for (const m of [...said, ...since]) {
+    if (dayLabel(m.ms) !== day) msgs.push({ day: dayLabel(m.ms) });
+    day = dayLabel(m.ms);
+    msgs.push(m);
+  }
   return {
     id: it.threadId,
     p,
@@ -134,11 +147,7 @@ function received(K: App, it: ServerThread, me: Who): Thread | null {
     time: lm ? timeOf(ms) : "",
     since: theirs ? ms : Number.NaN,
     meaning: theirs && !since.length ? it.meaning : null,
-    msgs: [
-      ...(lm ? [{ day }, { by: theirs ? "them" : (own ?? 0), at: hhmm(ms), ms, t: lm.text }] : []),
-      ...(since.length && day !== "Today" ? [{ day: "Today" }] : []),
-      ...since
-    ],
+    msgs,
     why: why(theirs),
     next: wait ? ANSWER : NOTHING
   };

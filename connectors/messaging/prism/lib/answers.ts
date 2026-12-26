@@ -18,6 +18,7 @@ export const Page = z.object({ data: maybe(z.array(z.unknown())), next_cursor: s
 
 export const Message = z
   .object({
+    id: str,
     message_id: str,
     from: str,
     at: raw,

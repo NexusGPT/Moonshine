@@ -22,7 +22,8 @@ export const thread = z
   .strict();
 
 /* One thing that happened at the service. reply: a message a person sent to an account, with the address it is matched by
-   optOut when they asked not to be contacted again, and meaning, what the service read in it (absent: not read, or unsure); reply-unread: a reply the service named that could not be read
+   optOut when they asked not to be contacted again, meaning, what the service read in it (absent: not read, or unsure), and sent, the
+   messages the service itself sent into that thread (a campaign's steps; id as reply() answers it), never what the member wrote elsewhere; reply-unread: a reply the service named that could not be read
    yet (to be asked again: whether it asks not to be contacted is not known); account: the state of an account now (the core's connection
    states); campaign-person: a person of a campaign moved: the steps done, and whether they still go, replied (or asked not to
    be written to) or ended for another reason; other: anything else, by the service's name for it. */
@@ -50,7 +51,8 @@ export const event = z.discriminatedUnion("type", [
       from: z.object({ name: z.string().nullable(), profileUrl: z.string().nullable() }).strict(),
       text: z.string(),
       optOut: z.boolean(),
-      meaning: z.enum(MEANINGS).optional()
+      meaning: z.enum(MEANINGS).optional(),
+      sent: z.array(z.object({ id, at: isoTime, text: z.string() }).strict()).optional()
     })
     .strict(),
   z

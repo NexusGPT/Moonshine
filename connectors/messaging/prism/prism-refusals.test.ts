@@ -4,6 +4,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import contract from "../../../server/connectors/contracts/messaging.ts";
 import { LIVE_VAR } from "../../../server/connectors/live-sends.ts";
 import create from "./index.ts";
 
@@ -39,4 +40,66 @@ test("a sign-in link for an account deleted at the service says it is not there,
     "POST /accounts/connect-links": [409, { error: { code: "account_disconnected", message: "deleted" } }]
   });
   await assert.rejects(c.signInLink({ member: "member-lena", accountId: "acc_1" }), { code: "not-found" });
+});
+
+test("a reply brings the messages the service sent into its thread before it, never what was written on the network itself", async () => {
+  const c = over({
+    "GET /events": [
+      200,
+      {
+        data: [
+          {
+            id: "evt_1",
+            type: "message.received",
+            created_at: "2026-12-18T10:00:01.000Z",
+            data: { account_id: "acc_1", thread_id: "thr_1", message_id: "tmg_3" }
+          }
+        ],
+        has_more: false
+      }
+    ],
+    "GET /threads/thr_1": [
+      200,
+      {
+        id: "thr_1",
+        account_id: "acc_1",
+        participant: { name: "Ines Vandaal", profile_url: "https://www.linkedin.com/in/ines-vandaal-invented" },
+        last_message: { message_id: "tmg_3", at: "2026-12-18T10:00:00.000Z", from: "them", text: "Tell me more." }
+      }
+    ],
+    "GET /threads/thr_1/messages": [
+      200,
+      {
+        data: [
+          {
+            id: null,
+            message_id: "tmg_3",
+            direction: "inbound",
+            text: "Tell me more.",
+            sent_at: "2026-12-18T10:00:00.000Z"
+          },
+          {
+            id: "msg_2",
+            message_id: "tmg_2",
+            direction: "outbound",
+            text: "Invented step.",
+            sent_at: "2026-12-17T10:00:00.000Z"
+          },
+          {
+            id: null,
+            message_id: "tmg_1",
+            direction: "outbound",
+            text: "A private note.",
+            sent_at: "2020-01-01T10:00:00.000Z"
+          }
+        ]
+      }
+    ]
+  });
+  const out = await c.events({});
+  assert.ok(contract.functions.events.output.safeParse(out).success, JSON.stringify(out));
+  const [e] = out.events;
+  assert.ok(e.type === "reply");
+  assert.equal(e.text, "Tell me more.");
+  assert.deepEqual(e.sent, [{ id: "msg_2", at: "2026-12-17T10:00:00.000Z", text: "Invented step." }]);
 });

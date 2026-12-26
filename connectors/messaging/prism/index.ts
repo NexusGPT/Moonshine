@@ -31,7 +31,8 @@
                                      stop itself, and the core asks neither when it sends a sequence as a campaign.
      events({ after? })            -> { events, after, more }: one page of GET /events after the event id `after`, oldest first
                                      (a cursor the service no longer keeps: from the oldest event it keeps).
-                                     A reply is read from its thread (GET /threads/{id}, else its messages); an account event
+                                     A reply is read from its thread (GET /threads/{id}) and the thread's messages, which also give
+                                     what the service sent into it before (sent); an account event
                                      reads the account's status now (GET /accounts/{id}), with the sign-in link it came
                                      through as linkId (its connect_link_id); a person of a campaign moved reads
                                      them (GET /campaigns/{id}/people/{id}): the steps done (the step they are on, and it too
@@ -262,8 +263,9 @@ export default function create({
     return STATE_OF[String(status)] ?? ["out of date", "the messaging service names a state this app does not know"];
   }
 
-  /* a received message, read from its thread: the thread's last message when it is the one, else its messages, newest
-     first, page after page (the event carries ids only) up to READ_PAGES pages; a thread gone is null (read as other); a
+  /* a received message, read from its thread: the thread's last message when it is the one, else from its messages, newest
+     first, page after page (the event carries ids only) up to READ_PAGES pages; the messages read that the service sent
+     itself (they have a send's id) go with it, and a reply known already never waits on that read; a thread gone is null (read as other); a
      message not found in them is reply-unread, so the core reads it again later and never takes it for another event */
   async function replyOf(
     head: { id: string; at: string },
@@ -282,9 +284,17 @@ export default function create({
         ? { ...last, direction: last.from === "them" ? "inbound" : "outbound", sent_at: last.at }
         : null;
     let cursor: string | null = null;
-    for (let page = 0; !m && page < READ_PAGES && (page === 0 || cursor); page++) {
-      const r = await pageOf(`/threads/${enc(d.thread_id)}/messages`, cursor);
-      m = (r.data ?? []).map(x => Message.parse(x)).find(x => x.message_id === d.message_id) ?? null;
+    const sent: { id: string; at: string; text: string }[] = [];
+    for (let page = 0; page < READ_PAGES && (page === 0 || (!m && cursor)); page++) {
+      const r = await pageOf(`/threads/${enc(d.thread_id)}/messages`, cursor).catch(err => {
+        if (m) return Page.parse({});
+        throw err;
+      });
+      const rows = (r.data ?? []).map(x => Message.parse(x));
+      m ??= rows.find(x => x.message_id === d.message_id) ?? null;
+      for (const x of rows)
+        if (x.direction === "outbound" && filled(x.id) && filled(x.sent_at))
+          sent.push({ id: x.id, at: x.sent_at, text: wordsOf(x) });
       cursor = filled(r.next_cursor) ? r.next_cursor : null;
     }
     if (!m) return { ...head, type: "reply-unread", ...who };
@@ -297,7 +307,8 @@ export default function create({
       ...who,
       text: wordsOf(m),
       optOut: m.intent === "do_not_contact",
-      ...(meaning ? { meaning } : {})
+      ...(meaning ? { meaning } : {}),
+      ...(sent.length ? { sent } : {})
     };
   }
 

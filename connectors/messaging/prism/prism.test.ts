@@ -438,11 +438,6 @@ test("events: a reply with its sender's address, an account's state now, anythin
   );
   assert.deepEqual([account.type, account.accountId, account.state], ["account", "acc_1", "stopped"]);
   assert.deepEqual([other.type, other.name], ["other", "campaign.person_updated"]);
-  assert.equal(
-    calls.some(x => x.path === "/threads/thr_1/messages"),
-    false,
-    "the thread's last message was the one"
-  );
   last = {
     message_id: "tmg_3",
     at: "2026-12-18T11:00:00.000Z",

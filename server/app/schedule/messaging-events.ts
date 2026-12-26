@@ -9,7 +9,8 @@
               as a person row with the reply. No connection, no handle, no person or more than one: left out, never guessed,
               and kept with why on the cursor's row (left, the last LEFT_MAX) and in the log, by its event and thread ids.
               The service's thread is kept with the conversation (usecases/inbox/reply-message.ts keepServiceThread), so
-              the Inbox answers into that thread, from that account only.
+              the Inbox answers into that thread, from that account only. What the service sent into it (sent: the steps of a
+              campaign) joins the conversation as the member's own messages, once each.
               A reply that asks not to be contacted again also closes its thread as refused
               (usecases/inbox/close-thread.ts): the "said no" every send checks (usecases/outreach/block-sql.ts). It also
               stops, as said no, each sequence's run record whose person joined its campaign at that
@@ -50,6 +51,7 @@ export type NoOne = { why: Why; id?: undefined; newPerson?: undefined };
 import type { Publish } from "../usecases/types.ts";
 import { readDoc, JOB_WRITER } from "./docs.ts";
 import { faultOf } from "../db/database.ts";
+import { messageIdFor } from "../usecases/inbox/ids.ts";
 import { receiveMessage } from "../usecases/inbox/receive-message.ts";
 import { closeThread } from "../usecases/inbox/close-thread.ts";
 import { keepServiceThread } from "../usecases/inbox/reply-message.ts";
@@ -75,6 +77,8 @@ const PUT = `insert into app_state (key, value, updated_by) values ($1, $2::json
   on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by`;
 const CONNECTION_SQL =
   "select id, member_id from connection where provider_account_id = $1 order by (product = 'LinkedIn') desc, id limit 1";
+const SENT_SQL = `insert into message (id, connection_id, thread_id, text, at, sample, direction, send_mode, provider_message_id)
+  values ($1, $2, $3, $4, $5, false, 'out', 'live', $6) on conflict do nothing`;
 const PEOPLE_SQL = `select id from person where ${handleSql("profile_url")} = $1 order by id limit 2`;
 const PERSON_ID_SQL = "select 1 from person where id = $1";
 
@@ -173,6 +177,8 @@ async function reply(
       accountId: e.accountId,
       meaning: e.meaning
     });
+    for (const m of e.sent ?? [])
+      await db.query(SENT_SQL, [messageIdFor(conn.id, m.id), conn.id, r.threadId, m.text, m.at, m.id]);
     if (e.optOut) await closeThread({ db, publish }, { memberId: conn.memberId, threadId: r.threadId, refused: true });
     return { written: r.written, refused: e.optOut };
   } catch (err) {

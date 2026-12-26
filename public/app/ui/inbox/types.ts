@@ -65,6 +65,15 @@ export type Made = {
   mode?: string;
 };
 export type StoredMsg = { at?: string; day?: string; t?: string; by?: unknown };
+export type ServerMessage = {
+  at: string;
+  direction: string;
+  text: string;
+  /** on the reader's own account */
+  mine?: boolean;
+  /** the member whose account sent it */
+  author?: { memberId: string } | null;
+};
 /** a conversation of GET /api/screens/inbox */
 export type ServerThread = {
   kind: string;
@@ -74,6 +83,9 @@ export type ServerThread = {
   connectionId?: string;
   mine?: boolean;
   lastMessage?: { at: string; direction: string; text: string };
+  /** every message of it, read when it is opened, and when that was asked */
+  messages?: ServerMessage[];
+  readAt?: number;
   /** sent from here since the read */
   sent?: { at: string; text: string }[];
   waiting?: boolean;
