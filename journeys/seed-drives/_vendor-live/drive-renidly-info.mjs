@@ -80,8 +80,7 @@ const say = (ok, l, x) => {
 };
 const ME = { userId: "u-test", email: "invented.reader@example.test" };
 const clone = v => JSON.parse(JSON.stringify(v));
-const OUT =
-  "The people search has no credits left. The people already read are kept. Add credits, then try again.";
+const OUT = "The people search has no credits left. The people already read are kept. Add credits, then try again.";
 /* the invented renidly people: rn-1 .. rn-60, as the run route answers them (lite rows) and as the person route answers them (full) */
 const RUN = "run-rn-1",
   N = 60;

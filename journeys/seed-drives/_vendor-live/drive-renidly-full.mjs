@@ -78,8 +78,7 @@ const say = (ok, l, x) => {
 const ME = { userId: "u-test", email: "invented.reader@example.test" };
 const clone = v => JSON.parse(JSON.stringify(v)),
   wait = ms => new Promise(z => setTimeout(z, ms));
-const OUT =
-  "The people search has no credits left. The people already read are kept. Add credits, then try again.";
+const OUT = "The people search has no credits left. The people already read are kept. Add credits, then try again.";
 const RUN = "run-rnf-1",
   N = 100;
 /* every 7th person has no search word in its headline or About text (F9 "None found") */
