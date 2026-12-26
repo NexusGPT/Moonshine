@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 import create, { KEY_VAR, BASE_VAR, KEY_FILE_VAR, PAGE_VAR } from "./index.ts";
 import { startStandIn } from "./recorded/stand-in.ts";
 import { scratch } from "../../../server/app/found/_harness.ts";
+import { ConnectorError, type ErrorCode } from "../../../server/connectors/errors.ts";
 import { ApiError } from "../../../server/app/router.ts";
 import { forgetSettings } from "../../../server/settings/load.ts";
 import * as DOOR from "../../../server/app/found/people-connector.ts";
@@ -554,6 +555,48 @@ test('a similar run\'s language with its script ("Chinese - Simplified") keeps a
     (b.notApplied || []).some(x => x.rule === "languageScript" && /not its script/.test(x.line)),
     "the script is named as not checked"
   );
+});
+
+test("a similar run that a refusal ends says why and keeps the people already found; one whose every call failed says why too", async () => {
+  const c = await prism(),
+    seeds = ids(0, 3).map(id => ({ id })),
+    of = async similar => {
+      DOOR.plantForTests("fixture", "similar", similar);
+      DOOR.plantForTests("fixture", "cost", c.cost);
+      const { runId } = await call("POST", "/api/v3/similar/run", { need: "need-inv-1", seeds, max: 100 });
+      await SIM.whenDone(runId);
+      return call("GET", "/api/v3/similar/run/:id", null, { id: runId });
+    },
+    refusal = (code: ErrorCode, message: string) => new ConnectorError(code, message);
+  const found = [
+    { id: "inv-found-1", name: "Invented Person", positions: [], education: [], skills: [], languages: [] }
+  ];
+  for (const [error, says] of [
+    [refusal("refused", "the people search has no credits left for this"), /no credits left/],
+    [refusal("refused", "the people search refused the key"), /refused this request/]
+  ] as const) {
+    let calls = 0;
+    const b = await of(async () => {
+      if (calls++) throw error;
+      return { people: found };
+    });
+    assert.equal(b.status, "failed");
+    assert.match(b.error, says);
+    assert.equal(b.people.length, 1, "the person found before stays");
+    assert.equal(calls, 2, "nothing is asked after the refusal");
+  }
+  const none = await of(async () => {
+    throw refusal("invalid", "invented");
+  });
+  assert.deepEqual([none.status, none.people.length], ["failed", 0]);
+  assert.match(none.error, /cannot read these criteria/);
+  /* one seed that failed among others that answered: the run is done */
+  let n = 0;
+  const some = await of(async () => {
+    if (!n++) throw refusal("not-found", "invented");
+    return { people: found };
+  });
+  assert.deepEqual([some.status, some.seedsFailed, some.people.length], ["done", 1, 1]);
 });
 
 test("two requests advancing the same run at once (a continue and the tick): one holds the run's lease and asks the page, the other answers the run as it stands and asks nothing", async () => {

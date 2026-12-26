@@ -22,7 +22,8 @@
         location names one of the places the connector was asked for, livesIn; a person with no location is dropped when a place is asked;
         languages: one of the asked languages is spoken, none stated is kept) and the rules of contact (below). The run keeps at most
         max people, asks no one once max is kept, and asks no call that would pass the credit ceiling of similarCostOf; a connector
-        that answers not-connected ends the run (failed, its sentence) with no later call asked. dropped: { rule, known, place, language }.
+        that answers not-connected or refused (no credits left) ends the run (failed, its sentence, the people found kept) with no later
+        call asked; so does a run none of whose calls was answered. dropped: { rule, known, place, language }.
    A refused input: 400 invalid with the field (seeds, depth, max, need, filter, exclude).
 
    The rules of contact come from the team-rules reader, contactRules({ db }) of server/app/rules/contact-rules.ts (the team's rules,
@@ -163,6 +164,8 @@ export function failsFilter(person: { location?: string | null; languages?: unkn
     the search it started and charges once: at most `tries` asks, `waitMs` apart. Tests shorten the wait. */
 export const SIMILAR_RETRY = { tries: 3, waitMs: 3000 };
 const AGAIN = new Set(["busy", "unavailable"]);
+/** The answers no later call can change: the run ends, says why and keeps whom it found. */
+const ENDS = new Set(["not-connected", "refused"]);
 /** The most places one call asks (a people search's list of places): a run that needs more is refused before anything is asked. */
 export const PLACES_MAX = 25;
 /** The refusal of a run, and of its cost estimate, whose places come to more than PLACES_MAX: one sentence for both. */
@@ -458,7 +461,8 @@ async function work(db: Database, id: string, run: SimilarRun, pc: SimilarDoor) 
       place = placesOf(filter);
     run.levels = [];
     let frontier = run.seeds.map(s => ({ id: s, seed: s })),
-      stop = false;
+      stop = false,
+      why = "";
     for (let level = 1; level <= run.depth && frontier.length && !stop; level++) {
       const L = { level, asked: 0, kept: 0 };
       const next: { id: string; seed: string }[] = [];
@@ -522,10 +526,13 @@ async function work(db: Database, id: string, run: SimilarRun, pc: SimilarDoor) 
             run.progress.paidUnread = (run.progress.paidUnread || 0) + 1;
           }
           if (level === 1) run.seedsFailed++;
-          console.error(`${LOG} run=${id} level=${level} a call answered ${failOf(err).code}`);
-          /* not connected: no later call can be answered, so none is asked */
-          if (faultOf(err).name === "ConnectorError" && faultOf(err).code === "not-connected") {
-            run.error = failOf(err).message;
+          const fail = failOf(err),
+            e = faultOf(err);
+          console.error(`${LOG} run=${id} level=${level} a call answered ${fail.code}`);
+          why = fail.message;
+          /* not connected or refused (no credits, a wrong key): no later call can be answered, so none is asked */
+          if (e.name === "KeyFault" || (e.name === "ConnectorError" && ENDS.has(e.code ?? ""))) {
+            run.error = fail.message;
             stop = true;
             break;
           }
@@ -542,9 +549,9 @@ async function work(db: Database, id: string, run: SimilarRun, pc: SimilarDoor) 
           }
           seen.add(raw.id);
           const p = { ...personOf(raw, pc.name), seed: parent.seed, level };
-          const why = failsFilter(p, filter);
-          if (why) {
-            run.dropped[why] = (run.dropped[why] || 0) + 1;
+          const missed = failsFilter(p, filter);
+          if (missed) {
+            run.dropped[missed] = (run.dropped[missed] || 0) + 1;
             continue;
           }
           if (!(await allowed(p))) {
@@ -559,6 +566,8 @@ async function work(db: Database, id: string, run: SimilarRun, pc: SimilarDoor) 
       }
       frontier = next;
     }
+    /* every call failed: the last one's reason, never an empty list with no word */
+    if (why && !run.progress.answered) run.error = why;
     await savePeople(db, id, run, kept);
     await afterPage(db, {
       runId: id,
