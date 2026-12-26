@@ -66,6 +66,7 @@ export const CampaignPerson = z
     status: str,
     step: num,
     created_at: str,
+    accepted_at: str,
     current_send: maybe(z.object({ status: str, sent_at: str }))
   })
   .catch({});

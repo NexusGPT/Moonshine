@@ -309,8 +309,9 @@ export function applyMove(
     done,
     state,
     reason,
+    accepted = false,
     guessed = false
-  }: { at: string; done: number; state: string; reason: string | null; guessed?: boolean }
+  }: { at: string; done: number; state: string; reason: string | null; accepted?: boolean; guessed?: boolean }
 ) {
   const steps = own(r, "steps") ?? (r.steps = {}),
     m = minutesIn(new Date(at), zone),
@@ -329,6 +330,7 @@ export function applyMove(
         ...(guessed ? { guessed: true } : {})
       };
   }
+  if (accepted) r.accepted = true;
   if (state === "replied") r.stopped = "replied";
   else if (state === "ended" && !r.stopped) r.stopped = reason || "ended in the campaign";
   delete r.held;
@@ -596,6 +598,7 @@ export async function runCampaigns({
         done: number;
         state: string;
         reason: string | null;
+        accepted?: boolean;
         joinedAt: string | null;
       }
     > = new Map();
@@ -654,6 +657,7 @@ export async function runCampaigns({
           done: m.done,
           state: m.state,
           reason: m.reason,
+          accepted: m.accepted,
           guessed: true
         });
         show.set(id, {
@@ -662,6 +666,7 @@ export async function runCampaigns({
           joinedOn: m.joinedAt ?? r.joinedOn ?? now.toISOString(),
           steps: r.steps,
           held: (m.active && waitWhy) || null,
+          ...(r.accepted ? { accepted: true } : {}),
           ...(r.stopped ? { stopped: r.stopped } : {})
         });
       }

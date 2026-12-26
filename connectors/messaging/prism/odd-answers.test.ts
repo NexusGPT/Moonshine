@@ -108,7 +108,7 @@ test("lists: a campaign's people and metadata survive nulls and unknown fields; 
   });
   const c = connector();
   assert.deepEqual((await c.listPeople({ campaignId: "c1" })).people, [
-    { id: "p1", person: TO, active: false, done: 0, state: "going", reason: null, joinedAt: null }
+    { id: "p1", person: TO, active: false, done: 0, state: "going", reason: null, accepted: false, joinedAt: null }
   ]);
   assert.deepEqual((await c.findCampaigns({ metadata: { s: "1" } })).campaigns, [
     { id: "c1", status: "2", metadata: { s: "1", other: "kept" } }

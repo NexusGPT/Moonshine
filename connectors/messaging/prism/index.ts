@@ -375,7 +375,8 @@ export default function create({
           personId: d.id,
           done: one.step + (sent ? 1 : 0),
           state,
-          reason
+          reason,
+          accepted: filled(one.accepted_at)
         };
       }
     }
@@ -639,6 +640,7 @@ export default function create({
             done: (x.step !== undefined && Number.isInteger(x.step) ? x.step : 0) + (sent ? 1 : 0),
             state,
             reason,
+            accepted: filled(x.accepted_at),
             joinedAt: filled(x.created_at) ? x.created_at : null
           };
         });

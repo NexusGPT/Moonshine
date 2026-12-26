@@ -148,3 +148,41 @@ test("a message that waits, fails or expires after it was taken says so with its
   );
   assert.ok(!calls.some(x => x.path === "/messages/msg_6"));
 });
+
+/** What an event and the list say of one campaign person the service answers with. */
+const standing = async (person: object) => {
+  const one = { id: "enr_1", person: "https://www.linkedin.com/in/ines-vandaal-invented", step: 0, ...person };
+  const c = over({
+    "GET /events": [
+      200,
+      {
+        data: [
+          {
+            id: "evt_1",
+            type: "campaign.person_updated",
+            created_at: "2026-12-18T10:00:00.000Z",
+            data: { id: "enr_1", campaign_id: "cmp_1" }
+          }
+        ]
+      }
+    ],
+    "GET /campaigns/cmp_1/people/enr_1": [200, one],
+    "GET /campaigns/cmp_1/people": [200, { data: [one] }]
+  });
+  const out = await c.events({}),
+    list = await c.listPeople({ campaignId: "cmp_1" });
+  assert.ok(contract.functions.events.output.safeParse(out).success, JSON.stringify(out));
+  assert.ok(contract.functions.listPeople.output.safeParse(list).success, JSON.stringify(list));
+  const [e] = out.events;
+  assert.ok(e.type === "campaign-person");
+  return [e, list.people[0]];
+};
+
+test("an accepted invitation is said of the person, in the event and in the list", async () => {
+  const yes = await standing({ status: "active", accepted_at: "2026-12-18T09:00:00.000Z" }),
+    no = await standing({ status: "active", accepted_at: null });
+  assert.deepEqual(
+    [...yes, ...no].map(x => x.accepted),
+    [true, true, false, false]
+  );
+});
