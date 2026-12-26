@@ -9,8 +9,9 @@
 
    The own accounts are the screen's: "li" through the messaging connector, "pd" through the people search. An account
    not connected ("off"), paused, or already stopped ("down") is not tested: a stopped account is connected again from
-   its row (Reconnect), never by the timer. The document is written only on the version read (docs.ts). A test that throws or
-   does not end within TEST_MS counts as a failed test. */
+   its row (Reconnect), never by the timer. The document is written only on the version read (docs.ts). A test that throws
+   counts as a failed test. One that finds the service out for a while (unavailable, rate-limited, or no end within TEST_MS)
+   says nothing of the account: its state stays, nothing is logged, and the next hour tests it again. */
 
 import { readDoc, updateDoc } from "./docs.ts";
 import { OWN } from "../routes/v3/state.ts";
@@ -20,12 +21,13 @@ export type Tested = {
   connect?: {
     test?: (
       input: Record<string, never>
-    ) => Promise<{ state: string; reason?: string | null; account?: string | null }>;
+    ) => Promise<{ state: string; reason?: string | null; account?: string | null; code?: string }>;
   };
 };
 /** The loaded connectors, by kind. */
 export type TestedMap = { [kind: string]: { name?: string | null; connector?: Tested | null } | undefined };
 import { ensureState } from "../crm-copy/schema.ts";
+import { ConnectorError } from "../../connectors/errors.ts";
 import { faultOf } from "../db/database.ts";
 
 export const KEY = "x.connections";
@@ -46,7 +48,10 @@ function inner(value: unknown): unknown {
   return value && typeof value === "object" && "d" in value && value.d && typeof value.d === "object" ? value.d : value;
 }
 
-/** One test of a connector: { ok, reason? }. */
+/* the service is out for a while, as the Connect window counts it (usecases/connections/connector-keys.ts) */
+const passes = (code: unknown) => code === "unavailable" || code === "rate-limited";
+
+/** One test of a connector: { ok, reason?, passing? }; passing: it says nothing of the account. */
 export async function testAccount(connector: Tested | null | undefined) {
   const test = connector?.connect?.test;
   if (typeof test !== "function") return { ok: false, reason: "the connector has no test" };
@@ -55,15 +60,16 @@ export async function testAccount(connector: Tested | null | undefined) {
     const r = await Promise.race([
       Promise.resolve(test.call(connector?.connect, {})),
       new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new Error("the test did not end")), TEST_MS);
+        timer = setTimeout(() => reject(new ConnectorError("unavailable", "the test did not end")), TEST_MS);
       })
     ]);
     /* null: the service answers, and nobody is signed in there */
     if (r?.state === "connected" && r.account === null) return { ok: false, reason: "no account is signed in" };
     if (r && r.state === "connected") return { ok: true };
-    return { ok: false, reason: String(r?.reason || FALLBACK).split("\n")[0] };
+    return { ok: false, reason: String(r?.reason || FALLBACK).split("\n")[0], passing: passes(r?.code) };
   } catch (e) {
-    return { ok: false, reason: String(faultOf(e).message || FALLBACK).split("\n")[0] };
+    const { code, message } = faultOf(e);
+    return { ok: false, reason: String(message || FALLBACK).split("\n")[0], passing: passes(code) };
   } finally {
     clearTimeout(timer);
   }
@@ -121,7 +127,8 @@ async function checkOne({
   });
   if (!due.length) return { checked: 0, stopped: [] };
   const at = now.toISOString();
-  const results: { id: string; kind: string; name: string | null; ok: boolean; reason?: string }[] = [];
+  const results: { id: string; kind: string; name: string | null; ok: boolean; reason?: string; passing?: boolean }[] =
+    [];
   for (const [id, kind] of due) {
     const entry = connectors?.[kind];
     const out = entry?.connector
@@ -129,11 +136,13 @@ async function checkOne({
       : { ok: false, reason: `no ${kind} connector is loaded` };
     results.push({ id, kind, name: entry?.name ?? null, ...out });
   }
+  const told = results.filter(r => !r.passing);
+  if (!told.length) return { checked: results.length, stopped: [] };
   await updateDoc(db, key, value => {
     const d = inner(value);
     if (!d || !d.accounts) return null;
     d.log = Array.isArray(d.log) ? d.log : [];
-    for (const r of results) {
+    for (const r of told) {
       const a = d.accounts[r.id];
       if (!a || !CONNECTED.has(a.state) || a.paused) continue; /* changed by a person since the read */
       d.log.unshift({ at, id: r.id, kind: r.kind, name: r.name, ev: "check", ok: r.ok });
@@ -144,5 +153,5 @@ async function checkOne({
     d.log.length = Math.min(d.log.length, LOG_KEEP);
     return value;
   });
-  return { checked: results.length, stopped: results.filter(r => !r.ok).map(r => r.id) };
+  return { checked: results.length, stopped: told.filter(r => !r.ok).map(r => r.id) };
 }
