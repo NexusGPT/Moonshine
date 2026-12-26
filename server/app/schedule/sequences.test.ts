@@ -1113,9 +1113,9 @@ test("a connector that runs campaigns: the timer sends no step; the sequence's c
     people: [{ person: YSOLDE.linkedin, variables: { first: "Ysolde", title: "Planner" } }]
   });
   const runs = db.doc("x.sequences").d.runs.s1,
-    { schedule, ...kept } = runs["@campaign"];
-  assert.equal(JSON.parse(schedule).days.length, 5, "the hours it was started with");
-  assert.deepEqual(kept, BOUND);
+    record = runs["@campaign"];
+  assert.equal(JSON.parse(record?.schedule ?? "{}").days?.length, 5, "the hours it was started with");
+  assert.deepEqual({ ...record, schedule: undefined }, { ...BOUND, schedule: undefined });
   assert.deepEqual([runs["roster-1"].enrolment, runs["roster-1"].to], ["enr_0", YSOLDE.linkedin]);
   S.asked.length = 0;
   await run(db, S);

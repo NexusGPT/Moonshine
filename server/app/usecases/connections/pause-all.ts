@@ -3,7 +3,7 @@
 
 import { currentConnectors, loadConnector } from "../../../connectors/registry.ts";
 import { loadSettings } from "../../../settings/load.ts";
-import type { Database } from "../../db/database.ts";
+import type { Database, Queryable } from "../../db/database.ts";
 import { messageOf } from "../../../connectors/errors.ts";
 import { readDoc } from "../../schedule/docs.ts";
 import { CAMPAIGN, UNSURE, save } from "../../schedule/sequence-campaigns.ts";
@@ -23,7 +23,7 @@ export async function pauseAll(db: Database) {
 
 /** The campaigns of these sequences are paused now: their sequences were paused, archived or taken away on the page. The sequences
     job puts it right again at its next run; until then a pause that did not go is kept on the sequence's record. */
-export async function pauseNow(db: Database, seqs: string[]) {
+export async function pauseNow(db: Queryable, seqs: string[]) {
   const { connector, name } = (await currentConnectors(loadSettings())).messaging;
   if (typeof connector.setCampaignStatus !== "function") return;
   const runs = inner((await readDoc(db, KEY))?.value)?.runs ?? {};

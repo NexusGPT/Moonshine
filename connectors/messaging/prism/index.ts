@@ -297,10 +297,12 @@ export default function create({
     let cursor: string | null = null;
     const sent: { id: string; at: string; text: string }[] = [];
     for (let page = 0; page < READ_PAGES && (page === 0 || (!m && cursor)); page++) {
-      const r = await pageOf(`/threads/${enc(d.thread_id)}/messages`, cursor).catch(err => {
-        if (m) return Page.parse({});
-        throw err;
-      });
+      const r: Awaited<ReturnType<typeof pageOf>> = await pageOf(`/threads/${enc(d.thread_id)}/messages`, cursor).catch(
+        err => {
+          if (m) return Page.parse({});
+          throw err;
+        }
+      );
       const rows = (r.data ?? []).map(x => Message.parse(x));
       m ??= rows.find(x => x.message_id === d.message_id) ?? null;
       for (const x of rows)
