@@ -3,7 +3,8 @@ import type { App } from "../../../../src/screen-types.ts";
 import type { Who } from "../inbox-team.ts";
 import type { Channel, Entry, Thread } from "./types.ts";
 import { APPSERVICE } from "../words.ts";
-import { whenIn } from "./times.ts";
+import { dayTime } from "../last-contact.ts";
+import { asleep, whenIn } from "./times.ts";
 
 type Rules = {
   CH: { [channel: string]: Channel };
@@ -48,7 +49,7 @@ export const sayings = ({ CH, entry, holder, isMe, firstOf, waits }: Rules) => (
     if (c.archived) out.push("Archived.");
     else if (c.status === "done") out.push("Marked done.");
     else if (c.status === "declined") out.push("Not now. Nothing was sent.");
-    else if (c.snooze) out.push(`Snoozed until ${c.snooze}.`);
+    else if (asleep(c, t.since)) out.push(`Snoozed until ${dayTime(c.snooze)}, or a new message.`);
     else if (waits(t))
       out.push(
         holder(t) == null

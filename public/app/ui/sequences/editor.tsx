@@ -13,7 +13,7 @@ import { Title } from "../../_kit/react/page.tsx";
 import { Window } from "../../_kit/react/window.tsx";
 import { noAiLine } from "../ai-draft.ts";
 import { SaidLine } from "../missing.tsx";
-import { held, notReady, nothingConnected } from "../not-connected.ts";
+import { notReady, nothingConnected } from "../not-connected.ts";
 import { SEQ } from "../screen-sequences.ts";
 import type { Seq } from "./types.ts";
 import { APPBRAND, APPSENDING, APPSERVICE } from "../words.ts";
@@ -390,14 +390,6 @@ export function Preview({ K, s }: Of) {
       onClose={() => SEQ.back(K)}
       footer={
         <>
-          <Button
-            variant="secondary"
-            label="Send a test to myself"
-            icon={<Icon name="send" />}
-            {...held("messaging")}
-            data-sq-test=""
-            onClick={() => SEQ.test(K)}
-          />
           {notReady("messaging") ? (
             <SaidLine said={nothingConnected("messaging")} />
           ) : (
@@ -455,12 +447,7 @@ export function Preview({ K, s }: Of) {
           </div>
           {notReady("messaging") ? null : (
             <small className="o01sq-dry" data-sq-dry="">
-              {Q.tested || (
-                <>
-                  <b>Not sent: dry run.</b> Would go from your {from} at{" "}
-                  {Q.step ? APPSENDING.start : SEQ.clock(SEQ.goesFirst(s))}
-                </>
-              )}
+              {SEQ.goesFrom(from, `at ${Q.step ? APPSENDING.start : SEQ.clock(SEQ.goesFirst(s))}`)}
             </small>
           )}
         </section>
@@ -470,7 +457,14 @@ export function Preview({ K, s }: Of) {
             {[
               ...used.map(k => (
                 <MetadataListItem key={k} label={`${SEQ.VARS[k]}, ${source(k)}`}>
-                  {v[k] || (p ? <b className="w">Not on the profile</b> : "From the profile")}
+                  {v[k] ||
+                    (k === "sector" ? (
+                      "Read from the CRM when it goes"
+                    ) : p ? (
+                      <b className="w">Not on the profile</b>
+                    ) : (
+                      "From the profile"
+                    ))}
                 </MetadataListItem>
               )),
               <MetadataListItem key="length" label="Length">

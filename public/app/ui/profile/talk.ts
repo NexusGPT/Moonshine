@@ -12,7 +12,7 @@ import { O01INBOX } from "../screen-inbox.ts";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
 import { AppStore } from "../store.ts";
 import { APPBRAND, APPSERVICE, plural } from "../words.ts";
-import { inCrm, keep, kept, log, now, sequenceOf, sequences } from "./actions.ts";
+import { inCrm, keep, kept, log, now, sequenceOf } from "./actions.ts";
 import { people } from "./state.ts";
 
 export type Said = { them: boolean; by: string; text: string; when: string; dry?: boolean; step?: string };
@@ -90,9 +90,9 @@ function sampleTalk(K: App, p: Person): Omit<Talk, "sequence" | "draft"> {
     yes =
       "Hello, thank you for reaching out. I am open to hear more. Can we speak Thursday after 17:00? I would like to know the daily rate range first.";
   if (step < 2) {
-    const now = sequences().find(s => s.name === sequenceOf(K, p));
+    const now = sequenceOf(p);
     return {
-      far: `Step 1${now ? ` of ${now.steps}` : ""} is ready`,
+      far: "Step 1 is ready",
       said: now ? [{ them: false, by: "Step 1", text: opening(K, p), when: "", dry: true }] : []
     };
   }
@@ -116,7 +116,7 @@ export function talkOf(K: App, p: Person): Talk {
   const t = threadOf(K, p),
     real = isReal(K),
     own = kept(K, p).draft,
-    name = t?.seq?.name || sequenceOf(K, p),
+    name = t?.seq?.name || sequenceOf(p),
     step = P.stepOf(p);
   if (noContact(K, p)) return { sequence: "", far: "", said: messagesOf(K, p, t), draft: null };
   if (t || real) {
@@ -239,7 +239,7 @@ export function activityOf(K: App, p: Person): Did[] {
     step = P.stepOf(p),
     score = X.scoreOf(p),
     by = `By ${(n.own.find(b => b.me) ?? n.own[0]).n}`,
-    first = sequences()[0].name,
+    first = sequenceOf(p),
     early = people(K).indexOf(p) % 3 === 1,
     search = X.searches[early ? 1 : 0],
     line = (icon: string, what: string, how: string, day: string) => ({ icon, what, how, day }),

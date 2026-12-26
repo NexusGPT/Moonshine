@@ -110,8 +110,7 @@ export function PersonPanel({ K, s, p }: Of & { p: Person }) {
             <Rich text={s.steps[w.at].b} values={SEQ.valuesFor(K, s, p)} />
           </div>
           <small className="o01sq-dry">
-            <b>Not sent: dry run.</b> Would go from your {SEQ.account(SEQ.CH[s.steps[w.at].ch].from).name},{" "}
-            {SEQ.clock(w.next)}
+            {SEQ.goesFrom(SEQ.account(SEQ.CH[s.steps[w.at].ch].from).name, SEQ.clock(w.next))}
           </small>
         </section>
       ) : null}

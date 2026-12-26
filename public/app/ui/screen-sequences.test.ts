@@ -12,7 +12,8 @@ import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
 import { campaignRules } from "./sequences/campaign.ts";
 import { readySequences } from "./sequences/ready.ts";
 import * as said from "./sequences/said.ts";
-import { sampleList, sampleSequences } from "./sequences/sample.ts";
+import * as joining from "./sequences/joining.ts";
+import { sampleOf } from "./sequences/sample.ts";
 import { sendingTimes } from "./sequences/times.ts";
 import { FRESH } from "./sequences/types.ts";
 import { settingsSchema } from "../../../server/settings/schema.ts";
@@ -30,6 +31,11 @@ type Seq = {
   fitNote: Fn<string>;
   hours: Fn<string>;
 } & { [method: string]: Fn };
+type Shared = {
+  all(): { id: string }[];
+  open(ids: (string | number)[]): { id: string }[];
+  join(id: string, ids: (string | number)[]): string;
+};
 function sequences(
   live: boolean | null = null,
   campaigns: boolean = false,
@@ -37,7 +43,7 @@ function sequences(
   page: { Date: new () => Date; Intl: typeof Intl } = { Date, Intl },
   more: object = {}
 ) {
-  const win: { [name: string]: unknown; SEQ?: Seq; O01SEQ?: { all(): { id: string }[] } } = {
+  const win: { [name: string]: unknown; SEQ?: Seq; O01SEQ?: Shared } = {
     APPSERVICE: {
       networkHead: "The network",
       network: "the network",
@@ -56,8 +62,8 @@ function sequences(
     campaignRules,
     readySequences,
     ...said,
-    sampleList,
-    sampleSequences,
+    sampleOf,
+    ...joining,
     sendingTimes,
     FRESH,
     addEventListener() {},
@@ -438,4 +444,107 @@ test("a hidden sample sequence takes no place in the list the other screens read
     all = Q.others.all();
   assert.equal(all.length, 1);
   assert.equal(all[0]?.id, "own");
+});
+
+/** the sequences as the other pages reach them, with a document of their own */
+function shared(live: boolean, list: object[], enrolled: { [id: string]: string[] } = {}) {
+  const doc = { list, enrolled, runs: {}, tests: [] },
+    needs = [
+      { need: "Invented planner", i: 0 },
+      { need: "Closed one", i: 1, shut: true }
+    ],
+    X = { needs, real: true, needClosed: (n: { shut?: boolean }) => (n.shut ? "Closed" : null) },
+    Q = sequences(live, false, BRUSSELS, undefined, {
+      APP: { P: [] },
+      O01: () => X,
+      AppStore: { get: () => doc, save() {} }
+    });
+  return { doc, api: Q.others };
+}
+const seqOf = (id: string, state: string, need: number | null = null) => ({
+  id,
+  name: `The ${id}`,
+  need,
+  own: [0],
+  state,
+  steps: [{ ch: "inv", d: 0, b: "Hello" }],
+  people: 0
+});
+
+test("the sequences a person can join: the running one before a newer draft; no archived one, none of a closed need, none that holds them", () => {
+  const { api } = shared(
+    true,
+    [
+      seqOf("draft", "draft"),
+      seqOf("old", "archived"),
+      seqOf("shut", "active", 1),
+      seqOf("in", "active"),
+      seqOf("run", "active")
+    ],
+    { in: ["7"] }
+  );
+  assert.deepEqual(
+    Array.from(api.open(["7"]), s => s.id),
+    ["run", "draft"]
+  );
+  assert.deepEqual(
+    Array.from(api.open(["7", "8"]), s => s.id),
+    ["in", "run", "draft"],
+    "one of the two can still join"
+  );
+});
+
+test("adding to a sequence puts the people in it and says what follows: never a dry run when messages are sent for real", () => {
+  const { doc, api } = shared(true, [seqOf("run", "active"), seqOf("draft", "draft")]);
+  const said = api.join("run", ["7", 8]);
+  assert.deepEqual(Array.from(doc.enrolled.run), ["7", "8"]);
+  assert.match(said, /^2 people added to The run\. Queued: the next run sends step 1/);
+  assert.equal(api.join("run", ["7"]), "Already in The run");
+  assert.match(api.join("draft", ["7"]), /Nothing goes until you start it: it is a draft$/);
+  assert.match(shared(false, [seqOf("run", "active")]).api.join("run", ["7"]), /in dry run\. Nothing is sent\./);
+});
+
+test("Add people offers the need's own first, ticks only the selected ones, and never one marked Do not contact", () => {
+  const people = [
+      { id: "far", score: 99 },
+      { id: "found", score: 60, step: 0 },
+      { id: "yes", score: 40, step: 1 },
+      { id: "never", score: 90, step: 1, no: true }
+    ],
+    of = (need: object | null) =>
+      joining
+        .offeredOf(
+          people,
+          need,
+          (_, p) => p.step,
+          p => !p.no
+        )
+        .map(({ p, step }) => [p.id, step === 1]);
+  assert.deepEqual(of({}), [
+    ["yes", true],
+    ["found", false],
+    ["far", false]
+  ]);
+  assert.deepEqual(
+    of(null),
+    [
+      ["far", false],
+      ["found", false],
+      ["yes", false]
+    ],
+    "for no need, nobody is ticked"
+  );
+});
+
+test("a ready sequence states nothing about the job, the client or a date that the member did not write", () => {
+  const { texts, sampleTexts, variables } = readySequences(
+    { emailHead: "E-mail", email: "e-mail", networkHead: "The network", network: "the network" },
+    "09:00"
+  );
+  assert.deepEqual(Object.keys(texts), Object.keys(sampleTexts));
+  const known = new Set(Object.keys(variables).filter(v => v !== "sector"));
+  for (const text of Object.values(texts)) {
+    assert.doesNotMatch(text, /Belgium|Brussels|January|February|December/, text);
+    for (const [, v] of text.matchAll(/\{(\w+)\}/g)) assert.ok(known.has(v), `${v} in: ${text}`);
+  }
 });
