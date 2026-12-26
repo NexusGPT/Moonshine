@@ -18,7 +18,11 @@ type Crew = {
 };
 function team(fetch, more: object = {}) {
   const matchMedia = () => ({ matches: false, addEventListener() {} });
-  const win: { [name: string]: unknown; O01TEAM?: { accounts(id: string): unknown; ofUser(userId: string): { n: string } | undefined }; CREW?: Crew } = {
+  const win: {
+    [name: string]: unknown;
+    O01TEAM?: { accounts(id: string): unknown; ofUser(userId: string): { n: string } | undefined };
+    CREW?: Crew;
+  } = {
     APPSERVICE: {
       networkHead: "The network",
       emailHead: "E-mail",
