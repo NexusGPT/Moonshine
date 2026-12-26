@@ -399,6 +399,10 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
       "J6#6: needs the runner part L7: run a scheduled job now and set the app's clock (app.clock.runJob, app.clock.set)"
     ).toBe("function");
     const m = "J6: expected: the tiles of the next runs change";
+    // six tiles show: seen on a weekend, the Saturday added is the seventh run, so the page stands on a Wednesday
+    const wednesday = new Date();
+    wednesday.setDate(wednesday.getDate() - ((wednesday.getDay() + 4) % 7));
+    await app.clock?.set(wednesday.toISOString());
     await hit(page.locator(sel("next")), m, "click");
     await expect(page.locator(sel("source")).filter({ hasText: /people search|LinkedIn/i }), m).toHaveCount(1);
     await expect(page.locator(sel("source")).filter({ hasText: "CRM" }), m).toHaveCount(1);
@@ -411,6 +415,7 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
     // the next runs are at 12:00; the first tile is the first run, set for "now" when the need is created (signed J6.6: the first run, then repeats)
     await expect(tiles.filter({ hasNotText: "12:00" }), m).toHaveCount(0);
     await expect(tiles.filter({ hasText: "12:00" }).first(), m).toBeVisible();
+    await app.clock?.set(null);
   });
 
   await step("J6#7", async () => {
