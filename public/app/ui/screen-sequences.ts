@@ -637,7 +637,7 @@ function model() {
       /* asked again here: a button drawn before the messaging was taken away starts nothing either */
       if (s.state === "paused" && notReady("messaging")) return;
       s.state = s.state === "paused" ? "active" : "paused";
-      save();
+      save(s.state === "active" ? s : undefined);
       K.toast(
         s.state === "paused"
           ? "Paused. Nothing goes out until you start it again"
