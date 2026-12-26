@@ -1,7 +1,7 @@
 {
   "file-lines": {
     "connectors/messaging/prism/prism.test.ts": 114,
-    "journeys/seed-drives/_vendor-live/drive-renidly-info.mjs": 395,
+    "journeys/seed-drives/_vendor-live/drive-renidly-info.mjs": 394,
     "journeys/seed-drives/drive-empty-view-2.mjs": 10,
     "journeys/seed-drives/needs-pointer-property.test.ts": 189,
     "journeys/specs/J15.spec.ts": 17,
