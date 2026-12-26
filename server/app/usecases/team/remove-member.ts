@@ -4,13 +4,14 @@
    member stay), so no session finds a person for it any more (identity/person-query.ts) and it has no membership in
    force. After the commit (afterCommit, routes/team/_action.ts) the sign-in connector's endAccount, which ends the account's
    sessions at once and deletes the account (its password): the person's sign-in is refused, and the e-mail can be
-   invited again (a new member row). The last administrator of the installation cannot be removed (409).
+   invited again (a new member row). The last administrator of the installation cannot be removed (409), nor the last team
+   lead of a team (409).
    A recruiter is refused by the action's own role check (partner); a team lead of another team by memberOfMyTeam. */
 
 import type { TeamArgs, TeamLaneInput } from "../types.ts";
 import type { Rows } from "../../db/database.ts";
 import { change, refuse } from "./write.ts";
-import { memberOfMyTeam } from "./scope.ts";
+import { keepsLead, memberOfMyTeam } from "./scope.ts";
 import { IDENTITY_KIND } from "../../db/index.ts";
 import { PENDING_KIND, REMOVED_KIND } from "../../identity/invitations.ts";
 import { endAccount } from "../../identity/team-access.ts";
@@ -50,6 +51,7 @@ export async function removeMember({ tx, me, input }: TeamArgs<TeamLaneInput<"re
   );
   const admin = admins.rows[0];
   if (admin.meAdmin && admin.admins <= 1) throw refuse("conflict", LAST_ADMINISTRATOR, "memberId");
+  await keepsLead(tx, b, "memberId");
   await tx.query("update member set identity_kind = $1 where id = $2", [REMOVED_KIND, b.id]);
   return {
     changes: [change("member", b.id, "access", "member", "removed")],

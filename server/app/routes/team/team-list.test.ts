@@ -218,7 +218,12 @@ test("a team lead changes a role, the list shows it, and the change is kept as a
 });
 
 test("the last team lead of a team keeps the role; the refusal says why in plain words", async () => {
-  /* Pia (invited as a team lead) goes back to recruiter, so Lena is the only lead left */
+  /* Pia is invited as a team lead and has not signed up: Lena is the only lead who can sign in */
+  const early = await call("POST", "/api/actions/change-role", {
+    cookie: lead,
+    body: { memberId: line(await team(), "Lena Lead").memberId, role: "member" }
+  });
+  assert.equal(early.status, 409, "an invited lead does not count");
   const pia = line(await team(), "Pia Partner");
   assert.ok(pia, "the person invited as a team lead is on the list");
   assert.equal(
@@ -269,6 +274,9 @@ test("a recruiter and a team lead of another team are refused by the server; a c
     origin: "https://elsewhere.example.com"
   });
   assert.equal(foreign.status, 403, JSON.stringify(foreign.body));
+  const leaves = await call("POST", "/api/actions/remove-member", { cookie: olga, body: { memberId: oid } });
+  assert.equal(leaves.status, 409, "the only lead of a team cannot be removed from it");
+  assert.equal(leaves.body.error.message, "A team needs at least one team lead: make someone else team lead first.");
   assert.equal(line(await team(), "Ida Invited").role, "member");
   assert.equal(lena.role, "partner");
 });
