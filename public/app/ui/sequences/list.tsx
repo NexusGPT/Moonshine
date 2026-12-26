@@ -243,12 +243,12 @@ function Panel({ K, s }: { K: App; s: Seq }) {
         <SaidLine said={nothingConnected("messaging")} />
         {next.length || notReady("messaging") ? null : (
           <small>
-            {s.state === "draft"
-              ? "Nothing yet. Add people to start it."
-              : s.state === "paused"
-                ? "Paused. Nothing goes out until you start it again."
-                : waits
-                  ? `Waiting: ${waits}`
+            {waits
+              ? SEQ.stateOf(s).why
+              : s.state === "draft"
+                ? "Nothing yet. Add people to start it."
+                : s.state === "paused"
+                  ? "Paused. Nothing goes out until you start it again."
                   : "No step is planned."}
           </small>
         )}
@@ -302,7 +302,7 @@ export function Listed({ K, beside }: { K: App; beside: Seq | undefined }) {
     sum = (of: (s: Seq) => number) => all.reduce((a, s) => a + of(s), 0),
     top = Math.max(0, ...all.flatMap(s => [s.people, s.sent])),
     usual = sum(s => SEQ.replied(s)) / Math.max(1, sum(SEQ.reached)),
-    waiting = Q.state === "all" ? all.filter(s => SEQ.waitsFor(s)).length : 0;
+    waiting = Q.state === "all" ? all.filter(s => s.state === "active" && SEQ.waitsFor(s)).length : 0;
   return (
     <Beside className="o01sq" side={beside ? <Panel K={K} s={beside} /> : null}>
       <Head

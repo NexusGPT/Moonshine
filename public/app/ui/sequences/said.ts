@@ -96,11 +96,13 @@ export const figuresOfSteps = (s: Seq, runs: { [personId: string]: Run }) => {
 /** the lines that depend on the connection: whether it runs campaigns, and whether it sends dry runs; `now` gives the saved runs */
 export function linesOf(campaigns: () => boolean, times: ReturnType<typeof sendingTimes>, now: () => Runs) {
   const { dryNote, dryRuns, goesAt } = times;
-  /** why a running sequence does not send, from its campaign's own record (runs[<id>]["@campaign"], the server's,
+  /** why a running sequence does not send, or why one paused or archived may still be sending, from its campaign's own record (runs[<id>]["@campaign"], the server's,
    *  server/app/schedule/sequence-campaigns.ts), else ""; such a sequence never shows as Running */
   const waitsFor = (s: Pick<Seq, "id" | "state">, runs = now()) => {
-    const c = campaigns() && s.state === "active" ? runs[s.id]?.["@campaign"] : null;
+    const c = campaigns() ? runs[s.id]?.["@campaign"] : null;
     if (!c) return "";
+    /* paused here, but the service did not take the pause yet */
+    if (s.state !== "active") return (c.status === "active" && c.held?.trim()) || "";
     if (c.held?.trim()) return c.held.trim();
     return (
       { paused: "its campaign is paused", stopped: "its campaign was stopped: start a new sequence" }[c.status ?? ""] ??
@@ -109,6 +111,8 @@ export function linesOf(campaigns: () => boolean, times: ReturnType<typeof sendi
   };
   const stateOf = (s: Pick<Seq, "id" | "state">, runs?: Runs): Said & { why?: string } => {
     const why = waitsFor(s, runs);
+    if (why && s.state !== "active")
+      return { st: "Not stopped yet", tone: "warn", ic: "hourglass", why: `Not stopped yet: ${why}` };
     if (why) return { st: "Waiting", tone: "warn", ic: "hourglass", why: `Waiting: ${why}` };
     if (s.state === "active") return { st: "Running", tone: "good", ic: "live" };
     if (s.state === "archived") return { st: "Archived", tone: "mute", ic: "archive" };

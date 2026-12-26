@@ -128,6 +128,8 @@ const OFF = "real sending is off: the campaign starts once it is on";
 const DAY_MS = 864e5;
 const GONE =
   "its campaign belongs to a messaging key used before, which can still send it: put that key back on Connections, or start a new sequence";
+/** Said of a campaign the service did not take a change of. */
+export const UNSURE = "its campaign could not be changed and may still be sending";
 const STOPPED = "its campaign was stopped: start a new sequence";
 /* why the campaign did not take a person (addPeople's skipped reason, the contract's words: docs/connectors/messaging.md):
    its own plain words; stop: they said no, so they are stopped and never asked again; again: it can change by itself, so they
@@ -254,7 +256,7 @@ async function installOf(db: Queryable) {
  * One version-checked write of one sequence's records, now: recs is a Map of a person id (or CAMPAIGN) to its fields; a
  * field null is taken away. Only ids the state route keeps are written.
  */
-async function save(db: Queryable, seq: string, recs: Map<string, Fields>) {
+export async function save(db: Queryable, seq: string, recs: Map<string, Fields>) {
   if (!safeKey(seq) || !recs.size) return;
   await updateDoc(db, KEY, V => {
     const D = inner(V),
@@ -405,7 +407,7 @@ export async function runCampaigns({
           }
         : listed.has(seq)
           ? {
-              held: `its campaign could not be changed and may still be sending: ${why(e)}. It is tried again by itself`
+              held: `${UNSURE}: ${why(e)}. It is tried again by itself`
             }
           : null;
       if (fields) await save(db, seq, one(CAMPAIGN, fields)).catch(() => {});

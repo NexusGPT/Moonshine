@@ -40,6 +40,7 @@ export type Own = { [key: string]: { value: unknown; at: string } };
 /** Who is asking, as the routes of this file hold them. */
 export type Me = { userId: string | null; email: string | null; owner: string };
 import { resolveCaller } from "../../identity/caller.ts";
+import { messageOf } from "../../../connectors/errors.ts";
 import { ensureState } from "../../crm-copy/schema.ts";
 import { productName } from "../../../settings/load.ts";
 import { z } from "zod";
@@ -216,8 +217,13 @@ const stable = (v: unknown) =>
     step with the person's values only), so renaming a sequence never takes it over. A guard test (schedule/sequences.test.ts)
     fails when the job reads a field of a sequence that is neither here nor named there with its reason. */
 export const SENDS = Object.freeze(["steps", "rules", "state", "need", "needId"]);
+const inner = (v: unknown) => (isObj(v) && isObj(v.d) ? v.d : v);
+/** The ids of the sequences that run in a document. */
+const active = (value: unknown) => {
+  const D = inner(value);
+  return (isObj(D) && Array.isArray(D.list) ? D.list : []).filter(s => s?.state === "active").map(s => String(s.id));
+};
 export function keepSequences(value: unknown, stored: unknown, writer: string | null | undefined) {
-  const inner = (v: unknown) => (isObj(v) && isObj(v.d) ? v.d : v);
   const D = inner(value),
     S = inner(stored);
   if (!isObj(D)) return value;
@@ -264,6 +270,7 @@ async function putSequences(ctx: StateCtx, k: string, key: string, body: StateBo
       "value"
     );
   const by = me.userId ?? me.email ?? null;
+  let ended: string[] = [];
   const out = await ctx.db.transaction(async (tx: Queryable) => {
     const found: Rows<{ value: unknown; at: string }> = await tx.query(
       "select value, updated_at::text as at from app_state where key = $1 for update",
@@ -282,8 +289,15 @@ async function putSequences(ctx: StateCtx, k: string, key: string, body: StateBo
           "insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3) on conflict (key) do nothing returning updated_at::text as at",
           [k, value, by]
         );
+    ended = active(cur?.value).filter(id => !active(body.value).includes(id));
     return rows[0] ? { at: rows[0].at } : { current: null };
   });
+  /* the save is answered at once; a messaging service that runs these sequences by itself is told right after (never for a test
+     scope's copy). Imported here: the jobs it uses read this file. */
+  if (out.at !== undefined && ended.length && k === OWNED_KEY)
+    import("../../usecases/connections/pause-all.ts")
+      .then(m => m.pauseNow(ctx.db, ended))
+      .catch(e => console.error(`[app:state] a pause did not reach the messaging service: ${messageOf(e)}`));
   if (out.at !== undefined) return { ok: true, key, at: out.at };
   ctx.json(409, {
     error: { code: "conflict", message: "the document changed since this page read it", field: "base" },
