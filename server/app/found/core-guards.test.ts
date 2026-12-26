@@ -195,9 +195,8 @@ for (const name of ["fixture", "sample"]) {
       const solo = await startRun();
       const one = calls("search");
       DOOR.forgetConnectorCalls();
-      const press = () =>
-        call("POST", "/api/v3/people-search/run", { ...CRIT[name], max: 10, key: "click-guard-0001" });
-      const [a, b] = await Promise.all([press(), press()]);
+      const asked = { ...CRIT[name], max: 10, key: "click-guard-0001" };
+      const [a, b] = await Promise.all([1, 2].map(() => call("POST", "/api/v3/people-search/run", asked)));
       assert.equal(a.runId, b.runId);
       await pagesOf(a); /* one screen goes on: two at once would share the later pages between them */
       assert.notEqual(a.runId, solo.runId);
