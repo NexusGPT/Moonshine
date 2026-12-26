@@ -14,7 +14,7 @@
     "server/app/crm-copy/tests/doubles.test.ts": 78,
     "server/app/identity/tests/hardening.test.ts": 122,
     "server/app/keywords/sector-words.ts": 344,
-    "server/app/routes/v3/ai-read-search.test.ts": 456,
+    "server/app/routes/v3/ai-read-search.test.ts": 398,
     "server/app/routes/v3/ai-reasons.test.ts": 792,
     "server/app/routes/v3/crm-copy.test.ts": 97,
     "server/app/routes/v3/people-search.test.ts": 1056,

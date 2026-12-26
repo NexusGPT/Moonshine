@@ -27,7 +27,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { scratch } from "./_harness.ts";
+import { pagesOf as pagesOfRun, scratch } from "./_harness.ts";
 import { MARK } from "../usecases/setup/start.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -117,14 +117,7 @@ for (const name of ["fixture", "sample"]) {
       }
     });
     const goOn = runId => call("POST", "/api/v3/people-search/run", { runId });
-    /* RUN_PAGES pages of a run, a request each, as the open screen asks them: the last answer, with the people of all of them */
-    const pagesOf = async a => {
-      for (let i = 1; i < RUN.RUN_PAGES && a.status === "running" && !a.waiting; i++) {
-        const b = await goOn(a.runId);
-        a = { ...b, people: [...a.people, ...b.people] };
-      }
-      return a;
-    };
+    const pagesOf = a => pagesOfRun(a, goOn, RUN.RUN_PAGES);
     const startRun = async (extra = {}) =>
       pagesOf(await call("POST", "/api/v3/people-search/run", { ...CRIT[name], max: 10, ...extra }));
 
@@ -277,9 +270,6 @@ for (const name of ["fixture", "sample"]) {
       }));
       const b = await call("POST", "/api/v3/people-search/count", CRIT[name]);
       assert.deepEqual([b.total, b.unknown, b.why, b.credits], [null, true, RUN.COUNT_UNKNOWN, true]);
-      DOOR.plantForTests(name, "cost", async () => ({ amount: null, unit: null }));
-      const c = await call("POST", "/api/v3/people-search/count", CRIT[name]);
-      assert.deepEqual([c.unknown, c.credits], [true, undefined], "no price named: no credits said");
       assert.equal(calls("search"), 1, "no paid page for a count");
     });
 

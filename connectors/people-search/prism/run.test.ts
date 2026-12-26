@@ -15,7 +15,7 @@ import { Socket } from "node:net";
 import { fileURLToPath } from "node:url";
 import create, { KEY_VAR, BASE_VAR, KEY_FILE_VAR, PAGE_VAR } from "./index.ts";
 import { startStandIn } from "./recorded/stand-in.ts";
-import { scratch } from "../../../server/app/found/_harness.ts";
+import { pagesOf as pagesOfRun, scratch } from "../../../server/app/found/_harness.ts";
 import { ConnectorError, type ErrorCode } from "../../../server/connectors/errors.ts";
 import { ApiError } from "../../../server/app/router.ts";
 import { forgetSettings } from "../../../server/settings/load.ts";
@@ -121,14 +121,7 @@ async function call(method, p, body?, params = {}) {
 const start = extra =>
   call("POST", "/api/v3/people-search/run", { criteria: { fields: { loc: { inc: ["Antwerp"] } } }, ...extra });
 const goOn = runId => call("POST", "/api/v3/people-search/run", { runId });
-/* RUN_PAGES pages of a run, a request each, as the open screen asks them: the last answer, with the people of all of them */
-const pagesOf = async a => {
-  for (let i = 1; i < RUN.RUN_PAGES && a.status === "running" && !a.waiting; i++) {
-    const b = await goOn(a.runId);
-    a = { ...b, people: [...a.people, ...b.people] };
-  }
-  return a;
-};
+const pagesOf = a => pagesOfRun(a, goOn, RUN.RUN_PAGES);
 const startRun = async extra => pagesOf(await start(extra));
 const kept = async runId =>
   (await DB.db.query("select value from app_state where key = $1", [RUN.RUN_PREFIX + runId])).rows[0].value;

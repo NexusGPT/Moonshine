@@ -8,7 +8,7 @@ import { spawnSync } from "node:child_process";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import { fileURLToPath } from "node:url";
-import { scratch } from "./_harness.ts";
+import { pagesOf as pagesOfRun, scratch } from "./_harness.ts";
 import { ApiError } from "../router.ts";
 import { forgetSettings } from "../../settings/load.ts";
 import * as DOOR from "./people-connector.ts";
@@ -76,14 +76,7 @@ const person = id => ({
   languages: []
 });
 const goOn = runId => call("POST", "/api/v3/people-search/run", { runId });
-/* RUN_PAGES pages of a run, a request each, as the open screen asks them: the last answer, with the people of all of them */
-const pagesOf = async a => {
-  for (let i = 1; i < RUN.RUN_PAGES && a.status === "running" && !a.waiting; i++) {
-    const b = await goOn(a.runId);
-    a = { ...b, people: [...a.people, ...b.people] };
-  }
-  return a;
-};
+const pagesOf = a => pagesOfRun(a, goOn, RUN.RUN_PAGES);
 const startRun = async extra =>
   pagesOf(
     await call("POST", "/api/v3/people-search/run", { criteria: { fields: { loc: { inc: ["Antwerp"] } } }, ...extra })

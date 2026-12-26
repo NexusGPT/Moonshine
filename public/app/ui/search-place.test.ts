@@ -525,7 +525,7 @@ test("a people search that takes credits and gives no count: the most the run ca
     assert.equal(await price({ max: 40 }), "A run takes up to 40 people: up to 40 credits.");
     assert.equal(await price(), null, "a search that names no price: none is said");
   } finally {
-    HELD.m = null;
+    delete HELD.m;
     PSV.v = null;
   }
 });
