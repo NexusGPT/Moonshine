@@ -153,6 +153,15 @@ test("the last page asks the service only for the room left: a run of 30 pays fo
   assert.deepEqual([a.status, a.progress.taken, S.charged.length], ["done", 30, 30]);
 });
 
+test("a run that reached its number says the service has more, and one read to its end does not", async () => {
+  const a = await startRun({ max: 10 });
+  assert.deepEqual([a.status, a.progress.found, a.progress.more], ["done", null, true]);
+  const b = await call("POST", "/api/v3/people-search/run", { runId: a.runId, max: 1000 });
+  const all = b.status === "done" ? b : await goOn(a.runId);
+  assert.deepEqual([all.status, all.progress.more], ["done", undefined]);
+  assert.ok(all.progress.taken > 10);
+});
+
 test("a restart between pages: the run goes on with its own chain, from the cursor kept in its document", async () => {
   await plant({ [PAGE_VAR]: "2" });
   const a = await startRun({ max: 14 });

@@ -14,7 +14,7 @@ import { scriptOf } from "../../../scripts/lib/module-as-script.ts";
 import { start as places } from "./li-places.ts";
 import { start as picks, O01PK } from "./place-pick.ts";
 import { dfltPlace, listOut, notAsked, pdlBody } from "./searches/body.ts";
-import { counters, notUsed, runNotes, unsaid } from "./searches/notes.ts";
+import { counters, notUsed, runNotes, toRead, unsaid } from "./searches/notes.ts";
 import { missText, rnRun, zeroOf } from "./searches/why.ts";
 import { shared } from "./shared.ts";
 import { APPSEARCH, start as words } from "./words.ts";
@@ -489,4 +489,14 @@ test("people left out only for what their profile does not mention are offered, 
   const notes = said(runNotes(ran({ asksNotShown: true, notShown: true, leavesOut: "People written to before" })));
   assert.match(notes, /Never listed: People written to before/);
   assert.match(notes, /does not mention a criterion are included/);
+});
+
+test("how many more a run can read: the rest of a known total, a hundred of an unknown one that has more, none otherwise", () => {
+  const left = (o, runId: string | undefined = "run-invented") => toRead(part({ runId, runP: { done: true, ...o } }));
+  assert.equal(left({ taken: 100, found: 130 }), 30);
+  assert.equal(left({ taken: 25, found: null, more: true }), 100, "the people search gives no total, and has more");
+  assert.equal(left({ taken: 9950, found: null, more: true }), 50, "never past the most a run takes");
+  assert.equal(left({ taken: 25, found: null }), 0, "read to its end");
+  assert.equal(left({ taken: 25, found: null, more: true, done: false }), 0, "still reading");
+  assert.equal(left({ taken: 25, found: null, more: true }, ""), 0, "no run to go on with");
 });

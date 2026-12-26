@@ -81,6 +81,8 @@ export interface RunProgress {
   fl?: number;
   fw?: number;
   budgetStop?: boolean;
+  /** the run stopped at its number and the people search has more */
+  more?: boolean;
   calls?: number;
   budget?: number;
   /** the people search can also answer people whose profile does not mention a criterion; notShown: this run asked for them */

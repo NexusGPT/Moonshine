@@ -617,6 +617,8 @@ const progressOf = (run: Partial<Run>) => ({
   pages: run.pages || 0,
   found: run.found ?? null,
   max: run.max,
+  /* it stopped at its number and the people search has more: a raised max goes on (a search with no total says it no other way) */
+  ...(run.status === "done" && run.next != null ? { more: true } : {}),
   ...(Number.isInteger(run.filtered) ? { filtered: run.filtered } : {}),
   ...(Array.isArray(run.leftOutBy) ? { leftOutBy: run.leftOutBy } : {}),
   ...(run.asksNotShown ? { asksNotShown: true } : {}),

@@ -1,5 +1,6 @@
 /* What a run says of itself, in words: its counters, the lines of its Details, and what of the criteria it did not use. */
 import type { App, SearchRec } from "../../../../src/screen-types.ts";
+import { O01RUNMAX } from "../screen-search-read.ts";
 import { APPBRAND, APPSERVICE } from "../words.ts";
 import { data, nf, pl } from "./base.ts";
 import { notAsked } from "./body.ts";
@@ -92,6 +93,15 @@ export function unsaid(S: SearchRec) {
   return lb.length === 1
     ? `${pl(n, "profile does", "profiles do")} not mention ${all}.`
     : `At least ${pl(n, "profile does", "profiles do")} not mention everything you asked for: ${all}.`;
+}
+
+/** how many more people "Read more" can ask of the run: of a known total what is left of it, of an unknown one a hundred while there is more */
+export function toRead(S: SearchRec) {
+  const p = S.runP,
+    read = Number(p?.taken) || 0;
+  if (!p?.done || !S.runId) return 0;
+  const left = p.found == null ? (p.more ? 100 : 0) : Number(p.found) - read;
+  return Math.max(0, Math.min(100, left || 0, O01RUNMAX - read));
 }
 
 /** the counters of the last run */
