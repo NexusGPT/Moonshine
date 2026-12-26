@@ -8,7 +8,7 @@
    The link goes back to the browser only: it is never stored and never logged.
    A LinkedIn account when the messaging connector offers signInLink and readSignInLink (server/connectors/contracts/
    messaging.ts): no variable of Unipile and no public address are needed, as no address is called back. The link is the connector's, named
-   with the member (and the row's account, to sign it in again); after the answer it is read every POLL_MS until it is
+   with the member (and the row's account, to sign it in again; without it when the service answers not-found); after the answer it is read every POLL_MS until it is
    used or expires, and a used link stores its account on the row and marks it connected (apply-state-report.ts), as
    the callback does. That watch is `watched` of the answer: it never throws.
    The watch lives in memory only, so the link's id is also kept on the server until it is used or expires (PENDING_KEY:
@@ -133,11 +133,15 @@ export async function requestSignIn(
     await resumeSignIns(db, hosted, { publish, now, connectionId: row.id });
     const curRows: Rows<Connection> = await db.query(ROW_SQL, [row.id]);
     const cur = curRows.rows[0] ?? row;
-    const kind = cur.messagingAccountId ? "reconnect" : "create";
-    const link = await hosted.signInLink({
-      member: memberId,
-      ...(cur.messagingAccountId ? { accountId: cur.messagingAccountId } : {})
-    });
+    let kind: "reconnect" | "create" = cur.messagingAccountId ? "reconnect" : "create";
+    const link = await hosted
+      .signInLink({ member: memberId, ...(cur.messagingAccountId ? { accountId: cur.messagingAccountId } : {}) })
+      .catch(err => {
+        if (!cur.messagingAccountId || codeOf(err) !== "not-found") throw err;
+        /* removed there, or a key of another team: the member signs in as a new account */
+        kind = "create";
+        return hosted.signInLink({ member: memberId });
+      });
     await db.query(PENDING_ADD, [
       PENDING_KEY,
       JSON.stringify({ [link.id]: { connectionId: row.id, memberId, expiresAt: link.expiresAt } })

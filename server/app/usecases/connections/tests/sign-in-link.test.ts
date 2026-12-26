@@ -168,6 +168,43 @@ test("a sign-in again names the row's account; an expired link leaves the row as
   assert.deepEqual([db.rows[0].state, db.events.length], ["stopped", 0]);
 });
 
+test("an account the service no longer has (another team's key, or removed there) is signed in as a new one; any other refusal is told", async () => {
+  const row = (): ConnectionRow => ({
+    id: "conn-1",
+    memberId: "member-lena",
+    provider: "linkedin",
+    product: "LinkedIn",
+    messagingAccountId: "acc_old",
+    state: "stopped"
+  });
+  const ask = {
+    memberId: "member-lena",
+    product: "LinkedIn",
+    origin: "http://localhost:8080",
+    now: NOW,
+    env: {}
+  } as const;
+  const refusing = (e: ConnectorError) => {
+    const c = connector([{ state: "used", accountId: "acc_new" }]);
+    return {
+      ...c,
+      signInLink: async (input: { member: string; accountId?: string }) => {
+        if (input.accountId) throw e;
+        return c.signInLink(input);
+      }
+    };
+  };
+  const db = tables([row()]);
+  const r = await requestSignIn(db, ask, ports(refusing(new ConnectorError("not-found"))));
+  assert.equal(r.link.kind, "create");
+  await r.watched;
+  assert.deepEqual([db.rows[0].messagingAccountId, db.rows[0].state], ["acc_new", "connected"]);
+  await assert.rejects(
+    requestSignIn(tables([row()]), ask, ports(refusing(new ConnectorError("refused")))),
+    (e: Thrown) => e.code === "refused"
+  );
+});
+
 test("the link is read until it expires, never after", async () => {
   const c = connector(Array.from({ length: 1000 }, () => ({ state: "pending", accountId: null })));
   const r = await requestSignIn(

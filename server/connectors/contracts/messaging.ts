@@ -234,7 +234,7 @@ const spec = contract({
       output: z.object({ id, url: z.string().regex(/^https:\/\//), expiresAt: isoTime }).strict(),
       example: { member: "member-invented" },
       words:
-        "optional: a link where a member signs in their own account (accountId: that account again), with no address of this app called back; not-connected with no key"
+        "optional: a link where a member signs in their own account (accountId: that account again), with no address of this app called back; not-found when that account is not there any more; not-connected with no key"
     },
     readSignInLink: {
       required: false,
