@@ -267,7 +267,7 @@
     "public/app/ui/screen-dash.ts": 2,
     "public/app/ui/screen-inbox.ts": 5,
     "public/app/ui/screen-need.ts": 4,
-    "public/app/ui/screen-sequences.ts": 3,
+    "public/app/ui/screen-sequences.ts": 2,
     "public/app/ui/screen-team.ts": 2,
     "public/app/ui/store-outbox.test.ts": 2,
     "public/app/ui/store.ts": 1,

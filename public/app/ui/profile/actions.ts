@@ -1,13 +1,13 @@
 /* What is done to a person of a need on their page: a step, a yes or a no with its reason, a sequence, a record in the CRM. What is kept
    for this page alone (its activity, a draft, what was written in a dry run) lives on the person, under the place of the need. */
 import type { App, Person, PersonNeedRecord } from "../../../../src/screen-types.ts";
-import { notReady } from "../not-connected.ts";
 import { data, idx, isReal, steps } from "../people/members.ts";
 import { decode } from "../person/text.ts";
 import { blank, O01REASON } from "../reason.ts";
 import { O01NEEDPAGE as P, O01NEEDPPL } from "../screen-need.ts";
+import { O01SEQ } from "../screen-sequences.ts";
 import { AppStore } from "../store.ts";
-import { APPSERVICE, APPWORDS } from "../words.ts";
+import { APPWORDS } from "../words.ts";
 import { S, around, show } from "./state.ts";
 
 const none = (): PersonNeedRecord => ({
@@ -86,53 +86,18 @@ export function saveReason(K: App, p: Person) {
 
 /* ---- a sequence ---- */
 
-export type Sequence = { name: string; steps: number; when: string; does: string; by: string };
-export const sequences = (): Sequence[] => [
-  {
-    name: `${APPSERVICE.networkHead} first touch`,
-    steps: 3,
-    when: "3 steps over 7 days",
-    does: "Invitation with a note, a message on day 2, a follow-up on day 5",
-    by: APPSERVICE.networkName
-  },
-  {
-    name: `Email, then ${APPSERVICE.network}`,
-    steps: 4,
-    when: "4 steps over 10 days",
-    does: `An email${APPSERVICE.email === "e-mail" ? "" : ` from ${APPSERVICE.email}`}, then a message on ${APPSERVICE.network} if no reply`,
-    by: APPSERVICE.emailName
-  },
-  {
-    name: "CRM check-in",
-    steps: 2,
-    when: "2 steps over 5 days",
-    does: "For people already in the CRM: a short message, then a call task",
-    by: APPSERVICE.networkName
-  }
-];
-/** the sequence they are in, by name; "" for none. In the sample a person who was contacted is in the first one. */
-export function sequenceOf(K: App, p: Person) {
-  const all = sequences(),
-    own = kept(K, p).seq;
-  return P.seqOf(p) || (own == null ? "" : all[own]?.name) || (!isReal(K) && P.stepOf(p) >= 2 ? all[0].name : "") || "";
-}
+/** the sequence they are in, by name; "" for none */
+export const sequenceOf = (p: Person) => P.seqOf(p);
 export function openSequences(K: App, on: boolean) {
   S.sheet = on;
   K.redraw();
 }
-export async function addTo(K: App, p: Person, name: string) {
-  const was = P.seqOf(p);
+export async function addTo(K: App, p: Person, sequence: { id: string; name: string }) {
   openSequences(K, false);
-  await P.addToSequence([idx(K, p)], name);
+  await P.addToSequence([idx(K, p)], sequence);
   /* the question of the reason can be cancelled: then nothing changed */
-  if (was === name || P.seqOf(p) !== name) return;
-  log(
-    K,
-    p,
-    "workflow",
-    `Added to the sequence ${name}`,
-    notReady("messaging") ? "By you" : "By you. Step 1 waits: dry run"
-  );
+  if (!O01SEQ.of(p.id).some(s => s.id === sequence.id)) return;
+  log(K, p, "workflow", `Added to the sequence ${sequence.name}`, "By you");
   S.tab = "messages";
   K.redraw();
 }

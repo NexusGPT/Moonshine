@@ -4,6 +4,7 @@ import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import type { App, Criterion, Person } from "../../../../src/screen-types.ts";
 import { Html, Icon, Press } from "../../_kit/react/kit.tsx";
+import { AddToSequence } from "../sequences/pick.tsx";
 import { Side, Walk } from "../../_kit/react/side.tsx";
 import type { Reason } from "../reason.ts";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
@@ -174,17 +175,17 @@ export function PersonPanel({ K, p }: { K: App; p: Person }) {
               data-s-skip={i}
               onClick={() => P.askReason(i, "no")}
             />
-            <Button
-              size="sm"
-              className="ms-end"
-              variant="secondary"
-              label="Add to a sequence"
-              icon={<Icon name="workflow" />}
-              isDisabled={dnc || P.stepOf(p) >= 2 || !!P.seqOf(p)}
-              data-tip={dnc ? "Marked Do not contact in the CRM" : undefined}
-              data-s-seq={i}
-              onClick={() => P.addToSequence([i])}
-            />
+            <span className="ms-end">
+              <AddToSequence
+                K={K}
+                people={[p]}
+                onPick={s => P.addToSequence([i], s)}
+                button={{
+                  isDisabled: dnc || P.stepOf(p) >= 2 || !!P.seqOf(p),
+                  "data-tip": dnc ? "Marked Do not contact in the CRM" : undefined
+                }}
+              />
+            </span>
             <Button
               size="sm"
               variant="primary"

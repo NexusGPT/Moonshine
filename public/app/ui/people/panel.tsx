@@ -7,6 +7,7 @@ import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { Token } from "@astryxdesign/core/Token";
 import type { App, Person } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
+import { AddToSequence } from "../sequences/pick.tsx";
 import { Edge, Side, Walk } from "../../_kit/react/side.tsx";
 import { dayTime } from "../last-contact.ts";
 import { Logo } from "../need-parts.tsx";
@@ -225,13 +226,7 @@ function Contact({ K, p }: { K: App; p: Person }) {
           }
           endContent={
             noContact(K, p) || inSequence(K, p) ? null : (
-              <Button
-                size="sm"
-                variant="secondary"
-                label="Add to a sequence"
-                data-pp-seq={idx(K, p)}
-                onClick={() => addToSequence(K, [p])}
-              />
+              <AddToSequence K={K} people={[p]} onPick={s => addToSequence(K, [p], s)} button={{ icon: undefined }} />
             )
           }
         />
