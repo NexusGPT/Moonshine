@@ -17,7 +17,7 @@ test("a person linked to the CRM after they were added stays in the need, with t
 });
 
 test("a need's list, its adds and the ones taken out are read in every stored shape", () => {
-  const people = [ada, ben, { id: "app-3", bo: { id: "9" } }, { id: 4 }];
+  const people = [ada, ben, { id: "app-3", bo: { id: "9" } }, { id: "4" }];
   assert.deepEqual(
     memberPlaces(people, { people: ["bo:9", "id:app-1"], added: ["app-2", 4], i: 1 }, true),
     [0, 1, 2, 3]
