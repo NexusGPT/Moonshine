@@ -291,4 +291,7 @@ export type PeopleSearchConnector = import("./_shapes.ts").ConnectorOf<typeof sp
   /** true: each page of a search counts again the people the pages before it left out, so a run says its largest filtered and leftOutBy.
       Without it a page counts its own, and a run adds them up. */
   recountsLeftOut?: boolean;
+  /** true: it searches a broad role ("consultant") through the kind of its employers too (the titles criterion's employer), so the other
+      titles the AI adds to that role are not needed. Without it they stay, and nothing says the search was widened. */
+  employerKinds?: boolean;
 };

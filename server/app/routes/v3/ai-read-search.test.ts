@@ -8,6 +8,8 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { startFake, useFake, call, envelope, echoes } from "./_ai-fake-runner.ts";
+import { loadSettings } from "../../../settings/load.ts";
+import { plantForTests } from "../../found/people-connector.ts";
 import { StepError } from "../../../ai/step.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -55,11 +57,14 @@ const reply = out => {
 const withCrit = (...extra) => ({ criteria: [...clone(OUT.criteria), ...extra], set_aside: clone(OUT.set_aside) });
 const why = (r, field) => r.body.dropped.filter(d => d.field === field).map(d => [d.value, d.why]);
 
+/* the tests' people search searches a role by its kind of employer, but where a test says it does not */
+const byEmployer = () => plantForTests(loadSettings().connectors["people-search"], "employerKinds", true);
 let fake, routes, mod;
 before(async () => {
   fake = await startFake();
   mod = await import(pathToFileURL(process.env.READ_SEARCH_ROUTE_FILE || path.join(HERE, "ai-read-search.ts")).href);
   ({ routes } = mod);
+  byEmployer();
 });
 after(async () => {
   await fake.close();
@@ -1350,6 +1355,28 @@ test('R5 "worked as a consultant", past or current: the titles criterion carries
       );
     assert.equal(r.body.reasons[0].why, EMP.why);
     assert.equal(r.body.reasons[0].words, "consultant");
+  }
+});
+test("R5 on a people search that cannot search by the kind of employer, the added titles stay and nothing says it was widened", async () => {
+  plantForTests();
+  try {
+    const added = ["Conseiller", "Business Analyst", "Engagement Manager"];
+    const r = await ask(
+      {
+        criteria: [C("titles", [V("Consultant", "consultant"), ...added.map(t => V(t, "consultant", "added"))])],
+        set_aside: []
+      },
+      "Worked as a consultant"
+    );
+    const t = crit(r, "titles");
+    assert.deepEqual(
+      t.include.map(v => v.value),
+      ["Consultant", ...added]
+    );
+    assert.equal(Object.hasOwn(t, "employer"), false);
+    assert.deepEqual([r.body.reasons, r.body.dropped], [[], []]);
+  } finally {
+    byEmployer();
   }
 });
 test("R5 a role outside the table is unchanged: no employer kind, its added titles stay", async () => {

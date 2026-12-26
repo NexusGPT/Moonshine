@@ -196,6 +196,7 @@ export default function create({
     label: recorded ? "People Data Labs (recorded replies)" : "People Data Labs",
     logo: LOGO,
     connect,
+    employerKinds: true,
     search,
     searchCriteria,
     getProfile,

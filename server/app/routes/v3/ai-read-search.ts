@@ -26,6 +26,7 @@ import type { Ctx } from "../../router.ts";
 import type { Field } from "./_ai-read-search.ts";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { peopleConnector } from "../../found/people-connector.ts";
 import { resolveCaller } from "../../identity/caller.ts";
 import { askStep, failureOf, stepReason } from "./_ai-map.ts";
 import { loadFields, checkAnswer, lostParts, IDS } from "./_ai-read-search.ts";
@@ -98,6 +99,13 @@ async function runReadSearch(input: { sentence: string; today: string; fields: F
   }
 }
 
+/** whether the people search of the settings searches a role by its kind of employer; one that did not load searches nothing */
+const employerKinds = (ctx: Ctx) =>
+  peopleConnector({ db: ctx.db, check: false }).then(
+    c => c.connector.employerKinds === true,
+    () => false
+  );
+
 const off = (reason: string | null) => ({ available: false, reason });
 
 export const routes = [
@@ -110,13 +118,14 @@ export const routes = [
       if (!FIELDS) return off(FIELDS_FAULT);
 
       const input = { sentence, today: new Date().toISOString().slice(0, 10), fields: FIELDS };
+      const byEmployer = await employerKinds(ctx);
       const t0 = Date.now();
       const run = await runReadSearch(input, TIMEOUT_MS);
       if (run.reason !== undefined) {
         console.error(`${LOG} req=${ctx.requestId} read-search: ${run.reason}`);
         return off(run.reason);
       }
-      let v = checkAnswer(sentence, run.out, FIELDS);
+      let v = checkAnswer(sentence, run.out, FIELDS, byEmployer);
       if (!v.ok) {
         const reason = `the AI step ${READ_SEARCH_STEP} answered something that is not its declared form: ${v.fault}`;
         console.error(`${LOG} req=${ctx.requestId} read-search: ${reason}`);
@@ -132,7 +141,7 @@ export const routes = [
         calls = 2;
         const again = await runReadSearch(input, left);
         if (again.sample) sample = true;
-        const v2 = again.reason !== undefined ? null : checkAnswer(sentence, again.out, FIELDS);
+        const v2 = again.reason !== undefined ? null : checkAnswer(sentence, again.out, FIELDS, byEmployer);
         const lost2 = v2?.ok ? lostParts(v2.dropped) : null;
         const kept = lost2 !== null && lost2 < lost1 ? "second" : "first";
         if (v2?.ok && kept === "second") v = v2;
