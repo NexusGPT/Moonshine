@@ -19,14 +19,14 @@ For the builder who forks it: every outside service sits behind a connector you 
 </p>
 
 <p align="center">
-  <img src="docs/assets/readme/plate-need.jpg" width="830" alt="A need: its funnel, its criteria and its people, ranked with a score.">
+  <img src="docs/assets/readme/plate-need.jpg" width="830" alt="A need: its funnel, and its people ranked with a score.">
 </p>
 
 <p align="center">
-  <img src="docs/assets/readme/plate-calibrate.jpg" width="830" alt="Calibration: two people side by side; the choices set the weights.">
+  <img src="docs/assets/readme/plate-calibrate.jpg" width="830" alt="The criteria of a need: the must-haves, the weighted criteria, and how the score of one person is computed.">
 </p>
 
-<p align="center"><sub>The screens show invented demo data. A new installation starts empty; "Explore the demo" opens an invented agency in the browser, and saves nothing.<br>The banner is Caspar David Friedrich's Moonrise over the Sea. The sign-in page shows his <a href="https://www.metmuseum.org/art/collection/search/438417">Two Men Contemplating the Moon</a> (The Metropolitan Museum of Art, Open Access). The other paintings are night scenes by James McNeill Whistler. All are in the public domain.</sub></p>
+<p align="center"><sub>The screens show invented demo data. A new installation starts empty; "Explore the demo" opens an invented agency in the browser, and saves nothing.<br>The banner and the top of the app's screens show Caspar David Friedrich's Moonrise over the Sea. The sign-in page shows his <a href="https://www.metmuseum.org/art/collection/search/438417">Two Men Contemplating the Moon</a> (The Metropolitan Museum of Art, Open Access). The paintings around the screens are night scenes by James McNeill Whistler. All are in the public domain.</sub></p>
 
 ## Run it
 
