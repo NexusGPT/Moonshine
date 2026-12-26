@@ -269,7 +269,7 @@ export function askRemove(K: App, ps: Person[]) {
 export function remove(K: App) {
   const by = K.H?.member || "you",
     open = openPlace();
-  for (const i of Q.rm) Q.removed.set(i, { why: "Removed by you", by, at: "today", left: 30 });
+  for (const i of Q.rm) Q.removed.set(i, { why: "Removed by you", by, at: new Date().toISOString() });
   if (open != null && Q.rm.includes(open)) Q.open = null;
   K.toast(`${people(Q.rm.length)} removed. Restore from Removed`);
   Q.rm = [];

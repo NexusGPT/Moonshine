@@ -194,7 +194,7 @@
       (pw
         ? '<span class="pw">' +
           input +
-          '<button type="button" class="show" tabindex="-1" aria-label="Show the password" data-show>Show</button></span>'
+          '<button type="button" class="show" aria-label="Show the password" data-show>Show</button></span>'
         : input) +
       (d.help ? '<span class="help" id="' + id + '-help">' + esc(d.help) + "</span>" : "") +
       '<span class="why" id="' +
