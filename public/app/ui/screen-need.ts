@@ -90,7 +90,7 @@ import { FRAME } from "./shell/frame.ts";
 import { shared } from "./shared.ts";
 import { reached, stageStep, withReply } from "./step-days.ts";
 import { addedOf, isPlace, isWho, memberPlaces, whoOf } from "./need-people.ts";
-import { mine as peoplePage } from "./people/members.ts";
+import { removedHere } from "./people/members.ts";
 import { repliedAt } from "./replies-waiting.ts";
 import { dayFull, daysLeft, lastRunAt } from "./need-dates.ts";
 import { fromCrm, isReal, requestOf, snapshot, startOf } from "./need/facts.ts";
@@ -830,7 +830,7 @@ function build() {
     return String(n && n.id != null ? n.id : i < 0 ? 0 : i);
   };
   /* the members of need n now: places in K.P (K.P order), each person once */
-  const members = (K: App, n: Need) => (n && K?.P ? memberPlaces(K.P, n, REAL(), peoplePage().removed) : []);
+  const members = (K: App, n: Need) => (n && K?.P ? memberPlaces(K.P, n, REAL(), removedHere()) : []);
   /* the step of person p on need n: the step saved on the person for that need (o01st), else the status stored with the add (a.s), else the stage */
   const storedStep = (K: App, n: Need, p: Person, key?: string) => {
     const o =
