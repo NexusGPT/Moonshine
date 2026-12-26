@@ -89,7 +89,7 @@ export function createRunner({
         name = connectors?.["people-search"]?.name ?? "";
       if (!mayRunAlone(name, (await readDoc(db))[`people-search/${name}`]))
         return { ok: true, note: "searches wait: an administrator connects the people search on Connections first" };
-      return runSearches({ db, peopleSearch, now: now(), periodMinutes });
+      return runSearches({ db, peopleSearch, now: now(), periodMinutes, hours: settings?.sending_hours });
     },
     sequences: async () => {
       const name = connectors?.messaging?.name ?? null,

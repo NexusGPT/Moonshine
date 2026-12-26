@@ -14,7 +14,8 @@ import type { ReactNode } from "react";
 import { APP } from "../../_kit/app.ts";
 import { Title } from "../../_kit/react/page.tsx";
 import { many } from "../need/parts.tsx";
-import { APPBRAND, APPSERVICE } from "../words.ts";
+import { APPBRAND, APPSENDING, APPSERVICE } from "../words.ts";
+import { onClock } from "../searches/schedule.ts";
 import { N, recount } from "./counts.ts";
 import { Line } from "./parts.tsx";
 import { DAYS, MOST_RUNS, UNITS, WEEK, closing, daySaid, ends, hourSaid, runs, untilClosing } from "./schedule.ts";
@@ -164,7 +165,7 @@ function When() {
               pick={unit => set({ unit })}
             />
           </Row>
-          <Row label="On">{S.unit === "month" ? <span>Day {new Date().getDate()} of the month</span> : <Days />}</Row>
+          <Row label="On">{S.unit === "month" ? <span>Day {onClock().getDate()} of the month</span> : <Days />}</Row>
           {S.unit === "hour" ? null : (
             <Row label="At">
               <TimeInput
@@ -242,6 +243,7 @@ function Next() {
           />
         ))}
       </List>
+      <small>Times are {APPSENDING.place} time.</small>
       {more > 0 ? <small>{end ? `${more} more until ${end}` : "And on, with no end"}</small> : null}
     </section>
   );

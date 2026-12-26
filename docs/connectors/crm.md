@@ -27,7 +27,7 @@ A key can be there and not be enough. The row then shows what the last test answ
 
 ## The functions
 
-Words of the shapes: `day` is text `YYYY-MM-DD`; `time` is text that starts `YYYY-MM-DDThh:mm`; `cursor` is non-empty text the connector chooses (the CRM's own page cursor will do): the core passes it back as `after` for the next page, and `null` says there is no next page. A record has exactly the fields shown: drop every other field of the CRM.
+Words of the shapes: `day` is text `YYYY-MM-DD`; `time` is text that starts `YYYY-MM-DDThh:mm` (a time in UTC ends in `Z`, or the screens read it as local time); `cursor` is non-empty text the connector chooses (the CRM's own page cursor will do): the core passes it back as `after` for the next page, and `null` says there is no next page. A record has exactly the fields shown: drop every other field of the CRM.
 
 ### listNeeds()
 

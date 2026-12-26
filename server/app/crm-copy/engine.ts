@@ -7,7 +7,9 @@ import type { ConnectorError } from "../../connectors/errors.ts";
 import { currentConnectors } from "../../connectors/registry.ts";
 import { loadSettings } from "../../settings/load.ts";
 import type { Database } from "../db/database.ts";
+import { idOf, readDoc } from "../usecases/connections/connector-keys.ts";
 import { createContractCopy } from "./contract-copy.ts";
+import { ensureState } from "./schema.ts";
 import { createSyncEngine } from "./run.ts";
 
 /** The CRM connector the copy reads, with its name. */
@@ -32,11 +34,11 @@ export const setSyncClockForTests = (clock: Clock | null) => {
 
 /** The CRM connector the settings name, as the registry loaded it (a key typed on Connections reaches it there): { name, connector, refused }. */
 const fromSettings = async () => {
-  const now = async () => (await currentConnectors(loadSettings())).crm;
+  const crm = (await currentConnectors(loadSettings())).crm;
   return {
-    name: (await now()).name,
-    connector: async () => (await now()).connector,
-    refused: async () => (await (await now()).refused?.()) ?? null
+    name: crm.name,
+    connector: async () => crm.connector,
+    refused: async () => (await crm.refused?.()) ?? null
   };
 };
 let settingsCrm: () => Promise<CrmSource | null> = fromSettings;
@@ -83,7 +85,15 @@ export function engineFor(
     : createContractCopy({
         db,
         name: s.crm.name,
-        connector: s.crm.connector,
+        /* asked at each page: a key typed since reaches it, and another CRM picked since is never read under this name */
+        connector: async () => {
+          const now = await settingsCrm();
+          return now?.name === s.crm.name ? now.connector() : null;
+        },
+        keyedAt: async () => {
+          await ensureState(db);
+          return (await readDoc(db))[idOf("crm", s.crm.name)]?.at;
+        },
         ...(syncClock ? { sleep: syncClock.sleep } : {})
       });
   engines.set(db, { with: with_, engine });

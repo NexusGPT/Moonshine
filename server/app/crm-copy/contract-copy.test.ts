@@ -13,6 +13,8 @@ import { readOpenRequests } from "./read/open-requests.ts";
 import { readPerson } from "./read/person.ts";
 import { parseOpenRequests } from "./read/requests.ts";
 import { runCrmCopy } from "../schedule/crm-copy.ts";
+import { ensureState } from "./schema.ts";
+import { KEYS_DOC } from "../usecases/connections/connector-keys.ts";
 import { engineFor, wireCrmSyncConnector } from "./engine.ts";
 import { readLiveHistory } from "./read/live-history.ts";
 import { createFixtureCrm } from "../../connectors/fixtures/crm/index.mjs";
@@ -345,6 +347,30 @@ const limitedCrm = (no: (call: number) => boolean, retryAfter?: number) => {
   return { connector, calls: () => calls };
 };
 
+test("a page the CRM takes minutes to answer does not read as a copy that stopped: the heartbeat goes on", async t => {
+  await emptied();
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const fx = createFixtureCrm({ people: PEOPLE });
+  let alive = false;
+  const connector = {
+    ...fx.connector,
+    listPeople: async (input: { after?: string }) => {
+      await db.query("update crm_sync_run set heartbeat_at = now() - interval '2 minutes'");
+      t.mock.timers.tick(20_000);
+      for (let i = 0; i < 100 && !alive; i++)
+        alive =
+          (await db.query("select heartbeat_at > now() - interval '1 minute' as alive from crm_sync_run")).rows[0]
+            .alive === true;
+      return fx.connector.listPeople(input);
+    }
+  };
+  const copy = createContractCopy({ db, name: "fixture", connector, log: () => {}, sleep: atOnce });
+  await copy.start({ kind: "first" });
+  await copy.idle();
+  assert.equal(alive, true);
+  assert.equal((await lastRun()).state, "done");
+});
+
 test("a page the CRM is too busy for is asked again after the wait the CRM named, and nobody is missed", async () => {
   await emptied();
   const crm = limitedCrm(n => n === 2, 7);
@@ -450,6 +476,88 @@ test("the timer's job copies the CRM the settings name, and leaves the sample on
     assert.equal((await db.query("select count(*)::int as n from crm_sync_run")).rows[0].n, 2);
   } finally {
     wireCrmSyncConnector(null);
+  }
+});
+
+test("a CRM picked while a copy of another runs ends that copy: not one line of the new CRM is read under the old name", async () => {
+  await emptied();
+  const old = createFixtureCrm({ people: PEOPLE, pageSize: 1 });
+  const fresh = createFixtureCrm({ people: PEOPLE.map(p => ({ ...p, id: `new-${p.id}` })), pageSize: 1 });
+  const picked = { name: "another", connector: async () => fresh.connector };
+  const switching = {
+    ...old.connector,
+    listPeople: async (input: { after?: string }) => {
+      wireCrmSyncConnector(async () => picked); /* while the first page is read */
+      return old.connector.listPeople(input);
+    }
+  };
+  const crm = { name: "fixture", connector: async () => switching };
+  try {
+    wireCrmSyncConnector(async () => crm);
+    const engine = engineFor(db, { crm });
+    const s = await engine.start({ kind: "first" });
+    assert.ok(s.started);
+    await engine.idle();
+    const run = await runOf(s.id);
+    assert.deepEqual([run.state, run.progress.objects.people.read], ["stopped", 1]);
+    assert.deepEqual(
+      (await people()).map(p => p.id),
+      ["candidate:f1"]
+    );
+    const next = engineFor(db, { crm: picked });
+    const own = await next.start({ kind: "first" });
+    assert.ok(own.started && own.id !== s.id, "the CRM picked has a run of its own");
+    await next.idle();
+    assert.equal((await runOf(own.id)).progress.objects.people.read, 3);
+  } finally {
+    wireCrmSyncConnector(null);
+  }
+});
+
+test("a run started before the CRM's key last changed is not gone on with: another account's place says nothing about this one's lists", async () => {
+  await emptied();
+  const fx = createFixtureCrm({ people: PEOPLE, pageSize: 1 });
+  const crm = { name: "fixture", connector: async () => fx.connector };
+  const typeKey = (at: Date) =>
+    db.query(
+      "insert into app_state (key, value) values ($1, $2::jsonb) on conflict (key) do update set value = excluded.value",
+      [KEYS_DOC, JSON.stringify({ "crm/fixture": { last4: "0000", at: at.toISOString() } })]
+    );
+  const halfWay = async () => {
+    const s = await engine.start({ kind: "manual", autorun: false });
+    assert.ok(s.started);
+    await engine.runLoop(s.id, { maxSteps: 1 });
+    return s.id;
+  };
+  wireCrmSyncConnector(async () => crm);
+  const engine = engineFor(db, { crm });
+  try {
+    await ensureState(db);
+    await typeKey(new Date(Date.now() - 3_600_000));
+    const stopped = await halfWay();
+    await engine.stop();
+    const same = await engine.start({ kind: "manual", autorun: false });
+    assert.ok(same.started && same.id === stopped, "the key is older than the run: it goes on");
+    await engine.stop();
+    await typeKey(new Date());
+    const anew = await engine.start({ kind: "manual", autorun: false });
+    assert.ok(anew.started && anew.id !== stopped, "a new run from the first page");
+    await engine.stop();
+
+    const left = await halfWay();
+    await typeKey(new Date());
+    await db.query("update crm_sync_run set heartbeat_at = now() - interval '10 minutes' where id = $1", [left]);
+    assert.deepEqual(await engine.tick(), { resumed: null, started: null }, "a run a restart left behind neither");
+    assert.equal((await runOf(left)).state, "stopped");
+
+    const running = await halfWay();
+    await typeKey(new Date());
+    await engine.runLoop(running);
+    const ended = await runOf(running);
+    assert.deepEqual([ended.state, ended.progress.objects.people.read], ["stopped", 1], "a run that runs ends");
+  } finally {
+    wireCrmSyncConnector(null);
+    await db.query("delete from app_state where key = $1", [KEYS_DOC]);
   }
 });
 

@@ -37,6 +37,7 @@ const ANA = { id: "u-ana-invented", email: "ana.invented@example.com" };
 const BO = { id: "u-bo-invented", email: "bo.invented@example.com" };
 
 import type { Ctx } from "../../router.ts";
+import { ConnectorError } from "../../../connectors/errors.ts";
 function ctxOf(who: { id: string; email: string }, { key = "", body }: { key?: string; body?: unknown } = {}): Ctx {
   const req = Object.assign(new IncomingMessage(new Socket()), {
     method: body ? "PUT" : "GET",
@@ -133,6 +134,23 @@ test("two people: the first connects an account and it stops; the second sees no
   );
   assert.deepEqual(team1.members, {}, "the members of the app are read from their connection rows: none yet");
   assert.ok(!JSON.stringify(team1).includes("@"), "the Team route answers no e-mail");
+
+  for (const test of [
+    async () => ({ state: "failed", code: "rate-limited", reason: "asks to wait" }),
+    async () => {
+      throw new ConnectorError("unavailable");
+    }
+  ]) {
+    const busy = await runConnectionsCheck({
+      db,
+      connectors: { messaging: { name: "x", connector: { connect: { test } } } }
+    });
+    assert.equal(busy.note, "1 account of 1 person checked");
+    const kept = await GET(ctxOf(ANA));
+    assert.ok(kept && "docs" in kept && kept.docs["x.connections"]);
+    const { accounts, log } = innerOf(kept.docs["x.connections"]);
+    assert.deepEqual([accounts.li.state, log], ["ok", []], "a service that is out for a while stops no account");
+  }
 
   const out = await runConnectionsCheck({ db, connectors: STOPPED, now: new Date("2026-12-09T10:00:00Z") });
   assert.equal(out.note, "1 account of 1 person checked; stopped: 1");
