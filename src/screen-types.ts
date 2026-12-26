@@ -848,6 +848,8 @@ export interface ServicePerson {
     company?: string;
     from?: number | string | null;
     to?: number | string | null;
+    /** whether the person holds it today */
+    current?: boolean;
     summary?: string;
     location?: string;
   }[];

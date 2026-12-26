@@ -4,6 +4,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { personOf } from "../../../server/app/found/people-connector.ts";
 import create from "./index.ts";
 
 let answer: (url: URL) => unknown = () => ({});
@@ -58,6 +59,34 @@ test("a page with odd rows gives the people it holds, and the same next page", a
     ]
   );
   assert.equal(out.next, ID);
+});
+
+test("a job the service says is over stays a past one with no end date, and is never read as the current job", async () => {
+  const past = {
+      title: "Planner",
+      company: "Invented Works",
+      start_date: "2015-03",
+      end_date: null,
+      is_current: false
+    },
+    today = { title: "Bid manager", company: "Invented Bids", start_date: "2020-01", end_date: null, is_current: true };
+  answer = () => ({
+    id: ID,
+    status: "done",
+    results: [
+      { id: "per_1", name: "Invented One", experience: [past, today] },
+      { id: "per_2", name: "Invented Two", experience: [past] }
+    ],
+    removed: []
+  });
+  const c = await connector();
+  const { people } = await c.search({ sections: {}, keywords: "planner" });
+  const [one, two] = people.map(p => personOf(p, "prism"));
+  assert.deepEqual(
+    [one.title, one.company, one.experience.map(e => e.current)],
+    ["Bid manager", "Invented Bids", [false, true]]
+  );
+  assert.deepEqual([two.title, two.company], [null, null]);
 });
 
 test("a contact whose parts are null or no text reads as not found", async () => {

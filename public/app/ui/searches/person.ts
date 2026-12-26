@@ -11,14 +11,18 @@ export function pdlPerson(x: ServicePerson, k: number | string): Person {
         .slice(0, 2)
         .map(w => w[0].toUpperCase())
         .join("") || "?";
-  const ex = (Array.isArray(x.experience) ? x.experience : []).map(e => ({
-    title: str(e?.title),
-    company: str(e?.company),
-    from: yr(e?.from),
-    to: yr(e?.to),
-    description: str(e?.summary),
-    location: str(e?.location)
-  }));
+  /* the job held today stands first: every screen reads the first one as the person's job */
+  const all = Array.isArray(x.experience) ? x.experience : [],
+    now = all.find(e => e?.current === true),
+    ex = (now ? [now, ...all.filter(e => e !== now)] : all).map(e => ({
+      title: str(e?.title),
+      company: str(e?.company),
+      from: yr(e?.from),
+      /* a past job with no end date: no year is not "until now" */
+      to: yr(e?.to) || (e?.current === false ? "unknown" : null),
+      description: str(e?.summary),
+      location: str(e?.location)
+    }));
   const pos0: Position = ex[0] || {
     title: str(x.title),
     company: str(x.company),

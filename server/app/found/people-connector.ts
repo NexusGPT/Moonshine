@@ -276,10 +276,12 @@ function fitOf(f: Partial<Fit> | null | undefined) {
   return score == null && reason == null && !checks.length ? null : { score, reason, checks };
 }
 
+/** A job the service says nothing of is a current one while it has no end. */
+const isCurrent = (p: RawPerson["positions"][number]) => p.current ?? p.to == null;
 export function personOf(raw: Partial<RawPerson> | null | undefined, source: string) {
   const r = raw && typeof raw === "object" ? raw : {};
   const positions = Array.isArray(r.positions) ? r.positions : [];
-  const now = positions.find(p => p && p.to == null) || null;
+  const now = positions.find(p => p && isCurrent(p)) || null;
   const fit = fitOf(r.fit),
     S = rawPerson.shape,
     D = S.positions.element.shape.description;
@@ -300,7 +302,7 @@ export function personOf(raw: Partial<RawPerson> | null | undefined, source: str
       company: p.company ?? null,
       from: p.from ?? null,
       to: p.to ?? null,
-      current: p.to == null,
+      current: isCurrent(p),
       ...(holds(D, p.description) ? { summary: p.description } : {})
     })),
     education: Array.isArray(r.education)

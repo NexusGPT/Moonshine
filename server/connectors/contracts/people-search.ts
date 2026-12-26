@@ -57,7 +57,13 @@ export const rawPerson = z
     headline: maybeText,
     location: maybeText,
     url: maybeText,
-    positions: z.array(position.extend({ description: upTo(LIMITS.description).nullable().optional() })),
+    /** current: whether the person holds the job today, when the service says it; else a job with no end is a current one */
+    positions: z.array(
+      position.extend({
+        description: upTo(LIMITS.description).nullable().optional(),
+        current: z.boolean().optional()
+      })
+    ),
     education: z.array(z.object({ school: z.string(), degree: maybeText, field: maybeText }).strict()),
     skills: z.array(z.string()),
     languages: z.array(language),
