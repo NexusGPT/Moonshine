@@ -44,14 +44,16 @@ export function fromCopy(q: CrmPerson, p: Person): Shown {
 }
 export const fromPerson = (p: Person): Shown => ({
   summary: decode(p.summary || p.about).trim(),
-  jobs: (p.positions ?? []).map(x => ({
-    title: decode(x.title) || "Not stated",
-    at: [decode(x.company), decode(x.industry)].filter(Boolean).join(" · "),
-    company: decode(x.company),
-    site: x.website,
-    when: [span(x.from, x.to, new Date().getFullYear()), decode(x.location)].filter(Boolean).join(" · "),
-    text: decode(x.description)
-  })),
+  jobs: (p.positions ?? [])
+    .filter(x => !p.pdl || x.company || x.from || x.to || x.description || x.title !== p.headline)
+    .map(x => ({
+      title: decode(x.title) || "Not stated",
+      at: [decode(x.company), decode(x.industry)].filter(Boolean).join(" · "),
+      company: decode(x.company),
+      site: x.website,
+      when: [span(x.from, x.to, new Date().getFullYear()), decode(x.location)].filter(Boolean).join(" · "),
+      text: decode(x.description)
+    })),
   schools: (p.education ?? []).map(x => {
     const what = [x.degree, x.field].map(decode).filter(Boolean).join(", ");
     return {

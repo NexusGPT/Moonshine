@@ -111,3 +111,18 @@ test("a job the service says is over never stands as the current one: no 'now' w
     ]
   );
 });
+
+test("a person with no job today is named by their headline, not by a job that is over", () => {
+  const past = { title: "Planner", company: "Invented Works", from: "2015-03-01", to: "2019-01-01", current: false },
+    x = { id: "p2", name: "Invented Two", headline: "Bid manager, open to work", experience: [past] };
+  const p = pdlPerson(x, 0);
+  assert.deepEqual([p.headline, p.current], ["Bid manager, open to work", "Bid manager, open to work"]);
+  assert.deepEqual(
+    (p.positions ?? []).map(j => [j.title, j.company]),
+    [
+      ["Bid manager, open to work", ""],
+      ["Planner", "Invented Works"]
+    ]
+  );
+  assert.equal(pdlPerson({ id: "p3", name: "Invented Three" }, 0).current, "Role not given");
+});

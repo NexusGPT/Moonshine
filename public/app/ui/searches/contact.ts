@@ -146,10 +146,7 @@ export const outWords = (s: unknown) =>
   str(s)
     .replace(/^The people search\b/, `${APPSERVICE.searchHead}, the paid people search,`)
     .replace(/ The people already read are kept\./, "")
-    .replace(
-      / Add credits, then press Continue\./,
-      ` Add credits in ${APPSERVICE.search}, then press Get full info again.`
-    );
+    .replace(/ Add credits, then try again\./, ` Add credits in ${APPSERVICE.search}, then press Get full info again.`);
 export const noDot = (v: unknown) => str(v).replace(/[.\s]+$/, "");
 const asking = () => ({ text: `Asking ${APPSERVICE.search}`, again: false, busy: true });
 

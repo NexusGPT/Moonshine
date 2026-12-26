@@ -334,7 +334,7 @@ const WORDS: { [code: string]: [ErrorCode, string] | undefined } = {
 /** Out of credits has its own sentence, for every connector: a refusal whose own words name credits (renidly and pdl say "no credits left").
     The connector's words are only read for that one word, never shown. */
 export const OUT_OF_CREDITS =
-  "The people search has no credits left. The people already read are kept. Add credits, then press Continue.";
+  "The people search has no credits left. The people already read are kept. Add credits, then try again.";
 export function failOf(error: unknown): { code: ErrorCode; message: string; outOfCredits?: boolean } {
   const err = faultOf(error);
   if (err && err.name === "KeyFault") return { code: "unavailable", message: err.message ?? "" };

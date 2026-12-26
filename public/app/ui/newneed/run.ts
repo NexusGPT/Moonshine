@@ -6,6 +6,7 @@ import { APP } from "../../_kit/app.ts";
 import { O01X } from "../data.ts";
 import { notReady } from "../not-connected.ts";
 import { O01NEEDADD } from "../screen-searches.ts";
+import { pdlPerson } from "../searches/person.ts";
 import { AppStore } from "../store.ts";
 import { APPSERVICE } from "../words.ts";
 import { bodyOf } from "./counts.ts";
@@ -144,15 +145,10 @@ async function person(K: App, X: Needs, p: ServicePerson, search: string): Promi
         .join(""),
       headline: p.headline || "",
       location: p.location || "",
-      current: [p.title, p.company].filter(Boolean).join(" at "),
+      current: [p.title, p.company].filter(Boolean).join(" at ") || p.headline || "",
       skills: p.skills ?? [],
       languages: (p.languages ?? []).map(l => ({ name: l })),
-      positions: (p.experience ?? []).map(e => ({
-        title: e.title || "",
-        company: e.company || "",
-        from: e.from || null,
-        to: e.to || null
-      })),
+      positions: pdlPerson(p, id).positions,
       education: p.education ?? []
     },
     { search }
