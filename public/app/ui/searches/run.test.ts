@@ -3,9 +3,10 @@
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
 import { shared } from "../shared.ts";
-import { HELD, R, data } from "./base.ts";
+import { HELD, HERE, R, data } from "./base.ts";
 import { model } from "./model.ts";
 import { askPDL } from "./run.ts";
+import { loadRun } from "./run-more.ts";
 
 /* the few parts of a page's object that a test needs */
 const part = v => v;
@@ -84,4 +85,57 @@ test("the list of searches is made again while a run is asked: the run goes on i
   for (let j = 0; j < 30; j++) await Promise.resolve();
   assert.equal(model(K).L[0].people.length, 1);
   assert.equal(model(K).L[0].state, "Done");
+});
+
+test("a page opened again on a run that goes on: an answer lost, or a run another request holds, is read again until it ends", async () => {
+  Object.assign(globalThis, { window: { __appPdlAsk: true }, location: { search: "?nopdl=1" } });
+  mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const kept = { at: "t1", taken: 1 };
+  let asks = 0;
+  const run = (from: number) => ({
+    runId: "run-3",
+    status: kept.taken < 4 ? "running" : "done",
+    at: kept.at,
+    from,
+    progress: { taken: kept.taken, total: 4, done: kept.taken >= 4, pages: 1 },
+    people: Array.from({ length: kept.taken - from }, (_, i) => person(from + i))
+  });
+  mock.method(globalThis, "fetch", async (url: string, init?: { method?: string }) => {
+    const ok = (body: object) => ({ ok: true, status: 200, json: async () => body });
+    asks++;
+    if (asks === 1) return { ok: false, status: 502, json: async () => ({}) };
+    if (asks === 3) throw new TypeError("fetch failed");
+    if (init?.method !== "POST") return ok(run(Number(new URL(url, "http://x").searchParams.get("from"))));
+    if (asks === 5)
+      return ok({ ...run(kept.taken), people: [] }); /* held by another request, which reads one more person */
+    const from = asks === 7 ? kept.taken + 1 : kept.taken;
+    Object.assign(kept, { at: `t${asks}`, taken: from + 1 });
+    return ok(run(from));
+  });
+  const S = part({ k: "x0", at: 0, people: [], crit: [], state: "Running", run: { id: "run-3", status: "running" } }),
+    /* the draw that follows the first people starts the read-out of the rows, as visit.ts does */
+    K = part({
+      P: [],
+      redraw: () => (R.run = part({ s: 0, read: 0, tot: 9 })),
+      state: () => "one",
+      view: "o01-searches",
+      toast() {}
+    });
+  Object.assign(data(K), { searches: [{}], count: () => 1 });
+  HELD.m = part({ n: 1, L: [S] });
+  R.run = null;
+  R.runGo = undefined;
+  HERE.on = true;
+  loadRun(K, 0);
+  for (let i = 0; i < 12; i++) {
+    for (let j = 0; j < 40; j++) await Promise.resolve();
+    mock.timers.tick(3000);
+  }
+  mock.timers.reset();
+  assert.deepEqual(
+    S.people.map(p => p.id.replace(/^pdl-/, "")),
+    ["p0", "p1", "p2", "p3"]
+  );
+  assert.equal(S.state, "Done");
+  assert.ok(asks < 14, `it waits between two asks: ${asks}`);
 });

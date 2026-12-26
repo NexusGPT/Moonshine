@@ -7,24 +7,39 @@ import { decideAll, put } from "./keep.ts";
 import { model } from "./model.ts";
 import { runToNeed } from "./need-add.ts";
 import { keepPriv, pdlPerson, rnHead } from "./person.ts";
-import { endState, waitOf } from "./run.ts";
+import { RUN_FOLLOW_MS, RUN_POLL_MS, endState, waitOf } from "./run.ts";
 import { simRead } from "./similar-run.ts";
 import { stopTimer } from "./timer.ts";
 import { rnRun, saidOf, zeroOf } from "./why.ts";
 
-/* go on with a run kept on the server (after a reload): the same loop as a first run, from its id */
-function askMore(K: App, i: number, runId: string | undefined) {
+/** the body of an answer; undefined when the server may answer later, null when it refuses */
+const bodyOf = async (r: Response): Promise<RunAnswer | null | undefined> =>
+  r.ok ? await r.json() : r.status === 409 || r.status >= 500 ? undefined : null;
+const later = (f: () => void, ms: number) =>
+  setTimeout(() => {
+    if (R.runGo !== false) f();
+  }, ms);
+/* go on with a run kept on the server (after a reload): the same loop as a first run, from its id. A connection lost, or a run another
+ request reads, is read again from the people this page has, until RUN_FOLLOW_MS after its last news (since) */
+function askMore(K: App, i: number, runId: string | undefined, since = Date.now()) {
   const M = model(K),
     S = M.L[i];
   if (!S || closed(S)) return;
+  const again3s = () => {
+    if (Date.now() - since < RUN_FOLLOW_MS)
+      later(() => readOn(K, i, runId, Number(S.runP?.taken) || 0, since), RUN_POLL_MS);
+  };
   fetch("/api/v3/people-search/run", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ runId })
   })
-    .then(r => (r.ok ? r.json() : null))
-    .then((j: RunAnswer | null) => {
-      if (!j) return;
+    .then(bodyOf)
+    .then(j => {
+      if (j === null) return;
+      if (!j || (j.status === "running" && !j.waiting && j.at === S.runAt)) return again3s();
+      const have = Number(S.runP?.taken) || 0;
+      if ((j.from ?? 0) > have) return readOn(K, i, runId, have); /* a page this one never got */
       S.runAt = j.at;
       S.runP = { ...j.progress, status: j.status, ...rnRun(j) };
       addRunPeople(K, i, j.people || [], false, j.runId || runId);
@@ -32,13 +47,55 @@ function askMore(K: App, i: number, runId: string | undefined) {
       put(K, S, ["run", "state"]);
       if (shown()) again(K);
       if (j.progress && !j.progress.done && j.status === "running" && R.runGo !== false)
-        return j.waiting
-          ? setTimeout(() => {
-              if (R.runGo !== false) askMore(K, i, runId);
-            }, waitOf(j))
-          : askMore(K, i, runId);
+        return j.waiting ? later(() => askMore(K, i, runId), waitOf(j)) : askMore(K, i, runId);
     })
-    .catch(() => {});
+    .catch(again3s);
+}
+/** the people of a kept run from a place on, 1,000 at a time, then askMore while it runs */
+function readOn(K: App, i: number, runId: string | undefined, from: number, since = Date.now(), first = false) {
+  const M = model(K),
+    S = M.L[i];
+  if (!S || !runId) return;
+  const again3s = () => {
+    if (Date.now() - since < RUN_FOLLOW_MS) later(() => readOn(K, i, runId, from, since, first), RUN_POLL_MS);
+  };
+  fetch(`/api/v3/people-search/run/${encodeURIComponent(runId)}?from=${from}&count=1000`)
+    .then(bodyOf)
+    .then(j => {
+      if (j === null) return;
+      if (!j || !Array.isArray(j.people)) return again3s();
+      const news = j.at === S.runAt ? since : Date.now();
+      S.runId = j.runId;
+      S.runAt = j.at;
+      S.runP = { ...j.progress, status: j.status, ...rnRun(j) };
+      if (j.line) S.runLine = j.line;
+      addRunPeople(
+        K,
+        i,
+        j.people,
+        from === 0 && !S.people.length,
+        j.runId
+      ); /* the saved lines stay; the run's people not listed join them */
+      if (shown()) again(K);
+      const next = from + j.people.length;
+      if (j.people.length && next < (j.progress?.taken || 0)) return readOn(K, i, runId, next, news, first);
+      if (j.status !== "running") {
+        const z = zeroOf(S.runP);
+        if (z && (!S.pdlMiss || S.pdlMiss.t === "none" || S.pdlMiss.t === "zero")) {
+          S.pdlMiss = z;
+          if (shown()) again(K);
+        }
+        if (!first || S.state === "Running") {
+          endState(S, j.status);
+          put(K, S, ["run", "state"]);
+          if (shown()) again(K);
+        }
+      }
+      if (first) earlier(K, i, j.runId, !(Number(j.progress?.taken) > 0));
+      /* a run asked by this page itself (o01skGo) goes on there; the read-out of the rows (R.run) asks for nothing */
+      if (j.status === "running" && R.runGo !== false && !S.o01skGo) askMore(K, i, j.runId, news);
+    })
+    .catch(again3s);
 }
 /* Stop: the run's next ask is never made (its retry dropped, its answers no longer read, its press's key let go: no draw or reload asks
  it again), the server is told, the people that arrived stay */
@@ -113,36 +170,7 @@ export function loadRun(K: App, i: number) {
     S.o01skGo = S.run.status === "running";
     return simRead(K, i, S.run.id, 0);
   } /* the same run, by its id; never a second */
-  const page = (from: number): Promise<void> =>
-    fetch(`/api/v3/people-search/run/${encodeURIComponent(String(S.run?.id))}?from=${from}&count=1000`)
-      .then(r => (r.ok ? r.json() : null))
-      .then((j: RunAnswer | null) => {
-        if (!j || !Array.isArray(j.people)) return;
-        S.runId = j.runId;
-        S.runAt = j.at;
-        S.runP = { ...j.progress, status: j.status, ...rnRun(j) };
-        if (j.line) S.runLine = j.line;
-        addRunPeople(
-          K,
-          i,
-          j.people,
-          from === 0 && !S.people.length,
-          j.runId
-        ); /* the saved lines stay; the run's people not listed join them */
-        if (shown()) again(K);
-        if (j.people.length && from + j.people.length < (j.progress?.taken || 0)) return page(from + j.people.length);
-        if (j.status !== "running") {
-          const z = zeroOf(S.runP);
-          if (z && (!S.pdlMiss || S.pdlMiss.t === "none" || S.pdlMiss.t === "zero")) {
-            S.pdlMiss = z;
-            if (shown()) again(K);
-          }
-        }
-        earlier(K, i, j.runId, !(Number(j.progress?.taken) > 0));
-        if (j.status === "running" && R.runGo !== false && !(R.run?.s === i)) askMore(K, i, j.runId);
-      })
-      .catch(() => {});
-  page(0);
+  readOn(K, i, S.run.id, 0, Date.now(), true);
 }
 /* Their ids: the ones this page kept (run.prev) and, when the latest run kept nobody, the ones the server finds
  for it (GET people-search/runs/:id: the same caller, criteria and widen, started before it; a search saved before this change has no run.prev). Each

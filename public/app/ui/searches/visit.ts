@@ -114,12 +114,12 @@ function start(K: App, S: SearchRec, i: number) {
     askPDL(K, i);
   }
 }
-/** the people of a run made before: read back from the server, or asked for again under the same key when no answer came */
+/** the people of a run made before: read back from the server (one that still runs goes on, whoever is listed already), or asked for again under the same key when no answer came */
 function takeUp(K: App, S: SearchRec, i: number) {
   /* no answer came on this page: asked again when it is pressed or opened again, never by a drawing */
   if (S.runLost) return;
   const idle = !isGoing(S, i);
-  if (S.run?.id && (!S.people.length || S.listCut) && idle) loadRun(K, i);
+  if (S.run?.id && (!S.people.length || S.listCut || (S.run.status === "running" && !S.runLoad)) && idle) loadRun(K, i);
   else if (S.runKey && S.pdlMiss?.t !== "run" && !S.run?.id && !S.people.length && idle && okOf(K, S)) {
     startRun(K, i, 0);
     askPDL(K, i, false, S.runKey);
