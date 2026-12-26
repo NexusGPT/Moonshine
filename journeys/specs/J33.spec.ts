@@ -61,7 +61,7 @@ const SCREENS: { q: string; says: (w: typeof PRODUCT) => string[]; at?: string; 
   { q: "view=o01-need&tab=searches", says: w => [w.search] },
   { q: "view=o01-people", says: w => [w.search] },
   { q: "view=o01-person", says: w => [w.stages[5], w.search] },
-  { q: "view=o01-profile", says: w => [w.stages[3], w.network] },
+  { q: "view=o01-profile", says: w => [w.stages[3]] },
   { q: "view=o01-searches", says: w => [w.search] },
   { q: "view=o01-criteria", says: w => [w.search] },
   { q: "view=o01-search&state=manual", says: w => [w.search] },
@@ -226,7 +226,7 @@ test("J33: The words a person reads", async ({ page, app }: Fixtures) => {
     await open("view=o01-inbox&state=thread");
     await page.keyboard.press("Escape");
     await lines.nth(1).click();
-    await expect(own.locator("[data-s-ask]"), `${msg} (a colleague's: ask for it, no reply box)`).toHaveCount(1);
+    await expect(own.locator(".o01ib-ro"), `${msg} (a colleague's: ask them, no reply box)`).toContainText("ask them");
     await expect(own.locator("textarea"), msg).toHaveCount(0);
     await own.locator("[data-s-nt]").click();
     await page.locator('[data-s-ntch="ol"]').click();

@@ -23,7 +23,7 @@ test("a person of a recorded reply comes back in the contract's shape", async ()
     to: null
   });
   assert.equal(p.history[0].kind, "call");
-  assert.match(p.history[0].at, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+  assert.match(p.history[0].at, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}Z$/);
 });
 
 test("an unknown id throws the typed not-found error", async () => {

@@ -252,7 +252,7 @@ const ITEM = {
   fresh: 0,
   state: "Scheduled",
   need: 0,
-  at: new Date(2026, 11, 8, 9, 0).toISOString(),
+  at: "2026-12-08T08:00:00.000Z",
   fields: { key: { inc: ["planner"], exc: [] } }
 };
 const putSearches = v =>
@@ -266,7 +266,7 @@ async function period(d, { minute = 3, ok = true } = {}) {
   const r = await runSearches({
     db: JOBS,
     peopleSearch: await prism(),
-    now: new Date(2026, 11, 9 + d, 12, minute),
+    now: new Date(Date.UTC(2026, 11, 9 + d, 11, minute)),
     periodMinutes: 5
   });
   assert.equal(r.ok, ok, r.note);
@@ -341,7 +341,7 @@ test("a cursor the service refuses for good (a search it does not know): that ti
   const failed = await period(1, { ok: false });
   assert.deepEqual(
     [failed.state, failed.ranAt, (await chainDocs())[0].next],
-    ["Failed", new Date(2026, 11, 10, 12, 0).toISOString(), null]
+    ["Failed", "2026-12-10T11:00:00.000Z", null] /* noon in Brussels */
   );
   await period(1, { minute: 8 }); /* the timer's next tick of the same day: nothing is due */
   const again = await period(2);

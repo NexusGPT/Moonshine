@@ -5,12 +5,14 @@ import { Button } from "@astryxdesign/core/Button";
 import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
 import type { App, Criterion, Person } from "../../../../src/screen-types.ts";
 import { Face, Html, Icon, Press } from "../../_kit/react/kit.tsx";
+import { AddToSequence } from "../sequences/pick.tsx";
 import { O01CO } from "../data.ts";
 import { O01NEEDPAGE as P } from "../screen-need.ts";
 import { NoContact, None, Pill, Profile, StepPill, Text, Tokens, Two } from "../table/cells.tsx";
 import type { Col } from "../table/model.ts";
 import type { Draw } from "../table/table.tsx";
 import { saidOf } from "../verdicts.ts";
+import { APPWORDS } from "../words.ts";
 import { isReal } from "./facts.ts";
 
 /** the steps a person or the ticked people can be put at, then Skipped */
@@ -128,34 +130,23 @@ function Reading({ K, p, c }: { K: App; p: Person; c: Criterion }) {
 
 function Sequence({ K, p }: { K: App; p: Person }) {
   const name = P.seqOf(p),
-    step = P.stepOf(p),
-    i = K.idx(p),
-    menu = `sq:${i}`,
-    { T } = P;
+    step = P.stepOf(p);
   if (P.noContact(p)) return <None said="No sequence" />;
-  if (!isReal() && step >= 2)
-    return <Two a={P.SEQS[0]} b={step === 2 ? "Step 1 of 3, sent 2 December" : "Stopped on the reply"} />;
-  if (name) return <Two a={name} b="Added, waits for step 1" />;
+  if (name)
+    return (
+      <Two a={name} b={step >= 3 ? "Stopped on the reply" : step === 2 ? APPWORDS.stage(2) : "Waits for step 1"} />
+    );
   return (
-    <DropdownMenu
-      isMenuOpen={T.state.menu === menu}
-      onOpenChange={open => (open || T.state.menu === menu) && T.menu(open ? menu : null)}
+    <AddToSequence
+      K={K}
+      people={[p]}
+      onPick={s => P.addToSequence([K.idx(p)], s)}
       button={{
-        size: "sm",
         variant: "ghost",
         label: `Add ${p.short} to a sequence`,
         icon: <Icon name="plus" />,
-        children: "Add to a sequence",
-        "data-s-seqm": String(i)
+        children: "Add to a sequence"
       }}
-      items={(T.state.menu === menu ? P.SEQS : []).map((s, j) => ({
-        label: <span data-s-seqpick={j}>{s}</span>,
-        icon: <Icon name="workflow" />,
-        onClick: () => {
-          T.menu(null);
-          P.addToSequence([i], s);
-        }
-      }))}
     />
   );
 }

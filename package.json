@@ -30,9 +30,9 @@
     "setup:nexus-ai": "node connectors/ai-steps/nexus/setup.ts"
   },
   "dependencies": {
-    "@astryxdesign/core": "0.7.33",
+    "@astryxdesign/core": "0.7.34",
     "@stylexjs/stylex": "0.19.2",
-    "better-auth": "1.7.30",
+    "better-auth": "1.7.32",
     "mammoth": "1.13.1",
     "nodemailer": "10.6.6",
     "pdfjs-dist": "6.5.438",
@@ -44,16 +44,16 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.15",
-    "@playwright/test": "1.63.0",
+    "@playwright/test": "1.66.1",
     "@types/jsdom": "^30.0.0",
     "@types/node": "22.20.8",
     "@types/pg": "^8.23.1",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "jsdom": "31.0.1",
-    "knip": "6.44.1",
-    "playwright": "1.63.0",
+    "jsdom": "31.3.0",
+    "knip": "6.58.0",
+    "playwright": "1.66.1",
     "typescript": "5.9.3",
-    "vite": "8.4.2"
+    "vite": "8.4.6"
   }
 }

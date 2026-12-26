@@ -16,7 +16,7 @@ import { SaidLine } from "../missing.tsx";
 import { held, nothingConnected } from "../not-connected.ts";
 import { SEQ } from "../screen-sequences.ts";
 import type { Seq } from "./types.ts";
-import { APPBRAND, APPSENDING } from "../words.ts";
+import { APPSENDING } from "../words.ts";
 import { Editor } from "./editor.tsx";
 import { Channel, Closed, forWhom, Mark, Rich, State } from "./parts.tsx";
 import { People, PersonPanel, Results } from "./people.tsx";
@@ -236,7 +236,8 @@ function Steps({ K, s }: Of) {
 }
 
 function SendsFrom({ K, s }: Of) {
-  const from = [...new Set(s.steps.map(x => SEQ.CH[x.ch].from))];
+  const from = [...new Set(s.steps.map(x => SEQ.CH[x.ch].from))],
+    who = SEQ.sender(K, s);
   return (
     <section>
       <Title
@@ -254,9 +255,21 @@ function SendsFrom({ K, s }: Of) {
       </Title>
       {from.map(f => {
         const a = SEQ.account(f);
+        if (!who.me)
+          return (
+            <div key={f} className="ms-who o01sq-acc">
+              <Face who={who} size={24} />
+              <span>
+                <b>
+                  {who.n}, {a.name}
+                </b>
+                <small>They set it up. Change a step or a rule, and it sends from your account</small>
+              </span>
+            </div>
+          );
         return (
           <div key={f} className="ms-who o01sq-acc">
-            {a.is === "on" || a.is === "sample" ? <Face who={SEQ.me(K)} size={24} /> : <Icon name="plug" size={16} />}
+            {a.is === "on" || a.is === "sample" ? <Face who={who} size={24} /> : <Icon name="plug" size={16} />}
             <span>
               {a.is === "on" || a.is === "sample" ? (
                 <>
@@ -322,7 +335,7 @@ function Settings({ K, s }: Of) {
         >
           Language
         </Title>
-        <small>One text per language. {APPBRAND.name} picks the language of each profile.</small>
+        <small>The language Write with AI uses. Texts already written stay as they are.</small>
       </section>
     </aside>
   );

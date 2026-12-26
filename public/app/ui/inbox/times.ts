@@ -43,3 +43,9 @@ export const whenIn = (day: string | undefined) =>
       : /^[A-Z][a-z]+ \d{4}$/.test(day)
         ? `in ${day}`
         : `on ${day}`;
+/** tomorrow at 09:00 on the clock of whoever looks */
+export const tomorrowAt9 = (now = new Date()) =>
+  new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 9).toISOString();
+/** whether a conversation is still snoozed: until its time comes, or the person writes again */
+export const asleep = (c: { snooze?: string | null; snoozedAt?: number }, lastTheirs?: number, now = Date.now()) =>
+  Date.parse(c.snooze ?? "") > now && !((lastTheirs ?? 0) > (c.snoozedAt ?? now));

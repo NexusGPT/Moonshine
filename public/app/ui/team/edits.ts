@@ -30,7 +30,8 @@ export function rights(m: MemberRow) {
   const d = CREW.serverTeam(),
     who = d?.members.find(x => x.memberId === m.d.id);
   if (!d || !who || !CREW.leads()) return null;
-  const last = m.d.role === "lead" && d.members.filter(x => x.role === "partner" && x.access !== "ended").length <= 1;
+  /* a person invited who has not signed up leads nobody yet, as the server counts (usecases/team/scope.ts keepsLead) */
+  const last = m.d.role === "lead" && !d.members.some(x => x !== who && x.role === "partner" && x.access === "active");
   return {
     who,
     last,

@@ -10,7 +10,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
-import { parseArgs, ensureEnv, signInOf, openLine, SECRET_NAMES } from "./up.ts";
+import { parseArgs, ensureEnv, envWith, signInOf, openLine, setupCodeIn, SECRET_NAMES } from "./up.ts";
+import { invitationCheck } from "../server/app/identity/invitations.ts";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const UP = path.join(ROOT, "scripts", "up.ts");
@@ -94,6 +95,24 @@ test("the arguments: --settings, --port, --name, --down; defaults otherwise", ()
   assert.throws(() => parseArgs(["--port", "x"]), /port/);
 });
 
+test("MOONSHINE_SETTINGS and MOONSHINE_PORT count from the shell and from .env; the shell wins, an option wins over both", () => {
+  const dir = scratch(),
+    file = path.join(dir, ".env");
+  assert.deepEqual(envWith(file, { MOONSHINE_PORT: "4100" }), { MOONSHINE_PORT: "4100" }, "no .env yet");
+  writeFileSync(file, "MOONSHINE_PORT=4200\nMOONSHINE_SETTINGS=mine.yaml\n");
+  const picked = (argv: string[], shell: NodeJS.ProcessEnv) => {
+    const { settings, port } = parseArgs(argv, envWith(file, shell));
+    return [settings, port];
+  };
+  assert.deepEqual(picked([], {}), ["mine.yaml", 4200]);
+  assert.deepEqual(picked([], { MOONSHINE_SETTINGS: "shell.yaml" }), ["shell.yaml", 4200]);
+  assert.deepEqual(picked(["--settings", "typed.yaml", "--port", "4300"], { MOONSHINE_PORT: "4100" }), [
+    "typed.yaml",
+    4300
+  ]);
+  rmSync(dir, { recursive: true, force: true });
+});
+
 test("the sign-in of a settings file is read without a package (a fresh machine has none)", () => {
   assert.equal(signInOf(readFileSync(path.join(ROOT, "server/connectors/fixtures/settings.yaml"), "utf8")), "fixture");
   assert.equal(signInOf(readFileSync(path.join(ROOT, "moonshine.settings.yaml"), "utf8")), "local");
@@ -104,6 +123,19 @@ test("the sign-in of a settings file is read without a package (a fresh machine 
 
 test("the last line names the address on localhost", () => {
   assert.equal(openLine(6981), "Moonshine is open at http://localhost:6981");
+});
+
+test("the setup code is read from the line the app prints, the last start's when the log holds two", async () => {
+  const start = () =>
+    new Promise<string>(print => {
+      const query = async () => ({ rows: [{ taken: false }], rowCount: 1 });
+      invitationCheck(Object.assign(Object.create(null), { query }), { env: { MOONSHINE_LISTEN: "all" }, print });
+    });
+  const [before, now] = [await start(), await start()];
+  const code = setupCodeIn(`app-1  | ${before}\napp-1  | ${now}\napp-1  | [server] on :4000\n`);
+  assert.match(code ?? "", /^\S{4}-\S{4}-\S{4}$/);
+  assert.ok(now.endsWith(`: ${code}`), "the last one");
+  assert.equal(setupCodeIn("app-1  | [server] on :4000\n"), null);
 });
 
 test("docker-compose.yml: the app and a Postgres, the app on this machine only, no secret value in the file", () => {

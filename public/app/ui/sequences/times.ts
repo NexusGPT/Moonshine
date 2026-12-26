@@ -20,6 +20,9 @@ export function sendingTimes(sending: typeof APPSENDING, service: typeof APPSERV
      false), and one is connected; sending for real, or not known: queued, the next run sends it */
   const dryRuns = () => !notReady("messaging") && service?.live === false,
     dryNote = () => (dryRuns() ? ", dry run" : "");
+  /** where a message to come goes from, and when; in dry run, that it does not go */
+  const goesFrom = (account: string, when: string) =>
+    `${dryRuns() ? "Not sent: dry run. Would go" : "Goes"} from your ${account} ${when}`;
   const firstStep = (s: Pick<Seq, "rules"> = {}) => {
     const when = goesFirst(s)
       .replace(/^To/, "to")
@@ -33,5 +36,5 @@ export function sendingTimes(sending: typeof APPSENDING, service: typeof APPSERV
   /** the sending hours of a sequence, as its rule "Weekdays only" has them */
   const hours = (s: Pick<Seq, "rules">) =>
     `${rule(s, 1) ? "Weekdays" : "Every day"}, ${sending.start} to ${sending.end}, ${sending.place} time`;
-  return { plan, dueDay, goesAt, clock, goesFirst, dryRuns, dryNote, firstStep, rule, hours };
+  return { plan, dueDay, goesAt, clock, goesFirst, dryRuns, dryNote, goesFrom, firstStep, rule, hours };
 }

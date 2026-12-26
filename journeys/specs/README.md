@@ -17,7 +17,7 @@ test("J7: <the journey's name>", async ({ page, app, ids, plant, repoCopy }) => 
 
 - A step is named `<journey>#<number>`, its id in journeys/steps.json. A failing step prints `FAIL J7#2 <words>`, then the journey number, the step number, the file and line, and the assertion.
 - Give every `expect` a message that says what must hold: it is printed as the assertion.
-- `page` opens the app on its address: `await page.goto("/app/ui/index.html")`. The app runs in the pages' sample mode: there is no signed-in test person yet.
+- `page` opens the app on its address: `await page.goto("/app/ui/index.html")`. The database holds the sample agency and nobody is signed in: `await app.signIn(page, "R1")` signs in a test person of `journeys/lib/signin.ts`.
 - `ids.next()` gives the next record number of this file's range (journeys/ids.json); `ids.text("need")` gives `need-<number>`. Two files never get the same number.
 - `plant` sets a step's starting state on the scratch database before the step: `plant.state(key, document)`, `plant.rows(table, [row])`, `plant.sql(text, params)` to read what is stored, `plant.roster()` for the invented people of sample/roster.json (it fails, naming the missing file, until that file exists).
 - `repoCopy()` gives a terminal step a fresh temporary copy of the repository; what the step changes there never reaches the working tree.

@@ -9,6 +9,7 @@ import { keepLiveSends, liveSends } from "../../../connectors/live-sends.ts";
 import { ensureState } from "../../crm-copy/schema.ts";
 import { pauseAll } from "../../usecases/connections/pause-all.ts";
 import { bodyOf } from "../_body.ts";
+import { forgetDescribed } from "./boot.ts";
 import { reader, writer } from "./connections.ts";
 
 const bodySchema = z.object({ on: z.boolean({ error: "on is true or false" }) });
@@ -32,6 +33,7 @@ export const routes = [
         ctx.fail("refused", "real sending is set on the server: change APP_LIVE_SENDS there", "on");
       await ensureState(ctx.db);
       await keepLiveSends(ctx.db, on, who);
+      forgetDescribed(); /* the next boot says whether the messaging service sends for real now */
       console.log(`[app:live-sends] req=${ctx.requestId} user=${who} real sending ${on ? "on" : "off"}`);
       return { on, by: "screen", sending: on ? 0 : await pauseAll(ctx.db) };
     }

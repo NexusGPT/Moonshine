@@ -1,5 +1,7 @@
 import type { Need, Needs, Sched, Search } from "../../../../src/screen-types.ts";
-import { dayNth, nextDates, nextDay, timeWords } from "../need-dates.ts";
+import { clockOf, shownIn, timeOf } from "../../../../src/zone-clock.ts";
+import { dayNth, nextDay, timeWords } from "../need-dates.ts";
+import { APPSENDING } from "../words.ts";
 
 export const DAY = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
   DAYL = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -73,11 +75,51 @@ export function readSched(text: unknown) {
   if (/\bdays?\b/.test(lo)) return { rep: "day", n, at };
   return null;
 }
-export function nextRuns(f: Sched, made: number) {
-  return f.rep === "once" ? [timeWords(f.date || "")] : nextDates(f, 3, made).map(whenText);
+/* of a zone's clock (src/zone-clock.ts): its day stands in the UTC fields */
+const weekday = (d: Date) => (d.getUTCDay() + 6) % 7;
+const dayNo = (d: Date) => Math.floor(d.getTime() / 864e5);
+const every = (count: number, n: number) => ((count % n) + n) % n === 0;
+
+/** The next `k` runs of a repeating schedule: the times the server's searchDue (server/app/schedule/when.ts) runs it at, counted like it
+    from when the search was made, on the clock of `zone`, the sending hours' (words.ts APPSENDING.zone). None for one that runs once. */
+export function nextDates(f: Sched, k: number, made: Date | number, zone: string, now: Date = new Date()): Date[] {
+  if (f.rep === "once") return [];
+  const first = f.first ? timeOf(new Date(`${f.first}Z`), zone) : null,
+    out = first && first > now ? [first] : [],
+    after = out[0] || now,
+    today = clockOf(now, zone),
+    base = Number.isFinite(+made) && +made > 0 ? clockOf(new Date(made), zone) : new Date(Date.UTC(1970, 0, 5)),
+    [hh, mm] = f.at.split(":").map(Number);
+  for (let d = 0; d < 800 && out.length < k; d++) {
+    const day = new Date((dayNo(today) + d) * 864e5),
+      ok =
+        f.rep === "week"
+          ? (f.days || []).includes(weekday(day)) &&
+            every((dayNo(day) - weekday(day) - dayNo(base) + weekday(base)) / 7, f.n)
+          : f.rep === "month"
+            ? day.getUTCDate() === f.dom &&
+              every((day.getUTCFullYear() - base.getUTCFullYear()) * 12 + day.getUTCMonth() - base.getUTCMonth(), f.n)
+            : (!f.only || f.only.includes(weekday(day))) && (f.rep === "hour" || every(dayNo(day) - dayNo(base), f.n));
+    if (!ok) continue;
+    for (let h = hh; h <= (f.rep === "hour" ? 18 : hh); h += f.n) {
+      const t = timeOf(new Date(day.getTime() + (h * 60 + mm) * 6e4), zone);
+      if (t > after && out.length < k) out.push(t);
+    }
+  }
+  return out;
 }
-function whenText(t: Date) {
-  const NOW = new Date();
+
+/** A time, or now, on the clock searches run by: the one of the sending hours. */
+export const onClock = (t: Date = new Date()) => shownIn(t, APPSENDING.zone);
+/** The next `k` runs of a schedule. */
+const runsOf = (f: Sched, k: number, made: number) => nextDates(f, k, made, APPSENDING.zone);
+export const nextRun = (f: Sched, made: number): Date | undefined => runsOf(f, 1, made)[0];
+export function nextRuns(f: Sched, made: number) {
+  return f.rep === "once" ? [timeWords(f.date || "")] : runsOf(f, 3, made).map(whenText);
+}
+function whenText(at: Date) {
+  const t = onClock(at),
+    NOW = onClock();
   {
     const dd = Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date(NOW).setHours(0, 0, 0, 0)) / 864e5),
       hm = `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
@@ -91,15 +133,16 @@ function whenText(t: Date) {
   }
 }
 /* The next run in the few words of a row, the tile and the side bar: "Thu 07:00" within six days, "14 Dec" later; "None" for no next run */
-export function shortText(t: Date) {
-  const NOW = new Date(),
+export function shortText(at: Date) {
+  const t = onClock(at),
+    NOW = onClock(),
     dd = Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date(NOW).setHours(0, 0, 0, 0)) / 864e5);
   return dd < 7
     ? `${DAY[wd(t)]} ${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`
     : `${t.getDate()} ${MONTH[t.getMonth()].slice(0, 3)}`;
 }
 export const nextOf = (f: Sched | null | undefined, made: number) => {
-  const t = f && f.rep !== "once" ? nextDates(f, 1, made)[0] : null;
+  const t = f && f.rep !== "once" ? nextRun(f, made) : null;
   return t ? shortText(t) : "None";
 };
 /* The schedule of a stored search: its own, else the one its words read as (readSched), else every Monday at 07:00 */
@@ -112,8 +155,8 @@ export function nextOfNeed(items: Search[], n: number | null) {
     .filter(
       it => !it.paused && !it.archived && it.draft !== true && (n == null || it.need == null || Number(it.need) === n)
     )
-    .map(it => nextDates(schedOf(it), 1, Date.parse(it.at || ""))[0])
-    .filter(Boolean)
+    .map(it => nextRun(schedOf(it), Date.parse(it.at || "")))
+    .filter(t => t !== undefined)
     .sort((a, b) => a.getTime() - b.getTime());
   return ts.length ? shortText(ts[0]) : "None";
 }
@@ -139,7 +182,7 @@ export const draftOf = (f: Sched): Sched => ({ ...f, days: [...(f.days || [0])],
 /** another way to repeat, with what that way needs; the window shows no days for an hourly or daily one */
 export const withRep = (f: Sched, set: Pick<Sched, "rep"> & Partial<Sched>): Sched => {
   const { only: _only, ...g } = { ...f, ...set };
-  if (g.rep === "once") g.date = g.date || nextDay(1).toLocaleDateString("en-CA");
+  if (g.rep === "once") g.date = g.date || nextDay(1, onClock()).toLocaleDateString("en-CA");
   if (g.rep === "week" && !g.days?.length) g.days = [0];
   return { ...g, dom: g.dom || 1 };
 };

@@ -6,54 +6,101 @@ import assert from "node:assert/strict";
 import { closingPassed, searchDue, stepDue, awaitsAcceptance, zonePlace } from "./when.ts";
 
 import type { Schedule } from "./stored-docs.ts";
-const at = s => new Date(s); /* local time: the screens draw the schedule in the server's local time too */
+const ZONE = "Europe/Brussels";
+const at = (s: string) => new Date(`${s}+01:00`); /* Brussels in winter, whatever the clock of this machine */
 
 test("a daily search at 12:00 is due once the tick passes 12:00, not before, not twice", () => {
   const f: Schedule = { rep: "day", n: 1, at: "12:00" };
-  assert.equal(searchDue(f, { since: at("2026-12-09T11:50"), now: at("2026-12-09T11:55") }), null);
+  assert.equal(searchDue(f, { zone: ZONE, since: at("2026-12-09T11:50"), now: at("2026-12-09T11:55") }), null);
   assert.deepEqual(
-    searchDue(f, { since: at("2026-12-09T11:55"), now: at("2026-12-09T12:00") }),
+    searchDue(f, { zone: ZONE, since: at("2026-12-09T11:55"), now: at("2026-12-09T12:00") }),
     at("2026-12-09T12:00")
   );
-  assert.equal(searchDue(f, { since: at("2026-12-09T12:00"), now: at("2026-12-09T12:05") }), null);
+  assert.equal(searchDue(f, { zone: ZONE, since: at("2026-12-09T12:00"), now: at("2026-12-09T12:05") }), null);
+});
+
+test("a schedule runs at its hour in the zone, before and after the clocks change", () => {
+  const f: Schedule = { rep: "day", n: 1, at: "07:00" };
+  const ran = (zone: string, day: string) =>
+    searchDue(f, { zone, since: new Date(`${day}T00:00Z`), now: new Date(`${day}T23:59Z`) })?.toISOString();
+  assert.equal(ran("Europe/Brussels", "2027-03-27"), "2027-03-27T06:00:00.000Z");
+  assert.equal(ran("Europe/Brussels", "2027-03-28"), "2027-03-28T05:00:00.000Z", "the day summer time starts");
+  assert.equal(ran("America/New_York", "2027-03-28"), "2027-03-28T11:00:00.000Z");
+  assert.equal(ran("America/New_York", "2026-11-01"), "2026-11-01T12:00:00.000Z", "the day summer time ends");
+  const night = { ...f, at: "02:30" };
+  for (const [zone, since, gone] of [
+    ["Europe/Brussels", "2027-03-28T00:00Z", "2027-03-28T01:30:00.000Z"],
+    ["America/New_York", "2027-03-14T05:00Z", "2027-03-14T07:30:00.000Z"]
+  ])
+    assert.equal(
+      searchDue(night, { zone, since: new Date(since), now: new Date("2027-03-28T04:00Z") })
+        ? searchDue(night, { zone, since: new Date(since), now: new Date(gone) })?.toISOString()
+        : null,
+      gone,
+      "an hour the change leaves out is the one after it"
+    );
+  const monday: Schedule = { rep: "week", n: 1, days: [0], at: "07:00" };
+  assert.equal(
+    searchDue(monday, {
+      zone: "Asia/Tokyo",
+      since: new Date("2026-12-13T00:00Z"),
+      now: new Date("2026-12-13T22:00Z")
+    })?.toISOString(),
+    "2026-12-13T22:00:00.000Z",
+    "Monday 07:00 in Tokyo is still Sunday elsewhere"
+  );
+  assert.equal(
+    searchDue(
+      { rep: "day", n: 1, at: "07:00", first: "2026-12-24T07:00" },
+      { zone: "Asia/Tokyo", since: new Date("2026-12-23T00:00Z"), now: new Date("2026-12-23T22:00Z") }
+    )?.toISOString(),
+    "2026-12-23T22:00:00.000Z",
+    "the first run too"
+  );
 });
 
 test("every 3 days counts from the anchor's day", () => {
   const f: Schedule = { rep: "day", n: 3, at: "07:00" },
     anchor = at("2026-12-01T10:00");
-  assert.equal(searchDue(f, { since: at("2026-12-03T00:00"), now: at("2026-12-03T08:00"), anchor }), null);
+  assert.equal(searchDue(f, { zone: ZONE, since: at("2026-12-03T00:00"), now: at("2026-12-03T08:00"), anchor }), null);
   assert.deepEqual(
-    searchDue(f, { since: at("2026-12-04T00:00"), now: at("2026-12-04T08:00"), anchor }),
+    searchDue(f, { zone: ZONE, since: at("2026-12-04T00:00"), now: at("2026-12-04T08:00"), anchor }),
     at("2026-12-04T07:00")
   );
 });
 
 test("weekly: only the chosen days (0 is Monday), every n weeks from the anchor's week", () => {
   const f: Schedule = { rep: "week", n: 1, days: [5], at: "12:00" }; /* Saturday */
-  assert.equal(searchDue(f, { since: at("2026-12-11T00:00"), now: at("2026-12-11T13:00") }), null); /* a Friday */
+  assert.equal(
+    searchDue(f, { zone: ZONE, since: at("2026-12-11T00:00"), now: at("2026-12-11T13:00") }),
+    null
+  ); /* a Friday */
   assert.deepEqual(
-    searchDue(f, { since: at("2026-12-12T11:00"), now: at("2026-12-12T12:01") }),
+    searchDue(f, { zone: ZONE, since: at("2026-12-12T11:00"), now: at("2026-12-12T12:01") }),
     at("2026-12-12T12:00")
   );
   const two: Schedule = { rep: "week", n: 2, days: [1], at: "09:00" },
     anchor = at("2026-11-30T10:00"); /* the anchor's week starts Monday 30 November */
   assert.deepEqual(
-    searchDue(two, { since: at("2026-12-01T08:00"), now: at("2026-12-01T09:30"), anchor }),
+    searchDue(two, { zone: ZONE, since: at("2026-12-01T08:00"), now: at("2026-12-01T09:30"), anchor }),
     at("2026-12-01T09:00")
   );
-  assert.equal(searchDue(two, { since: at("2026-12-08T08:00"), now: at("2026-12-08T09:30"), anchor }), null);
+  assert.equal(
+    searchDue(two, { zone: ZONE, since: at("2026-12-08T08:00"), now: at("2026-12-08T09:30"), anchor }),
+    null
+  );
 });
 
 test("monthly on a day of the month, every n months from the anchor's month", () => {
   const f: Schedule = { rep: "month", n: 3, dom: 9, at: "12:00" },
     anchor = at("2026-12-01T10:00");
   assert.deepEqual(
-    searchDue(f, { since: at("2026-12-09T11:00"), now: at("2026-12-09T12:00"), anchor }),
+    searchDue(f, { zone: ZONE, since: at("2026-12-09T11:00"), now: at("2026-12-09T12:00"), anchor }),
     at("2026-12-09T12:00")
   );
-  assert.equal(searchDue(f, { since: at("2027-01-09T11:00"), now: at("2027-01-09T12:30"), anchor }), null);
+  assert.equal(searchDue(f, { zone: ZONE, since: at("2027-01-09T11:00"), now: at("2027-01-09T12:30"), anchor }), null);
   assert.deepEqual(
-    searchDue(f, { since: at("2027-03-09T11:00"), now: at("2027-03-09T12:30"), anchor }),
+    searchDue(f, { zone: ZONE, since: at("2027-03-09T11:00"), now: at("2027-03-09T12:30"), anchor }),
     at("2027-03-09T12:00")
   );
 });
@@ -61,37 +108,37 @@ test("monthly on a day of the month, every n months from the anchor's month", ()
 test("hourly runs from the hour of at to 18:00, every n hours", () => {
   const f: Schedule = { rep: "hour", n: 2, at: "08:30" };
   assert.deepEqual(
-    searchDue(f, { since: at("2026-12-09T10:00"), now: at("2026-12-09T10:31") }),
+    searchDue(f, { zone: ZONE, since: at("2026-12-09T10:00"), now: at("2026-12-09T10:31") }),
     at("2026-12-09T10:30")
   );
-  assert.equal(searchDue(f, { since: at("2026-12-09T11:00"), now: at("2026-12-09T11:59") }), null);
+  assert.equal(searchDue(f, { zone: ZONE, since: at("2026-12-09T11:00"), now: at("2026-12-09T11:59") }), null);
   assert.deepEqual(
-    searchDue(f, { since: at("2026-12-09T18:00"), now: at("2026-12-09T20:59") }),
+    searchDue(f, { zone: ZONE, since: at("2026-12-09T18:00"), now: at("2026-12-09T20:59") }),
     at("2026-12-09T18:30"),
     "the screen's last hour is 18"
   );
-  assert.equal(searchDue(f, { since: at("2026-12-09T18:31"), now: at("2026-12-09T23:59") }), null);
+  assert.equal(searchDue(f, { zone: ZONE, since: at("2026-12-09T18:31"), now: at("2026-12-09T23:59") }), null);
 });
 
 test("once: an ISO day or the screen's '1 December' form", () => {
   assert.deepEqual(
     searchDue(
       { rep: "once", date: "2026-12-09", at: "09:00" },
-      { since: at("2026-12-09T08:00"), now: at("2026-12-09T09:05") }
+      { zone: ZONE, since: at("2026-12-09T08:00"), now: at("2026-12-09T09:05") }
     ),
     at("2026-12-09T09:00")
   );
   assert.deepEqual(
     searchDue(
       { rep: "once", date: "9 December", at: "09:00" },
-      { since: at("2026-12-09T08:00"), now: at("2026-12-09T09:05") }
+      { zone: ZONE, since: at("2026-12-09T08:00"), now: at("2026-12-09T09:05") }
     ),
     at("2026-12-09T09:00")
   );
   assert.equal(
     searchDue(
       { rep: "once", date: "9 December", at: "09:00" },
-      { since: at("2026-12-09T09:00"), now: at("2026-12-10T09:05") }
+      { zone: ZONE, since: at("2026-12-09T09:00"), now: at("2026-12-10T09:05") }
     ),
     null
   );
@@ -106,7 +153,11 @@ test("a schedule the job cannot read is never due", () => {
     { rep: "week", n: 1, days: [], at: "09:00" }
   ])
     assert.equal(
-      searchDue(JSON.parse(JSON.stringify(f)), { since: at("2026-12-01T00:00"), now: at("2026-12-09T23:00") }),
+      searchDue(JSON.parse(JSON.stringify(f)), {
+        zone: ZONE,
+        since: at("2026-12-01T00:00"),
+        now: at("2026-12-09T23:00")
+      }),
       null,
       JSON.stringify(f)
     ); /* as the stored document gives it */
@@ -188,9 +239,9 @@ test("a zone in words is its place", () => {
 
 test("a closing day written without a year is the one near today", () => {
   const now = new Date(2026, 11, 23, 15, 0);
-  assert.equal(closingPassed("2 January", now), false);
-  assert.equal(closingPassed("23 December", now), false);
-  assert.equal(closingPassed("22 December", now), true);
-  assert.equal(closingPassed("22 December 2027", now), false);
-  assert.equal(closingPassed("", now), false);
+  assert.equal(closingPassed("2 January", now, ZONE), false);
+  assert.equal(closingPassed("23 December", now, ZONE), false);
+  assert.equal(closingPassed("22 December", now, ZONE), true);
+  assert.equal(closingPassed("22 December 2027", now, ZONE), false);
+  assert.equal(closingPassed("", now, ZONE), false);
 });

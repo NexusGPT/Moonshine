@@ -1,9 +1,10 @@
 /* The copy through the CRM contract (server/connectors/contracts/crm.ts): the people, the clients and the open needs of the CRM
    connector the settings name, read a page at a time, written into the copy's own tables.
 
-   createContractCopy({ db, connector, name, log, sleep }) -> { start, stop, tick, status, runLoop, idle }
+   createContractCopy({ db, connector, name, keyedAt, log, sleep }) -> { start, stop, tick, status, runLoop, idle }
      connector  a function answering the connector object (the registry's, with the key typed on Connections), or the object itself
      name       the connector's name in the settings: every line this copy writes carries it in its raw column (raw.connector)
+     keyedAt    a function answering when the CRM's key was last typed, or undefined: no key typed here
 
    WHAT A RUN DOES
      order     people (listPeople), clients (listClients), needs (listNeeds with state "open"); each a page at a time, the cursor is the
@@ -26,12 +27,15 @@
      nightly   tick({ nightly: true }) goes on with a run a rate limit stopped, and copies again a CRM whose last run started more than
                20 hours ago. It never starts a CRM's first copy: a person does.
      no key    a page that answers not-connected ends the run "stopped" before anything is counted: no other list is asked, no line is
-               marked removed, and the cursor stays where it is for the next start.
+               marked removed, and the cursor stays where it is for the next start. A connector that answers null (another CRM
+               was picked) ends it the same way.
      progress  crm_sync_run.progress = { engine: "connector", connector, objects: { people, clients, needs: { read, written, failed,
                pagesFailed, removed } }, error?, reason? }; cursor = { object, after, pages }.
      steps     one step = one page: its lines, the cursor and the progress are written in ONE transaction, so a stop or a crash never
                loses or repeats a page. start resumes a stopped run at its cursor; start and tick take up a run of this CRM whose
-               heartbeat is old, which a restart left behind.
+               heartbeat is old, which a restart left behind: a loop writes it each BEAT_MS, however long a page takes. A run
+               started before the CRM's key last changed ends instead: the key may be of another account, where its place says
+               nothing.
      logs      the object, counts and a code (log.ts). Never a name, an e-mail, a phone or a text of the CRM. */
 
 import { randomUUID } from "node:crypto";
@@ -39,7 +43,7 @@ import { person as personShape, client as clientShape, need as needShape } from 
 import { ConnectorError } from "../../connectors/errors.ts";
 import { faultOf } from "../db/database.ts";
 import { loadRun } from "./run-state.ts";
-import { NIGHTLY_GAP_HOURS } from "./run.ts";
+import { BEAT_MS, NIGHTLY_GAP_HOURS } from "./run.ts";
 import { ensureCrmCopy, countsOf } from "./schema.ts";
 import { makeLog, consoleLog } from "./log.ts";
 import { isObject, plain } from "./common.ts";
@@ -258,24 +262,27 @@ const REASON: Record<string, string> = {
   invalid: "the CRM's answer was not in the contract's shape",
   internal: "the CRM connector failed",
   "rate-limited": "the CRM asks to wait before the next call",
-  "not-wired": "no CRM connector is loaded"
+  "not-wired": "the CRM of this copy is not in use now",
+  "new-key": "the CRM's key was changed: the copy starts again from the first page"
 };
 
 /** How long a page waits before it is asked again when the CRM names no time, one a try; a longer wait than MAX_WAIT is not sat out. */
 const WAITS = [2_000, 10_000, 30_000];
-const MAX_WAIT = 30_000; /* well under STALE_HEARTBEAT_SECONDS: a run that waits is not taken for a dead one */
+const MAX_WAIT = 30_000; /* a longer wait is left to the next start */
 const BUSY = new Set(["rate-limited", "unavailable", "busy"]);
 
 export function createContractCopy({
   db,
   connector,
   name,
+  keyedAt = async () => undefined,
   log: sink = consoleLog,
   sleep = ms => new Promise(done => setTimeout(done, ms))
 }: {
   db: Database;
   connector: Partial<CrmLists> | null | (() => Partial<CrmLists> | null | Promise<Partial<CrmLists> | null>);
   name: string;
+  keyedAt?: () => Promise<string | undefined>;
   log?: import("./log.ts").Sink;
   sleep?: (ms: number) => Promise<unknown>;
 }) {
@@ -352,6 +359,10 @@ export function createContractCopy({
     );
   }
 
+  /** Whether a run started before the key last changed. */
+  const beforeKey = async (run: Pick<SyncRunRow, "startedAt">) =>
+    Date.parse(run.startedAt) < Date.parse((await keyedAt()) ?? "");
+
   /** One step: one page of the cursor's object, or the end. Answers { ended, state }. */
   async function step(id: string): Promise<StepEnd & { wait?: number }> {
     const run = await loadRun(db, id);
@@ -370,6 +381,10 @@ export function createContractCopy({
       await finish(id, "done", progress);
       return { ended: true, state: "done" };
     }
+    if (await beforeKey(run)) {
+      await finish(id, "stopped", { ...progress, lastCode: "new-key", reason: REASON["new-key"] });
+      return { ended: true, state: "stopped" };
+    }
     const object = cursor.object,
       p = progress.objects[object];
     const nextObject = (): Cursor => ({ object: OBJECTS[OBJECTS.indexOf(object) + 1] ?? "end", after: null, pages: 0 });
@@ -379,11 +394,15 @@ export function createContractCopy({
     } catch (e) {
       c = null;
     }
-    const read = c?.[LISTS[object].fn];
+    if (!c) {
+      await finish(id, "stopped", { ...progress, lastCode: "not-wired", reason: REASON["not-wired"] });
+      return { ended: true, state: "stopped" };
+    }
+    const read = c[LISTS[object].fn];
     const got =
       typeof read === "function"
         ? await readPage(input => read.call(c, input), object, cursor.after)
-        : { code: "not-wired" };
+        : { code: "internal" };
     if (got.code === "not-connected") {
       await finish(id, "stopped", { ...progress, lastCode: got.code, reason: REASON[got.code] });
       return { ended: true, state: "stopped" };
@@ -459,6 +478,12 @@ export function createContractCopy({
     });
     const rec = { stop: false, done };
     active.set(id, rec);
+    /* a page may take the CRM minutes: the run says it is alive while it waits for one */
+    const beat = setInterval(() => {
+      db.query("update crm_sync_run set heartbeat_at = now() where id = $1 and state = 'running'", [id]).catch(
+        () => {}
+      );
+    }, BEAT_MS);
     let steps = 0;
     try {
       for (;;) {
@@ -492,6 +517,7 @@ export function createContractCopy({
         for (let left = r.wait ?? 0; left > 0 && !rec.stop; left -= 1000) await sleep(Math.min(left, 1000));
       }
     } finally {
+      clearInterval(beat);
       active.delete(id);
       loopDone();
     }
@@ -500,21 +526,23 @@ export function createContractCopy({
   let lastLaunch: Promise<LoopEnd | undefined> = Promise.resolve(undefined);
   const launch = (id: string) => runLoop(id).catch(() => undefined);
 
-  const isOwn = (progress: unknown) => isProgress(progress) && progress.connector === name;
-  type Live = Pick<SyncRunRow, "id" | "progress"> & { stale: boolean };
+  /** Whether a run's place is one in this CRM's lists, read with the key in use. */
+  const isOwn = async (run: Pick<SyncRunRow, "progress" | "startedAt">) =>
+    isProgress(run.progress) && run.progress.connector === name && !(await beforeKey(run));
+  type Live = Pick<SyncRunRow, "id" | "progress" | "startedAt"> & { stale: boolean };
   async function liveRun() {
     const { rows }: Rows<Live> = await db.query(
-      `select id, progress, heartbeat_at < now() - make_interval(secs => ${STALE_HEARTBEAT_SECONDS}) as stale from crm_sync_run where state = 'running' limit 1`
+      `select id, progress, started_at, heartbeat_at < now() - make_interval(secs => ${STALE_HEARTBEAT_SECONDS}) as stale from crm_sync_run where state = 'running' limit 1`
     );
     return rows[0];
   }
   /**
-   * Takes up the run a restart left behind. False when it still runs, here or in another process. A run of another CRM is ended
-   * instead: its place says nothing about this one's lists.
+   * Takes up the run a restart left behind. False when it still runs, here or in another process. A run of another CRM, or of
+   * the key before, is ended instead: its place says nothing about this one's lists.
    */
   async function takeUp(run: Live) {
     if (!run.stale || active.has(run.id)) return false;
-    const own = isOwn(run.progress);
+    const own = await isOwn(run);
     const r = await db.query(
       `update crm_sync_run set heartbeat_at = now()${own ? "" : ", state = 'stopped', ended_at = now()"}
       where id = $1 and state = 'running' and heartbeat_at < now() - make_interval(secs => ${STALE_HEARTBEAT_SECONDS})`,
@@ -542,14 +570,14 @@ export function createContractCopy({
       const live = await liveRun();
       if (live) {
         if (!(await takeUp(live))) return { started: false, reason: "already-running" };
-        if (isOwn(live.progress)) id = live.id;
+        if (await isOwn(live)) id = live.id;
       }
       const {
         rows: [last]
-      }: Rows<Pick<SyncRunRow, "id" | "state" | "progress">> = await db.query(
-        "select id, state, progress from crm_sync_run order by started_at desc limit 1"
+      }: Rows<Pick<SyncRunRow, "id" | "state" | "progress" | "startedAt">> = await db.query(
+        "select id, state, progress, started_at from crm_sync_run order by started_at desc limit 1"
       );
-      if (!id && last && last.state === "stopped" && isOwn(last.progress)) {
+      if (!id && last && last.state === "stopped" && (await isOwn(last))) {
         /* why it stopped goes with the stop: a run that then ends well must not carry it */
         const r = await db.query(
           "update crm_sync_run set state = 'running', ended_at = null, heartbeat_at = now(), progress = progress - 'reason' - 'lastCode' where id = $1 and state = 'stopped'",
@@ -616,7 +644,7 @@ export function createContractCopy({
       const s = await start({ kind: "nightly", by: "tick", autorun });
       return { resumed: null, started: s.started ? s.id : null };
     }
-    if (!(await takeUp(run)) || !isOwn(run.progress)) return { resumed: null, started: null };
+    if (!(await takeUp(run)) || !(await isOwn(run))) return { resumed: null, started: null };
     if (autorun) lastLaunch = launch(run.id);
     return { resumed: run.id, started: null };
   }

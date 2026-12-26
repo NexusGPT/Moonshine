@@ -30,15 +30,15 @@ const { output, sample } = await runStep("read-need", { text });
   hands the step to the runner the settings name for it and answers `{ output, sample }` (the shape of the ai-steps
   contract; a wrong shape throws `StepError`).
 - The caller never names a runner, a model, a task id or a key: they are settings. A page shows `sample: true` with
-  the sample-answer line (`AiBadge.place`).
+  the sample-answer line (`AiSampleLine`, `public/app/ui/ai-sample-line.ts`).
 - The core imports no file of `connectors/_lib/nexus-client/`: `node scripts/check-policies.ts --rule core-nexus`
-  lists every place that still does (it is red until the core lanes have moved their calls to `runStep`).
+  checks it.
 
 ## The runners
 
 The settings file names the runner of each step (`ai_steps.<step>.runner`), else the runner of `connectors.ai-steps`:
 
-- `canned`: calls no model. For an input equal to one of the step's cases it answers that case's expected output; for any other input the first case's expected output with `sample: true`. A first start needs no key.
+- `canned`: calls no model. For an input equal to one of the step's cases it answers that case's expected output; for any other input the first case's expected output with `sample: true`. It answers in the app only when the database holds the sample agency (`node scripts/seed-sample.ts`); on any other installation the AI is "Not connected", and `runStep` throws `not-connected`.
 - `nexus`: the Nexus task runner (`connectors/ai-steps/nexus/`): one Nexus AI task per step, run on `POST <NEXUS_BASE_URL>/api/public/v1/skills/tasks/<id>/execute` with the key in the header `api-key`; its README tells how to make the tasks. The setup (`pnpm run setup:nexus-ai`) sends each step's schemas as the task's formats written out: every `$ref` replaced by the definition it names, and a `prefixItems` list sent as `items` with `anyOf` of its forms (`minItems` and `maxItems` the count when the list is closed); a format with more than 12 alternative forms (the branches of every `anyOf` and `oneOf` added up; 12 stands in for the model's own limit, past which it refuses a grammar as too large) is sent simpler: each group of alternative object forms becomes one object form holding every property (required only when every form requires it; fixed words become the list of them; different forms become their plain type), nested groups the same. The step folders stay as they are, and the app checks every answer against the step's own `output.schema.json` (an answer that does not hold is an error naming its first fault). A format that refers to itself in a circle stops the setup, naming the step. `--dry-run` prints per step: formats rewritten or kept as written (references written out: n; lists rewritten: n; simplified: input, output or not simplified; alternatives: input n to n, output n to n). A refusal of the service is thrown with the service's own message, long tokens masked.
 - `direct`: a model called through the common chat interface (`connectors/ai-steps/direct/`).
 
@@ -46,7 +46,7 @@ A runner is a connector of the kind `ai-steps`: its contract is `server/connecto
 
 ## The sample-answer line
 
-An answer with `sample: true` is shown with the sample-answer line of `public/app/ui/ai-badge.ts` (`AiBadge.SAMPLE_LINE`, one constant): the screen never shows a canned answer as the model's own.
+An answer with `sample: true` is shown with the sample-answer line: `AiSampleLine` of `public/app/ui/ai-sample-line.ts` draws it, with the words of `AiBadge.SAMPLE_LINE` (`public/app/ui/ai-badge.ts`, one constant): the screen never shows a canned answer as the model's own.
 
 ## Run the cases
 
@@ -57,7 +57,7 @@ An answer with `sample: true` is shown with the sample-answer line of `public/ap
 
 ## A run on a real model
 
-Measured on 10 December 2026 through the Nexus runner, on tasks made by `pnpm run setup:nexus-ai --model-name claude-fable-5-1 --model-provider ANTHROPIC`. Each case ran once with `pnpm run cases <step> --runner nexus`.
+Measured on 10 December 2026 through the Nexus runner, on tasks made by `pnpm run setup:nexus-ai --model-name claude-fable-5-1 --model-provider ANTHROPIC`. Each case of that day ran once with `pnpm run cases <step> --runner nexus`. Cases added since then are not in the table.
 
 | Step | Cases | Holds in the format | Same choices | Equal in every field |
 |---|---|---|---|---|
@@ -70,7 +70,7 @@ Measured on 10 December 2026 through the Nexus runner, on tasks made by `pnpm ru
 | `write-keywords` | 8 | 8 | 6 | 0 |
 | `write-message` | 8 | 8 | 8 | 7 |
 | `write-reasons` | 8 | 8 | 6 | 2 |
-| All nine | 80 | 80 | 70 | 43 |
+| Total | 80 | 80 | 70 | 43 |
 
 - **Holds in the format**: the answer passes the step's `output.schema.json`. `runStep` refuses an answer that does not.
 - **Same choices**: every yes or no, every word from a fixed list, every id, date and empty value equals the expected one. Numbers and free sentences are not compared. This count is worked out from the lines `pnpm run cases` prints; the repository has no command for it.

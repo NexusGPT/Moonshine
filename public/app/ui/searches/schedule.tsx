@@ -7,9 +7,10 @@ import type { App, Sched, SearchRec } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
 import { Window } from "../../_kit/react/window.tsx";
 import { dayNth, nextDay, timeWords } from "../need-dates.ts";
+import { APPSENDING } from "../words.ts";
 import { R, again, nameOf } from "./base.ts";
 import { saveSchedule } from "./moves.ts";
-import { DAY, DAYL, PRESETS, UNIT, isPreset, nextRuns, schedText, wd, withRep } from "./schedule.ts";
+import { DAY, DAYL, PRESETS, UNIT, isPreset, nextRuns, onClock, schedText, wd, withRep } from "./schedule.ts";
 
 const REPEATS = [
   ["once", "Once"],
@@ -75,7 +76,7 @@ export function ScheduleWindow({ K, S }: { K: App; S: SearchRec }) {
         {f.rep === "once" ? (
           <Row label="On">
             {[0, 1, 5].map(k => {
-              const d = k ? nextDay(k) : new Date(),
+              const d = k ? nextDay(k, onClock()) : onClock(),
                 date = d.toLocaleDateString("en-CA");
               return (
                 <Pick
@@ -167,8 +168,8 @@ export function ScheduleWindow({ K, S }: { K: App; S: SearchRec }) {
             <span className="w">Pick at least one day</span>
           )}
           <small>
-            Each run reads the new profiles only. The new people get a blue dot here and on the need, and a line in your
-            Inbox.
+            Times are {APPSENDING.place} time. Each run reads the new profiles only. The new people get a blue dot here
+            and on the need, and a line in your Inbox.
           </small>
         </div>
       </div>

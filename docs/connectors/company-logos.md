@@ -4,6 +4,10 @@ A Company logos connector is the folder `connectors/company-logos/<name>/`, chos
 
 find() answers the picture of a company, or null; via says in words where it came from.
 
+## The default
+
+`site` asks each company's own web site for its icon, from your server, so that site sees a request from it. It is on from the first start, with no key. It reads public web sites only, and a company with no known site is not asked for.
+
 ## The folder
 
 - `index.ts` (or `index.mjs`): its default export is the connector object, or a function `create({ settings, env, db })` that answers it. The object has `label` (the words the screens show), `connect.test({ key? })` (answers `{ state: "connected" }` or `{ state: "failed", reason }`) and the functions below.

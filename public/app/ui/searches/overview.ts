@@ -1,11 +1,10 @@
 /* What the list of searches says: its lines, newest first, its figures, and the last runs of the sample. */
 import type { App, Person, SearchRec } from "../../../../src/screen-types.ts";
 import { O01CLOCK } from "../data.ts";
-import { nextDates } from "../need-dates.ts";
 import { R, RUNS, data, nameOf, pst } from "./base.ts";
 import { model } from "./model.ts";
 import { inNeed, inNeedOf } from "./need-add.ts";
-import { nextOf, shortText } from "./schedule.ts";
+import { nextOf, nextRun, shortText } from "./schedule.ts";
 import { ofNeed } from "./visit.ts";
 
 export type Row = { S: SearchRec; i: number };
@@ -39,8 +38,8 @@ export function figures(K: App) {
   const people = [...new Set(all.flatMap(({ S }) => S.people))],
     times = all
       .filter(({ S }) => !S.paused && S.f.rep !== "once")
-      .map(({ S }) => nextDates(S.f, 1, S.created || 0)[0])
-      .filter(Boolean)
+      .map(({ S }) => nextRun(S.f, S.created || 0))
+      .filter(t => t !== undefined)
       .sort((a, b) => a.getTime() - b.getTime());
   return {
     people: people.length,

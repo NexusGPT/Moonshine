@@ -807,13 +807,13 @@ test("J15: Follow up with a sequence", async ({ page, app, ids, plant }) => {
     ).toHaveCount(1);
     await expect(
       at(page, "addCount"),
-      "J15: expected: the people are in the sequence, every send a dry run (9 ticked, P04 left out)"
-    ).toHaveText("9");
+      "J15: expected: the people are in the sequence, every send a dry run (nobody is selected for the need: nobody is ticked)"
+    ).toHaveText("0");
     await expect(
       at(page, "addDry"),
       "J15: expected: the people are in the sequence, every send a dry run (step 1 goes today in dry run)"
     ).toContainText("dry run");
-    await go(at(page, "addTick").nth(9)); // P10 unticked by the test
+    for (const k of [0, 1, 2, 4, 5, 6, 7, 8]) await go(at(page, "addTick").nth(k)); // all but P04, who replied, and P10
     await go(at(page, "addStart"));
     // signed J15.9: after "Start" a window asks a reason (screen-sequences.ts:495, drive-sequences.mjs:28); the person gives it
     await expect(
