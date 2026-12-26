@@ -159,11 +159,11 @@ function splitKey(key: string) {
   return { address: address || null, clientId, clientSecret };
 }
 
-/** A Salesforce date-time (2025-03-04T09:15:00.000+0000) -> YYYY-MM-DDThh:mm in UTC, or null. */
+/** A Salesforce date-time (2025-03-04T09:15:00.000+0000) -> YYYY-MM-DDThh:mmZ, or null. */
 export function isoTime(value: unknown) {
   if (typeof value !== "string") return null;
   const t = Date.parse(value.replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
-  return Number.isNaN(t) ? null : new Date(t).toISOString().slice(0, 16);
+  return Number.isNaN(t) ? null : `${new Date(t).toISOString().slice(0, 16)}Z`;
 }
 const isoDay = (value: unknown) =>
   typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : (isoTime(value)?.slice(0, 10) ?? null);

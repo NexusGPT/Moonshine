@@ -26,7 +26,7 @@ function Totals({ K, ms }: { K: App; ms: MemberRow[] }) {
           <Sample />
         </Figure>
         <Figure name="Replies" value={f.replies} quiet={!f.replies} />
-        <Figure name="Interviews" value={f.interviews} quiet={!f.interviews}>
+        <Figure name="Interviews this week" value={f.interviews} quiet={!f.interviews}>
           {f.target ? (
             <>
               <small>of {f.target}, the weekly target</small>
@@ -173,7 +173,7 @@ function Line({ K, m }: { K: App; m: MemberRow }) {
       >
         {m.b.rep || 0}
       </td>
-      <td data-of="Interviews">
+      <td data-of="Interviews this week">
         {m.b.partner || !m.b.target ? (
           <span className="z">No target</span>
         ) : (
@@ -299,7 +299,7 @@ export function Members({ K, ms }: { K: App; ms: MemberRow[] }) {
                 Sends this week <Sample />
               </th>
               <th className="r">Replies</th>
-              <th>Interviews</th>
+              <th>Interviews this week</th>
               {CREW.signedIn() ? null : <th>Last active</th>}
             </tr>
           </thead>

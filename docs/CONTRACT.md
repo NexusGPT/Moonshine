@@ -19,7 +19,7 @@ shown as text and no script element is made.
 A number shown on more than one screen has one definition, here:
 
 - open needs: the needs whose state is "open" in the CRM copy and in `x.needs`, counted once per need id.
-- people to review: in a need (the side bar's "To review" of a need), the people of the need at its first funnel step, Sourced (public/app/ui/screen-need.ts:410, the step of stepN at :403-404; a need saved without its people: found less kept, :408). On Home (the "To review" card), the people not kept and not skipped (public/app/_kit/app.ts:154): a review mark of a search result, not a stage.
+- people to review: in a need (the side bar's "To review" of a need), the people of the need at its first funnel step, Sourced (`needPeople` of `public/app/ui/screen-need.ts`, the step of `stepN`; a need saved without its people: found less kept). On Home (the "People to review" figure), the same number, added up over the needs Home shows.
 - replies waiting: the conversations whose last message is from the other person and not yet read.
 
 Check: no other document of `docs/` defines them (a line `- open needs:`, `- people to review:` or `- replies waiting:`).
@@ -33,7 +33,7 @@ Check: the class "CRM product word outside connectors/crm/<crm>" of `scripts/sca
 ## Rule: sample-line
 
 An AI answer with `sample: true` is shown with the sample-answer line, right after the element that shows the answer:
-`AiBadge.SAMPLE_LINE` of `public/app/ui/ai-badge.ts` (placed by `AiBadge.place(el, answer)`).
+`AiBadge.SAMPLE_LINE` of `public/app/ui/ai-badge.ts` (drawn by `AiSampleLine` of `public/app/ui/ai-sample-line.ts`).
 Check: the text of the line is in exactly one file of `public/`, `server/` and `connectors/`.
 
 ## Rule: dry-run

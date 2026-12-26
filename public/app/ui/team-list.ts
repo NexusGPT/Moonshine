@@ -10,6 +10,7 @@ export type TeamMember = {
   name: string;
   role: string;
   access?: string;
+  userId?: string | null;
   email?: string;
   inviteEndsAt?: string;
   week?: { interviewTarget?: number };

@@ -7,6 +7,7 @@ import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import type { App, ScreenView } from "../../../../src/screen-types.ts";
 import { Icon } from "../../_kit/react/kit.tsx";
+import { AddToSequence } from "../sequences/pick.tsx";
 import { Head, Title } from "../../_kit/react/page.tsx";
 import { Beside } from "../../_kit/react/side.tsx";
 import { saveCsv } from "../table/files.ts";
@@ -116,22 +117,31 @@ function Steps({ K }: { K: App }) {
 function Bulk({ K }: { K: App }) {
   const does: [id: string, label: string, icon: string, on: () => void][] = [
     ["need", "Add to a need", "briefcase", () => openAdd(K, ticked(K))],
-    ["seq", "Add to a sequence", "workflow", () => addToSequence(K, ticked(K))],
     ["crm", "Add to the CRM", "database", () => addToCrm(K, ticked(K))],
     ["csv", "Export CSV", "download", () => saveCsv(K, table(), "ticked")],
     ["rm", "Remove", "trash-2", () => askRemove(K, ticked(K))]
   ];
-  return does.map(([id, label, icon, on]) => (
-    <Button
-      key={id}
-      size="sm"
-      variant="secondary"
-      label={label}
-      icon={<Icon name={icon} />}
-      data-pp-bulk={id}
-      onClick={on}
-    />
-  ));
+  return (
+    <>
+      <AddToSequence
+        K={K}
+        people={ticked(K)}
+        onPick={s => addToSequence(K, ticked(K), s)}
+        button={{ "data-pp-bulk": "seq" }}
+      />
+      {does.map(([id, label, icon, on]) => (
+        <Button
+          key={id}
+          size="sm"
+          variant="secondary"
+          label={label}
+          icon={<Icon name={icon} />}
+          data-pp-bulk={id}
+          onClick={on}
+        />
+      ))}
+    </>
+  );
 }
 
 /** nobody to list for a reason that is no filter: the copy does not answer, or nobody is here yet */

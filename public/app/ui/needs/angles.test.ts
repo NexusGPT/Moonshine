@@ -1,7 +1,7 @@
 /* What a figure of a need is held against (angles.ts). Invented data only. Run: node --test public/app/ui/needs/angles.test.ts */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addedByWeek, lags, pace, shares, size, weekdays } from "./angles.ts";
+import { addedByWeek, byWeek, lags, pace, shares, size, weekdays } from "./angles.ts";
 
 const NOW = Date.parse("2026-12-25T10:00:00Z");
 const added = (daysAgo: number, s = 0) => ({
@@ -43,4 +43,11 @@ test("a step lags under half of the usual share, never by a handful of people", 
 test("a sample's week falls on its working days, and nothing is lost", () => {
   const days = ["2026-12-18", "2026-12-19", "2026-12-20", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24"];
   assert.deepEqual(weekdays(12, days), [2, 0, 0, 2, 2, 3, 3]);
+});
+
+test("a week is seven days of the calendar, whatever the hour", () => {
+  const evening = new Date(2026, 11, 25, 20).getTime(),
+    early = (day: number) => new Date(2026, 11, day, 6).toISOString();
+  assert.deepEqual(byWeek([early(25), early(19), early(18)], evening, 2), [1, 2]);
+  assert.deepEqual(byWeek([new Date(2026, 11, 18, 23).toISOString()], new Date(2026, 11, 25, 1).getTime(), 2), [1, 0]);
 });

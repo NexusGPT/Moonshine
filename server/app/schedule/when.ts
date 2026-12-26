@@ -1,10 +1,11 @@
-/* When a job's work is due. Pure: every function takes its "now"; local time, as the screens draw it.
+/* When a job's work is due. Pure: every function takes its "now", and reads days and hours on the clock
+   of a time zone (src/zone-clock.ts, which the screens read too), whatever the server's own clock.
 
-   searchDue(f, { since, now, anchor }) -> Date | null
+   searchDue(f, { since, now, anchor, zone }) -> Date | null
      f is the schedule a person set on a search of x.searches (public/app/ui/searches/schedule.ts schedText, nextRuns):
      { rep: "once" | "hour" | "day" | "week" | "month", n, days (0 is Monday), at "HH:MM", dom, date }.
-     The answer is the latest time of the schedule after since and at or before now, else null. The counts of
-     "every n days, weeks, months" start at the anchor (the search's creation; else Monday 5 January 1970), so a
+     zone is the time zone of the settings' sending_hours. The answer is the latest time of the schedule after since
+     and at or before now, else null. The counts of "every n days, weeks, months" start at the anchor (the search's creation; else Monday 5 January 1970), so a
      search keeps its rhythm whatever day the timer reads it. An hourly search runs from the hour of at to 18:00.
      only: the days an hourly or daily one keeps to. first: its first run, nothing before it. The screens list the same
      times ahead (public/app/ui/need-dates.ts nextDates).
@@ -20,6 +21,7 @@
    inHours(t, hours): whether a send may go at that time.
    zonePlace(zone): the zone's place in words, "New York" of "America/New_York". */
 
+import { clockOf, timeOf } from "../../../src/zone-clock.ts";
 import { dayIn, minutesIn } from "../usecases/campaigns/clock.ts";
 import { clockMinutes } from "../usecases/settings/clock.ts";
 
@@ -40,7 +42,7 @@ const MONTHS = [
   "november",
   "december"
 ];
-const EPOCH_MONDAY = new Date(1970, 0, 5);
+const EPOCH_MONDAY = new Date(Date.UTC(1970, 0, 5));
 
 const hm = (v: unknown): [number, number] | null => {
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(v ?? ""));
@@ -49,80 +51,72 @@ const hm = (v: unknown): [number, number] | null => {
     mi = +m[2];
   return h < 24 && mi < 60 ? [h, mi] : null;
 };
-const dayOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-const mondayOf = (d: Date) => {
-  const x = dayOf(d);
-  x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
-  return x;
-};
-const daysBetween = (a: Date, b: Date) => Math.round((dayOf(b).getTime() - dayOf(a).getTime()) / DAY_MS);
+/* the days below are the zone's clock, held in the UTC fields */
+const dayOf = (d: Date) => new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+const weekday = (d: Date) => (d.getUTCDay() + 6) % 7;
+const mondayOf = (d: Date) => new Date(dayOf(d).getTime() - weekday(d) * DAY_MS);
+const daysBetween = (a: Date, b: Date) => (dayOf(b).getTime() - dayOf(a).getTime()) / DAY_MS;
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 const valid = (d: unknown): d is Date => d instanceof Date && !Number.isNaN(d.getTime());
 
 /** The day of a "once" schedule or of a need's closing: "2026-12-09", "9 December 2027", or "9 December" (the year that puts it
-    within six months of now, as the screens write it). */
+    within six months of now on the zone's clock, as the screens write it). */
 function onceDay(date: unknown, now: Date) {
   const s = String(date ?? "").trim();
   let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
-  if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+  if (m) return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
   m = /^(\d{1,2})\s+([A-Za-z]+)(?:\s+(\d{4}))?/.exec(s);
   if (!m) return null;
   const month = MONTHS.findIndex(x => x.startsWith(m[2].toLowerCase()) && m[2].length >= 3);
-  const ahead = month - now.getMonth(),
-    near = now.getFullYear() + (ahead > 6 ? -1 : ahead < -5 ? 1 : 0);
-  return month < 0 ? null : new Date(m[3] ? +m[3] : near, month, +m[1]);
+  const ahead = month - now.getUTCMonth(),
+    near = now.getUTCFullYear() + (ahead > 6 ? -1 : ahead < -5 ? 1 : 0);
+  return month < 0 ? null : new Date(Date.UTC(m[3] ? +m[3] : near, month, +m[1]));
 }
-/** Whether a need's closing day has passed; false for none. */
-export const closingPassed = (closes: unknown, now: Date) => {
-  const d = onceDay(closes, now);
-  return !!d && dayOf(now) > d;
+/** Whether a need's closing day has passed in the zone; false for none. */
+export const closingPassed = (closes: unknown, now: Date, zone: string) => {
+  const today = clockOf(now, zone),
+    d = onceDay(closes, today);
+  return !!d && dayOf(today) > d;
 };
 
 export function searchDue(
   f: import("./stored-docs.ts").Schedule | null | undefined,
-  { since, now, anchor }: { since?: Date | null; now?: Date; anchor?: Date | null } = {}
+  { since, now, anchor, zone }: { since?: Date | null; now: Date; anchor?: Date | null; zone: string }
 ): Date | null {
   if (!f || typeof f !== "object" || !valid(now)) return null;
-  const start = f.first ? new Date(f.first) : null;
+  const start = f.first ? timeOf(new Date(`${f.first}Z`), zone) : null;
   if (valid(start) && !(valid(since) && since >= start))
-    return start > now ? null : (searchDue({ ...f, first: undefined }, { since: start, now, anchor }) ?? start);
+    return start > now ? null : (searchDue({ ...f, first: undefined }, { since: start, now, anchor, zone }) ?? start);
   const t = hm(f.at);
   if (!t) return null;
   const from = valid(since) ? since : new Date(now.getTime() - DAY_MS);
-  const at = (day: Date, h = t[0]) => {
-    const x = new Date(day);
-    x.setHours(h, t[1], 0, 0);
-    return x;
-  };
+  const today = clockOf(now, zone);
+  const at = (day: Date, h = t[0]) => timeOf(new Date(day.getTime() + (h * 60 + t[1]) * 60000), zone);
   const inside = (x: Date) => x > from && x <= now;
   if (f.rep === "once") {
-    const d = onceDay(f.date, now);
+    const d = onceDay(f.date, today);
     const x = d && at(d);
     return x && inside(x) ? x : null;
   }
   const n = Number.isInteger(f.n) && f.n >= 1 ? f.n : 1;
-  const base = valid(anchor) ? anchor : EPOCH_MONDAY;
+  const base = valid(anchor) ? clockOf(anchor, zone) : EPOCH_MONDAY;
   let ok: (day: Date) => boolean;
   if (f.rep === "day" || f.rep === "hour")
     ok = day =>
-      (!f.only || f.only.includes((day.getDay() + 6) % 7)) &&
-      (f.rep === "hour" || mod(daysBetween(base, day), n) === 0);
+      (!f.only || f.only.includes(weekday(day))) && (f.rep === "hour" || mod(daysBetween(base, day), n) === 0);
   else if (f.rep === "week") {
     if (!Array.isArray(f.days) || !f.days.length) return null;
-    ok = day =>
-      f.days.includes((day.getDay() + 6) % 7) &&
-      mod(Math.round(daysBetween(mondayOf(base), mondayOf(day)) / 7), n) === 0;
+    ok = day => f.days.includes(weekday(day)) && mod(daysBetween(mondayOf(base), mondayOf(day)) / 7, n) === 0;
   } else if (f.rep === "month") {
     if (!Number.isInteger(f.dom) || f.dom < 1 || f.dom > 31) return null;
     ok = day =>
-      day.getDate() === f.dom &&
-      mod((day.getFullYear() - base.getFullYear()) * 12 + day.getMonth() - base.getMonth(), n) === 0;
+      day.getUTCDate() === f.dom &&
+      mod((day.getUTCFullYear() - base.getUTCFullYear()) * 12 + day.getUTCMonth() - base.getUTCMonth(), n) === 0;
   } else return null;
-  const first = Math.max(daysBetween(now, from), -MAX_DAYS);
+  const first = Math.max(daysBetween(today, clockOf(from, zone)), -MAX_DAYS);
   for (let k = 0; k >= first; k--) {
     /* from today back to the day of since: the latest time first */
-    const day = dayOf(now);
-    day.setDate(day.getDate() + k);
+    const day = new Date(dayOf(today).getTime() + k * DAY_MS);
     if (!ok(day)) continue;
     const hours =
       f.rep === "hour"

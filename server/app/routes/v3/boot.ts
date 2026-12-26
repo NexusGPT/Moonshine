@@ -176,7 +176,7 @@ async function described(c: { kind: string; name: string; connector: Describing 
   DESCRIBED.set(key, { at: Date.now(), value });
   return value;
 }
-/** Tests: forget the kept descriptions. */
+/** Forgets the kept descriptions: what a connector says of itself changed. */
 export const forgetDescribed = () => DESCRIBED.clear();
 
 /* The parts the agency does without; none before the first save made the table. */

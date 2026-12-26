@@ -26,7 +26,7 @@ const SOURCES = [
   { id: "crm", label: "From the CRM" },
   { id: "paste", label: "Paste" },
   { id: "upload", label: "Upload" },
-  { id: "ready", label: "Ready-made" }
+  { id: "ready", label: "Examples" }
 ];
 const AREA = "#view [data-s-jd]";
 const paste = () => {
@@ -77,7 +77,7 @@ function Upload({ X }: { X: Needs }) {
 const Ready = ({ X }: { X: Needs }) => (
   <div className="nn-picks">
     <RadioList
-      label="Ready-made job descriptions"
+      label="Example job descriptions, invented"
       isLabelHidden
       size="sm"
       value={S.tpl ?? ""}

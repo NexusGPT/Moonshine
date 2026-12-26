@@ -45,7 +45,7 @@ import { near } from "./dom.ts";
 export type WriteBody = {
   kind: string;
   person: { id: string; name: string | null; linkedin: string | null; crmId: string | null };
-  fields: { [key: string]: FldValue };
+  fields: { [key: string]: string };
   leftOut: string[];
 };
 
@@ -95,7 +95,6 @@ export const S: {
   open: boolean;
   kind: string;
   person: Person | null;
-  opts: WriteOpts;
   F: Fld[];
   choose: boolean;
   /** the field being changed, and what is typed in it */
@@ -111,7 +110,6 @@ export const S: {
   open: false,
   kind: "candidate",
   person: null,
-  opts: {},
   F: [],
   choose: false,
   edit: null,
@@ -315,10 +313,15 @@ async function readServer() {
   }
   draw();
 }
+/** a field as it is sent: the CRM is written with texts (server/app/routes/v3/crm-write.ts) */
+const asText = (f: Fld) =>
+  f.role
+    ? [f.v.title, f.v.company, f.v.town, f.v.from && `${f.v.from} to ${f.v.to}`].filter(Boolean).join(", ")
+    : vtext(f);
 function bodyOf() {
   const p = who(),
-    fields: { [key: string]: FldValue } = {};
-  for (const f of sends()) fields[f.k] = f.v;
+    fields: { [key: string]: string } = {};
+  for (const f of sends()) fields[f.k] = asText(f);
   return {
     kind: S.kind,
     person: {
@@ -424,7 +427,6 @@ export function drop() {
   S.edit = null;
   draw();
 }
-export const asNote = () => open({ ...who(), crmId: S.crmId ?? undefined }, { ...S.opts, kind: "note" });
 
 /* ---------- open and close ---------- */
 async function show() {
@@ -447,7 +449,6 @@ function open(person: Person | null | undefined, opts?: WriteOpts) {
     open: true,
     kind,
     person,
-    opts: o,
     F: fieldsOf(kind, person, o),
     choose: false,
     edit: null,

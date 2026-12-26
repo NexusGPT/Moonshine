@@ -60,6 +60,8 @@ export const newForm = (from: Partial<NewPerson> = {}) => (Q.np = { ...noForm(),
 /** only the state "loaded" reads and writes the database: the drawn states stay as drawn */
 export const mine = (): MyDoc =>
   AppStore.get("ui.people", { person: null, w: null, removed: {}, crm: [], seq: [], dups: {} }, 1);
+/** the people removed on this page, by their own id */
+export const removedHere = () => mine().removed || {};
 /** the place of the person a line stands for: "7-n2" is the seventh person under need 2 */
 export const placeOf = (id: number | string) => (typeof id === "number" ? id : Number(String(id).split("-")[0]));
 /** the open person when the app holds them; a line that is only in the copy has no place */

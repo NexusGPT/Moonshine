@@ -4,7 +4,7 @@ A connector is a folder `connectors/<kind>/<name>/`. The settings file picks one
 
 ## The kinds
 
-`crm`, `people-search`, `messaging`, `file-reading`, `typing-suggestions`, `company-logos`, `sign-in`, `scheduled-jobs`, `ai-steps`.
+`crm`, `people-search`, `messaging`, `file-reading`, `typing-suggestions`, `company-logos`, `sign-in`, `scheduled-jobs`, `ai-steps`, `email`.
 
 For each kind:
 
@@ -70,7 +70,7 @@ A connector loaded with no settings of its own and no key answers every function
    Each test prints `pass` or `FAIL` with the function and the shape it expected. Green ends with `all pass` and the line to set.
 5. In `moonshine.settings.yaml`, under `connectors:`, set `crm: my-crm`. Check the file with `node server/settings/check.ts` (it prints `settings: ok`), then restart.
 
-   To try it on another settings file, name the file in `MOONSHINE_SETTINGS` (absolute, or from the repository's root): `MOONSHINE_SETTINGS=/path/settings-mine.yaml node server/settings/check.ts`. `MOONSHINE_SETTINGS=/path/settings-mine.yaml node server/server.ts --check` loads the nine connectors, prints `connector crm/my-crm loaded: <label>` and stops; the plain start does not print the connectors. On a started server, `GET /connectors/crm/my-crm/connect-window.js` answers 200 when the settings chose `my-crm`, or when its folder is in `connectors/crm/`.
+   To try it on another settings file, name the file in `MOONSHINE_SETTINGS` (absolute, or from the repository's root): `MOONSHINE_SETTINGS=/path/settings-mine.yaml node server/settings/check.ts`. `MOONSHINE_SETTINGS=/path/settings-mine.yaml node server/server.ts --check` loads the connectors, prints `connector crm/my-crm loaded: <label>` and one such line for each other kind, and stops; the plain start prints the same lines. On a started server, `GET /connectors/crm/my-crm/connect-window.js` answers 200 when the settings chose `my-crm`, or when its folder is in `connectors/crm/`.
 
 Then, in the app: sign in as the administrator, open Setup › Connections, press Connect on "Your CRM", type the key in the window that opens and press Connect. When the row says Connected, press "Copy now" under it: it shows how many people were read so far, then a green check once everything was read. The History beside it holds the time of the copy and, per object (people, clients, needs), how many lines were read, written and failed. People then lists your CRM's people. What the copy writes and when it marks a line removed: [docs/connectors/crm.md, "The copy"](../connectors/crm.md#the-copy).
 

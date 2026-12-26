@@ -4,6 +4,8 @@ import type { App, Counts, Member, Need, Needs, Screen } from "../../../src/scre
 import { O01COPY } from "./copy.ts";
 import { O01ME } from "./data.ts";
 import { dayAhead } from "./need-dates.ts";
+import { isMine } from "./need-owner.ts";
+import { addedOf } from "./need-people.ts";
 import { byWeek } from "./needs/angles.ts";
 import { O01INBOX } from "./screen-inbox.ts";
 import { DASH, fourLayers, O01FIG } from "./screen-dash.ts";
@@ -43,7 +45,7 @@ export const filtered = () => !!(view().client || view().mine);
 /** The needs of the filter, the closed ones too. */
 function chosen(X: Needs) {
   const { client, mine } = view();
-  return X.needs.filter(n => (!client || n.client === client) && (!mine || n.mine));
+  return X.needs.filter(n => (!client || n.client === client) && (!mine || isMine(X, n)));
 }
 /** The open needs of the filter: a closed one is neither listed nor counted, as on the list of needs. */
 export const needs = (X: Needs) => chosen(X).filter(n => X.needOpen(n));
@@ -101,9 +103,9 @@ function weeksOfNeeds(X: Needs, ns: Need[]): Needs["weeks"] {
       O01NEEDPPL.of(n)
         .all.filter(p => O01NEEDPPL.step(n, p) >= 1)
         .map(p => {
-          const add = n.added?.find(a => typeof a === "object" && (a.who === O01NEEDPPL.who(p) || a.id === p.id));
+          const add = addedOf(n, p);
           return {
-            on: selectedOn(p, String(n.id ?? X.needs.indexOf(n)), typeof add === "object" ? add : undefined),
+            on: selectedOn(p, String(n.id ?? X.needs.indexOf(n)), add && typeof add === "object" ? add : undefined),
             crm: p.src === "crm" || !!p.bo
           };
         })
@@ -158,18 +160,17 @@ export function tick(K: App, i: number) {
   X.save("tasks");
   K.redraw();
 }
-/** A task for the need that is open, due tomorrow. */
-export function addReminder(K: App) {
-  const X = data(K),
-    n = X.open || X.needs.find(Boolean);
+/** A task for a need, due tomorrow. */
+export function addReminder(K: App, n: Need) {
+  const X = data(K);
   X.tasks.push({
-    t: `Follow up on ${n ? n.need : "this need"}`,
-    s: n ? n.need : "",
+    t: `Follow up on ${n.need}`,
+    s: n.need,
     due: "Tomorrow",
     on: dayAhead(1).toLocaleDateString("en-CA"),
     tone: "mute",
     ic: "bell",
-    go: n ? "o01-need" : "o01-needs"
+    go: "o01-need"
   });
   X.save("tasks");
   K.redraw();

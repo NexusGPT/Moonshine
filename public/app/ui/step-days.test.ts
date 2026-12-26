@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Person } from "../../../src/screen-types.ts";
-import { reached, selectedOn, withReply } from "./step-days.ts";
+import { interviewedThisWeek, reached, selectedOn, withReply } from "./step-days.ts";
 
 const day = (d: number) => new Date(Date.UTC(2026, 11, d));
 const iso = (d: number) => day(d).toISOString();
@@ -46,4 +46,18 @@ test("a reply moves a person up to Replied, unless their step was set by hand af
   assert.equal(withReply(4, iso(4), at), 4, "a reply never moves anyone back");
   assert.equal(withReply(0, undefined, Number.NaN), 3, "a reply with no time still counts");
   assert.equal(withReply(1, iso(6), Number.NaN), 1, "a step set by hand wins over a reply with no time");
+});
+
+test("the interviews of a week are those that came since its Monday, for that need", () => {
+  const at = (when: string, step = 4) => ({ o01on: { "7": { 1: "2026-12-01T08:00:00Z", [step]: when } } }),
+    now = new Date("2026-12-23T12:00:00Z"); /* a Wednesday */
+  const people = [
+    at("2026-12-21T08:00:00Z"),
+    at("2026-12-20T23:30:00Z") /* Monday already, in Brussels */,
+    at("2026-12-20T20:00:00Z"),
+    at("2026-12-22T08:00:00Z", 5),
+    {}
+  ];
+  assert.equal(interviewedThisWeek(people, "7", "Europe/Brussels", now), 3);
+  assert.equal(interviewedThisWeek(people, "8", "Europe/Brussels", now), 0);
 });

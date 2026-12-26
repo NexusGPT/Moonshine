@@ -9,16 +9,19 @@ import { AppStore } from "./store.ts";
 import { APPSENDING, APPSERVICE, APPWORDS } from "./words.ts";
 import { asTemplate, draftOf, noAi } from "./ai-draft.ts";
 import { notReady } from "./not-connected.ts";
-import { O01CLOCK, O01X } from "./data.ts";
+import { O01X } from "./data.ts";
 import { O01REASON } from "./reason.ts";
+import { O01NEEDPPL } from "./screen-need.ts";
 import { O01CONN } from "./screen-connections.ts";
 import { O01TEAM } from "./screen-team.ts";
 import { spread, weekdays } from "./needs/angles.ts";
-import { figuresOf, LIMITS, nextStep, sentByWeek } from "./sequence-figures.ts";
+import { figuresOf, LIMITS, nextStep, sentByWeek, sentSteps } from "./sequence-figures.ts";
 import { campaignRules } from "./sequences/campaign.ts";
 import { readySequences } from "./sequences/ready.ts";
 import { accountOf, dayAt, figuresOfSteps, fill, gist, initials, linesOf, sector, stopped } from "./sequences/said.ts";
-import { firstDoc, sampleList, sampleSequences } from "./sequences/sample.ts";
+import { firstDoc, sampleOf } from "./sequences/sample.ts";
+import { joinable, joinedSaid, offeredOf } from "./sequences/joining.ts";
+import { ownerIn } from "./sequences/owner.ts";
 import { sendingTimes } from "./sequences/times.ts";
 import { FRESH } from "./sequences/types.ts";
 import { APP } from "../_kit/app.ts";
@@ -27,7 +30,12 @@ import { shared } from "./shared.ts";
 /** what the other screens read */
 export type SeqApi = {
   all(): { id: string; name: string; need: number | null; state: string; steps: number; people: number }[];
-  enroll(sequenceId: string, personIds: (string | number)[]): number;
+  /** the sequences these people can still join: not archived, for a need that is open, not holding all of them; the running ones first */
+  open(personIds: (string | number)[]): { id: string; name: string; steps: string; state: string }[];
+  /** puts people into a sequence, and says what happens to them next */
+  join(sequenceId: string, personIds: (string | number)[]): string;
+  /** the first message of a sequence as this person gets it, with the account it goes from */
+  first(sequenceId: string, p: Person): { text: string; from: string } | null;
   of(personId: string | number): { id: string; name: string; state: string }[];
   /** what happened to a person in every sequence, a deleted one too */
   runs(personId: string | number): Run[];
@@ -44,7 +52,13 @@ export function start() {
 }
 
 function model() {
-  const { channels: CH, variables: VARS, texts, ready: READY } = readySequences(APPSERVICE, APPSENDING.start);
+  const {
+    channels: CH,
+    variables: VARS,
+    texts,
+    sampleTexts,
+    ready: READY
+  } = readySequences(APPSERVICE, APPSENDING.start);
   const REPLIED = APPWORDS.KEY.replied;
   const VIEW = "o01-sequences";
   const data = (K: App) => {
@@ -54,7 +68,7 @@ function model() {
 
   const { campaigns, kinds, locked, FIRST, LOCKED, fit } = campaignRules(APPSERVICE, CH),
     times = sendingTimes(APPSENDING, APPSERVICE, () => new Date()),
-    { plan, dueDay, goesAt, clock, goesFirst, dryRuns, dryNote, firstStep, rule, hours } = times,
+    { plan, dueDay, goesAt, clock, goesFirst, dryRuns, dryNote, goesFrom, firstStep, rule, hours } = times,
     { waitsFor, stateOf, sentAt, doneLine, runLine, planned, guide, fitNote } = linesOf(
       campaigns,
       times,
@@ -68,23 +82,12 @@ function model() {
     return r;
   };
   /** steps with their texts in place of the texts' keys */
-  const withTexts = (steps: Step[]) =>
-    steps.map(x => ({ ...x, b: texts[x.b] ?? x.b, subj: x.subj ? (texts[x.subj] ?? x.subj) : "" }));
-  const SAMPLE = sampleSequences(APPSERVICE.email);
-  /* data.ts tells by this a sample sequence nobody touched (same steps, state and people) from one a person made their own;
-     built once per id: the check runs on every read of the list */
-  const untouched: { [id: string]: ReturnType<typeof O01SEQSAMPLE> } = {};
-  O01SEQSAMPLE = id => {
-    const o = SAMPLE.find(x => x.id === id);
-    return (untouched[id] ??= o
-      ? { steps: JSON.stringify(withTexts(readyOf(o.ready).steps)), state: o.state, people: o.people }
-      : null);
-  };
+  const withTexts = (steps: Step[], from = texts) =>
+    steps.map(x => ({ ...x, b: from[x.b] ?? x.b, subj: x.subj ? (from[x.subj] ?? x.subj) : "" }));
+  const SAMPLE = sampleOf(readyOf, steps => withTexts(steps, sampleTexts), APPSERVICE.email);
+  O01SEQSAMPLE = SAMPLE.untouched;
   /* real mode: no invented sequence, the list starts empty */
-  const sample = (K: App) =>
-    data(K).real
-      ? []
-      : sampleList(SAMPLE, data(K).needs, K.P.length, id => ({ ...readyOf(id), steps: withTexts(readyOf(id).steps) }));
+  const sample = (K: App) => (data(K).real ? [] : SAMPLE.list(data(K).needs, K.P.length));
 
   /* ---------- the saved document "x.sequences" (store.ts) ----------
      { list, enrolled: { <sequence id>: [person ids] }, runs, tests }; runs[<sequence id>][<person id>] = { steps: { <step index>:
@@ -102,14 +105,15 @@ function model() {
     DOC = AppStore.get(KEY, () => firstDoc(sample(K), everyone, REPLIED), 1);
     if (!Array.isArray(DOC.list)) DOC.list = sample(K);
     /* a sample written before its steps held their texts names each text by its key */
-    for (const s of DOC.list) s.steps = withTexts(s.steps || []);
+    for (const s of DOC.list) s.steps = withTexts(s.steps || [], sampleTexts);
     DOC.enrolled ||= {};
     DOC.runs ||= {};
-    DOC.tests ||= [];
     return DOC;
   }
   /* the states "draft" and "add" of the drawings work on a copy, so opening them never adds a draft to the database */
-  const save = () => {
+  /** `s`: what it sends changed, so it sends as this person from now on; the server writes the same */
+  const save = (s?: Seq) => {
+    if (s) s.owner = AppStore.me()?.userId;
     if (!Q.copy) AppStore.save(KEY);
   };
   /** in real mode the sample's sequences a store kept are hidden by a view (data.ts hideSequences); nothing is written. The view keeps a
@@ -136,10 +140,24 @@ function model() {
           }))
         : [];
     },
-    enroll(sequenceId, personIds) {
+    open(personIds) {
+      const D = doc();
+      return joinable(D ? shownOf(D.list) : [], D?.enrolled ?? {}, personIds, s => !!needClosed(APP, s)).map(s => ({
+        id: s.id,
+        name: s.name,
+        state: stateOf(s, D?.runs).st,
+        steps: `${s.steps.length} ${s.steps.length === 1 ? "step" : "steps"} over ${dayAt(s)} days`
+      }));
+    },
+    first(sequenceId, p) {
+      const s = doc()?.list.find(x => x.id === sequenceId),
+        x = s?.steps[0];
+      return s && x ? { text: fill(x.b, valuesFor(APP, s, p)), from: account(CH[x.ch].from).name } : null;
+    },
+    join(sequenceId, personIds) {
       const D = doc(),
         s = D && shownOf(D.list).find(x => x.id === sequenceId);
-      if (!D || !s) return 0;
+      if (!D || !s) return "This sequence is no longer there: nobody was added";
       const now = D.enrolled[sequenceId] ?? [],
         all = added(now, personIds.map(String)),
         n = all.length - now.length;
@@ -149,7 +167,7 @@ function model() {
         AppStore.save(KEY);
         if (Q.K && document.body.dataset.cur === VIEW) Q.K.redraw();
       }
-      return n;
+      return joinedSaid(n, s, firstStep(s));
     },
     of(personId) {
       const D = doc();
@@ -181,7 +199,6 @@ function model() {
     /** the reasons are being asked: their window needs the page */
     asking: boolean;
     /** what the last test of the preview said */
-    tested: string;
     ai: { step: Step; busy?: boolean; note?: string; none?: boolean } | null;
     K: App | null;
   };
@@ -196,7 +213,6 @@ function model() {
     add: new Set(),
     focus: false,
     asking: false,
-    tested: "",
     ai: null,
     K: null
   };
@@ -234,7 +250,7 @@ function model() {
     const s = openSeq();
     if (locked(s)) return void K.toast(LOCKED);
     does(s.steps[Q.step], s);
-    save();
+    save(s);
     if (redraw) K.redraw();
   };
 
@@ -247,12 +263,12 @@ function model() {
     return kit || { n: "You", i: "Y", me: true };
   };
   const member = (K: App, i: number) => {
-    const B = K.T?.members || [],
-      b = B[i % (B.length || 1)];
+    const b = K.T?.members[i % (K.T.members.length || 1)];
     return b?.me ? me(K) : b;
   };
-  const owners = (K: App, s: Seq) => s.own.map(i => member(K, i)).filter(Boolean);
-  const ownerOf = (K: App, s: Seq, p: Person) => member(K, s.own[K.idx(p) % s.own.length]);
+  const sender = (K: App, s: Seq) => ownerIn(s, me(K), AppStore.me()?.userId, O01TEAM.ofUser);
+  const owners = (K: App, s: Seq) => (data(K).real ? [sender(K, s)] : s.own.map(i => member(K, i)).filter(Boolean));
+  const ownerOf = (K: App, s: Seq, p: Person) => owners(K, s)[K.idx(p) % s.own.length] ?? sender(K, s);
   const needOf = (K: App, s: Seq) => (s.need == null ? null : data(K).needs[s.need]);
   /** a sequence whose need is closed stays in the list with the Needs page's own words; it leaves the figures of the running
    *  sequences, and nothing on it adds people or starts it again */
@@ -280,8 +296,8 @@ function model() {
       company: p ? (pos(p).company || "").trim() : "",
       role: p ? (pos(p).title || p.current || "").trim() : "",
       title: n ? n.need : "consultant",
-      sector: sector(n),
-      me: me(K).n.split(" ")[0]
+      sector: sector(n, data(K).real),
+      me: sender(K, s).n.split(" ")[0]
     };
   };
   const people = (K: App, s: Seq) => {
@@ -337,10 +353,7 @@ function model() {
     list().filter(s =>
       tab === "all" ? !["draft", "archived"].includes(s.state) : s.state === (tab === "arch" ? "archived" : tab)
     );
-  const rows = (K: App) => {
-    const mine = (K.T?.members || []).findIndex(b => b.me);
-    return listed().filter(s => Q.scope !== "mine" || s.own.includes(mine));
-  };
+  const rows = (K: App) => listed().filter(s => Q.scope !== "mine" || owners(K, s).some(b => b.me));
   function overview(K: App) {
     const S = listed("all").filter(s => !needClosed(K, s)),
       { enrolled, runs } = Q.D,
@@ -443,7 +456,7 @@ function model() {
       Object.assign(x, { b: asTemplate(r.text, v).slice(0, c.max || 5000), ok: false, ai: true });
       if (c.subj && r.subject) x.subj = asTemplate(r.subject, v);
       Q.ai = { step: x };
-      save();
+      save(openSeq());
       K.toast(`Written by AI. Check it${dryRuns() ? ": every send stays a dry run" : ""}`);
     }
     if (document.body.dataset.cur === VIEW) K.redraw();
@@ -512,13 +525,20 @@ function model() {
 
   /* ---------- the state of the address ---------- */
   const contacted = (K: App, p: Person) => K.stage(p) === REPLIED || K.stage(p) === "Interview";
-  const tickAll = (K: App) => new Set(K.P.filter(p => !contacted(K, p)).map(K.idx));
+  const offered = (K: App, s: Seq) => {
+    const n = needOf(K, s),
+      of = new Set(n ? O01NEEDPPL.of(n).people : []);
+    return offeredOf(K.P, n, (need, p) => (of.has(p) ? O01NEEDPPL.step(need, p) : undefined), data(K).canContact);
+  };
+  /** ticked at first: only those already selected for the need of the sequence, never the whole pool */
+  const tickSelected = (K: App, s: Seq) =>
+    new Set(offered(K, s).flatMap(({ p, step }) => (step === 1 && !contacted(K, p) ? [K.idx(p)] : [])));
   function reset(K: App, st: string) {
     const D0 = doc(K);
     if (!D0) throw new Error("The sequences document is not loaded");
     Q.copy = st === "draft" || st === "add";
     const D: SeqDoc = Q.copy ? structuredClone(D0) : D0;
-    Object.assign(Q, FRESH, { D, seqs: shownOf(D.list), ai: null, add: new Set(), drawn: null, tested: "" });
+    Object.assign(Q, FRESH, { D, seqs: shownOf(D.list), ai: null, add: new Set(), drawn: null });
     /* an address that names a state opens the sample's first sequence when it shows, else the first that shows: never a hidden one */
     const first = (list().find(s => s.id === "s1") || list()[0])?.id ?? "";
     if (st === "panel") Q.sel = first;
@@ -536,7 +556,7 @@ function model() {
       Object.assign(Q, { sel: s.id, mode: "open", over: st === "add" ? "add" : "" });
       if (st === "add") {
         for (const x of s.steps) x.ok = true;
-        Q.add = tickAll(K);
+        Q.add = tickSelected(K, s);
       }
     }
   }
@@ -617,7 +637,7 @@ function model() {
       /* asked again here: a button drawn before the messaging was taken away starts nothing either */
       if (s.state === "paused" && notReady("messaging")) return;
       s.state = s.state === "paused" ? "active" : "paused";
-      save();
+      save(s.state === "active" ? s : undefined);
       K.toast(
         s.state === "paused"
           ? "Paused. Nothing goes out until you start it again"
@@ -628,20 +648,19 @@ function model() {
     setRule(K: App, k: number, on: boolean) {
       const s = openSeq();
       s.rules = [0, 1, 2, 3].map(j => (j === k ? on : rule(s, j)));
-      save();
+      save(s);
       K.redraw();
     },
     setLang(K: App, lang: string) {
       openSeq().lang = lang;
       save();
-      if (lang !== "EN") K.toast("Saved. French and Dutch texts: sample, the English text is shown");
       K.redraw();
     },
 
     /* the steps */
     edit: (K: App, step: number, focus = false) => set(K, { step, focus, mode: "step" }),
     preview(K: App, step: number) {
-      if (!gone(K)) set(K, { step, mode: "step", over: "preview", tested: "" });
+      if (!gone(K)) set(K, { step, mode: "step", over: "preview" });
     },
     /** one layer back: what lies over the page, then the editor */
     back: (K: App) => set(K, Q.over ? { over: "" } : { mode: "open" }),
@@ -671,8 +690,7 @@ function model() {
       change(K, x => {
         x.ch = ch;
         if (campaigns() && ch === "inv") x.b = "";
-        if (CH[ch].subj && !x.subj) x.subj = "{title} on {sector} works";
-        if (ch === "inv" && x.b.length > 300) x.b = texts.inv1;
+        if (CH[ch].subj && !x.subj) x.subj = "{title}";
       }),
     setDays: (K: App, d: number) =>
       change(K, x => {
@@ -714,17 +732,7 @@ function model() {
     /** the person before or after in the preview */
     reader(K: App, by: number) {
       const n = readers(K, openSeq()).length;
-      set(K, { who: ((Q.who % n) + by + n) % n, tested: "" });
-    },
-    test(K: App) {
-      if (notReady("messaging")) return;
-      const { ch } = openStep(),
-        at = O01CLOCK.todayIn(10),
-        { tests } = Q.D;
-      tests.push({ seq: Q.sel, step: Q.step, ch, at, on: new Date().toISOString(), dry: true });
-      if (tests.length > 50) tests.splice(0, tests.length - 50);
-      save();
-      set(K, { tested: `Not sent: dry run. Would go from your ${account(CH[ch].from).name} to you at ${at}` });
+      set(K, { who: ((Q.who % n) + by + n) % n });
     },
 
     /* the people */
@@ -739,7 +747,7 @@ function model() {
       K.redraw();
     },
     askPeople(K: App) {
-      if (Q.sel) set(K, { over: "add", add: Q.add.size ? Q.add : tickAll(K) });
+      if (Q.sel) set(K, { over: "add", add: tickSelected(K, openSeq()) });
     },
     tick(K: App, i: number) {
       if (!Q.add.delete(i)) Q.add.add(i);
@@ -759,13 +767,12 @@ function model() {
         ps.map(p => pid(K, p))
       );
       Q.D.enrolled[s.id] = ids;
+      if (s.state !== "active") s.owner = AppStore.me()?.userId;
       Object.assign(s, {
         people: ids.length,
         state: "active",
         real: true /* step 1 is the sequences job's to send and record */,
-        sent: Object.values(Q.D.runs[s.id] || {}).flatMap(r =>
-          Object.values(r.steps || {}).filter(x => x?.dry === false)
-        ).length
+        sent: sentSteps(Q.D.runs[s.id])
       });
       save();
       K.toast(`${s.people} people in the sequence. ${firstStep(s)}`);
@@ -876,10 +883,12 @@ function model() {
     firstStep,
     dryRuns,
     dryNote,
+    goesFrom,
     clock,
     goesFirst,
     me,
     owners,
+    sender,
     ownerOf,
     needOf,
     needClosed,
@@ -910,7 +919,8 @@ function model() {
     draftLang,
     openNeeds,
     contacted,
-    texts: withTexts,
+    offered,
+    texts: (steps: Step[]) => withTexts(steps),
     isEmpty: (K: App) => data(K).real && !data(K).count(list())
   };
 }

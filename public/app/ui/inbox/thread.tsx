@@ -11,6 +11,7 @@ import { Html, Icon, Press } from "../../_kit/react/kit.tsx";
 import { Side } from "../../_kit/react/side.tsx";
 import { Logo } from "../need-parts.tsx";
 import { INBOX } from "../screen-inbox.ts";
+import { asleep } from "./times.ts";
 import { Composer } from "./composer.tsx";
 import { Channel, Facts, Letters, type Of, Stands, Turn } from "./parts.tsx";
 
@@ -161,7 +162,7 @@ function Top({ K, t }: Of) {
               onClick: () => INBOX.change(K, t, { unread: true }, "marked as unread.", true)
             },
             {
-              label: c.snooze ? "Wake now" : "Snooze until tomorrow 09:00",
+              label: asleep(c, t.since) ? "Wake now" : "Snooze until tomorrow 09:00",
               icon: <Icon name="alarm-clock" />,
               onClick: () => INBOX.snooze(K, t)
             },
@@ -225,15 +226,6 @@ export function OtherThread({ K, t }: Of) {
       onClose={() => INBOX.set(K, { beside: null })}
       footer={
         <>
-          {who != null && !mine ? (
-            <Button
-              variant="secondary"
-              label="Ask for a hand-over"
-              icon={<Icon name="user-check" />}
-              data-s-ask={t.id}
-              onClick={() => INBOX.askFor(K, t)}
-            />
-          ) : null}
           <Button
             variant="secondary"
             label="Open it"

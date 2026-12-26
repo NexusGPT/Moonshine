@@ -123,7 +123,8 @@ export async function syncNow(K: App, p: Person) {
     await wait(1400);
     return done(K, p, true);
   }
-  let ok = (await O01COPY.sync.start("manual").catch(() => null))?.available !== false;
+  const r = await O01COPY.sync.start("manual").catch(() => null);
+  let ok = !!r && r.available !== false && (r.started !== false || r.reason === "already-running");
   for (let n = 0; ok && n < 150; n++) {
     await wait(4000);
     if (!here()) {

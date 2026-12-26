@@ -10,6 +10,7 @@ import { TextInput } from "@astryxdesign/core/TextInput";
 import { Token } from "@astryxdesign/core/Token";
 import type { App, Need, Person } from "../../../../src/screen-types.ts";
 import { Icon, Press } from "../../_kit/react/kit.tsx";
+import { AddToSequence } from "../sequences/pick.tsx";
 import { Title, plus } from "../../_kit/react/page.tsx";
 import { valuesSaid } from "../criteria/values.ts";
 import { SaidLine } from "../missing.tsx";
@@ -237,14 +238,7 @@ function Bulk({ K }: { K: App }) {
         onClick={P.skipTicked}
         data-s-bskip=""
       />
-      <Button
-        size="sm"
-        variant="secondary"
-        label="Add to a sequence"
-        icon={<Icon name="workflow" />}
-        onClick={() => P.addToSequence(P.tickedIds())}
-        data-s-bseq=""
-      />
+      <AddToSequence K={K} people={P.tickedIds().map(i => K.P[i])} onPick={s => P.addToSequence(P.tickedIds(), s)} />
       <Button
         size="sm"
         variant="secondary"

@@ -2,7 +2,8 @@
    before (which way it goes). Only the day somebody was added is stored, not the day of a later step: weeks count people added. */
 import type { Need } from "../../../../src/screen-types.ts";
 
-const WEEK = 7 * 864e5;
+/* a day of the reader's calendar as a number: weeks are counted in whole days, as every page says them */
+const dayNo = (d: Date) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
 
 /** How many people were added to a need in each of the last weeks of seven days, the newest last. */
 export const addedByWeek = (n: Pick<Need, "added">, now = Date.now(), weeks = 8) =>
@@ -11,11 +12,11 @@ export const addedByWeek = (n: Pick<Need, "added">, now = Date.now(), weeks = 8)
     now,
     weeks
   );
-/** How many of these days fall in each of the last weeks, the newest week last; a text that is no day is not counted. */
+/** How many of these days fall in each of the last weeks of seven days, today the last one, the newest week last; a text that is no day is not counted. */
 export function byWeek(days: string[], now = Date.now(), weeks = 8): number[] {
   const by: number[] = Array(weeks).fill(0);
   for (const day of days) {
-    const back = Math.floor((now - Date.parse(day)) / WEEK);
+    const back = Math.floor((dayNo(new Date(now)) - dayNo(new Date(day))) / 7);
     if (back >= 0 && back < weeks) by[weeks - 1 - back]++;
   }
   return by;

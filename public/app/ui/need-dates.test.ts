@@ -11,11 +11,11 @@ import {
   daysLeft,
   dueOf,
   lastRunAt,
-  nextDates,
   nextDay,
   storedRun,
   timeWords
 } from "./need-dates.ts";
+import { nextDates } from "./searches/schedule.ts";
 import type { Search } from "../../../src/screen-types.ts";
 import type { Sched } from "../../../src/screen-types-search.ts";
 import type { Schedule } from "../../../server/app/schedule/stored-docs.ts";
@@ -97,7 +97,10 @@ test("the day a search run once is set to is a day the searches job runs it on",
   const now = new Date(2026, 11, 25, 9); /* a Friday */
   assert.deepEqual([nextDay(1, now), nextDay(5, now)], [new Date(2026, 11, 28), new Date(2027, 0, 1)]);
   const f = { rep: "once" as const, date: nextDay(1, now).toLocaleDateString("en-CA"), at: "07:00" };
-  assert.deepEqual(searchDue(f, { since: now, now: new Date(2026, 11, 28, 8) }), new Date(2026, 11, 28, 7));
+  assert.deepEqual(
+    searchDue(f, { since: now, now: new Date("2026-12-28T12:00Z"), zone: "Europe/Brussels" }),
+    new Date("2026-12-28T06:00Z")
+  );
 });
 
 test("a day of the month in words", () => {
@@ -114,7 +117,7 @@ test("no screen takes a fixed day for today", () => {
 });
 
 test("the runs the screens list are the runs the server makes", () => {
-  const made = new Date(2026, 11, 23, 10, 20),
+  const made = new Date("2027-03-12T09:20Z") /* the clocks change on the 14th in New York, on the 28th in Brussels */,
     all: (Sched & Schedule)[] = [
       { rep: "week", n: 1, at: "07:00", days: [0, 1, 2, 3, 4] },
       { rep: "week", n: 2, at: "12:00", days: [2, 6] },
@@ -122,19 +125,20 @@ test("the runs the screens list are the runs the server makes", () => {
       { rep: "day", n: 3, at: "07:00", only: [0, 2, 4] },
       { rep: "hour", n: 4, at: "07:00", only: [0, 1, 2, 3, 4] },
       { rep: "month", n: 1, at: "07:00", dom: 23 },
-      { rep: "week", n: 1, at: "07:00", days: [0], first: "2026-12-24T07:00" },
-      { rep: "hour", n: 5, at: "07:00", first: "2026-12-24T07:00" }
+      { rep: "week", n: 1, at: "07:00", days: [0], first: "2027-03-13T07:00" },
+      { rep: "hour", n: 5, at: "07:00", first: "2027-03-13T07:00" }
     ];
-  for (const f of all) {
-    const ran: Date[] = [];
-    for (let t = +made, since = made; ran.length < 6; t += 30 * 6e4) {
-      const due = searchDue(f, { since, now: new Date(t), anchor: made });
-      if (!due) continue;
-      since = due;
-      ran.push(due);
+  for (const zone of ["Europe/Brussels", "America/New_York", "Asia/Tokyo"])
+    for (const f of all) {
+      const ran: Date[] = [];
+      for (let t = +made, since = made; ran.length < 6; t += 30 * 6e4) {
+        const due = searchDue(f, { since, now: new Date(t), anchor: made, zone });
+        if (!due) continue;
+        since = due;
+        ran.push(due);
+      }
+      assert.deepEqual(nextDates(f, 6, made, zone, made).map(String), ran.map(String), `${zone} ${JSON.stringify(f)}`);
     }
-    assert.deepEqual(nextDates(f, 6, made, made).map(String), ran.map(String), JSON.stringify(f));
-  }
 });
 
 test("a reminder is worded by the day it is read: tomorrow, then today, then the day it has waited since", () => {

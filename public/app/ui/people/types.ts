@@ -9,7 +9,7 @@ export type Added = string | number | Partial<NeedAdded>;
 /** a line of the table: a person the app holds, a line of the CRM copy, or both; `m` and `client` when it stands under one need or client */
 export type Row = { id: Id; p?: Person; line?: CrmLine; m?: Place; client?: string };
 
-export type Removal = { why: string; by?: string; at: string; left: number };
+export type Removal = { why: string; by?: string; at: string };
 /** what a person changes on this page, kept by person id ("ui.people") */
 export type MyDoc = {
   person: string | number | null;

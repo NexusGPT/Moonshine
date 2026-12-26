@@ -214,7 +214,6 @@ function Bulk({ K }: { K: App }) {
   const [ask, setAsk] = useState(false),
     ids = ticked(),
     people = ids.map(i => per(K, i)).filter(Boolean),
-    blocked = people.some(p => noContact(K, p)),
     info = ask ? bulkOf(people) : null,
     n = people.filter(p => p.vendor === "renidly").length;
   return (
@@ -226,20 +225,6 @@ function Bulk({ K }: { K: App }) {
         icon={<Icon name="bookmark" />}
         data-sr-addsel=""
         onClick={() => addTicked(K)}
-      />
-      <Button
-        size="sm"
-        variant="secondary"
-        label="Add to a sequence"
-        icon={<Icon name="workflow" />}
-        isDisabled={blocked}
-        data-tip={blocked ? "A person marked Do not contact is never put in a sequence" : undefined}
-        data-sr-seq=""
-        onClick={() =>
-          K.toast(
-            `Sample: ${plus(ids.length, "person", "people")} would go into a sequence. Open Sequences to pick one`
-          )
-        }
       />
       {n ? (
         <Button

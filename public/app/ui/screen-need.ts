@@ -81,6 +81,7 @@ import { O01CLOCK, O01ME, O01NEEDSHUT, O01SNAME, O01X } from "./data.ts";
 import { CW } from "./search/crit.ts";
 import { sentenceOf } from "./search/state.ts";
 import { blank, O01REASON } from "./reason.ts";
+import { O01SEQ } from "./screen-sequences.ts";
 import { O01SRGO, O01SRTAKE } from "./screen-searches.ts";
 import { O01NSX } from "./screen-need-search.ts";
 import { O01TEAM } from "./screen-team.ts";
@@ -89,6 +90,8 @@ import { APP } from "../_kit/app.ts";
 import { FRAME } from "./shell/frame.ts";
 import { shared } from "./shared.ts";
 import { reached, stageStep, withReply } from "./step-days.ts";
+import { addedOf, isPlace, isWho, memberPlaces, whoOf } from "./need-people.ts";
+import { removedHere } from "./people/members.ts";
 import { repliedAt } from "./replies-waiting.ts";
 import { dayFull, daysLeft, lastRunAt } from "./need-dates.ts";
 import { fromCrm, isReal, requestOf, snapshot, startOf } from "./need/facts.ts";
@@ -446,12 +449,6 @@ function build() {
       Number.isFinite(Number(v)) ? Number(v) : 0
     );
   };
-  /* the sequences a person can be added to from a row. SAMPLE names */
-  const SEQS = [
-    `${APPSERVICE.networkHead} first touch`,
-    `${APPSERVICE.networkHead} and email, three touches`,
-    "Follow-up after a reply"
-  ];
   const EV = {
     met: ["Met", "good", "check"],
     probable: ["Likely", "info", "equal"],
@@ -683,9 +680,9 @@ function build() {
       i = X.needs.indexOf(n);
     return String(n && n.id != null ? n.id : i < 0 ? 0 : i);
   };
-  const pget = (K: App, p: Person, f: "o01st" | "o01skip" | "o01seq" | "o01bd") =>
+  const pget = (K: App, p: Person, f: "o01st" | "o01skip" | "o01bd") =>
     OFF ? Q.mem[f + ":" + K.idx(p)] : p[f] && typeof p[f] === "object" ? p[f][nkey(K)] : undefined;
-  const pput = (K: App, ids: number[], f: "o01st" | "o01skip" | "o01seq" | "o01bd", v: PersonMark) => {
+  const pput = (K: App, ids: number[], f: "o01st" | "o01skip" | "o01bd", v: PersonMark) => {
     ids.forEach((i: number) => {
       const p: { [mark in typeof f]?: { [needKey: string]: PersonMark } } | undefined = K.P[i];
       if (!p) return;
@@ -822,67 +819,13 @@ function build() {
      or ticked by a guess. Nothing here writes: a load reads the stored need as it is.
      O01NEEDPPL.of(n) is the ONE answer to "who are the people of this need now": the need page (table, counts, side bar, to review, the per-search
      count), the Dashboard, Home and Team (O01FIG.needCounts, screen-dash.ts) and the Needs list cards read it. */
-  const whoOf = (p: Person) =>
-    !p
-      ? null
-      : p.bo && p.bo.id != null && p.bo.id !== ""
-        ? "bo:" + p.bo.id
-        : p.id != null && p.id !== ""
-          ? "id:" + p.id
-          : null;
-  const isWho = (v: string | number) => typeof v === "string" && /^(bo|id):./.test(v);
-  const isPlace = (v: string | number) =>
-    (typeof v === "number" && Number.isInteger(v) && v >= 0) || (typeof v === "string" && /^\d+$/.test(v));
   const keyN = (n: Need) => {
     const X = O01X,
       i = X && X.needs ? X.needs.indexOf(n) : -1;
     return String(n && n.id != null ? n.id : i < 0 ? 0 : i);
   };
-  /* the added entry of person p on need n (any stored shape), or null */
-  const addedOf = (n: Need, p: Person) => {
-    const ad = n && Array.isArray(n.added) ? n.added : null;
-    if (!ad || !ad.length || !p) return null;
-    const w = whoOf(p),
-      id = p.id != null ? String(p.id) : null;
-    for (const a of ad) {
-      const v = a && typeof a === "object" ? a.who || a.id : a; /* need-found: an entry by identity ({ who }) too */
-      if (v == null || v === "") continue;
-      if ((isWho(v) && v === w) || (id != null && String(v) === id)) return a;
-    }
-    return null;
-  };
-  /* the members of need n now: places in K.P (K.P order), each person once, the removed ones out. null when n is the sample's first need with no list (all of K.P) */
-  const members = (K: App, n: Need) => {
-    if (!n || !K || !K.P) return [];
-    const R = REAL(),
-      L = Array.isArray(n.people) ? n.people : !R && n.i === 0 ? null : [];
-    const pl = new Set(),
-      ws = new Set(),
-      ids = new Set();
-    if (L)
-      L.forEach((v: string | number) => {
-        if (isWho(v)) ws.add(v);
-        else if (!R && isPlace(v)) pl.add(+v);
-      });
-    (Array.isArray(n.added) ? n.added : []).forEach(a => {
-      const v = a && typeof a === "object" ? a.who || a.id : a;
-      if (v == null || v === "") return;
-      if (isWho(v)) ws.add(v);
-      else ids.add(String(v));
-    });
-    const g = Array.isArray(n.gone) ? n.gone : [],
-      gw: Set<string | number | null> = new Set(g.filter(isWho)),
-      gp = new Set(R ? [] : g.filter(isPlace).map(Number)),
-      out: number[] = [];
-    K.P.forEach((p, i) => {
-      if (!p) return;
-      const w = whoOf(p);
-      if (!(L === null || pl.has(i) || ws.has(w) || (p.id != null && ids.has(String(p.id))))) return;
-      if (gw.has(w) || (p.id != null && gw.has("id:" + p.id)) || gp.has(i)) return;
-      out.push(i);
-    });
-    return out;
-  };
+  /* the members of need n now: places in K.P (K.P order), each person once */
+  const members = (K: App, n: Need) => (n && K?.P ? memberPlaces(K.P, n, REAL(), removedHere()) : []);
   /* the step of person p on need n: the step saved on the person for that need (o01st), else the status stored with the add (a.s), else the stage */
   const storedStep = (K: App, n: Need, p: Person, key?: string) => {
     const o =
@@ -1788,8 +1731,9 @@ function build() {
     return i > -1 && i < (n.new || 5);
   };
   const seqOf = (p: Person) => {
-    const v = pget(APP, p, "o01seq");
-    return v ? (typeof v === "string" ? v : SEQS[0]) : "";
+    /* the sample's first sequence holds everyone of the data: there only those already contacted are said to be in it */
+    const s = O01SEQ.of(p.id).find(x => REAL() || x.id !== "s1" || stp(APP, p) >= 2);
+    return s?.name ?? "";
   };
   const crmOf = (p: Person) =>
     inCrm(p) || (REAL() ? !!sinceOf(p) : stp(APP, p) >= 5 || !!pget(APP, p, "o01bd")) ? "In CRM" : "Not in the CRM";
@@ -1857,7 +1801,7 @@ function build() {
         t: "enum",
         group: true,
         opts: ["In a sequence", "Not in a sequence"],
-        v: p => (stp(APP, p) >= 2 || seqOf(p) ? "In a sequence" : "Not in a sequence")
+        v: p => (seqOf(p) ? "In a sequence" : "Not in a sequence")
       },
       {
         id: "crm",
@@ -2060,7 +2004,7 @@ function build() {
     again(APP);
   };
   /** Puts people into a sequence. Those with no "yes" yet get the question of its reason first; a cancel adds nobody. */
-  async function addToSequence(ids: number[], name = SEQS[0]) {
+  async function addToSequence(ids: number[], { id, name }: { id: string; name: string }) {
     const K = APP,
       X = data(K),
       n = X.open,
@@ -2084,9 +2028,11 @@ function build() {
       const low = ask.filter(i => stp(K, K.P[i]) < 1);
       if (low.length) setStat(K, low, 1);
     }
-    pput(K, free, "o01seq", name);
     K.toast(
-      `${free.length === 1 ? "Added" : `${people(free.length)} added`} to the sequence ${name}. Nothing is sent: dry run`
+      O01SEQ.join(
+        id,
+        free.map(i => K.P[i].id)
+      )
     );
     again(K);
   }
@@ -2517,7 +2463,6 @@ function build() {
     STEPS,
     SIC,
     STONE,
-    SEQS,
     LV,
     EV,
     NOWRITE,

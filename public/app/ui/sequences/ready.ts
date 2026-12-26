@@ -34,7 +34,10 @@ export type Channel = {
 };
 
 /** The channels, the variables and the ready sequences, with the names the settings give the services and the start of the sending hours. */
-export function readySequences(service: typeof APPSERVICE, start: string) {
+export function readySequences(
+  service: Pick<typeof APPSERVICE, "email" | "emailHead" | "network" | "networkHead">,
+  start: string
+) {
   const channels: { [ch: string]: Channel } = {
     inv: {
       l: `${service.networkHead} invitation`,
@@ -79,6 +82,27 @@ export function readySequences(service: typeof APPSERVICE, start: string) {
     me: "Your first name"
   };
   const texts: { [text: string]: string } = {
+    inv1: "Hello {first}, I am looking for a {title}, and your work at {company} fits well. Can we connect?",
+    msg1: "Thank you for connecting, {first}.\nThe role is {title}, and I would like to tell you more.\nWould you send me your CV and the date you are free? A call of 15 minutes also works.\n{me}",
+    out1s: "{title}: would it interest you?",
+    out1:
+      "Hello {first},\nI wrote to you on " +
+      service.network +
+      "\u0020about a {title} role.\nYour work as {role} at {company} matches what the team asks for.\nCould you send me your CV and the date you are free?\nBest regards,\n{me}",
+    msg2: "{first}, a short follow-up on my message. Is it the timing, or the role? One line is enough, and I stop here.",
+    inm1s: "A {title} role",
+    inm1: "Hello {first},\nOne of our clients looks for a {title}.\nYour experience at {company} is close to what they need. Are you open to a short call?\n{me}",
+    inm2: "{first}, I come back once on my message. If the timing is wrong, tell me when to write again.",
+    out2s: "Following up: {title}",
+    out2: "Hello {first},\nA short follow-up on my email about the {title} role. Would you like to hear more?\n{me}",
+    gr1: "Hello {first}, congratulations on your degree. We are looking for a {title}, and I would like to tell you about it. Can we connect?",
+    gr2: "Thank you, {first}. Shall I send you the details of the {title} role?",
+    gr3: "{first}, a short follow-up on my message. Would you like to hear more about the role?",
+    ow1: "Hello {first}, I saw that you are open to new roles. One of our clients looks for a {title}. Interested in the details?",
+    ow2: "{first}, a short follow-up on my message. Shall I tell you more, yes or no?"
+  };
+  /** what the sample's own sequences say. Kept word for word: a real installation tells by it a sample sequence nobody touched, and hides it */
+  const sampleTexts: { [text: string]: string } = {
     inv1: "Hello {first}, I am Business Manager at our firm. We look for a {title} on {sector} projects in Belgium, and your work at {company} fits well. Can we connect?",
     msg1: "Thank you for connecting, {first}.\nThe assignment: {title} on {sector} works, contracts and claims, start in January, French and Dutch.\nWould you send me your CV and your availability? A call of 15 minutes this week also works.\n{me}",
     out1s: "{title} on {sector} works, start in January",
@@ -166,5 +190,5 @@ export function readySequences(service: typeof APPSERVICE, start: string) {
       steps: [st("out", 0, "out1", { subj: "out1s" }), st("out", 4, "out2", { subj: "out2s" })]
     }
   ];
-  return { channels, variables, texts, ready };
+  return { channels, variables, texts, sampleTexts, ready };
 }

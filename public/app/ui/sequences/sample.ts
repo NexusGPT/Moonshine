@@ -1,6 +1,6 @@
 /* The sample's own sequences: the first runs on the need of the data with its ten people, the others are invented. */
 import type { Need } from "../../../../src/screen-types.ts";
-import type { Ready } from "./ready.ts";
+import type { Ready, Step } from "./ready.ts";
 import type { Run, Seq, SeqDoc } from "./types.ts";
 
 export type Own = {
@@ -97,6 +97,25 @@ export const sampleList = (own: Own[], N: Need[], everyone: number, readyOf: (id
     ready: readyOf(ready).name,
     ...(id === "s1" ? { real: true } : {})
   }));
+
+/** The sample's sequences with their texts. `untouched`: the steps, state and people of one nobody changed, by which data.ts tells it from
+ *  one a person made their own; built once per id, as the check runs on every read of the list. */
+export function sampleOf(readyOf: (id: string) => Ready, withTexts: (steps: Step[]) => Step[], email: string) {
+  const own = sampleSequences(email),
+    known: { [id: string]: { steps: string; state: string; people: number } | null } = {};
+  return {
+    untouched(id: string) {
+      const o = own.find(x => x.id === id);
+      if (known[id] === undefined)
+        known[id] = o
+          ? { steps: JSON.stringify(withTexts(readyOf(o.ready).steps)), state: o.state, people: o.people }
+          : null;
+      return known[id];
+    },
+    list: (N: Need[], everyone: number) =>
+      sampleList(own, N, everyone, id => ({ ...readyOf(id), steps: withTexts(readyOf(id).steps) }))
+  };
+}
 
 /** what the first sequence did, as its figures say it: ten invitations, five messages and two emails, and three people who replied.
  * Those whose stage says they replied, or were interviewed since, come first. */
