@@ -14,7 +14,7 @@ import { dayOf, meansOf, sayings } from "./inbox/said.ts";
 import { postReply, readMessages, readThreads } from "./inbox/server.ts";
 import { joinPeople, madeAt, placesOf, storedThreads, whoOf, entryOf, newest } from "./inbox/stored.ts";
 import { tab } from "./inbox/tab.ts";
-import { dayLabel } from "./inbox/times.ts";
+import { asleep, dayLabel, tomorrowAt9 } from "./inbox/times.ts";
 import { messagesIn } from "./last-contact.ts";
 import { notReady } from "./not-connected.ts";
 import { AppStore } from "./store.ts";
@@ -330,7 +330,7 @@ function model() {
     return at != null ? XX.needs[at] || null : null;
   };
   /** a dry run sends nothing: the person still waits after it */
-  const waits = (t: Thread) => C(t).status === "waiting" && !C(t).snooze && !Q.done.has(t.id);
+  const waits = (t: Thread) => C(t).status === "waiting" && !asleep(C(t), t.since) && !Q.done.has(t.id);
   const turnOf = (t: Thread) => {
     if (!waits(t)) return "cand";
     return holder(t) == null || isMe(holder(t)) ? "me" : "col";
@@ -612,14 +612,15 @@ function model() {
     if (who == null || who === holder(t)) return;
     change(K, t, { own: who }, isMe(who) ? "assigned to you." : `handed over to ${nameOf(K, who)}. Nothing was sent.`);
   };
-  const askFor = (K: App, t: Thread) => {
-    const who = holder(t);
-    K.toast(`Hand-over asked to ${who != null ? nameOf(K, who) : "the team"}: dry run, nothing was sent.`);
-  };
   const snooze = (K: App, t: Thread) =>
-    C(t).snooze
+    asleep(C(t), t.since)
       ? change(K, t, { snooze: null }, "back on your list.")
-      : change(K, t, { snooze: "tomorrow 09:00" }, "snoozed until tomorrow 09:00.");
+      : change(
+          K,
+          t,
+          { snooze: tomorrowAt9(), snoozedAt: Date.now() },
+          "snoozed until tomorrow 09:00, or a new message."
+        );
   const archive = (K: App, t: Thread) => {
     const was = !!C(t).archived;
     if (was && archived().length === 1) Q.turn = "all";
@@ -839,7 +840,6 @@ function model() {
     send,
     change,
     handOver,
-    askFor,
     snooze,
     archive,
     reopen,
@@ -862,28 +862,28 @@ function model() {
     myTurn: (K: App) => all(K).filter(t => turnOf(t) === "me" && !C(t).archived).length,
     waitingIds: (K: App) =>
       all(K)
-        .filter(t => C(t).status === "waiting" && !C(t).snooze && !C(t).archived)
+        .filter(t => C(t).status === "waiting" && !asleep(C(t), t.since) && !C(t).archived)
         .map(t => t.id),
     /** what another screen may read of every conversation, the archived ones included; read fresh at each call */
     lines: (K: App): InboxLine[] =>
       all(K).map(t => {
         const c = C(t),
-          p = K.P[t.p],
           said = saidIn(K, t),
           l = said.at(-1);
         return {
           id: t.id,
           p: t.p,
           messages: said,
-          name: p ? p.short || p.name : "Someone",
+          name: K.P[t.p]?.short || K.P[t.p]?.name || "Someone",
           need: needOf(t) ? (c.need ?? null) : null,
           applied: !!t.kind,
           channel: CH[t.ch].name,
           time: t.time || "",
           last: l?.text || "",
           lastBy: l?.by || "",
-          wait: c.status === "waiting" && !c.snooze,
+          wait: c.status === "waiting" && !asleep(c, t.since),
           mine: isMe(holder(t)),
+          myTurn: turnOf(t) === "me",
           unread: !!c.unread,
           closed: !!c.archived
         };

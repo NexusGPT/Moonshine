@@ -133,6 +133,15 @@ test("W6 POST: a field left out is not written; the name falls back to person.na
   assert.deepEqual(writes[0], { personId: "sample-7", name: "Invented Person", fields: { title: "Invented title" } });
 });
 
+test("W6 POST: a first or last name corrected in the panel is the name of the record", async () => {
+  await call("POST", { body: good({ fields: { first: "Inventa", last: "Persson", title: "Invented title" } }) });
+  assert.deepEqual(writes[0], {
+    personId: "sample-7",
+    name: "Inventa Persson",
+    fields: { first: "Inventa", last: "Persson", title: "Invented title" }
+  });
+});
+
 test("W6 POST: note and state are not written; a connector that only reads answers { available: false, reason }", async () => {
   for (const b of [
     good({ kind: "note", fields: { type: "Call", text: "Invented note" } }),

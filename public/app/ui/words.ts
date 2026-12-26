@@ -10,7 +10,7 @@
      stage(i)         the name of stage i (0 to 5)
      setRoles(r)      the Team screen's words win: { recruiter?, lead? }
    APPBRAND    { name, logo, colour, accent, chart } (logo: an address of the picture, or null)
-   APPSEARCH   { defaultPlace }: where a people search looks when neither it nor its need names a place (the settings'
+   APPSEARCH   { defaultPlace, typedPlaces }: typedPlaces true when the people search takes a place as it was typed; defaultPlace is where a people search looks when neither it nor its need names a place (the settings'
                       search.defaultPlace); "" when the settings name none, or with no session: such a search looks everywhere
    APPSENDING  { start, end, zone, place }: the hours sequences send in, "HH:MM", the time zone they and the sending day are read in,
                       and that zone in words ("Brussels"): the settings' sending_hours, as the server's jobs read them
@@ -21,7 +21,7 @@ import type { WindowLogo } from "../../../server/connectors/contracts/_shapes.ts
 import { answerOf } from "./read-ahead.ts";
 
 export type Brand = { name: string; logo: string | null; colour: string; accent: string; chart: string };
-export type SearchWords = { defaultPlace: string };
+export type SearchWords = { defaultPlace: string; typedPlaces: boolean };
 export type Service = {
   search: string;
   searchName: string;
@@ -170,7 +170,8 @@ export function start() {
     };
     APPBRAND = Object.assign({}, BASE.brand, app.brand || {});
     APPSEARCH = {
-      defaultPlace: app.search && typeof app.search.defaultPlace === "string" ? app.search.defaultPlace.trim() : ""
+      defaultPlace: app.search && typeof app.search.defaultPlace === "string" ? app.search.defaultPlace.trim() : "",
+      typedPlaces: app.search?.typedPlaces === true
     };
     APPSENDING = { ...BASE.sending, ...app.sending };
     /* The names of the outside services a screen draws, from the connectors of the boot answer: app.connectors[kind].label

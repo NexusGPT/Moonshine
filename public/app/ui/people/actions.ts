@@ -2,14 +2,13 @@
 import { APP } from "../../_kit/app.ts";
 import type { App, CrmLine, Need, Person } from "../../../../src/screen-types.ts";
 import { AppCrmWrite } from "../crm-write.ts";
-import { O01CLOCK } from "../data.ts";
 import { webLink } from "../dom.ts";
 import { O01REASON } from "../reason.ts";
 import { O01SEQ } from "../screen-sequences.ts";
 import { noDetails, shared } from "../shared.ts";
 import { reached } from "../step-days.ts";
 import { AppStore } from "../store.ts";
-import { APPBRAND, APPSERVICE, plural } from "../words.ts";
+import { APPBRAND, plural } from "../words.ts";
 import { CP, byRecord, forgetLinks } from "./copy.ts";
 import {
   Q,
@@ -196,33 +195,21 @@ export async function addToNeed(K: App) {
 
 /* ---- into a sequence, into the CRM ---- */
 
-/** the running sequence, else the first one; every send stays a dry run */
-const sequence = () => {
-  const all = O01SEQ?.all() ?? [];
-  return all.find(s => /run/i.test(s.state)) ?? all[0];
-};
-export async function addToSequence(K: App, ps: Person[]) {
+export async function addToSequence(K: App, ps: Person[], { id, name }: { id: string; name: string }) {
   const X = data(K),
-    can = ps.filter(p => X.canContact(p)),
-    s = sequence();
+    can = ps.filter(p => X.canContact(p));
   if (can.length < ps.length) K.toast(`${people(ps.length - can.length)} marked Do not contact left out`);
   if (!can.length) return again();
-  if (!s) return K.toast("There is no sequence yet");
-  const go = () => {
-    const n = O01SEQ.enroll(
-        s.id,
-        can.map(p => p.id)
-      ),
-      there = can.every(p => O01SEQ.of(p.id).some(x => x.id === s.id));
-    if (!n && !there) return K.toast("They could not be added to the sequence");
+  /* the reasons are asked first for those who have none */
+  if (await O01REASON.askSequence(K, X, can, name)) {
+    const said = O01SEQ.join(
+      id,
+      can.map(p => p.id)
+    );
     for (const p of can) Q.seq.add(idx(K, p));
     table().state.tick = new Set();
-    K.toast(
-      `Not sent: dry run. ${people(can.length)} would start ${s.name} from your ${APPSERVICE.networkName} at ${O01CLOCK.todayIn(10)}`
-    );
-  };
-  /* the reasons are asked first for those who have none */
-  if (await O01REASON.askSequence(K, X, can, s.name)) go();
+    K.toast(said);
+  }
   again();
 }
 /** the write panel shows what it would write for one person at a time; the next one opens when it is closed */
@@ -269,7 +256,7 @@ export function askRemove(K: App, ps: Person[]) {
 export function remove(K: App) {
   const by = K.H?.member || "you",
     open = openPlace();
-  for (const i of Q.rm) Q.removed.set(i, { why: "Removed by you", by, at: "today", left: 30 });
+  for (const i of Q.rm) Q.removed.set(i, { why: "Removed by you", by, at: new Date().toISOString() });
   if (open != null && Q.rm.includes(open)) Q.open = null;
   K.toast(`${people(Q.rm.length)} removed. Restore from Removed`);
   Q.rm = [];

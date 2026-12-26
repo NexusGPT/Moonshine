@@ -71,9 +71,9 @@ export function Clients({ K, X, own = false }: StepOf & { own?: boolean }) {
         end={
           <TextInput
             size="sm"
-            label="Find a client or a team"
+            label="Type the client's name"
             isLabelHidden
-            placeholder="Find a client or a team"
+            placeholder="Type the client's name"
             startIcon={<Icon name="search" />}
             hasClear
             value={S.q}

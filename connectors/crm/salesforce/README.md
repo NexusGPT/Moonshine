@@ -10,7 +10,7 @@ Reads an agency's own Salesforce instance for Moonshine: its people, its clients
   - `GET <address>/services/data/<version>/query/<locator>`: the next page. The locator at the end of `nextRecordsUrl` is the cursor the connector answers as `next`. For people it is prefixed `contact:` or `lead:`.
   - `GET <address>/services/data/<version>/sobjects/<object>/describe`: the fields this user sees. Only the test asks it, when Salesforce refuses a field.
 - No redirect is followed: it could carry the secret to another host.
-- With no key at all, it answers from `recorded/replies.json` (invented replies) and calls nothing. A key that is there and does not hold (cut short, no address, an address that is not Salesforce's) is refused at every call, and never brings an invented person.
+- With no key at all, the running app refuses it as not connected. Only the tests, which load the connector alone, get its answers from `recorded/replies.json` (invented replies); nothing is called. A key that is there and does not hold (cut short, no address, an address that is not Salesforce's) is refused at every call, and never brings an invented person.
 
 ## The settings
 

@@ -80,7 +80,7 @@ export function buildScreensOf(ref, dest, repo = REPO) {
   const commit = full.stdout.trim();
   const tar = spawnSync(
     "git",
-    ["-C", repo, "archive", "--format=tar", commit, "public", "package.json", "vite.config.ts"],
+    ["-C", repo, "archive", "--format=tar", commit, "public", "src", "package.json", "vite.config.ts"],
     { maxBuffer: 1 << 30 }
   );
   if (tar.status !== 0)

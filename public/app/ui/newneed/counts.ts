@@ -1,8 +1,7 @@
 /* How many people match the search of a new need, and the request it is asked with. A count is a number only and spends nothing. */
-import type { NewNeedSearch } from "../../../../src/screen-types-answers.ts";
 import { O01X } from "../data.ts";
 import { nothingConnected, notReady } from "../not-connected.ts";
-import { listVal, pdlBody } from "../searches/body.ts";
+import { notAsked, pdlBody } from "../searches/body.ts";
 import { fieldsOf, required, wordsOf, type Fields } from "./search.ts";
 import { S, draw, real } from "./state.ts";
 
@@ -12,37 +11,22 @@ export const noSource = () => (real() && notReady("crm") ? nothingConnected("peo
 /** SAMPLE: the invented count of the invented search */
 export const SAMPLE = { people: 1240, crm: 93 };
 
-/** the fields as the people search takes them: a place or a language that is not one of its own is left out and named */
-export function askedFields(s: NewNeedSearch) {
-  const fields = fieldsOf(s),
-    out: string[] = [];
-  for (const id of ["loc", "lang"]) {
-    if (!fields[id]) continue;
-    const inc = fields[id].inc.flatMap(v => {
-      const known = listVal(id, v);
-      if (!known) out.push(v);
-      return known ? [known] : [];
-    });
-    if (inc.length) fields[id] = { inc };
-    else delete fields[id];
-  }
-  return { fields, out };
-}
-/** the one request of these fields, for a count and for a run: the Searches screen's own, so the need's place comes in the same way */
-export const bodyOf = (fields: Fields, at: number | null, place: string) =>
-  pdlBody({
-    crit: Object.entries(fields).map(([id, v]) => ({
-      id,
-      l: id,
-      ic: "",
-      inc: v.inc,
-      exc: v.exc ?? [],
-      range: v.range ? [v.range.min, v.range.max] : null
-    })),
-    kg: null,
-    ...(at == null ? {} : { at }),
-    needPlace: place
-  });
+const likeOf = (fields: Fields, at: number | null, place: string) => ({
+  crit: Object.entries(fields).map(([id, v]) => ({
+    id,
+    l: id,
+    ic: "",
+    inc: v.inc,
+    exc: v.exc ?? [],
+    range: v.range ? [v.range.min, v.range.max] : null
+  })),
+  kg: null,
+  ...(at == null ? {} : { at }),
+  needPlace: place
+});
+/** the one request of these fields, for a count and for a run: the Searches screen's own, so the need's place comes in the same way, and
+    a place or a language the people search does not take is left out the same way (N.out names it) */
+export const bodyOf = (fields: Fields, at: number | null, place: string) => pdlBody(likeOf(fields, at, place));
 export async function countPeople(fields: Fields, place = S.place ?? ""): Promise<{ n: number | null; why: string }> {
   if (notReady("people-search")) return { n: null, why: "No people search is connected" };
   try {
@@ -78,8 +62,8 @@ let sig = "",
   timer: ReturnType<typeof setTimeout> | undefined;
 /** counts again 0.4 s after the last change of the search; the answer for an older search is dropped */
 export function recount() {
-  const { fields, out } = S.srch ? askedFields(S.srch) : { fields: {}, out: [] };
-  N.out = out;
+  const fields = S.srch ? fieldsOf(S.srch) : {};
+  N.out = notAsked(likeOf(fields, null, S.place ?? ""));
   if (!real()) {
     const some = S.srch ? SAMPLE : { people: 0, crm: 0 };
     return void Object.assign(N, some);

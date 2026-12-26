@@ -1,13 +1,21 @@
 # The real CRM adapter
 
-The five functions of `docs/CONTRACT.md` "CRM adapter", on the firm's CRM tool. It runs beside the sample adapter (`../crm-sample`). The two pass the same contract test. Every row it returns has `sample: false`. It stores nothing in the database.
+Five functions on the firm's CRM tool. It has the same functions as the sample adapter (`connectors/crm/sample/lib`), and a harness for the same contract test (`tests/harness-real.ts`). Every row it returns has `sample: false`. It stores nothing in the database.
 
-## How it is made and chosen
+## How it is chosen
+
+An installation uses this CRM as it does any other: `crm: boond` in the settings file, or a pick on Connections. The connector is `../index.ts`. It reads through `connector/reads.ts` and `v3/`, waits as not connected until `CRM_TOOL_ID`, `CRM_CREDENTIAL_ID` and a key are there, and changes the CRM only with `CRM_WRITES=1`.
+
+`CRM_MODE=real` is an older way that is still read: the server then reads the CRM through this tool, whatever connector is chosen. Leave it unset.
+
+## The adapter
+
+No screen calls this adapter today: only its tests do. The rest of this page is about it.
 
 - `createCrmAdapter({ execute, now, writes, units, findNeed })`, from `index.ts`.
   - `execute(action, input)` runs one action of the CRM tool and resolves to the tool's `result` (JSON:API: `{ meta: { totals: { rows } }, data, included }`). If `execute` is missing, every function answers `unavailable` and makes no call.
   - `writes: true` is needed before `createAction` or `deleteAction` can run. Without it, `writeInterviewRecord` and `undoRecord` answer `unavailable` and make no call.
-- The server chooses the adapter with `createCrmPort({ db })` from `select.ts`. It reads three settings:
+- `createCrmPort({ db })` of `select.ts` makes it for the tests, from three settings:
   - `CRM_MODE`: `sample` is the default. `real` selects this adapter.
   - `CRM_WRITES`: `1` turns writes on.
   - `CRM_UNITS`: optional JSON, for example `{"<unit>": {"perimeterPoles": <id>}}`.
@@ -16,7 +24,7 @@ The five functions of `docs/CONTRACT.md` "CRM adapter", on the firm's CRM tool. 
 
 ## Limits on every call
 
-- Each search asks for one page only: `page: 1` and `maxResults` of at most 50 (`MAX_ROWS`). `call.ts` enforces this whatever the caller passes. Moonshine never lists a whole table: today there are 536 resources and 23,016 candidates.
+- Each search asks for one page, of at most 50 rows (`MAX_ROWS`). `call.ts` enforces this whatever the caller passes.
 - An answer with an `errors` list, or with no `data`, gives a `CrmAdapterError`, never part of a row:
   - status 404 gives `not-found`; a get answers null instead;
   - 401, 403 or 5xx gives `unavailable`;
@@ -31,7 +39,7 @@ The five functions of `docs/CONTRACT.md` "CRM adapter", on the firm's CRM tool. 
 |---|---|---|
 | Person | `candidate:<CRM id>` or `resource:<CRM id>` | CRM numbers resources and candidates separately, so `7` can be both. The kind keeps them apart. |
 | Interview record | `bra1.` + base64url of `{ a: action id, p: person key, at: recordedAt }` | The pipeline undo reads `{ id: p, at }` from it. The adapter's undo re-reads the action from CRM and trusts nothing else in the id. |
-| An Moonshine id (no prefix) | not a CRM id | `getRecord` answers null and `writeInterviewRecord` answers `not-found`, with no call. |
+| A Moonshine id (no prefix) | not a CRM id | `getRecord` answers null and `writeInterviewRecord` answers `not-found`, with no call. |
 
 ## Mapping
 

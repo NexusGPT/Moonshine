@@ -1,7 +1,6 @@
 /* The reply box of a conversation. What is typed is kept at once (screen-inbox.ts write), so no redraw and no reload loses it. */
 import { type KeyboardEvent, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@astryxdesign/core/Button";
-import { IconButton } from "@astryxdesign/core/IconButton";
 import { Kbd } from "@astryxdesign/core/Kbd";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { TextArea } from "@astryxdesign/core/TextArea";
@@ -18,14 +17,9 @@ import { type Of, Sign } from "./parts.tsx";
 const ReadOnly = ({ K, t }: Of) => (
   <div className="o01ib-box o01ib-ro">
     <Icon name="lock" />
-    <span>{INBOX.nameOf(K, INBOX.holder(t))} holds this thread. You can read it.</span>
-    <Button
-      variant="secondary"
-      label="Ask for a hand-over"
-      icon={<Icon name="user-check" />}
-      data-s-ask={t.id}
-      onClick={() => INBOX.askFor(K, t)}
-    />
+    <span>
+      {INBOX.nameOf(K, INBOX.holder(t))} holds this conversation: ask them to answer, or to hand it over under Held by.
+    </span>
     <Button label="New thread" icon={<Icon name="plus" />} data-s-nt={t.p} onClick={() => INBOX.newThread(K, t.p)} />
   </div>
 );
@@ -143,14 +137,6 @@ export function Composer({ K, t }: Of) {
           ))}
         </SegmentedControl>
         <span className="ms-end">
-          <IconButton
-            size="sm"
-            variant="ghost"
-            label="Attach a file"
-            tooltip="Attach a file"
-            icon={<Icon name="paperclip" />}
-            onClick={() => K.toast("A file goes with a connected account: none is connected (sample)")}
-          />
           {Q.draft ? (
             <>
               <Button size="sm" variant="ghost" label="Discard" data-s-undraft="" onClick={() => INBOX.discard(K, t)} />

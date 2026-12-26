@@ -23,6 +23,7 @@ export type DocMember = {
   access?: string;
   ends?: string | null;
   server?: boolean;
+  userId?: string | null;
 };
 export type Invite = { mail: string; role: string; needs: number[]; at: string; state: string };
 export type Limits = { [limit: string]: number };
@@ -73,6 +74,8 @@ import { dayIn } from "./sequence-figures.ts";
 import { APPBRAND, APPSENDING, APPSERVICE, APPWORDS } from "./words.ts";
 import { TEAM } from "../_kit/team.ts";
 import { O01CLOCK, O01MODE } from "./data.ts";
+import { O01NEEDPPL } from "./screen-need.ts";
+import { interviewedThisWeek } from "./step-days.ts";
 import { O01SEQ } from "./screen-sequences.ts";
 import { O01FIG } from "./screen-dash.ts";
 import { APP } from "../_kit/app.ts";
@@ -95,6 +98,8 @@ export let O01TEAM: {
   accounts(id: string | number): Acc[] | null;
   me(): { idx: number; n: string } | null;
   rules(): Rules;
+  /** the member with this account; undefined until the server has answered, and for one who left */
+  ofUser(userId: string): { n: string } | undefined;
 };
 export let CREW: ReturnType<typeof model>;
 
@@ -315,7 +320,8 @@ function model() {
       email: m.email || "",
       access: m.access || "active",
       ends: m.inviteEndsAt || null,
-      server: true
+      server: true,
+      userId: m.userId
     }));
   }
   const serverTeam = () => (signedIn() ? O01TLIST?.state.data : null) || null;
@@ -401,7 +407,8 @@ function model() {
       const c = sumCounts(K, needs),
         contacted = sq && sq.contacted != null ? sq.contacted : c[2];
       b.rep = sq && sq.replied != null ? sq.replied : c[3];
-      b.int = c[4];
+      b.int = interviews(K, needs, c[4]);
+      if (d.server) b.rev = needs.reduce((a, n) => a + O01NEEDPPL.of(n).review, 0);
       /* a member of the server: the day the code of an invitation ends; no activity is read yet (never a sample time) */
       const last = !d.server
         ? b.active
@@ -537,21 +544,28 @@ function model() {
     const lead = ms.find(m => m.b.partner && m.d.access !== "invited") || ms.find(m => m.b.partner);
     return { name: d?.team.name ?? "", lead: lead?.b.n ?? "" };
   }
+  /** the interviews of this week on these needs: what the weekly target is held against. The sample keeps no days: its own figure */
+  function interviews(K: App, needs: Need[], sample: number) {
+    const X = data(K);
+    if (!X.real) return sample;
+    return needs.reduce((a, n) => {
+      const key = String(n.id ?? X.needs.indexOf(n));
+      return a + interviewedThisWeek(O01NEEDPPL.of(n).people, key, APPSENDING.zone);
+    }, 0);
+  }
   function figures(K: App, ms: MemberRow[]) {
     /* each need once: two members can share one */
-    const all = sumCounts(
-        K,
-        data(K)
-          .openNeeds()
-          .map(o => o.n)
-      ),
+    const needs = data(K)
+        .openNeeds()
+        .map(o => o.n),
+      all = sumCounts(K, needs),
       seat = ms.reduce((a, m) => a + seats(m), 0),
       bad = ms.reduce((a, m) => a + accBad(m), 0);
     return {
       sends: ms.reduce((a, m) => a + m.sends, 0),
       week: DAYS.map((_, i) => ms.reduce((a, m) => a + m.week[i], 0)),
       replies: all[3],
-      interviews: all[4],
+      interviews: interviews(K, needs, all[4]),
       target: ms.reduce((a, m) => a + (m.b.active && !m.b.partner ? m.b.target : 0), 0),
       seats: seat,
       bad,
@@ -763,6 +777,7 @@ export function start() {
   O01TEAM = {
     rows: K => CREW.members(K),
     names: K => new Set((CREW.signedIn() ? CREW.serverMembers() : K.T.members).map(m => m.n)),
+    ofUser: userId => CREW.serverMembers().find(m => m.userId === userId),
     accounts: id => CREW.serverAcc(id),
     me() {
       const K = APP;

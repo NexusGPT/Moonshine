@@ -16,6 +16,11 @@ import type { Rows } from "../../db/database.ts";
 import { createDatabase } from "../../db/index.ts";
 import { createAppRouter } from "../../router.ts";
 import { portOf } from "../../../port-of.ts";
+import { LIVE_VAR, liveSends } from "../../../connectors/live-sends.ts";
+import { currentConnectors } from "../../../connectors/registry.ts";
+import { loadSettings } from "../../../settings/load.ts";
+import { forgetDescribed } from "./boot.ts";
+import { ADMINS_VAR } from "./connections.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATE = path.resolve(HERE, "../../migrations/run.ts");
@@ -786,7 +791,7 @@ test("B14 GET /api/v3/boot?with=app answers words.roles, words.stages, brand.nam
      settings' words, brand and the connectors' names and labels only, no view and no channel (no connector call); with a session: all. */
   assert.deepEqual(
     app.search,
-    { defaultPlace: "", contact: false, feedback: false },
+    { defaultPlace: "", contact: false, feedback: false, typedPlaces: false },
     "no default place in the settings: a search with no place looks everywhere; the fixture people search gives no contact details"
   );
   /* no connectors' names either, nor what is skipped */
@@ -795,4 +800,28 @@ test("B14 GET /api/v3/boot?with=app answers words.roles, words.stages, brand.nam
   const noOne = await get("/api/v3/boot?with=app");
   assert.deepEqual(noOne.body.app, bare, "boot?with=app with no session follows the same rule");
   assert.deepEqual((await get("/api/v3/boot/app", PERSON)).body, app, "with a session: the views and the channels too");
+});
+
+test("B15 real sending switched on Connections is in the next boot, not a minute later", async () => {
+  const { messaging } = await currentConnectors(loadSettings());
+  Object.assign(messaging.connector, { live: async () => ({ live: (await liveSends({ db: S.db, env: {} })).on }) });
+  forgetDescribed();
+  const kept = { admins: process.env[ADMINS_VAR], live: process.env[LIVE_VAR] };
+  process.env[ADMINS_VAR] = PERSON["x-vibe-user-id"];
+  delete process.env[LIVE_VAR];
+  try {
+    const live = async () => (await get("/api/v3/boot/app", PERSON)).body.messaging.live;
+    assert.equal(await live(), false);
+    const r = await fetch(`${S.base}/api/v3/connections/live-sends`, {
+      method: "PUT",
+      headers: { ...PERSON, "content-type": "application/json" },
+      body: JSON.stringify({ on: true })
+    });
+    assert.equal(r.status, 200, await r.text());
+    assert.equal(await live(), true);
+  } finally {
+    if (kept.admins === undefined) delete process.env[ADMINS_VAR];
+    else process.env[ADMINS_VAR] = kept.admins;
+    if (kept.live !== undefined) process.env[LIVE_VAR] = kept.live;
+  }
 });

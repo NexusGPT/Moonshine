@@ -1,5 +1,4 @@
 /* The last step of a new need: it is made and its first search runs (run.ts), with the first people it found and what was set. */
-import { Badge } from "@astryxdesign/core/Badge";
 import { Button } from "@astryxdesign/core/Button";
 import { List, ListItem } from "@astryxdesign/core/List";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
@@ -16,7 +15,7 @@ import { APPBRAND, APPSERVICE } from "../words.ts";
 import { SAMPLE, N, noSource } from "./counts.ts";
 import type { StepOf } from "./newneed.tsx";
 import { Line } from "./parts.tsx";
-import { made, ranOn } from "./run.ts";
+import { made, runSaid } from "./run.ts";
 import { scheduleSaid } from "./schedule.ts";
 import { valuesSaid } from "./search.ts";
 import { S, clearDraft, request, restart } from "./state.ts";
@@ -42,11 +41,11 @@ function runNow(K: App, X: Needs) {
   K.setState("one");
 }
 
-function Found({ K, X, people }: StepOf & { people: Person[] }) {
+function Found({ K, X, people, reading }: StepOf & { people: Person[]; reading: boolean }) {
   if (!people.length) return null;
   return (
     <>
-      <small>Found so far, best score first</small>
+      <small>{reading ? "Found so far, best score first" : "Found, best score first"}</small>
       <SaidLine said={X.scoreLine(people)} />
       <List>
         {people.map(p => (
@@ -82,21 +81,18 @@ const Progress = ({ found }: { found: number }) => (
 function FirstSearch({ K, X, people }: StepOf & { people: Person[] }) {
   const { frun: run } = S,
     failed = !!run && !run.busy && !!run.err && !run.source,
-    running = run ? !failed : people.length > 0,
+    said = run && runSaid(run),
     sources = [...S.src].map(s => (s === "CRM" ? "the CRM" : APPSERVICE.search)).join(" and "),
     waits = !run && !people.length,
-    none = noSource();
+    none = noSource(),
+    state = said ? said.state : waits ? "Not run yet" : "Done";
   return (
     <section {...(run ? { "data-s-frun": "" } : {})}>
       <Title
         said={
-          running ? (
-            <Badge variant="success" label={run?.busy ? "Starting" : "Running"} data-s-fsrun="" />
-          ) : failed ? (
-            <Badge label="Not run" icon={<Icon name="cloud-off" size={12} />} />
-          ) : (
-            <Badge label="Not run yet" icon={<Icon name="clock" size={12} />} data-s-notrun="" />
-          )
+          <span {...{ [state === "Running" ? "data-s-fsrun" : waits ? "data-s-notrun" : "data-s-fsstate"]: "" }}>
+            {state}
+          </span>
         }
         end={
           (waits || failed) && !none && S.first === "now" && S.madeAt != null ? (
@@ -114,18 +110,7 @@ function FirstSearch({ K, X, people }: StepOf & { people: Person[] }) {
         First search
       </Title>
       {run ? (
-        <Line icon={run.busy ? "loader" : failed ? "cloud-off" : "search"}>
-          {run.busy ? (
-            `The first search starts on ${ranOn("")}.`
-          ) : failed ? (
-            `${run.err}. Open the search and run it again: nothing was lost.`
-          ) : (
-            <>
-              The first search runs on {ranOn(run.source)}: <b className="num">{run.found}</b> found so far. They show
-              under People on the need.
-            </>
-          )}
-        </Line>
+        <Line icon={run.busy ? "loader" : failed ? "cloud-off" : "search"}>{said?.text}</Line>
       ) : waits ? (
         <Line icon="search">
           The search has not run on this need yet. Its people show here, and under People on the need, once it runs
@@ -140,7 +125,7 @@ function FirstSearch({ K, X, people }: StepOf & { people: Person[] }) {
         </Line>
       ) : null}
       {!X.real && people.length ? <Progress found={people.length} /> : null}
-      <Found K={K} X={X} people={people} />
+      <Found K={K} X={X} people={people} reading={state === "Running"} />
     </section>
   );
 }

@@ -118,7 +118,7 @@ export class ConnectionRefusal extends Error {
   }
 }
 
-const idOf = (kind: string, name: string) => `${kind}/${name}`;
+export const idOf = (kind: string, name: string) => `${kind}/${name}`;
 /** The name of the environment's copy of a connector's key. */
 export const envName = (kind: string, name: string) =>
   ENV_PREFIX + `${kind}_${name}`.toUpperCase().replace(/[^A-Z0-9]/g, "_");

@@ -26,6 +26,8 @@ export interface RunAnswerProgress {
   pages?: number;
   excluded?: number;
   budgetStop?: boolean;
+  /** the run stopped at its number and the people search has more */
+  more?: boolean;
   calls?: number;
   budget?: number;
   /** the people search can also answer people whose profile does not mention a criterion; notShown: this run asked for them */
@@ -48,6 +50,8 @@ export interface RunAnswer {
   notSearched?: NotSearchedField[];
   line?: string;
   at?: string;
+  /** the place in the run of the first person of this answer */
+  from?: number;
   widenSupported?: boolean;
   waiting?: boolean;
   outOfCredits?: boolean;
@@ -56,6 +60,8 @@ export interface RunAnswer {
   gone?: boolean;
   reason?: string;
   unknown?: boolean;
+  /** no count is given, and a run costs credits */
+  credits?: boolean;
   available?: boolean;
   filtered?: number;
   leftOutBy?: LeftOut[];

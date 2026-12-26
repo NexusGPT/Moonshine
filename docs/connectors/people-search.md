@@ -7,6 +7,9 @@ What a connector may keep of a raw record is the shape below and nothing else: n
 ## The folder
 
 - `index.ts` (or `index.mjs`): its default export is the connector object, or a function `create({ settings, env, db })` that answers it. The object has `label` (the words the screens show), `connect.test({ key? })` (answers `{ state: "connected" }` or `{ state: "failed", reason }`) and the functions below.
+- `typedPlaces: true`, optional: a place goes to the connector as the recruiter typed it ("London"). Without it, a place that is not on the screens' own list is left out of the search, and the screens name it before the search runs.
+- `recountsLeftOut: true`, optional: each page of a search counts again the people the pages before it left out (`filtered`, `leftOutBy`), so a run says the largest count. Without it, a page counts only its own and a run adds them up.
+- `employerKinds: true`, optional: the connector searches a broad role ("consultant") through the kind of its employers too (the `employer` of the job titles). Without it, the job titles the AI adds to such a role stay in the search.
 - `connect-window.js`: the Connect window this connector draws (docs/connectors/connect-window.md).
 - A key is never in the folder or in the settings file: it comes from the environment or the Connections screen.
 
@@ -24,9 +27,9 @@ people for the chosen values of the seven sections and the keywords; next: the n
 the full profile of one person found by search(); an unknown id throws ConnectorError not-found.
 
 - input: `{ id: text }`
-- answer: `{ id: text, name: text, headline: text or null, location: text or null, url: text or null, positions: array of { title: text, company: text or null, from: text or null, to: text or null, description: text or null (optional) }, education: array of { school: text, degree: text or null, field: text or null }, skills: array of text, languages: array of { name: text, level: text or null }, picture: text (optional), summary: text or null (optional), totalYears: number or null (optional), fit: { score: number or null, reason: text or null, checks: array of { … } } (optional) }`
+- answer: `{ id: text, name: text, headline: text or null, location: text or null, url: text or null, positions: array of { title: text, company: text or null, from: text or null, to: text or null, description: text or null (optional), current: true or false (optional) }, education: array of { school: text, degree: text or null, field: text or null }, skills: array of text, languages: array of { name: text, level: text or null }, picture: text (optional), summary: text or null (optional), totalYears: number or null (optional), fit: { score: number or null, reason: text or null, checks: array of { … } } (optional) }`
 
-A person's optional parts, when the service gives them: `picture`, the https address of their public profile picture; `summary`; `totalYears`; a position's `description`; and `fit`, what the search itself judged: `score` (0 to 100) or null, `reason` (one line) or null, and `checks`, each `{ field: "requirement" or "preference", label: text, verdict: "met" or "not_met" or "not_shown", evidence: text or null }`. Texts are bounded by the contract's `LIMITS`, and the core lets a part through only when it holds in the contract's shape. The screens show the picture, and the fit as the search's own ("Search fit"), apart from the app's score; the found store keeps neither, and no AI step takes either.
+A person's optional parts, when the service gives them: `picture`, the https address of their public profile picture; `summary`; `totalYears`; a position's `description`, and its `current`: whether the person holds it today (else a position with no end is a current one); and `fit`, what the search itself judged: `score` (0 to 100) or null, `reason` (one line) or null, and `checks`, each `{ field: "requirement" or "preference", label: text, verdict: "met" or "not_met" or "not_shown", evidence: text or null }`. Texts are bounded by the contract's `LIMITS`, and the core lets a part through only when it holds in the contract's shape. The screens show the picture, and the fit as the search's own ("Search fit"), apart from the app's score; the found store keeps neither, and no AI step takes either.
 
 ### cost() (optional)
 

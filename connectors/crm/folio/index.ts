@@ -68,8 +68,8 @@ export function isoDay(day: string | null | undefined) {
   return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
 }
 
-/** Seconds since 1970 -> YYYY-MM-DDThh:mm (UTC). */
-const isoTime = (ts: number) => new Date(ts * 1000).toISOString().slice(0, 16);
+/** Seconds since 1970 -> YYYY-MM-DDThh:mmZ. */
+const isoTime = (ts: number) => `${new Date(ts * 1000).toISOString().slice(0, 16)}Z`;
 
 const loadReplies = () => JSON.parse(readFileSync(path.join(HERE, "recorded/replies.json"), "utf8")).replies;
 

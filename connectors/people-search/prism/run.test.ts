@@ -15,7 +15,8 @@ import { Socket } from "node:net";
 import { fileURLToPath } from "node:url";
 import create, { KEY_VAR, BASE_VAR, KEY_FILE_VAR, PAGE_VAR } from "./index.ts";
 import { startStandIn } from "./recorded/stand-in.ts";
-import { scratch } from "../../../server/app/found/_harness.ts";
+import { pagesOf as pagesOfRun, scratch } from "../../../server/app/found/_harness.ts";
+import { ConnectorError, type ErrorCode } from "../../../server/connectors/errors.ts";
 import { ApiError } from "../../../server/app/router.ts";
 import { forgetSettings } from "../../../server/settings/load.ts";
 import * as DOOR from "../../../server/app/found/people-connector.ts";
@@ -63,6 +64,7 @@ const plant = async (extra?) => {
   const c = await prism(extra);
   DOOR.plantForTests("fixture", "search", c.search);
   DOOR.plantForTests("fixture", "searchCriteria", c.searchCriteria);
+  DOOR.plantForTests("fixture", "recountsLeftOut", c.recountsLeftOut);
 };
 
 let DB, JOBS;
@@ -116,9 +118,11 @@ async function call(method, p, body?, params = {}) {
   });
   return JSON.parse(JSON.stringify(answer ?? null)); /* as it arrives over HTTP */
 }
-const startRun = extra =>
+const start = extra =>
   call("POST", "/api/v3/people-search/run", { criteria: { fields: { loc: { inc: ["Antwerp"] } } }, ...extra });
 const goOn = runId => call("POST", "/api/v3/people-search/run", { runId });
+const pagesOf = a => pagesOfRun(a, goOn, RUN.RUN_PAGES);
+const startRun = async extra => pagesOf(await start(extra));
 const kept = async runId =>
   (await DB.db.query("select value from app_state where key = $1", [RUN.RUN_PREFIX + runId])).rows[0].value;
 const posts = () => S.calls.filter(c => c.method === "POST");
@@ -152,14 +156,61 @@ test("the last page asks the service only for the room left: a run of 30 pays fo
   assert.deepEqual([a.status, a.progress.taken, S.charged.length], ["done", 30, 30]);
 });
 
+test("a run that reached its number says the service has more, and one read to its end does not", async () => {
+  const a = await startRun({ max: 10 });
+  assert.deepEqual([a.status, a.progress.found, a.progress.more], ["done", null, true]);
+  let all = await call("POST", "/api/v3/people-search/run", { runId: a.runId, max: 1000 });
+  while (all.status === "running") all = await goOn(a.runId);
+  assert.deepEqual([all.status, all.progress.more], ["done", undefined]);
+  assert.ok(all.progress.taken > 10);
+});
+
+test("people the checks left out are counted again on each page of the service, so a run says each of them once", async () => {
+  const first = S.recorded("search-page1.json"),
+    second = S.recorded("search-more.json");
+  const removed = (n, shown) => [
+    { requirement: "locations: Antwerp", not_met: n, not_shown: shown },
+    { requirement: "languages: Dutch", not_met: 2, not_shown: 0 }
+  ];
+  S.script.push(
+    { status: 200, body: { ...first, removed: removed(14, 3) } },
+    { status: 200, body: { ...second, removed: removed(15, 3) } }
+  );
+  try {
+    const a = await start({ max: 100 });
+    assert.equal(a.progress.filtered, 17);
+    const b = await goOn(a.runId);
+    assert.equal(b.progress.filtered, 18);
+    assert.deepEqual(
+      b.progress.leftOutBy.map(x => [x.notMet, x.notShown]),
+      [
+        [15, 3],
+        [2, 0]
+      ]
+    );
+  } finally {
+    S.script.length = 0;
+  }
+});
+
+test("a run answers after its first page, so its people show while the next page is read", async () => {
+  await plant({ [PAGE_VAR]: "2" });
+  const a = await start({ max: 6 });
+  assert.deepEqual([a.status, a.people.length, posts().length], ["running", 2, 1]);
+  const b = await goOn(a.runId);
+  assert.deepEqual([b.status, b.people.length, posts().length], ["running", 2, 2]);
+  const t = await call("POST", "/api/v3/people-search/tick", {});
+  assert.deepEqual([t.runs[0].status, t.runs[0].progress.taken], ["done", 6], "the tick still reads several");
+});
+
 test("a restart between pages: the run goes on with its own chain, from the cursor kept in its document", async () => {
   await plant({ [PAGE_VAR]: "2" });
   const a = await startRun({ max: 14 });
-  assert.deepEqual([a.status, a.people.length], ["running", 2 * RUN.RUN_PAGES], "one request reads RUN_PAGES pages");
+  assert.deepEqual([a.status, a.people.length], ["running", 2 * RUN.RUN_PAGES], "RUN_PAGES pages read");
   const { next } = await kept(a.runId);
   await plant({ [PAGE_VAR]: "2" });
   S.calls.length = 0;
-  const b = await goOn(a.runId);
+  const b = await pagesOf(await goOn(a.runId));
   assert.equal(S.calls[0].path, `/api/v1/searches/${next}/more`, "more of the search of the page before");
   assert.deepEqual([b.status, b.progress.taken, b.error], ["done", 14, undefined]);
   assert.deepEqual(
@@ -176,14 +227,14 @@ test("two runs of the same criteria each go on with their own chain: the first o
   const b = await startRun({ max: 14 }); /* the same criteria, nobody held: another chain */
   const mine = new Set([...held, ...a.people.map(p => p.id)]),
     from = S.charged.length;
-  const a2 = await goOn(a.runId);
+  const a2 = await pagesOf(await goOn(a.runId));
   assert.deepEqual(
     S.charged.slice(from).filter(x => mine.has(x)),
     [],
     "run A's next pages pay for nobody it holds or left out"
   );
   assert.deepEqual([a2.status, a2.progress.taken], ["done", 14]);
-  const b2 = await goOn(b.runId);
+  const b2 = await pagesOf(await goOn(b.runId));
   assert.deepEqual([b2.status, new Set([...b.people, ...b2.people].map(p => p.id)).size], ["done", 14]);
 });
 
@@ -252,7 +303,7 @@ const ITEM = {
   fresh: 0,
   state: "Scheduled",
   need: 0,
-  at: new Date(2026, 11, 8, 9, 0).toISOString(),
+  at: "2026-12-08T08:00:00.000Z",
   fields: { key: { inc: ["planner"], exc: [] } }
 };
 const putSearches = v =>
@@ -266,7 +317,7 @@ async function period(d, { minute = 3, ok = true } = {}) {
   const r = await runSearches({
     db: JOBS,
     peopleSearch: await prism(),
-    now: new Date(2026, 11, 9 + d, 12, minute),
+    now: new Date(Date.UTC(2026, 11, 9 + d, 11, minute)),
     periodMinutes: 5
   });
   assert.equal(r.ok, ok, r.note);
@@ -341,7 +392,7 @@ test("a cursor the service refuses for good (a search it does not know): that ti
   const failed = await period(1, { ok: false });
   assert.deepEqual(
     [failed.state, failed.ranAt, (await chainDocs())[0].next],
-    ["Failed", new Date(2026, 11, 10, 12, 0).toISOString(), null]
+    ["Failed", "2026-12-10T11:00:00.000Z", null] /* noon in Brussels */
   );
   await period(1, { minute: 8 }); /* the timer's next tick of the same day: nothing is due */
   const again = await period(2);
@@ -413,7 +464,7 @@ test("a page whose search is still running when its reading fails stays the run'
   const wait = RUN.WAIT.busyMs;
   RUN.WAIT.busyMs = 0;
   try {
-    const a = await startRun({ max: 3 });
+    const a = await start({ max: 3 });
     assert.deepEqual([a.status, a.error], ["running", undefined], "a wait, not a failure");
     assert.equal(posts()[0].idem, `page-${a.runId}-0`, "the page's key is made of what the run's document keeps");
     S.script.push({ status: 200, body: page });
@@ -439,7 +490,7 @@ test("a page whose reading failed keeps its body for its retries: with max raise
   const wait = RUN.WAIT.busyMs;
   RUN.WAIT.busyMs = 0;
   try {
-    const a = await startRun({ max: 3 });
+    const a = await start({ max: 3 });
     assert.equal(a.status, "running");
     S.script.push({ status: 200, body: page });
     await call("POST", "/api/v3/people-search/run", { runId: a.runId, max: 10 });
@@ -494,6 +545,41 @@ test("a similar call whose search reading fails is asked again with the same key
   }
 });
 
+test("a similar run keeps the people the service found for its places, wherever the place stands in their location, and no one else", async () => {
+  const keeps = (place: string, location: string) =>
+    SIM.failsFilter({ location }, { countries: [], towns: [place.toLowerCase()], languages: [] }) === null;
+  const AUSTIN = "Austin, Texas, United States";
+  for (const place of ["United States", "Austin", "Texas", "Austin, United States", "Austin Area, United States"])
+    assert.ok(keeps(place, AUSTIN), place);
+  assert.ok(keeps("Zürich", "Zurich, Switzerland"), "with or without its accents");
+  assert.ok(keeps("Austria", "Austria"), "a location of one part");
+  for (const place of ["Boston", "Austin, Canada", "United States, Austin", "Austria"])
+    assert.ok(!keeps(place, AUSTIN), place);
+  assert.ok(!keeps("Austin", ""), "no location");
+
+  const c = await prism();
+  DOOR.plantForTests("fixture", "similar", c.similar);
+  DOOR.plantForTests("fixture", "cost", c.cost);
+  const pool = S.pool;
+  assert.ok(pool);
+  S.pool = pool.map(p => ({ ...p, location: AUSTIN }));
+  S.byPlace = true;
+  try {
+    const { runId } = await call("POST", "/api/v3/similar/run", {
+      need: "need-inv-1",
+      seeds: [{ id: ids(0, 1)[0] }],
+      max: 5,
+      filter: { towns: ["Austin Area, United States"] }
+    });
+    await SIM.whenDone(runId);
+    const b = await call("GET", "/api/v3/similar/run/:id", null, { id: runId });
+    assert.equal(b.people.length, 5, "everyone paid for is kept");
+  } finally {
+    S.pool = pool;
+    S.byPlace = false;
+  }
+});
+
 test('a similar run\'s language with its script ("Chinese - Simplified") keeps a person whose profile lists the language: the script cannot be checked, and is named', async () => {
   const filter = { countries: [], towns: [], languages: ["chinese - simplified"] };
   assert.equal(
@@ -521,6 +607,48 @@ test('a similar run\'s language with its script ("Chinese - Simplified") keeps a
   );
 });
 
+test("a similar run that a refusal ends says why and keeps the people already found; one whose every call failed says why too", async () => {
+  const c = await prism(),
+    seeds = ids(0, 3).map(id => ({ id })),
+    of = async similar => {
+      DOOR.plantForTests("fixture", "similar", similar);
+      DOOR.plantForTests("fixture", "cost", c.cost);
+      const { runId } = await call("POST", "/api/v3/similar/run", { need: "need-inv-1", seeds, max: 100 });
+      await SIM.whenDone(runId);
+      return call("GET", "/api/v3/similar/run/:id", null, { id: runId });
+    },
+    refusal = (code: ErrorCode, message: string) => new ConnectorError(code, message);
+  const found = [
+    { id: "inv-found-1", name: "Invented Person", positions: [], education: [], skills: [], languages: [] }
+  ];
+  for (const [error, says] of [
+    [refusal("refused", "the people search has no credits left for this"), /no credits left/],
+    [refusal("refused", "the people search refused the key"), /refused this request/]
+  ] as const) {
+    let calls = 0;
+    const b = await of(async () => {
+      if (calls++) throw error;
+      return { people: found };
+    });
+    assert.equal(b.status, "failed");
+    assert.match(b.error, says);
+    assert.equal(b.people.length, 1, "the person found before stays");
+    assert.equal(calls, 2, "nothing is asked after the refusal");
+  }
+  const none = await of(async () => {
+    throw refusal("invalid", "invented");
+  });
+  assert.deepEqual([none.status, none.people.length], ["failed", 0]);
+  assert.match(none.error, /cannot read these criteria/);
+  /* one seed that failed among others that answered: the run is done */
+  let n = 0;
+  const some = await of(async () => {
+    if (!n++) throw refusal("not-found", "invented");
+    return { people: found };
+  });
+  assert.deepEqual([some.status, some.seedsFailed, some.people.length], ["done", 1, 1]);
+});
+
 test("two requests advancing the same run at once (a continue and the tick): one holds the run's lease and asks the page, the other answers the run as it stands and asks nothing", async () => {
   const page = S.recorded("search-page1.json"),
     running = { ...page, status: "running", completed_at: null, credits_charged: null, results: null };
@@ -528,7 +656,7 @@ test("two requests advancing the same run at once (a continue and the tick): one
   const wait = RUN.WAIT.busyMs;
   RUN.WAIT.busyMs = 0;
   try {
-    const a = await startRun({ max: 3 });
+    const a = await start({ max: 3 });
     assert.equal(a.status, "running");
     S.calls.length = 0;
     /* the service answers slowly, so the two requests overlap; the one refused with its key reused (as the service refuses a key whose

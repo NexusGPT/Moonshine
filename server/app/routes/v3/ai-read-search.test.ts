@@ -8,6 +8,8 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { startFake, useFake, call, envelope, echoes } from "./_ai-fake-runner.ts";
+import { loadSettings } from "../../../settings/load.ts";
+import { plantForTests } from "../../found/people-connector.ts";
 import { StepError } from "../../../ai/step.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -55,11 +57,14 @@ const reply = out => {
 const withCrit = (...extra) => ({ criteria: [...clone(OUT.criteria), ...extra], set_aside: clone(OUT.set_aside) });
 const why = (r, field) => r.body.dropped.filter(d => d.field === field).map(d => [d.value, d.why]);
 
+/* the tests' people search searches a role by its kind of employer, but where a test says it does not */
+const byEmployer = () => plantForTests(loadSettings().connectors["people-search"], "employerKinds", true);
 let fake, routes, mod;
 before(async () => {
   fake = await startFake();
   mod = await import(pathToFileURL(process.env.READ_SEARCH_ROUTE_FILE || path.join(HERE, "ai-read-search.ts")).href);
   ({ routes } = mod);
+  byEmployer();
 });
 after(async () => {
   await fake.close();
@@ -1303,68 +1308,4 @@ test("L4 a title of another level is still demoted", async () => {
     const { sure } = await titles([said], [[added, true]]);
     assert.equal(sure[added], false, `${added} stayed sure next to ${said}`);
   }
-});
-
-/* The added titles that are not a form of the role go; a role outside the table is unchanged. */
-const EMP = {
-  concept: "consultant",
-  industries: ["management consulting"],
-  subroles: ["consulting", "business_analyst", "strategy", "advisor", "project_management"],
-  label: "Any consulting job at a consulting firm",
-  why: "consultant is a broad role: also searched through consulting firms, whatever the title"
-};
-test('R5 "worked as a consultant", past or current: the titles criterion carries the employer kind; Business Analyst is no longer added', async () => {
-  const sentence =
-    "Studied engineering and worked as a consultant in Belgium or France and has 1 to 5 years of experience";
-  for (const when of ["any", "past", null]) {
-    const tc = {
-      field: "titles",
-      ...(when ? { when } : {}),
-      include: [
-        V("Consultant", "consultant"),
-        V("Conseiller", "consultant", "added"),
-        V("Business Analyst", "consultant", "added"),
-        V("Engagement Manager", "consultant", "added")
-      ],
-      exclude: [],
-      range: null
-    };
-    reply({ criteria: [tc, C("loc", [V("Belgium", "Belgium")])], set_aside: [] });
-    const r = await call(routes, NAME, { sentence });
-    assert.equal(r.status, 200, JSON.stringify(r.body));
-    assert.equal(r.body.available, true, JSON.stringify(r.body));
-    const t = r.body.criteria.find(c => c.field === "titles");
-    assert.deepEqual(t.employer, EMP, `employer for when ${when}`);
-    assert.equal(t.when, when || "current");
-    assert.deepEqual(
-      t.include.map(v => v.value),
-      ["Consultant", "Conseiller"],
-      `titles for when ${when}`
-    );
-    for (const v of ["Business Analyst", "Engagement Manager"])
-      assert.ok(
-        r.body.dropped.some(
-          d => d.field === "titles" && d.value === v && d.why === "searched through the employer kind"
-        ),
-        `${v} named in dropped`
-      );
-    assert.equal(r.body.reasons[0].why, EMP.why);
-    assert.equal(r.body.reasons[0].words, "consultant");
-  }
-});
-test("R5 a role outside the table is unchanged: no employer kind, its added titles stay", async () => {
-  reply({
-    criteria: [
-      C("titles", [V("Contract manager", "Contract manager"), V("Contract Administrator", "Contract manager", "added")])
-    ],
-    set_aside: []
-  });
-  const r = await call(routes, NAME, { sentence: "Contract manager in Brussels" });
-  const t = r.body.criteria.find(c => c.field === "titles");
-  assert.equal(Object.hasOwn(t, "employer"), false, JSON.stringify(t));
-  assert.deepEqual(
-    t.include.map(v => v.value),
-    ["Contract manager", "Contract Administrator"]
-  );
-  assert.equal(r.body.reasons.length, 0);
 });

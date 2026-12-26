@@ -32,7 +32,7 @@ export const REQUIRED = [
 ];
 const BETWEEN = ["How it is put together", "Make it yours"];
 // Tools a reader has from outside this repository. Their commands are printed, never run, never counted as missing.
-const OUTSIDE_TOOLS = ["createdb", "curl", "git", "psql"];
+const OUTSIDE_TOOLS = ["createdb", "curl", "docker", "git", "psql"];
 
 const md = existsSync(FILE) ? readFileSync(FILE, "utf8") : "";
 const pkg = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8"));

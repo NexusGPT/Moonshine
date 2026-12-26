@@ -11,18 +11,19 @@ import { SEQ } from "../screen-sequences.ts";
 import type { Seq } from "./types.ts";
 import { APPWORDS } from "../words.ts";
 
-const rank = (K: App, p: Person) => ({ "Kept": 0, "To review": 2 })[K.stage(p)] ?? 1;
-const stands = (K: App, p: Person) => {
-  const at = K.stage(p);
-  if (SEQ.contacted(K, p)) return "Already replied";
+/** where a person stands on the need of the sequence, else in general */
+const stands = (K: App, p: Person, step: number | undefined) => {
+  const at = step === undefined ? K.stage(p) : APPWORDS.stage(step);
+  if ((step ?? 0) >= 3 || SEQ.contacted(K, p)) return "Already replied";
   if (at === "Kept") return APPWORDS.stage(1);
-  return at === "To review" ? "Found, not reviewed" : APPWORDS.stageOf(at);
+  return step === 0 || at === "To review" ? "Found, not reviewed" : APPWORDS.stageOf(at);
 };
 
 export function AddPeople({ K, s }: { K: App; s: Seq }) {
   const { add, asking } = SEQ.Q,
-    all = K.P.toSorted((a, b) => rank(K, a) - rank(K, b) || (b.score ?? 0) - (a.score ?? 0)),
-    n = SEQ.needOf(K, s);
+    all = SEQ.offered(K, s),
+    n = SEQ.needOf(K, s),
+    there = s.people || 0;
   return (
     /* the window of the reasons is the page's own: it needs this one out of the way */
     <Window
@@ -32,8 +33,10 @@ export function AddPeople({ K, s }: { K: App; s: Seq }) {
       title={`Add people to ${s.name}`}
       sub={
         <span className="num">
-          People of {n ? n.need : "the pool"}, {APPWORDS.stage(1).toLowerCase()} first ·{" "}
-          <b data-sq-addn="">{add.size}</b> of {all.length} ticked
+          {n
+            ? `Those ${APPWORDS.stage(1).toLowerCase()} for ${n.need} are ticked`
+            : "Everyone you can contact, the highest score first"}{" "}
+          · <b data-sq-addn="">{add.size}</b> of {all.length} ticked
         </span>
       }
       footer={
@@ -47,9 +50,15 @@ export function AddPeople({ K, s }: { K: App; s: Seq }) {
             <Button variant="secondary" label="Cancel" onClick={() => SEQ.back(K)} />
             <Button
               variant="primary"
-              label={`Start with ${add.size} ${add.size === 1 ? "person" : "people"}`}
+              label={
+                add.size
+                  ? `${s.state === "active" ? "Add" : "Start with"} ${add.size} ${add.size === 1 ? "person" : "people"}`
+                  : there && s.state !== "active"
+                    ? `Start with the ${there} already in it`
+                    : "Tick the people to add"
+              }
               icon={<Icon name="play" />}
-              isDisabled={!add.size}
+              isDisabled={!add.size && !(there && s.state !== "active")}
               {...held("messaging")}
               data-sq-addok=""
               onClick={() => SEQ.addPeople(K)}
@@ -59,9 +68,10 @@ export function AddPeople({ K, s }: { K: App; s: Seq }) {
       }
     >
       <ul className="o01sq-ticks" data-sq-add="">
-        {all.map(p => {
+        {all.map(({ p, step }) => {
           const i = K.idx(p),
-            replied = SEQ.contacted(K, p);
+            at = stands(K, p, step),
+            replied = at === "Already replied";
           return (
             <li key={p.id ?? i}>
               <CheckboxInput
@@ -80,7 +90,7 @@ export function AddPeople({ K, s }: { K: App; s: Seq }) {
                   <small>{p.current || ""}</small>
                 </span>
               </span>
-              <Badge label={stands(K, p)} icon={replied ? <Icon name="reply" size={12} /> : null} />
+              <Badge label={at} icon={replied ? <Icon name="reply" size={12} /> : null} />
               <Score of={p} size={26} />
             </li>
           );

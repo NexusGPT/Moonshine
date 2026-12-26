@@ -8,11 +8,13 @@ import { APPSEARCH } from "../words.ts";
 import { str } from "./base.ts";
 import { needOfS } from "./need-add.ts";
 
-/* A place or a language goes to the people search as a value of its own list (lists.ts): "Antwerp" is "Antwerp Area, Belgium"; a place
+/* A people search that takes typed places (APPSEARCH.typedPlaces, said by its connector) gets a place as the recruiter wrote it. To any
+ other, and for every language: a place or a language goes to the people search as a value of its own list (lists.ts): "Antwerp" is "Antwerp Area, Belgium"; a place
  the picker offers ("Leuven, Flemish Region", place-pick.ts nameOf) goes as the picker writes it, whatever the list holds; a value
  neither holds is left out of the search (listOut names it). With no list loaded the value goes as it is. */
 export const LISTED = ["loc", "lang"];
 export const listVal = (id: string, v: unknown) => {
+  if (id === "loc" && APPSEARCH?.typedPlaces) return str(v);
   const L = window.O01LISTS?.[id],
     l = str(v).toLowerCase();
   if (!L || !Array.isArray(L.values)) return str(v);
@@ -52,6 +54,11 @@ export const dfltPlace = (S: SearchLike) => {
   const place = listIn("loc", [raw])[0] || null,
     why = np ? "the need's place" : "the default place of this installation";
   return place ? { place, why } : { place: null, unlisted: raw, why };
+};
+/** what the search names and the people search will not be asked for: its places and languages of no list, and its default place */
+export const notAsked = (S: SearchLike) => {
+  const d = dfltPlace(S);
+  return [...listOut(S.crit), ...(d?.unlisted ? [`${d.unlisted} (${d.why})`] : [])];
 };
 export function pdlBody(S: SearchLike) {
   const v = (id: string) => {

@@ -4,9 +4,11 @@ import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { test } from "node:test";
 import vm from "node:vm";
-import { dayAhead, dayWords, nextDates } from "../need-dates.ts";
-import { plural } from "../words.ts";
+import { dayAhead, dayWords } from "../need-dates.ts";
+import { APPSENDING, plural, start } from "../words.ts";
+import { nextDates, onClock } from "../searches/schedule.ts";
 
+start();
 type Page = {
   schedule(): { until?: string };
   scheduleSaid(): string;
@@ -34,13 +36,15 @@ test("a search stops at the closing date only when there is one; choosing it wit
       dayAhead,
       dayWords,
       nextDates,
+      onClock,
+      APPSENDING,
       plural
     });
   assert.equal(page.schedule().until, undefined);
   assert.match(page.scheduleSaid(), /07:00$/, "no end is said when there is none");
   Object.assign(S, page.untilClosing());
-  assert.equal(S.closes, dayAhead(30).toLocaleDateString("en-CA"));
+  assert.equal(S.closes, dayAhead(30, 0, 0, onClock()).toLocaleDateString("en-CA"));
   assert.equal(page.schedule().until, "close");
-  assert.ok(page.scheduleSaid().endsWith(`until ${dayWords(dayAhead(30))}`));
-  assert.ok(page.runs().every(d => d < dayAhead(31)));
+  assert.ok(page.scheduleSaid().endsWith(`until ${dayWords(dayAhead(30, 0, 0, onClock()))}`));
+  assert.ok(page.runs().every(d => d < dayAhead(31, 0, 0, onClock())));
 });

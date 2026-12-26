@@ -7,9 +7,10 @@
         when the tool has it, else with plain `<tool>` commands that make the same two containers;
      4. runs the database steps in the app; the installation starts empty, and the first administrator may choose a sample
         agency on the page that names the team;
-     5. prints "Moonshine is open at http://localhost:<port>" once that address answers 200.
-   Options: --settings <file of this copy> (default moonshine.settings.yaml), --port <n> (default 4000, or
-   MOONSHINE_PORT), --name <project> (default moonshine: the containers' names start with it), --down (stop them; the
+     5. while no account exists, prints the setup code the first screen asks for, read from the app's log;
+     6. prints "Moonshine is open at http://localhost:<port>" once that address answers 200.
+   Options: --settings <file of this copy> (default MOONSHINE_SETTINGS, else moonshine.settings.yaml), --port <n>
+   (default MOONSHINE_PORT, else 4000; both from the shell or .env), --name <project> (default moonshine: the containers' names start with it), --down (stop them; the
    data stays in its volume).
    Node's own modules only: a fresh machine has Node and a container tool, and no node_modules. */
 
@@ -31,12 +32,21 @@ export const SECRET_NAMES = ["BETTER_AUTH_SECRET", "APP_KEYS_SECRET", "POSTGRES_
 
 export const openLine = (port: number) => `Moonshine is open at http://localhost:${port}`;
 
+/** The setup code of the last start in the app's log (server/app/identity/invitations.ts prints it), or null. */
+export const setupCodeIn = (log: string) =>
+  log
+    .split("\n")
+    .findLast(l => l.includes("SETUP CODE"))
+    ?.split(": ")
+    .at(-1)
+    ?.trim() ?? null;
+
 export type Tool = { tool: string; label: string; answers: boolean; compose?: boolean };
 export type Options = { settings: string; port: number; name: string; down: boolean };
 export type RunOptions = { timeout?: number; env?: NodeJS.ProcessEnv };
-export function parseArgs(argv: string[], env: { MOONSHINE_PORT?: string } = {}) {
+export function parseArgs(argv: string[], env: { MOONSHINE_PORT?: string; MOONSHINE_SETTINGS?: string } = {}) {
   const o = {
-    settings: "moonshine.settings.yaml",
+    settings: env.MOONSHINE_SETTINGS || "moonshine.settings.yaml",
     port: Number(env.MOONSHINE_PORT || 4000),
     name: "moonshine",
     down: false
@@ -55,6 +65,12 @@ export function parseArgs(argv: string[], env: { MOONSHINE_PORT?: string } = {})
   if (!o.settings) throw new Error("--settings: the settings file of this copy");
   return o;
 }
+
+/** The environment as docker compose reads it: the .env file, and the shell's own values over it. */
+export const envWith = (file: string, shell: NodeJS.ProcessEnv): NodeJS.ProcessEnv => ({
+  ...(existsSync(file) ? parseEnv(readFileSync(file, "utf8")) : {}),
+  ...shell
+});
 
 /** The sign-in connector a settings file names (its `sign-in:` line), read without a YAML package. */
 export function signInOf(text: string) {
@@ -248,10 +264,21 @@ async function answers(url: string) {
   }
 }
 
+/** Whether the first account of this app still waits for its setup code (GET /api/welcome). */
+async function asksSetupCode(base: string) {
+  try {
+    const r = await fetch(`${base}/api/welcome`, { signal: AbortSignal.timeout(3000) });
+    const welcome: { signUpCode?: string | null } = JSON.parse(await r.text());
+    return welcome.signUpCode === "setup";
+  } catch {
+    return false;
+  }
+}
+
 async function main(argv: string[]) {
   let o: Options;
   try {
-    o = parseArgs(argv, process.env);
+    o = parseArgs(argv, envWith(ENV_FILE, process.env));
   } catch (e) {
     say(e instanceof Error ? e.message : String(e));
     process.exit(2);
@@ -338,7 +365,17 @@ async function main(argv: string[]) {
     say(`app: its first page answers ${first || "nothing"}, not 200`);
     process.exit(1);
   }
-  say(`To stop it: pnpm run up --down${o.name === "moonshine" ? "" : ` --name ${o.name}`}`);
+  const stopName = o.name === "moonshine" ? "" : ` --name ${o.name}`;
+  if (signIn === "local" && (await asksSetupCode(base))) {
+    const l = services.logs();
+    const code = setupCodeIn(l.stdout + l.stderr);
+    say(
+      code
+        ? `Setup code of the first account, asked on the first screen: ${code}`
+        : `The first account needs a setup code, and the app's last lines no longer show it. For a new one: pnpm run up --down${stopName}, then start again.`
+    );
+  }
+  say(`To stop it: pnpm run up --down${stopName}`);
   say(openLine(o.port));
 }
 

@@ -44,6 +44,10 @@ A function throws `ConnectorError(code)` (`server/connectors/errors.ts`) with on
 - `not-found`: no record with this id
 - `invalid`: the input does not have the contract's shape
 
+## The Nexus sign-in
+
+`sign-in: nexus` is for a copy hosted on Nexus, where the platform signs people in before a request reaches the app and says in headers who they are. The app believes those headers only when `MOONSHINE_BEHIND_NEXUS_EDGE=1` is set on the server; without it nobody is signed in. Set it only when every request comes through Nexus: anyone who can reach the app another way could write those headers and sign in as someone else. `APP_PUBLIC_URL` is the address people are sent to.
+
 ## Prove it
 
 `pnpm run test:connector sign-in <name>` prints one line per test, then `all pass` and the settings line to set. The fixture `server/connectors/fixtures/sign-in/` is the smallest connector that passes: copy it to start.

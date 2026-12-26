@@ -17,5 +17,5 @@ The screens draw the mark through `public/app/_kit/brand.ts` (the same drawing);
 4. Restart to apply (pnpm run up). The settings are read once, at the start.
 
 The name is the page title and stands beside the logo on every screen; the colour is the screens' accent; with no
-logo set, the screens show the Jar.
+logo set, the screens show the product's own mark.
 The charts (funnels, bars, legend dots) draw in their own colour, `chart:` under `product:` (`#` and six hex digits; unset: `#0078d7`).

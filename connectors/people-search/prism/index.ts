@@ -54,13 +54,13 @@ import { refuseWhenOff } from "../../_lib/paid-switch.ts";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { typedNow } from "../../_lib/typed-now.ts";
-import { isRecord, maybe, raw, str } from "../../_lib/outside.ts";
+import { isRecord, maybe, num, raw, str } from "../../_lib/outside.ts";
 import { ConnectorError } from "../../../server/connectors/errors.ts";
 import { keyFor } from "../../../server/connectors/keys.ts";
 import { prismCall } from "../../_lib/prism-client/call.ts";
 import { BASE, BASE_VAR, KEY_FILE_VAR, KEY_VAR, LOGO, REASONS, settingKey } from "../../_lib/prism-client/config.ts";
 import { toPerson } from "./lib/person.ts";
-import { bodyOf, criteriaBody, leftOutOf, langOf, FIELD_MAX } from "./lib/query.ts";
+import { bodyOf, criteriaBody, leftOutOf, langOf, placesOf, FIELD_MAX } from "./lib/query.ts";
 import { replayFetch } from "./recorded/replay.ts";
 
 export { BASE, BASE_VAR, KEY_FILE_VAR, KEY_VAR, settingKey };
@@ -115,6 +115,8 @@ const Search = z
 export type SearchRead = z.infer<typeof Search>;
 const Refreshed = z.object({ person: raw }).catch({});
 const Balance = z.object({ available_credits: z.number().min(0) });
+/** What a refusal for credits names: the people the account can still pay for (a person costs CREDITS.person). */
+const Details = z.object({ available: num }).catch({});
 const Contact = z.object({ email: str, phone: str }).catch({});
 
 export default async function create({ settings = null, env = process.env, db = null, typedKey = null }: Given = {}) {
@@ -148,6 +150,20 @@ export default async function create({ settings = null, env = process.env, db = 
       fetch,
       ...(timeoutMs ? { timeoutMs } : {})
     });
+  };
+  /* a paid search of at most `max` people. Fewer credits than that and the service refuses it whole, charges nothing and names what is
+     available: it is asked once more for as many, under its own key made of the page's, so the same page asked again is the same ask.
+     shortcut: credits added or spent between two asks of one page change that key; keep the size as sent with the run if it ever costs */
+  const searchFor = async (route: string, body: object, max: number, key?: string) => {
+    const ask = (n: number, idem?: string) =>
+      call("POST", route, { ...body, max_results: n }, { timeoutMs: SEARCH_TIMEOUT_MS, idem });
+    try {
+      return await ask(max, key);
+    } catch (e) {
+      const n = e instanceof ConnectorError && "details" in e ? Math.floor(Details.parse(e.details).available ?? 0) : 0;
+      if (n < 1 || n >= max) throw e;
+      return ask(n, key && `${key}-${n}`);
+    }
   };
   /* a search still running is read again until it is done (bounded: POLL_MAX_MS); a failed one is thrown by the call. A reading
      that does not answer, or a search still running at the end, is busy: the search goes on at the service, and the same page asked
@@ -217,12 +233,7 @@ export default async function create({ settings = null, env = process.env, db = 
       const c = CURSOR.exec(page);
       if (!c) throw new ConnectorError("invalid", "this page is not one this people search named");
       empty = Number(c[2] || 0);
-      started = await call(
-        "POST",
-        `/searches/${c[1]}/more`,
-        { max_results: max },
-        { timeoutMs: SEARCH_TIMEOUT_MS, idem: key }
-      );
+      started = await searchFor(`/searches/${c[1]}/more`, {}, max, key);
     } else if (page > 1) {
       throw new ConnectorError(
         "invalid",
@@ -232,19 +243,18 @@ export default async function create({ settings = null, env = process.env, db = 
       const skip = (Array.isArray(exclude) ? exclude : [])
         .filter(x => typeof x === "string" && PERSON_ID.test(x))
         .slice(-EXCLUDE_MAX);
-      started = await call(
-        "POST",
+      started = await searchFor(
         "/searches",
         {
           ...body,
           mode: "fast",
-          max_results: max,
           include_email: false,
           exclude_contacted: true,
           ...(notShown ? { include_not_shown: true } : {}),
           ...(skip.length ? { exclude_person_ids: skip } : {})
         },
-        { timeoutMs: SEARCH_TIMEOUT_MS, idem: key }
+        max,
+        key
       );
     }
     const r = await finished(started);
@@ -262,6 +272,10 @@ export default async function create({ settings = null, env = process.env, db = 
     logo: LOGO,
     preferred: [...REASONS, "Every person is checked against what you ask for before you see them."],
     alsoConnects: ["messaging"],
+    /* the service reads a place as text: "London" is a place to it as "London, United Kingdom" is */
+    typedPlaces: true,
+    /* more of a search leaves out the people it returned; those its checks left out are found, and counted, again */
+    recountsLeftOut: true,
     connect: {
       /* the card waits only while none of the keys keyNow reads is there: the server's setting counts (no request) */
       needsKey: async () => !(await keyNow()),
@@ -353,27 +367,23 @@ export default async function create({ settings = null, env = process.env, db = 
         )
       ];
       const req = {
-        ...(places.length ? { locations: places } : {}),
+        ...(places.length ? { locations: placesOf(places).map(x => x.send) } : {}),
         ...(langs.length === 1 ? { languages: [{ language: langs[0] }] } : {})
       };
       const where = Object.keys(req).length ? { requirements: req } : {};
-      const r = await call(
-        "POST",
+      const r = await searchFor(
         "/searches",
         {
           query: "Find people with a profile like the people given.",
           like_person_ids: [pid],
           mode: "fast",
-          max_results: Math.min(
-            pageSize(),
-            size !== undefined && Number.isInteger(size) && size >= 1 ? size : PAGE_MAX
-          ),
           include_email: false,
           exclude_contacted: true,
           ...(skip.length ? { exclude_person_ids: skip } : {}),
           ...where
         },
-        { timeoutMs: SEARCH_TIMEOUT_MS, idem: key }
+        Math.min(pageSize(), size !== undefined && Number.isInteger(size) && size >= 1 ? size : PAGE_MAX),
+        key
       );
       return { people: peopleOf(await finished(r)) };
     },

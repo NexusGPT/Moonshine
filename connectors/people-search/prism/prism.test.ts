@@ -455,7 +455,8 @@ test("the allow-list: an e-mail, an intent band and the feedback in the answer n
     title: "Site assistant",
     company: "Lumenhal",
     from: "2017-01-01",
-    to: "2021-02-01"
+    to: "2021-02-01",
+    current: false
   });
 });
 
@@ -639,6 +640,55 @@ test("busy, so a run waits: 429 too_many_running and rate_limited, 409 search_ru
     await assert.rejects(c.search(q), e => e instanceof Error && "code" in e && e.code === word, `${status} ${code}`);
     S.script.length = 0;
   }
+});
+
+test("it takes a place as the recruiter typed it: the service gets that very text", async () => {
+  const c = await live();
+  assert.equal(c.typedPlaces, true);
+  S.script.push({ body: { id: "s", status: "done", results: [] } });
+  await c.search({ sections: { loc: ["London"] } });
+  assert.match(JSON.stringify(S.calls.at(-1)), /"locations":\["London"\]/);
+});
+
+test("fewer credits than a page: asked once more for the people they pay for, under a new key that is the same on a retry; nothing left is said as before", async () => {
+  const c = await live(),
+    short = (available: number) => ({
+      status: 402,
+      body: { error: { code: "insufficient_credits", message: "Invented words.", details: { needed: 25, available } } }
+    }),
+    asked = () => S.calls.map(x => [x.path.split("/").at(-1), x.body.max_results, x.idem]);
+  const asks: [string, (key: string) => Promise<{ people: unknown[] }>][] = [
+    ["searches", key => c.search({ sections: {}, keywords: "planner", key })],
+    [
+      "more",
+      key =>
+        c.search({
+          sections: {},
+          keywords: "planner",
+          page: ["00000000", "0000", "4000", "9000", "000000000001"].join("-"),
+          key
+        })
+    ],
+    ["searches", key => c.similar({ id: ID, key })]
+  ];
+  for (const [route, ask] of asks) {
+    S.calls.length = 0;
+    S.script.push(short(10));
+    assert.ok((await ask("page-inv-0")).people.length > 0, route);
+    assert.deepEqual(asked(), [
+      [route, 25, "page-inv-0"],
+      [route, 10, "page-inv-0-10"]
+    ]);
+  }
+  /* one more ask, never a loop */
+  S.calls.length = 0;
+  S.script.push(short(10), short(4));
+  await assert.rejects(asks[0][1]("page-inv-1"), e => failOf(e).outOfCredits === true);
+  assert.equal(S.calls.length, 2);
+  S.calls.length = 0;
+  S.script.push(short(0));
+  await assert.rejects(asks[0][1]("page-inv-2"), e => failOf(e).outOfCredits === true);
+  assert.equal(S.calls.length, 1, "nothing left: nothing more is asked");
 });
 
 test("the Connections card does not wait for a key the server's setting gives the connector; with none, it waits", async () => {

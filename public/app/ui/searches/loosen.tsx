@@ -20,6 +20,7 @@ export function Loosen({ K, S }: { K: App; S: SearchRec }) {
     tick = sample ? R.loosen : (z?.tick ?? new Set<number>()),
     total = sample ? list.reduce((a, l, i) => a + (tick.has(i) ? (l.n ?? 0) : 0), 0) : z?.tot,
     most = Math.max(1, ...list.map(l => l.n ?? 0)),
+    counted = list.some(l => l.n != null),
     busy = !sample && (z?.busy ?? true),
     turn = (i: number) => {
       if (!tick.delete(i)) tick.add(i);
@@ -33,7 +34,13 @@ export function Loosen({ K, S }: { K: App; S: SearchRec }) {
         Last run {timeWords(S.last || "").toLowerCase()} in {APPSERVICE.search}
         {sample ? ` · ${S.near} people pass 5 of the 6` : ""}
       </p>
-      <Title said={`People each change brings back, counted in ${APPSERVICE.search} without running the search`}>
+      <Title
+        said={
+          counted || !list.length
+            ? `People each change brings back, counted in ${APPSERVICE.search} without running the search`
+            : "How many people a change brings back shows when the search runs"
+        }
+      >
         What to loosen
       </Title>
       {list.length ? (
@@ -51,24 +58,30 @@ export function Loosen({ K, S }: { K: App; S: SearchRec }) {
                 <span>
                   <s>{l.from}</s> <Icon name="arrow-right" size={12} /> <b>{l.to}</b>
                 </span>
-                <ProgressBar
-                  label={`People from ${l.name}`}
-                  isLabelHidden
-                  value={Math.round(((l.n ?? 0) / most) * 100)}
-                />
-                <b className="num">{l.n == null ? "?" : `+${l.n}`}</b>
+                {counted ? (
+                  <>
+                    <ProgressBar
+                      label={`People from ${l.name}`}
+                      isLabelHidden
+                      value={Math.round(((l.n ?? 0) / most) * 100)}
+                    />
+                    <b className="num">{l.n == null ? "?" : `+${l.n}`}</b>
+                  </>
+                ) : null}
               </li>
             ))}
           </ul>
           <div className="srs-acts">
             <small>Too few people: turn a narrow search criterion into an assessment criterion</small>
-            <span className="ms-end">
-              About{" "}
-              <b className="num" data-sr-tot="">
-                {total ?? "?"}
-              </b>{" "}
-              people
-            </span>
+            {counted ? (
+              <span className="ms-end">
+                About{" "}
+                <b className="num" data-sr-tot="">
+                  {total ?? "?"}
+                </b>{" "}
+                people
+              </span>
+            ) : null}
             <Button
               variant="primary"
               label={`Loosen ${tick.size} and run`}

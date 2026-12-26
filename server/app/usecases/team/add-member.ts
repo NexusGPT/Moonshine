@@ -8,7 +8,7 @@
        with the invitation code (hardening, 9 December 2026), and the first sign-in binds the row to the account.
        The code is made here (identity/invitations.ts issueInvitationCode), kept only hashed, and answered ONCE, in
        once.code of this action's answer (routes/team/_action.ts). The same e-mail added again by the same team: the code is replaced (before: 409
-       "This e-mail is already invited."); a pending invitation of another team stays 409.
+       "This e-mail is already invited."); a pending invitation of another team stays 409, and so is the e-mail of a member's account.
        The undo of an invitation (undoId = the pending member id; before: null): POST /api/actions/withdraw-invitation
        { memberId: undoId }, after which the code no longer works. Without an e-mail, undoId stays null as before. */
 
@@ -16,11 +16,14 @@ import type { TeamArgs, TeamLaneInput } from "../types.ts";
 import type { Queryable, Rows } from "../../db/database.ts";
 import { insertRecord, newId, change, refuse } from "./write.ts";
 import { OWN_TEAM_ONLY } from "./scope.ts";
+import { IDENTITY_KIND } from "../../db/index.ts";
 import { faultOf } from "../../db/database.ts";
 import { PENDING_KIND, CODE_DAYS, issueInvitationCode } from "../../identity/invitations.ts";
 import { productName, loadSettings } from "../../../settings/load.ts";
 
 export const ALREADY_INVITED = "This e-mail is already invited.";
+const alreadyMember = () =>
+  `The person with this e-mail is already a member of ${productName()}. To move them to your team, ask their team lead to remove them first.`;
 
 /* The invitation e-mail. With the e-mail connector of the settings off (connectors/email/off), nothing is sent and the
    answer is as it always was: once = { code, days }. With another e-mail connector, once the invitation is committed,
@@ -107,6 +110,12 @@ export async function addMember({ tx, me, input, deps }: TeamArgs<TeamLaneInput<
   let member: { id: string; name: string; email?: string; code?: string };
   if (input.email !== undefined) {
     const email = input.email.trim().toLowerCase();
+    /* an account with no member row takes the invitation at its next sign-in (identity/invitations.ts bindInvitation) */
+    const held = await tx.query(
+      `select 1 from "user" u join member m on m.identity = u.id and m.identity_kind = $1 where lower(u.email) = $2`,
+      [IDENTITY_KIND, email]
+    );
+    if (held.rows.length) throw refuse("conflict", alreadyMember(), "email");
     const taken: Rows<{ id: string; teamId: string }> = await tx.query(
       `select b.id, (select mm.team_id from membership mm where mm.member_id = b.id order by mm.effective_from desc, mm.id desc limit 1) as team_id
          from member b where b.identity_kind = $1 and b.identity = $2 for update`,

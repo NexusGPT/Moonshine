@@ -51,7 +51,7 @@ export function MemberWeek({ m, all }: { m: MemberRow; all: MemberRow[] }) {
       <Figures>
         <Figure name="Sends" value={m.sends} quiet={!m.sends} />
         <Figure name="Replies" value={m.b.rep || 0} quiet={!m.b.rep} />
-        <Figure name="Interviews" value={m.b.int} quiet={!m.b.int}>
+        <Figure name="Interviews this week" value={m.b.int} quiet={!m.b.int}>
           <small>{m.b.partner || !m.b.target ? "no target" : `of ${m.b.target}`}</small>
         </Figure>
         <Figure name="To review" value={m.b.rev || 0} quiet={!m.b.rev} />

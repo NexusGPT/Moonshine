@@ -11,7 +11,7 @@
         -> 503                                 the CRM did not answer
 
    The body is checked first (400 `invalid`, naming the field). A field left out is never in `fields`: a key both in `fields`
-   and in `leftOut` is a 400. The written record is the person's name (fields.name, else person.name) and the text fields of
+   and in `leftOut` is a 400. The written record is the person's name (fields.name, else fields.first and fields.last, else person.name) and the text fields of
    `fields`; the record's id is the connector's crmId. The write is one person's click after the page shows the record it
    would create; it starts no message, no sequence and no send, so a person marked "Do not contact" is written as any other.
    Who may call: a signed-in person or the app's own token, else 401 (as state.ts and crm.ts). */
@@ -109,7 +109,10 @@ export const crmWriteBodySchema = z
     return {
       kind: b.kind,
       personId: String(b.person.id).trim(),
-      name: filledText(b.fields.name) ?? filledText(b.person.name),
+      name:
+        filledText(b.fields.name) ??
+        filledText([b.fields.first, b.fields.last].flatMap(v => filledText(v) ?? []).join(" ")) ??
+        filledText(b.person.name),
       fields: Object.fromEntries(
         Object.entries(b.fields).flatMap(([k, v]) => {
           const t = filledText(v);

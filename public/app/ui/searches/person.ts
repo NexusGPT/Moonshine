@@ -11,21 +11,29 @@ export function pdlPerson(x: ServicePerson, k: number | string): Person {
         .slice(0, 2)
         .map(w => w[0].toUpperCase())
         .join("") || "?";
-  const ex = (Array.isArray(x.experience) ? x.experience : []).map(e => ({
-    title: str(e?.title),
-    company: str(e?.company),
-    from: yr(e?.from),
-    to: yr(e?.to),
-    description: str(e?.summary),
-    location: str(e?.location)
-  }));
-  const pos0: Position = ex[0] || {
-    title: str(x.title),
-    company: str(x.company),
-    from: null,
-    to: null,
-    description: ""
-  };
+  /* the job held today stands first: every screen reads the first one as the person's job */
+  const all = Array.isArray(x.experience) ? x.experience : [],
+    now = all.find(e => e?.current === true),
+    ex = (now ? [now, ...all.filter(e => e !== now)] : all).map(e => ({
+      title: str(e?.title),
+      company: str(e?.company),
+      from: yr(e?.from),
+      /* a past job with no end date: no year is not "until now" */
+      to: yr(e?.to) || (e?.current === false ? "unknown" : null),
+      description: str(e?.summary),
+      location: str(e?.location)
+    }));
+  /* no job held today: the first line is the headline, so a job that is over is not read as the current one */
+  if (!ex.length || (!x.title && all.every(e => e?.current === false)))
+    ex.unshift({
+      title: str(x.title) || str(x.headline),
+      company: "",
+      from: null,
+      to: null,
+      description: "",
+      location: ""
+    });
+  const pos0: Position = ex[0];
   if (x.title) pos0.title = str(x.title);
   if (x.company) pos0.company = str(x.company);
   pos0.website = str(x.companyWebsite); /* the host name the server kept, for the company icon */
@@ -37,8 +45,8 @@ export function pdlPerson(x: ServicePerson, k: number | string): Person {
     name,
     short: name,
     initials: ini,
-    headline: str(x.title),
-    current: [str(x.title), str(x.company)].filter(Boolean).join(" at ") || "Role not given",
+    headline: str(x.title) || str(x.headline),
+    current: [str(x.title), str(x.company)].filter(Boolean).join(" at ") || str(x.headline) || "Role not given",
     location: str(x.location),
     linkedin: link,
     years_total:

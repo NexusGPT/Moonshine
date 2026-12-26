@@ -163,8 +163,9 @@ export function askPDL(K: App, i: number, more?: boolean, key?: string, notShown
       .then((j: RunAnswer | null) => {
         clearTimeout(to);
         if (!live()) return;
-        if (!valid(j) || !j.progress || (j.status === "running" && j.at === S.runAt))
-          return unsure(runId); /* not written again yet */
+        if (!valid(j) || !j.progress) return unsure(runId);
+        /* not written again: another request reads it, or none does since the connection was lost, so it is asked to go on */
+        if (j.status === "running" && j.at === S.runAt) return step(runId);
         fresh();
         answer(j, runId);
       });
@@ -210,6 +211,9 @@ export function askPDL(K: App, i: number, more?: boolean, key?: string, notShown
               .slice(0, 300)
           });
         }
+        if (runId && j?.progress && j.status === "running" && !j.waiting && j.at === S.runAt)
+          return unsure(runId); /* another request reads it */
+        if (runId && (j?.from ?? 0) > (S.runP?.taken ?? 0)) return follow(runId); /* a page this one never got */
         fresh();
         if (j) answer(j, runId);
       })

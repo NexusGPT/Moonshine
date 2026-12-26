@@ -146,3 +146,14 @@ export const renidlyFull = (n: number, o = {}) => ({
   skills: [{ name: "terraform" }],
   ...o
 });
+
+type Answer = { runId: string; status: string; waiting?: boolean; people: { id: string }[] };
+/** The pages of a people-search run, a request each (goOn), as the open screen asks them: the last answer, with the people of all. */
+export async function pagesOf<A extends Answer>(first: A, goOn: (runId: string) => Promise<A>, pages: number) {
+  let a = first;
+  for (let i = 1; i < pages && a.status === "running" && !a.waiting; i++) {
+    const b = await goOn(a.runId);
+    a = { ...b, people: [...a.people, ...b.people] };
+  }
+  return a;
+}

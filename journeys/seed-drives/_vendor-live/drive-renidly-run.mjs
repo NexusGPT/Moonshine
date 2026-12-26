@@ -233,7 +233,7 @@ async function page(vp, { vendor = "renidly", credits = false, query = "", ask =
           people: [],
           from: taken,
           error:
-            "The people search has no credits left. The people already read are kept. Add credits, then press Continue.",
+            "The people search has no credits left. The people already read are kept. Add credits, then try again.",
           outOfCredits: true,
           source: "renidly",
           notSearched: NS

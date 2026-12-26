@@ -4,7 +4,8 @@
    Run: node --test public/app/ui/found-contact.test.ts */
 import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { STANDS, askReach, linksOf, reachOf } from "./searches/contact.ts";
+import { STANDS, askReach, linksOf, outWords, reachOf } from "./searches/contact.ts";
+import { OUT_OF_CREDITS } from "../../../server/app/found/people-connector.ts";
 import { pdlPerson } from "./searches/person.ts";
 import { shared } from "./shared.ts";
 import { APPSERVICE, start as words } from "./words.ts";
@@ -120,4 +121,10 @@ test("a stored address that is a script is no link; each page stands once", () =
     ).map(l => l.url),
     [url]
   );
+});
+
+test("out of credits names no button that is not there", () => {
+  const said = outWords(OUT_OF_CREDITS);
+  assert.doesNotMatch(OUT_OF_CREDITS, /Continue/);
+  assert.match(said, /Add credits in .+, then press Get full info again\.$/);
 });

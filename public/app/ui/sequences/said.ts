@@ -19,16 +19,19 @@ export const dayAt = (s: Pick<Seq, "steps">, i = s.steps.length) =>
   s.steps.slice(0, i + 1).reduce((a, x) => a + (x.d || 0), 0);
 
 /* the values of the variables for one person */
-export const sector = (n: Need | null) =>
-  !n
-    ? "infrastructure"
-    : /grid|northvale|energy/i.test(n.client + n.clientTeam)
-      ? "energy grid"
-      : /fresco|market|retail|loyal/i.test(n.client + n.clientTeam)
-        ? "retail"
-        : /helix|pharma|valid|quality/i.test(n.client + n.clientTeam + n.need)
-          ? "pharma"
-          : "infrastructure";
+/** SAMPLE outside a real installation; there the sector of the client is read from the CRM copy when the step goes (server sectorOf) */
+export const sector = (n: Need | null, real: boolean) =>
+  real
+    ? ""
+    : !n
+      ? "infrastructure"
+      : /grid|northvale|energy/i.test(n.client + n.clientTeam)
+        ? "energy grid"
+        : /fresco|market|retail|loyal/i.test(n.client + n.clientTeam)
+          ? "retail"
+          : /helix|pharma|valid|quality/i.test(n.client + n.clientTeam + n.need)
+            ? "pharma"
+            : "infrastructure";
 
 export const fill = (text: string | undefined, v: { [variable: string]: string }) =>
   (text || "").replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m);

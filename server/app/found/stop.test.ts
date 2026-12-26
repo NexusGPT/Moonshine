@@ -8,7 +8,7 @@ import { spawnSync } from "node:child_process";
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import { fileURLToPath } from "node:url";
-import { scratch } from "./_harness.ts";
+import { pagesOf as pagesOfRun, scratch } from "./_harness.ts";
 import { ApiError } from "../router.ts";
 import { forgetSettings } from "../../settings/load.ts";
 import * as DOOR from "./people-connector.ts";
@@ -75,9 +75,12 @@ const person = id => ({
   skills: [],
   languages: []
 });
-const startRun = extra =>
-  call("POST", "/api/v3/people-search/run", { criteria: { fields: { loc: { inc: ["Antwerp"] } } }, ...extra });
 const goOn = runId => call("POST", "/api/v3/people-search/run", { runId });
+const pagesOf = a => pagesOfRun(a, goOn, RUN.RUN_PAGES);
+const startRun = async extra =>
+  pagesOf(
+    await call("POST", "/api/v3/people-search/run", { criteria: { fields: { loc: { inc: ["Antwerp"] } } }, ...extra })
+  );
 const runAt = id => call("GET", "/api/v3/people-search/run/:id", null, { params: { id } });
 const stop = (body, o?) => call("POST", "/api/v3/people-search/run/stop", body, o);
 /* a page of search() that stops its own run while it is read, at page stopAt */
@@ -96,7 +99,7 @@ test("Stop while a page is read: no later page is asked, the page's people are k
   const a = await startRun({ max: 50 });
   runId = a.runId;
   assert.deepEqual([a.status, asked.length], ["running", RUN.RUN_PAGES]);
-  const b = await goOn(runId);
+  const b = await pagesOf(await goOn(runId));
   assert.deepEqual([b.status, asked.at(-1)], ["stopped", 7]);
   const g = await runAt(runId);
   assert.deepEqual([g.status, g.progress.taken, g.people.length], ["stopped", 7, 7]);

@@ -13,8 +13,8 @@ import { AppStore } from "../store.ts";
 import { APPBRAND } from "../words.ts";
 import { O01WW } from "../writer-wait.ts";
 import { questions } from "./clarify.ts";
-import { SAMPLE, askedFields, countPeople } from "./counts.ts";
-import { changes, isEmpty, readSearchForm, required, searchOf, withMore, wordsOf } from "./search.ts";
+import { SAMPLE, countPeople } from "./counts.ts";
+import { changes, fieldsOf, isEmpty, readSearchForm, required, searchOf, withMore, wordsOf } from "./search.ts";
 import { S, again, asked, putText, real, set } from "./state.ts";
 import { localSearch } from "./text.ts";
 import type { Brief } from "./types.ts";
@@ -257,7 +257,7 @@ export async function tweak() {
       tw = {
         next,
         diff: changes(now, next),
-        ...(real() ? await countPeople(askedFields(next).fields) : { n: SAMPLE.people })
+        ...(real() ? await countPeople(fieldsOf(next)) : { n: SAMPLE.people })
       };
     }
   } catch {

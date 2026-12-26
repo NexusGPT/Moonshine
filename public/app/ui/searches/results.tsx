@@ -12,7 +12,6 @@ import { plus } from "../../_kit/react/page.tsx";
 import { O01CO } from "../data.ts";
 import { SaidLine } from "../missing.tsx";
 import { blocked, closed, missing } from "../search-asked.ts";
-import { O01RUNMAX } from "../screen-search-read.ts";
 import { NoContact, None, Pill, Profile, Text, Tokens, Two } from "../table/cells.tsx";
 import type { Col } from "../table/model.ts";
 import { BigTable, type Draw } from "../table/table.tsx";
@@ -24,7 +23,7 @@ import { code, found, inRole, mail, otw, tel, words } from "./facts.ts";
 import { Free, Ring } from "./marks.tsx";
 import { model } from "./model.ts";
 import { readMore } from "./moves.ts";
-import { source } from "./notes.ts";
+import { source, toRead } from "./notes.ts";
 import { REASONS, matchOf } from "./own.ts";
 import { addTicked, widenBy } from "./people-moves.ts";
 import { MISS, OUT, education, isRunning, peopleTable, ticked } from "./people-table.ts";
@@ -215,7 +214,6 @@ function Bulk({ K }: { K: App }) {
   const [ask, setAsk] = useState(false),
     ids = ticked(),
     people = ids.map(i => per(K, i)).filter(Boolean),
-    blocked = people.some(p => noContact(K, p)),
     info = ask ? bulkOf(people) : null,
     n = people.filter(p => p.vendor === "renidly").length;
   return (
@@ -227,20 +225,6 @@ function Bulk({ K }: { K: App }) {
         icon={<Icon name="bookmark" />}
         data-sr-addsel=""
         onClick={() => addTicked(K)}
-      />
-      <Button
-        size="sm"
-        variant="secondary"
-        label="Add to a sequence"
-        icon={<Icon name="workflow" />}
-        isDisabled={blocked}
-        data-tip={blocked ? "A person marked Do not contact is never put in a sequence" : undefined}
-        data-sr-seq=""
-        onClick={() =>
-          K.toast(
-            `Sample: ${plus(ids.length, "person", "people")} would go into a sequence. Open Sequences to pick one`
-          )
-        }
       />
       {n ? (
         <Button
@@ -380,6 +364,7 @@ function Foot({ K, S }: { K: App; S: SearchRec }) {
     run = S.runP,
     all = Number(run?.found),
     read = Number(run?.taken),
+    next = toRead(S),
     wide = isWd(S) && S.at != null ? wdTot(S) : null,
     going = R.wdRun.size;
   return (
@@ -406,18 +391,18 @@ function Foot({ K, S }: { K: App; S: SearchRec }) {
       {S.hidden ? (
         <small data-tip="Contacted in the last 90 days">{S.hidden} left out by the rules of contact</small>
       ) : null}
-      {run?.done && run.found != null && Number.isFinite(all) && Number.isFinite(read) ? (
+      {run?.done && Number.isFinite(read) && (next || (run.found != null && Number.isFinite(all))) ? (
         <span className="ms-end">
           <small data-run-read="">
-            {nf(read)} of {nf(all)} people read
+            {nf(read)} {run.found == null ? "" : `of ${nf(all)} `}people read
           </small>
-          {all > read && read < O01RUNMAX && S.runId ? (
+          {next ? (
             <Button
               size="sm"
               variant="secondary"
-              label={`Read ${Math.min(100, all - read, O01RUNMAX - read)} more`}
+              label={`Read ${next} more`}
               icon={<Icon name="plus" />}
-              data-tip={rnOf(S) ? "It costs credits of the people search" : undefined}
+              data-tip={rnOf(S) || run.found == null ? "It costs credits of the people search" : undefined}
               data-sr-more=""
               {...blocked(S)}
               onClick={() => readMore(K)}

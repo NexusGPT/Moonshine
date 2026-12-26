@@ -455,6 +455,18 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
     state.keyBoxes += await keyBoxCount();
     expect(state.keyBoxes, msg).toBe(0);
     // the Searches page counts the people the first run put in the need: the search's own line, the same number as the need's table
+    // its people join a page at a time: read once the run is marked as joined
+    await expect
+      .poll(
+        async () =>
+          (
+            await dbOf().sql(
+              "select count(*)::int as n from app_state where key = 'x.searches' and value::text ~ '\"runIn\": ?true'"
+            )
+          )[0].n,
+        { message: msg, timeout: 20_000 }
+      )
+      .toBe(1);
     const inTable = await page.locator("[data-t-row]").count();
     await page.goto(new URL("/app/ui/index.html?view=o01-searches", page.url()).href);
     await expect(

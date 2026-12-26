@@ -89,8 +89,10 @@
   padding-block: 10px;
   border-block: 1px solid var(--line-2);
 }
-:where(.cal-asm) .ms-press > span > span {
+/* the button's own two spans have no box (kit.css): the row is the button */
+:where(.cal-asm) .ms-press {
   display: flex;
+  width: 100%;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 10px;

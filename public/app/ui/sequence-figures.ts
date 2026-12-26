@@ -144,3 +144,7 @@ export function figuresOf(
   );
   return { days, labels, sent, due, used, sent30, dry30 };
 }
+
+/** The steps that really went out, of the people of one sequence. */
+export const sentSteps = (runs: { [person: string]: { steps?: Record<string, StepRecord> } } = {}) =>
+  Object.values(runs).flatMap(r => Object.values(r.steps || {}).filter(x => x?.dry === false)).length;

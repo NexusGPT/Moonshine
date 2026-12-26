@@ -479,24 +479,7 @@ function Panel() {
       purpose={W.locked() ? "required" : "form"}
       className="bwp"
       onClose={W.close}
-      footer={
-        done ? (
-          <>
-            {S.phase === "exists" ? (
-              <Button
-                variant="primary"
-                label="Add a note instead"
-                icon={<Icon name="sticky-note" />}
-                data-bw-asnote=""
-                onClick={W.asNote}
-              />
-            ) : null}
-            <Button variant="secondary" label="Close" data-bw-close="" onClick={W.close} />
-          </>
-        ) : (
-          <Foot />
-        )
-      }
+      footer={done ? <Button variant="secondary" label="Close" data-bw-close="" onClick={W.close} /> : <Foot />}
       data-bw-panel=""
       data-bw-kind={S.kind}
       data-bw-phase={S.phase}

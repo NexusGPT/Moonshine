@@ -12,14 +12,14 @@ import { INBOX } from "../screen-inbox.ts";
 import { size } from "../needs/angles.ts";
 import { Facts, NewThreadRow, type Of } from "./parts.tsx";
 import { meansOf } from "./said.ts";
-import { ageOf } from "./times.ts";
+import { ageOf, asleep } from "./times.ts";
 import type { Thread } from "./types.ts";
 
 /** how long the person has waited, against the longest wait of the Inbox; the time of the last message when nobody waits */
 function When({ t }: { t: Thread }) {
   const min = INBOX.waited(t),
     hours = (m: number) => m / 60;
-  if (min == null) return <small className="num">{INBOX.entry(t).snooze ? "Snoozed" : t.time}</small>;
+  if (min == null) return <small className="num">{asleep(INBOX.entry(t), t.since) ? "Snoozed" : t.time}</small>;
   return (
     <small className={`o01ib-late num ${INBOX.turnOf(t) === "me" ? "w" : ""}`} data-ib-late="">
       <i aria-hidden="true" style={{ "--v": size(hours(min), hours(INBOX.longest())) }} />

@@ -1,5 +1,6 @@
 /* The day a person first reached each step of a need, kept on the person beside the step itself. */
 import type { App, NeedAdded, Person } from "../../../src/screen-types.ts";
+import { dayAfter, dayIn } from "./sequence-figures.ts";
 import { APPWORDS } from "./words.ts";
 
 /** Notes that the person stands at this step from now on. The first day stays; a step back forgets the days of the later steps, so a
@@ -31,4 +32,16 @@ export function selectedOn(p: Pick<Person, "o01on">, needKey: string, add?: Part
     .filter(([s]) => Number(s) >= 1)
     .map(([, at]) => at);
   return days.sort()[0] ?? ((add?.s ?? 0) >= 1 ? (add?.at ?? "") : "");
+}
+
+/** How many of these people came to an interview for a need in the week of `now`, from its Monday, in the days of a time zone. */
+export function interviewedThisWeek(people: Pick<Person, "o01on">[], needKey: string, zone: string, now = new Date()) {
+  const dayOf = dayIn(zone),
+    today = dayOf(now),
+    monday = dayAfter(today, -((new Date(today).getUTCDay() + 6) % 7));
+  return people.filter(p => {
+    const on = p.o01on?.[needKey],
+      first = on?.[4] ?? on?.[5];
+    return !!first && dayOf(first) >= monday && dayOf(first) <= today;
+  }).length;
 }

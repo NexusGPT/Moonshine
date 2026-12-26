@@ -3,9 +3,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { shared } from "../shared.ts";
+import { start } from "../words.ts";
 import { editCrit } from "./edit.ts";
-import { nextOfNeed, readSched, schedText, withRep } from "./schedule.ts";
+import { nextOfNeed, nextRuns, readSched, schedText, withRep } from "./schedule.ts";
 
+start(); /* the sending hours, whose zone the runs are read in */
 /* the few parts of a page's object that a test needs */
 const part = v => v;
 test("a schedule reads back from its own words", () => {
@@ -31,6 +33,17 @@ test("a paused, an archived and an unfinished search have no next run", () => {
     "None"
   );
   assert.notEqual(nextOfNeed([part({ f })], null), "None");
+});
+
+test("the next run is said in the hour that was chosen, whatever the clock of the browser", () => {
+  const f = { rep: "day", n: 1, at: "07:00" };
+  for (const zone of ["Asia/Tokyo", "America/New_York"]) {
+    process.env.TZ = zone;
+    assert.ok(
+      nextRuns(f, 0).every(t => t.endsWith("07:00")),
+      zone
+    );
+  }
 });
 
 test("a change of the criteria is kept with the search once, and nothing runs by itself", () => {

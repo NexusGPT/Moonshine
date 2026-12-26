@@ -1,8 +1,9 @@
 /* What a run says of itself, in words: its counters, the lines of its Details, and what of the criteria it did not use. */
 import type { App, SearchRec } from "../../../../src/screen-types.ts";
+import { O01RUNMAX } from "../screen-search-read.ts";
 import { APPBRAND, APPSERVICE } from "../words.ts";
 import { data, nf, pl } from "./base.ts";
-import { listOut, dfltPlace } from "./body.ts";
+import { notAsked } from "./body.ts";
 import { best } from "./own.ts";
 import { RD } from "./reads.ts";
 import { RNFULL, lbText, missOf, rnOf } from "./why.ts";
@@ -94,6 +95,15 @@ export function unsaid(S: SearchRec) {
     : `At least ${pl(n, "profile does", "profiles do")} not mention everything you asked for: ${all}.`;
 }
 
+/** how many more people "Read more" can ask of the run: of a known total what is left of it, of an unknown one a hundred while there is more */
+export function toRead(S: SearchRec) {
+  const p = S.runP,
+    read = Number(p?.taken) || 0;
+  if (!p?.done || !S.runId) return 0;
+  const left = p.found == null ? (p.more ? 100 : 0) : Number(p.found) - read;
+  return Math.max(0, Math.min(100, left || 0, O01RUNMAX - read));
+}
+
 /** the counters of the last run */
 export function counters(S: SearchRec): Note[] {
   const p = S.runP;
@@ -124,10 +134,7 @@ export function counters(S: SearchRec): Note[] {
 
 /** the fields of the criteria the answer was not asked with, and those it was asked loosely */
 export function notUsed(S: SearchRec): Note[] {
-  const d = dfltPlace(S),
-    not = [
-      ...new Set([...(S.notSearched || []), ...listOut(S.crit), ...(d?.unlisted ? [`${d.unlisted} (${d.why})`] : [])])
-    ],
+  const not = [...new Set([...(S.notSearched || []), ...notAsked(S)])],
     loose = S.loose || [];
   return [
     ...(not.length ? [{ k: "not", icon: "info", text: `Not used by this search: ${not.join(", ")}.` }] : []),
