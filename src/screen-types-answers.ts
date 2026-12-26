@@ -50,6 +50,8 @@ export interface RunAnswer {
   notSearched?: NotSearchedField[];
   line?: string;
   at?: string;
+  /** the place in the run of the first person of this answer */
+  from?: number;
   widenSupported?: boolean;
   waiting?: boolean;
   outOfCredits?: boolean;
