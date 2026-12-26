@@ -198,8 +198,11 @@ export function addPeople(K: App, n: Need, qs: Person[], meta: AddMeta | undefin
   return { need: n, added, had };
 }
 /* The people of a run of a search are found people of its need (the first step), written by the run: each page of every run comes here (addRunPeople),
- a run read again after a reload too (a person the need holds already is not added twice). Real mode, a search with a need. */
-export function runToNeed(K: App, i: number, ps: ServicePerson[]) {
+ a run read again after a reload too (a person the need holds already is not added twice). A person whose record could not be saved
+ (the server restarts) is tried again, for 5 minutes. Real mode, a search with a need. */
+const AGAIN_MS = 3000,
+  AGAIN_TIMES = 100;
+export function runToNeed(K: App, i: number, ps: ServicePerson[], times = 0) {
   const S = model(K).L[i],
     X = data(K),
     n = HELD.m?.real && S ? needOfS(K, S) : null;
@@ -215,6 +218,18 @@ export function runToNeed(K: App, i: number, ps: ServicePerson[]) {
       return X.keepFound(p, { search: S.name, gender: pv.gender, birthYear: pv.birthYear }).catch(() => null);
     })
   ).then(qs => {
+    const unsaved = new Set(mine.filter((_, k) => !qs[k]).map(svcId));
+    if (unsaved.size && times < AGAIN_TIMES)
+      setTimeout(
+        () =>
+          runToNeed(
+            K,
+            i,
+            ps.filter(x => unsaved.has(str(x?.id))),
+            times + 1
+          ),
+        AGAIN_MS
+      );
     const g: Set<unknown> = new Set((n.gone || []).map(String));
     const kept = qs.filter(
       (q: Person | null): q is Person => !!q && !goneForms(q).some(v => g.has(v))

@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { shared } from "../shared.ts";
 import { HELD, HERE, R, data } from "./base.ts";
 import { model } from "./model.ts";
+import { runToNeed } from "./need-add.ts";
 import { askPDL } from "./run.ts";
 import { loadRun } from "./run-more.ts";
 
@@ -121,7 +122,8 @@ test("a page opened again on a run that goes on: an answer lost, or a run anothe
       view: "o01-searches",
       toast() {}
     });
-  Object.assign(data(K), { searches: [{}], count: () => 1 });
+  const stored = part({});
+  Object.assign(data(K), { searches: [stored], count: () => 1 });
   HELD.m = part({ n: 1, L: [S] });
   R.run = null;
   R.runGo = undefined;
@@ -136,6 +138,30 @@ test("a page opened again on a run that goes on: an answer lost, or a run anothe
     S.people.map(p => p.id.replace(/^pdl-/, "")),
     ["p0", "p1", "p2", "p3"]
   );
-  assert.equal(S.state, "Done");
+  assert.deepEqual([S.state, stored.state, stored.found], ["Done", "Done", 4]);
   assert.ok(asks < 14, `it waits between two asks: ${asks}`);
+});
+
+test("a found person whose record could not be saved is tried again until it is, and no longer", async () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  const K = part({ P: [], redraw() {} }),
+    S = part({ k: "x0", at: 0, name: "Planners", people: [1, 2].map(n => ({ ...person(n), pdl: true })) }),
+    tried: string[] = [];
+  HELD.m = part({ n: 1, L: [S], real: true });
+  Object.assign(data(K), {
+    searches: [{ need: 0 }],
+    needs: [{ id: "n1", added: [] }],
+    count: () => 1,
+    keepFound: async (p: { id: string }) => {
+      tried.push(p.id);
+      return p.id === "p2" && tried.length < 4 ? null : { ...p, xf: true };
+    }
+  });
+  runToNeed(K, 0, part([{ id: "p1" }, { id: "p2" }]));
+  for (let i = 0; i < 6; i++) {
+    for (let j = 0; j < 10; j++) await Promise.resolve();
+    mock.timers.tick(3000);
+  }
+  mock.timers.reset();
+  assert.deepEqual(tried, ["p1", "p2", "p2", "p2"]);
 });

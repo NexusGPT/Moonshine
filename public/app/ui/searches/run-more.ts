@@ -44,7 +44,7 @@ function askMore(K: App, i: number, runId: string | undefined, since = Date.now(
       S.runP = { ...j.progress, status: j.status, ...rnRun(j) };
       addRunPeople(K, i, j.people || [], false, j.runId || runId);
       if (j.status !== "running" || j.progress?.done) endState(S, j.status === "running" ? "done" : j.status);
-      put(K, S, ["run", "state"]);
+      put(K, S, ["run", "state", "found", "last"]);
       if (shown()) again(K);
       if (j.progress && !j.progress.done && j.status === "running" && R.runGo !== false)
         return j.waiting ? later(() => askMore(K, i, runId), waitOf(j)) : askMore(K, i, runId);
@@ -87,7 +87,7 @@ function readOn(K: App, i: number, runId: string | undefined, from: number, sinc
         }
         if (!first || S.state === "Running") {
           endState(S, j.status);
-          put(K, S, ["run", "state"]);
+          put(K, S, ["run", "state", "found", "last"]);
           if (shown()) again(K);
         }
       }
