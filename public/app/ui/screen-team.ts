@@ -23,6 +23,7 @@ export type DocMember = {
   access?: string;
   ends?: string | null;
   server?: boolean;
+  userId?: string | null;
 };
 export type Invite = { mail: string; role: string; needs: number[]; at: string; state: string };
 export type Limits = { [limit: string]: number };
@@ -317,7 +318,8 @@ function model() {
       email: m.email || "",
       access: m.access || "active",
       ends: m.inviteEndsAt || null,
-      server: true
+      server: true,
+      userId: m.userId
     }));
   }
   const serverTeam = () => (signedIn() ? O01TLIST?.state.data : null) || null;

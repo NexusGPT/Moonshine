@@ -18,7 +18,7 @@ type Crew = {
 };
 function team(fetch, more: object = {}) {
   const matchMedia = () => ({ matches: false, addEventListener() {} });
-  const win: { [name: string]: unknown; O01TEAM?: { accounts(id: string): unknown }; CREW?: Crew } = {
+  const win: { [name: string]: unknown; O01TEAM?: { accounts(id: string): unknown; ofUser(userId: string): { n: string } | undefined }; CREW?: Crew } = {
     APPSERVICE: {
       networkHead: "The network",
       emailHead: "E-mail",
@@ -119,4 +119,24 @@ test("an invitation that is taken gives the ticked needs to the member, and only
     []
   ]);
   assert.deepEqual(saves, ["needs"]);
+});
+
+test("the member with an account is found by it, as the server's list names them", () => {
+  const T = team(async () => ({ ok: true, json: async () => ({}) }), {
+    O01MODE: { mode: "real" },
+    O01TLIST: {
+      state: {
+        data: {
+          team: { name: "Projects" },
+          viewer: { memberId: "member-noor" },
+          members: [
+            { memberId: "member-noor", name: "Noor Halvik", role: "partner", userId: "user-noor" },
+            { memberId: "member-ilse", name: "Ilse Marvent", role: "member", userId: "user-ilse" }
+          ]
+        }
+      }
+    }
+  });
+  assert.equal(T.ofUser("user-ilse")?.n, "Ilse Marvent");
+  assert.equal(T.ofUser("user-gone"), undefined);
 });
