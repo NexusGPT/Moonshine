@@ -83,6 +83,7 @@ export type Settled = {
 };
 import { createHash, randomUUID } from "node:crypto";
 import { faultOf } from "../db/database.ts";
+import { codeOf } from "../../connectors/errors.ts";
 import { readDoc, updateDoc, JOB_WRITER } from "./docs.ts";
 import { contactRules } from "../routes/v3/similar.ts";
 import { safeKey, SENDS } from "../routes/v3/state.ts";
@@ -125,6 +126,8 @@ const DAYS: ("mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun")[] = [
 const NOT_TAKEN: { [step: string]: string } = { out: "an e-mail", inm: "a paid message" };
 const OFF = "real sending is off: the campaign starts once it is on";
 const DAY_MS = 864e5;
+const GONE =
+  "its campaign belongs to a messaging key used before, which can still send it: put that key back on Connections, or start a new sequence";
 const STOPPED = "its campaign was stopped: start a new sequence";
 /* why the campaign did not take a person (addPeople's skipped reason, the contract's words: docs/connectors/messaging.md):
    its own plain words; stop: they said no, so they are stopped and never asked again; again: it can change by itself, so they
@@ -520,15 +523,21 @@ export async function runCampaigns({
       );
     }
     for (const c of theirs) if (c.id !== rec.campaign) await setStatus(seq, c.id, "stopped");
-    const h = s && h0 && !h0.why ? { ...h0, why: rebound(rec, s, h0) } : h0;
-    const want: CampaignStatus =
-      !s || s.state === "archived" ? "stopped" : live && s.state === "active" && h && !h.why ? "active" : "paused";
+    let h = s && h0 && !h0.why ? { ...h0, why: rebound(rec, s, h0) } : h0,
+      want: CampaignStatus =
+        !s || s.state === "archived" ? "stopped" : live && s.state === "active" && h && !h.why ? "active" : "paused";
     let status: string | null = null;
     if (typeof rec.campaign === "string") {
       status = await messaging.readCampaign({ campaignId: rec.campaign }).then(
         c => c.status,
-        () => "unknown"
+        e => (codeOf(e) === "not-found" ? "gone" : "unknown")
       );
+      if (status === "gone") {
+        /* the key used now does not reach it: nothing can be asked of it, and a pause that failed before still stands */
+        if (want !== "stopped") want = "paused";
+        if (h) h = { why: (rec.unsafe && rec.held) || GONE };
+        return { s, rec, runs, want, h, status: "stopped" };
+      }
       if (want !== "active" && status !== want && status !== "stopped")
         status = await setStatus(seq, rec.campaign, want);
       if (status !== rec.status || rec.unsafe)

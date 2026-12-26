@@ -7,7 +7,7 @@ import type { TestFacts, WindowCtx, WindowKit } from "../../../server/connectors
 import { actOn, type Card } from "./connector-row.ts";
 import type { Choices, Option } from "./connector-pick.ts";
 
-export type KitAnswer = { result?: string; reason?: string; next?: string } | undefined;
+export type KitAnswer = { result?: string; reason?: string; next?: string; sending?: number } | undefined;
 export type KitWindow = {
   kind: string;
   name: string;
@@ -32,8 +32,9 @@ export type WindowDeps = {
   leave: { words: string; go: () => Promise<string | undefined> } | null;
   say: (message: unknown, fallback: string) => string;
   /** connected, failed (the window stays open) or closed; changed: another service is in use now; copy: "Copy now" was
-      pressed, so whoever opened the window starts the copy, and says so when it does not start */
-  answered: (answer: { result: string; changed: boolean; copy: boolean }) => void;
+      pressed, so whoever opened the window starts the copy, and says so when it does not start; sending: the campaigns of a
+      replaced messaging key that could not be paused */
+  answered: (answer: { result: string; changed: boolean; copy: boolean; sending?: number }) => void;
 };
 
 let coming: Promise<ConnectKitApi> | null = null;
@@ -149,7 +150,7 @@ async function draw(card: Card, d: WindowDeps): Promise<void> {
         if (result === "connected") frame.close?.();
         const changed = result === "connected" && name !== current;
         if (changed) current = name;
-        d.answered({ result, changed, copy: a?.next === "copy" });
+        d.answered({ result, changed, copy: a?.next === "copy", ...(a?.sending ? { sending: a.sending } : {}) });
       }
     });
   }

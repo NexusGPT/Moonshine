@@ -43,7 +43,7 @@ import { KINDS } from "../../../connectors/kinds.ts";
 import { readCards, windowCall, ConnectionRefusal } from "../../usecases/connections/connector-keys.ts";
 import { choicesOf, choose } from "../../usecases/connections/connector-choice.ts";
 import { connectService } from "../../usecases/connections/connect-service.ts";
-import { connectOthers, followKey, keysBefore } from "../../usecases/connections/connect-both.ts";
+import { connectOthers, followKey, keysBefore, pauseBefore } from "../../usecases/connections/connect-both.ts";
 import { pauseAll } from "../../usecases/connections/pause-all.ts";
 import { readTeamAccounts } from "../../usecases/connections/team-accounts.ts";
 import { z } from "zod";
@@ -61,7 +61,8 @@ import { bodyOf, objectOf } from "../_body.ts";
           or any other function: admin (card can ["test", "put-key"]); a call of a Connect window (public/app/_kit/connect-kit.js ctx.call),
           forwarded to connect[fn] of the connector the settings chose for that kind; any other connector or kind answers
           404, a function that is not a connect function 403. A window may name itself in the header x-connect-window "<kind>/<name>": a call for another answers 403.
-          test { key? } -> { state, reason?, source, last4 }: a key the connector accepts is kept sealed, shown by its last 4.
+          test { key? } -> { state, reason?, source, last4, sending? }: a key the connector accepts is kept sealed, shown by its last 4;
+          sending: how many campaigns of the messaging key it replaced could not be paused with that key.
           A service of this installation that is not in use takes calls from an admin: when its test passes, it takes the place
           of the one in use; when it fails, nothing changes; another function (a sign-in link) puts nothing in use
           (usecases/connections/connect-service.ts). */
@@ -483,6 +484,7 @@ export const routes = [
         const by = c.email || who;
         const key = typed ? String(body.key).trim() : undefined;
         const same = key && !beside ? await keysBefore({ db: ctx.db, connectors, kind, name }) : [];
+        const sending = key && !beside ? await pauseBefore({ db: ctx.db, connectors, kind, name, same, key }) : 0;
         const r = beside
           ? await connectService({ db: ctx.db, settings: loadSettings(), connectors, kind, name, fn, body, by, from })
           : await windowCall({
@@ -506,7 +508,7 @@ export const routes = [
         /* what costs money leaves a line of who turned it on, and off */
         const turned = typeof body.on === "boolean" ? `${fn} ${body.on ? "on" : "off"}: ${r.state}` : fn;
         logWrite(ctx, who, `${kind}/${name}`, fn === "test" ? `test ${r.state}` : turned);
-        return fn === "test" && !adminOf(c).admin ? forMember(r) : r;
+        return fn === "test" && !adminOf(c).admin ? forMember(r) : { ...r, ...(sending ? { sending } : {}) };
       } catch (e) {
         if (e instanceof ConnectionRefusal) {
           logWrite(ctx, who, `${kind}/${name}`, `${fn} refused`);

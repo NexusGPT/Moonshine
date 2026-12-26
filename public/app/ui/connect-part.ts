@@ -6,7 +6,7 @@
 import type { MeData } from "./own-account.ts";
 import type { Card } from "./connector-row.ts";
 import { APP } from "../_kit/app.ts";
-import { connectorChoices } from "./connector-pick.ts";
+import { connectorChoices, stillSending } from "./connector-pick.ts";
 import { partName } from "./connector-row.ts";
 import { openConnector, windowKit } from "./connector-window.ts";
 import { inDemo } from "./demo.ts";
@@ -259,6 +259,7 @@ export async function connectPart(kind: string, page: ConnectPage): Promise<void
         if (connected) await keepOwn(a.changed ? { ...card, noAccount: false } : card, true, "connect");
         /* one key may have connected messages with the people search: the offer says nothing where it did not */
         if (connected && (kind === "messaging" || (kind === "people-search" && a.changed))) signInNext();
+        if (a.sending) APP?.toast(stillSending(a.sending));
         await page.answered?.(a);
         if (connected && !page.held) await settled(card, a, page);
       }
