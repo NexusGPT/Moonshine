@@ -7,6 +7,7 @@ What a connector may keep of a raw record is the shape below and nothing else: n
 ## The folder
 
 - `index.ts` (or `index.mjs`): its default export is the connector object, or a function `create({ settings, env, db })` that answers it. The object has `label` (the words the screens show), `connect.test({ key? })` (answers `{ state: "connected" }` or `{ state: "failed", reason }`) and the functions below.
+- `typedPlaces: true`, optional: a place goes to the connector as the recruiter typed it ("London"). Without it, a place that is not on the screens' own list is left out of the search, and the screens name it before the search runs.
 - `connect-window.js`: the Connect window this connector draws (docs/connectors/connect-window.md).
 - A key is never in the folder or in the settings file: it comes from the environment or the Connections screen.
 

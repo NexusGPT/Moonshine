@@ -9,11 +9,11 @@ import { AiSampleLine } from "../ai-sample-line.ts";
 import { SaidLine } from "../missing.tsx";
 import { missing, unread } from "../search-asked.ts";
 import { PSV } from "../searches/why.ts";
-import { O01RUNMAX, critSet, editRead } from "../screen-search-read.ts";
+import { O01RUNMAX, critOf, critSet, editRead } from "../screen-search-read.ts";
 import { APPSERVICE } from "../words.ts";
 import { O01WW } from "../writer-wait.ts";
 import { CritRows } from "./rows.tsx";
-import { askCount, go } from "./run.ts";
+import { askCount, go, outLine } from "./run.ts";
 import { M, asked, data, fmt, sources } from "./state.ts";
 import type { MState } from "./types.ts";
 import "./search.css";
@@ -143,7 +143,8 @@ export function ReadBox({ K, R, change }: { K: App; R: Read; change: () => void 
     calls = Math.ceil(max / 50),
     unknown = !R.count?.rn && !!PSV.fail,
     take = R.count?.total != null ? Math.min(R.count.total, max) : max,
-    long = R.aiRead?.ok === false ? R.aiRead.tooLong : undefined;
+    long = R.aiRead?.ok === false ? R.aiRead.tooLong : undefined,
+    out = to === "people" ? outLine(critOf(X, R.fields)) : "";
   return (
     <div className="sch-read" data-s-read="">
       {R.sample ? <Html html={AiSampleLine.html(true)} /> : null}
@@ -248,6 +249,11 @@ export function ReadBox({ K, R, change }: { K: App; R: Read; change: () => void 
           />
         )}
       </div>
+      {out ? (
+        <small className="w" data-not-searched="" role="status">
+          {out}
+        </small>
+      ) : null}
       {R.maxOver ? (
         <small className="w" data-s-maxover="" role="status">
           A run takes at most {fmt(O01RUNMAX)} people.

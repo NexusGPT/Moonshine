@@ -266,8 +266,7 @@ export const Counts = () => {
       data-tip={
         crmOnly
           ? "People who match in the CRM. A count spends nothing."
-          : N.why ||
-            `People who match in ${where}, then in the CRM. A count spends nothing.${N.out.length ? ` Not a place or language of ${where}, so not counted: ${N.out.join(", ")}.` : ""}`
+          : N.why || `People who match in ${where}, then in the CRM. A count spends nothing.`
       }
     >
       {crmOnly ? null : (
@@ -285,6 +284,13 @@ export const Counts = () => {
     </span>
   );
 };
+/** what the people search will not be asked for, said before the search runs; read after Counts, which counts it */
+const NotAsked = () =>
+  N.out.length && !notReady("people-search") ? (
+    <Line icon="info" data-not-searched="">
+      Not a place or language of {APPSERVICE.search}, so not searched: {N.out.join(", ")}.
+    </Line>
+  ) : null;
 const byHand = () => {
   S.srch ??= readSearchForm();
   set({ snull: false, smore: true });
@@ -436,6 +442,7 @@ export function SearchCard({ X }: { X: Needs }) {
         Search criteria
       </Title>
       <SaidLine said={noWhere} />
+      {noWhere ? null : <NotAsked />}
       {wait ? (
         <Html html={O01WW.card("nn")} className="nn-scene" />
       ) : s ? (

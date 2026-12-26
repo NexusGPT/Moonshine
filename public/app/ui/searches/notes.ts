@@ -2,7 +2,7 @@
 import type { App, SearchRec } from "../../../../src/screen-types.ts";
 import { APPBRAND, APPSERVICE } from "../words.ts";
 import { data, nf, pl } from "./base.ts";
-import { listOut, dfltPlace } from "./body.ts";
+import { notAsked } from "./body.ts";
 import { best } from "./own.ts";
 import { RD } from "./reads.ts";
 import { RNFULL, lbText, missOf, rnOf } from "./why.ts";
@@ -124,10 +124,7 @@ export function counters(S: SearchRec): Note[] {
 
 /** the fields of the criteria the answer was not asked with, and those it was asked loosely */
 export function notUsed(S: SearchRec): Note[] {
-  const d = dfltPlace(S),
-    not = [
-      ...new Set([...(S.notSearched || []), ...listOut(S.crit), ...(d?.unlisted ? [`${d.unlisted} (${d.why})`] : [])])
-    ],
+  const not = [...new Set([...(S.notSearched || []), ...notAsked(S)])],
     loose = S.loose || [];
   return [
     ...(not.length ? [{ k: "not", icon: "info", text: `Not used by this search: ${not.join(", ")}.` }] : []),

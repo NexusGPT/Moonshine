@@ -262,6 +262,8 @@ export default async function create({ settings = null, env = process.env, db = 
     logo: LOGO,
     preferred: [...REASONS, "Every person is checked against what you ask for before you see them."],
     alsoConnects: ["messaging"],
+    /* the service reads a place as text: "London" is a place to it as "London, United Kingdom" is */
+    typedPlaces: true,
     connect: {
       /* the card waits only while none of the keys keyNow reads is there: the server's setting counts (no request) */
       needsKey: async () => !(await keyNow()),

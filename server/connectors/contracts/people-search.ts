@@ -278,4 +278,8 @@ export type SimilarInput = z.infer<typeof spec.functions.similar.input>;
 /** What an example is built from: the search of the connector the contract runs on. */
 export type Searches = { search: (input: SearchInput) => Promise<{ people: { id: string }[]; search?: string }> };
 
-export type PeopleSearchConnector = import("./_shapes.ts").ConnectorOf<typeof spec>;
+export type PeopleSearchConnector = import("./_shapes.ts").ConnectorOf<typeof spec> & {
+  /** true: a place goes to it as the recruiter wrote it. Without it a place must be one of the screens' own list: any other is left out
+      of the search, and the screens name it before the search runs (public/app/ui/searches/body.ts listVal). */
+  typedPlaces?: boolean;
+};

@@ -8,7 +8,8 @@ import { notReady } from "../not-connected.ts";
 import { O01NEEDADD } from "../screen-searches.ts";
 import { AppStore } from "../store.ts";
 import { APPSERVICE } from "../words.ts";
-import { askedFields, bodyOf } from "./counts.ts";
+import { bodyOf } from "./counts.ts";
+import { fieldsOf } from "./search.ts";
 import { S, again, asked, keepMade, real, shown } from "./state.ts";
 
 const SILENT = "The people search did not answer";
@@ -54,7 +55,7 @@ export async function firstRun(K: App, n: Need) {
     s = made(X);
   if (!real() || at == null || !s || S.first !== "now" || !S.src.has("LinkedIn") || notReady("people-search")) return;
   const same = asked(),
-    { criteria } = bodyOf(S.srch ? askedFields(S.srch).fields : {}, at, S.place || "");
+    { criteria } = bodyOf(S.srch ? fieldsOf(S.srch) : {}, at, S.place || "");
   S.frun = { busy: true, source: "", found: 0, err: null };
   Object.assign(s, {
     runKey: `nn-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`,

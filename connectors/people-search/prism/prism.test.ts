@@ -641,6 +641,14 @@ test("busy, so a run waits: 429 too_many_running and rate_limited, 409 search_ru
   }
 });
 
+test("it takes a place as the recruiter typed it: the service gets that very text", async () => {
+  const c = await live();
+  assert.equal(c.typedPlaces, true);
+  S.script.push({ body: { id: "s", status: "done", results: [] } });
+  await c.search({ sections: { loc: ["London"] } });
+  assert.match(JSON.stringify(S.calls.at(-1)), /"locations":\["London"\]/);
+});
+
 test("the Connections card does not wait for a key the server's setting gives the connector; with none, it waits", async () => {
   const cardWith = async e =>
     cardOf(

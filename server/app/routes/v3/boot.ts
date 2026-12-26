@@ -15,7 +15,7 @@
    - app (only with ?with=app, so the answer without it is unchanged): the settings part, appPart() below:
      { words: { roles, stages }, brand: { name, logo, colour, accent, chart? },
        connectors: { <kind>: { name, label, state, sample? } }, skipped, admin, crm: { views },
-       messaging: { channels, live, campaigns, replies }, search: { defaultPlace, contact, feedback },
+       messaging: { channels, live, campaigns, replies }, search: { defaultPlace, contact, feedback, typedPlaces },
        sending: { start, end, zone, place } }
      brand.chart only when the settings name one; with none the pages draw #0078d7. All but words and brand only for a caller with a
      session. state: "ready", "waiting" or "none" (usecases/connections/service-states.ts); sample: true only when the sample agency
@@ -236,8 +236,9 @@ async function appPart({ db, caller }: { db: Database; caller: Caller }) {
     search: {
       defaultPlace: settings.search?.defaultPlace ?? "",
       contact: typeof connectors["people-search"].connector.contact === "function",
-      feedback: typeof connectors["people-search"].connector.feedback === "function"
-    } /* contact: it gives a found person's e-mail and phone, on a click */,
+      feedback: typeof connectors["people-search"].connector.feedback === "function",
+      typedPlaces: connectors["people-search"].connector.typedPlaces === true
+    } /* contact: it gives a found person's e-mail and phone, on a click; typedPlaces: it takes a place as it was typed */,
     sending: {
       start: settings.sending_hours.start,
       end: settings.sending_hours.end,
