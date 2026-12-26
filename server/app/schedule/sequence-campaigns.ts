@@ -692,6 +692,18 @@ export async function runCampaigns({
       await messaging.setDailyLimits({ accountId: h.account, invitations: lim("inv"), messages: lim("msg") });
       limited.add(h.account);
     }
+    /* the days and hours changed since the campaign was told them: told before it is resumed; it sends nothing either */
+    const schedule = {
+        timezone: hours.time_zone,
+        days: ruleOn(s, 1) ? DAYS.slice(0, 5) : DAYS,
+        start: hours.start,
+        end: hours.end
+      },
+      told = JSON.stringify(schedule);
+    if (rec.campaign && plan.status !== "stopped" && rec.schedule !== told && messaging.setCampaignSchedule) {
+      await messaging.setCampaignSchedule({ campaignId: rec.campaign, schedule });
+      await save(db, seq, one(CAMPAIGN, { schedule: told }));
+    }
     if (want !== "active") {
       for (const w of going) hold(w.id, OFF);
       if (rec.held !== OFF) holds.set(CAMPAIGN, { held: OFF });
@@ -765,12 +777,7 @@ export async function runCampaigns({
         accountId: h.account,
         name: String(s.name || s.id).slice(0, 200),
         steps: h.steps,
-        schedule: {
-          timezone: hours.time_zone,
-          days: ruleOn(s, 1) ? DAYS.slice(0, 5) : DAYS,
-          start: hours.start,
-          end: hours.end
-        }
+        schedule
       };
       /* an earlier ask goes again only when it asks the same; one that asked otherwise is stopped by settle once found */
       const key = keyOf("campaign", seq, input);
@@ -803,6 +810,7 @@ export async function runCampaigns({
           account: rec.account,
           ownerName: rec.ownerName,
           by: name,
+          schedule: told,
           pendingCampaign: null,
           held: null
         })

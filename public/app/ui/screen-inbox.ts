@@ -137,13 +137,13 @@ function model() {
         SRV.state = "fail";
         console.info(`[app inbox] the conversations of the app: ${say(e)}`);
       })
-      .then(relist);
+      .then(() => relist());
     return SRV.items;
   };
-  const relist = () => {
+  const relist = (again = redraw) => {
     TH = null;
     DD = null;
-    redraw();
+    again();
   };
 
   /* the saved document "x.inbox": one entry per conversation, by id, with what a person did to it: read or unread, the owner, the
@@ -857,9 +857,7 @@ function model() {
     reading: () => SRV.state,
     readAgain: (K: App) => {
       SRV.state = "";
-      TH = null;
-      DD = null;
-      K.redraw();
+      relist(() => K.redraw());
     },
     myTurn: (K: App) => all(K).filter(t => turnOf(t) === "me" && !C(t).archived).length,
     waitingIds: (K: App) =>

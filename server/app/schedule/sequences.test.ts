@@ -1112,16 +1112,10 @@ test("a connector that runs campaigns: the timer sends no step; the sequence's c
     campaignId: "cmp_1",
     people: [{ person: YSOLDE.linkedin, variables: { first: "Ysolde", title: "Planner" } }]
   });
-  const runs = db.doc("x.sequences").d.runs.s1;
-  assert.deepEqual(runs["@campaign"], {
-    client: "cli_1",
-    role: "rol_1",
-    campaign: "cmp_1",
-    status: "active",
-    owner: "user-1",
-    account: "acc-li-1",
-    ownerName: "Ines"
-  });
+  const runs = db.doc("x.sequences").d.runs.s1,
+    { schedule, ...kept } = runs["@campaign"];
+  assert.equal(JSON.parse(schedule).days.length, 5, "the hours it was started with");
+  assert.deepEqual(kept, BOUND);
   assert.deepEqual([runs["roster-1"].enrolment, runs["roster-1"].to], ["enr_0", YSOLDE.linkedin]);
   S.asked.length = 0;
   await run(db, S);

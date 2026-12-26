@@ -113,6 +113,18 @@ const moved = z.object({ id, status: z.string().min(1) }).strict();
 /* Starting, filling or resuming a campaign sends messages: with real sending off it asks nothing and answers as a dry-run
    send does. A pause, a stop and a removal only send less, so they always go. */
 const dryRun = z.object({ id, state: z.literal("dry-run") }).strict();
+/* the hours a campaign sends in: the days, and from start to end in the time zone */
+const SCHEDULE = z
+  .object({
+    timezone: z.string().min(1),
+    days: z
+      .array(z.enum(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]))
+      .min(1)
+      .max(7),
+    start: z.string().regex(/^\d{2}:\d{2}$/),
+    end: z.string().regex(/^\d{2}:\d{2}$/)
+  })
+  .strict();
 const KEYLESS = "; not-connected with no key";
 /* the caller's own key of a role or a campaign: asked again with it, the same one is answered, never a second */
 const KEY = z
@@ -304,18 +316,7 @@ const spec = contract({
           accountId: id,
           name: z.string().min(1).max(200),
           steps: z.array(step).min(1).max(11),
-          schedule: z
-            .object({
-              timezone: z.string().min(1),
-              days: z
-                .array(z.enum(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]))
-                .min(1)
-                .max(7),
-              start: z.string().regex(/^\d{2}:\d{2}$/),
-              end: z.string().regex(/^\d{2}:\d{2}$/)
-            })
-            .strict()
-            .optional(),
+          schedule: SCHEDULE.optional(),
           key: KEY,
           metadata: z.record(z.string().min(1).max(40), z.string().max(500)).optional()
         })
@@ -361,6 +362,16 @@ const spec = contract({
       output: z.union([moved, dryRun]),
       example: { campaignId: "campaign-invented", status: "paused" },
       words: `optional: pause, resume or stop a campaign (stopped is final); a resume sends, so with real sending off it asks nothing and answers dry-run, while a pause or a stop always goes${KEYLESS}`
+    },
+    setCampaignSchedule: {
+      required: false,
+      input: z.object({ campaignId: id, schedule: SCHEDULE }).strict(),
+      output: moved,
+      example: {
+        campaignId: "campaign-invented",
+        schedule: { timezone: "Europe/Amsterdam", days: ["mon", "tue"], start: "09:00", end: "17:00" }
+      },
+      words: `optional: the days and hours a campaign sends in from now on, in place of those it had; its status stays, and it sends nothing itself${KEYLESS}`
     },
     findCampaigns: {
       required: false,

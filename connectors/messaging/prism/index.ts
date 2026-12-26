@@ -48,6 +48,7 @@
                                      answer was lost can be found and stopped. readCampaign reads a campaign's status now
                                      (GET /campaigns/{id}); listPeople lists every person of a campaign, every page, where
                                      each stands (GET /campaigns/{id}/people), or throws unavailable rather than answer part.
+     setCampaignSchedule({ campaignId, schedule }) -> the days and hours a campaign sends in from now on (PATCH /campaigns/{id}).
      setDailyLimits({ accountId, invitations, messages }) -> the account's daily limits in force (GET, then PATCH /accounts/{id}
                                      only where they differ).
                                      A campaign's accountId is read first, as a send's account: gone or not active starts nothing.
@@ -690,6 +691,10 @@ export default function create({
       /* a resume sends; a pause or a stop only sends less, so it always goes */
       if (status === "active" && !(await live())) return dryRun();
       return done(Made.parse(await call("PATCH", `/campaigns/${enc(campaignId)}`, { status })));
+    },
+    async setCampaignSchedule({ campaignId, schedule }) {
+      const body = { schedule: { ...schedule, in_recipient_time: false } };
+      return done(Made.parse(await call("PATCH", `/campaigns/${enc(campaignId)}`, body)));
     },
     /* the most the account sends a day, changed only where it differs from what the service says; the service's own most
        is the most asked; its answer is the one in force. It sends nothing, so it goes with real sending off. */

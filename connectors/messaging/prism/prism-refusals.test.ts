@@ -207,3 +207,12 @@ test("why a person ended is the service's own reason, and a no is never a reply"
   ]);
   assert.deepEqual(await said("stopped", null), ["ended", "taken out of the campaign"]);
 });
+
+test("the sending hours of a campaign are changed with one request, in the hours of its own time zone", async () => {
+  const c = over({ "PATCH /campaigns/cmp_1": [200, { id: "cmp_1", status: "paused" }] });
+  const schedule = { timezone: "Europe/Amsterdam", days: ["mon" as const], start: "09:00", end: "17:00" };
+  assert.deepEqual(await c.setCampaignSchedule({ campaignId: "cmp_1", schedule }), { id: "cmp_1", status: "paused" });
+  assert.deepEqual(calls, [
+    { method: "PATCH", path: "/campaigns/cmp_1", body: { schedule: { ...schedule, in_recipient_time: false } } }
+  ]);
+});
