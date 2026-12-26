@@ -111,6 +111,11 @@ function Letter({ K, t, i }: Of & { i: number }) {
           ) : null}
         </header>
         <p>{m.t}</p>
+        {m.note ? (
+          <small className="o01ib-dry" data-ib-undelivered="">
+            <Icon name="circle-alert" size={12} /> {m.note}
+          </small>
+        ) : null}
         {m.file ? (
           <div className="o01ib-file" data-ib-file="">
             <Icon name="file-text" size={18} />

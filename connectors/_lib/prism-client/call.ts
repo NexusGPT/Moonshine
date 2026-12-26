@@ -15,6 +15,7 @@
    key of a failed search): a 500, 502, 503 or 504, a connection dropped before any answer came, and a search that failed with
    failure.code search_unavailable. An answer whose body is cut off keeps its status. A time-out is not sent again (the search
    may still run at the service); a 402 never.
+   says: a caller's own sentence for a code, in place of the one of CODES (the messaging connector: lib/why.ts); the word stays.
    No error text holds the key, the body or a person. */
 
 import { z } from "zod";
@@ -62,6 +63,7 @@ export const CODES: Readonly<
   ],
   account_disabled: ["refused", (s, who) => `the account at ${who} is switched off: contact ${who}`],
   not_found: ["not-found", (s, who) => `no person or search with this id at ${who}`],
+  account_disconnected: ["not-found", (_, who) => `this LinkedIn account was deleted at ${who}: sign it in again`],
   method_not_allowed: ["unavailable", (s, who) => `${who} does not take this request`],
   idempotency_key_reused: ["refused", (s, who) => `${who} refused a repeated request key`],
   /* busy, only with the status the service gives these codes (a third entry: the status a code needs): nothing was started or
@@ -94,7 +96,13 @@ const Parts = z
     status: raw,
     failure: maybe(Failure),
     error: maybe(
-      z.object({ code: str, request_id: raw, param: raw, details: maybe(z.record(z.string(), z.unknown())) })
+      z.object({
+        code: str,
+        message: str,
+        request_id: raw,
+        param: raw,
+        details: maybe(z.record(z.string(), z.unknown()))
+      })
     )
   })
   .catch({});
@@ -171,7 +179,8 @@ export async function prismCall({
   idem,
   fetch: f = globalThis.fetch,
   timeoutMs = TIMEOUT_MS,
-  who = "the people search"
+  who = "the people search",
+  says = () => undefined
 }: {
   base: string;
   key: string | null | undefined;
@@ -182,6 +191,7 @@ export async function prismCall({
   fetch?: typeof globalThis.fetch;
   timeoutMs?: number;
   who?: string;
+  says?: (code: string, error: { message: string | null; param: string | null }) => string | undefined;
 }): Promise<object> {
   if (!key) throw new ConnectorError("not-connected");
   let url;
@@ -246,14 +256,17 @@ export async function prismCall({
       throw errorOf("unavailable", `the search failed at ${who}`, { requestId, failure: parts.failure });
     return parsed;
   }
-  const { code, param, details } = parts.error ?? {};
+  const { code, message, param, details } = parts.error ?? {};
   const known =
     code && Object.hasOwn(CODES, code) && (!CODES[code][2] || CODES[code][2] === res.status) ? CODES[code] : null;
   const word = known ? known[0] : byStatus(res.status);
-  const sentence = known
-    ? known[1](retryAfter(res), who)
-    : word === "rate-limited"
-      ? `${who} asks to ${waitWords(retryAfter(res))}`
-      : `${who} answered ${res.status}`;
+  const own = code ? says(code, { message: plain(message, 300), param: plain(param, 200) }) : undefined;
+  const sentence = own
+    ? own
+    : known
+      ? known[1](retryAfter(res), who)
+      : word === "rate-limited"
+        ? `${who} asks to ${waitWords(retryAfter(res))}`
+        : `${who} answered ${res.status}`;
   throw errorOf(word, sentence, { requestId, param, details, wait: retryAfter(res) });
 }

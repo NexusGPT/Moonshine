@@ -6,7 +6,7 @@
 import type { MeData } from "./own-account.ts";
 import type { Card } from "./connector-row.ts";
 import { APP } from "../_kit/app.ts";
-import { connectorChoices } from "./connector-pick.ts";
+import { connectorChoices, stillSending } from "./connector-pick.ts";
 import { partName } from "./connector-row.ts";
 import { openConnector, windowKit } from "./connector-window.ts";
 import { inDemo } from "./demo.ts";
@@ -140,8 +140,10 @@ export async function signInPage(
     return {
       problem: "The sign-in cannot report back: this app has no public address yet. Ask the administrator to set it."
     };
-  if (j?.error?.code === "unavailable")
+  if (j?.error?.field === "setup")
     return { problem: "Signing in is not set up on this server yet. Ask the administrator." };
+  if (j?.error?.code === "unavailable")
+    return { problem: "The messaging service does not answer right now. Try again in a few minutes." };
   return { problem: say(j?.error?.message, "The sign-in could not start.") };
 }
 /** Opens the sign-in page beside the app; null when the browser held it back. */
@@ -259,6 +261,7 @@ export async function connectPart(kind: string, page: ConnectPage): Promise<void
         if (connected) await keepOwn(a.changed ? { ...card, noAccount: false } : card, true, "connect");
         /* one key may have connected messages with the people search: the offer says nothing where it did not */
         if (connected && (kind === "messaging" || (kind === "people-search" && a.changed))) signInNext();
+        if (a.sending) APP?.toast(stillSending(a.sending));
         await page.answered?.(a);
         if (connected && !page.held) await settled(card, a, page);
       }

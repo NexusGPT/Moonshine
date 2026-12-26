@@ -322,6 +322,11 @@ test("a running sequence whose campaign does not send says Waiting with the camp
     "the own setup has no campaign"
   );
   assert.equal(
+    C.stateOf({ id: "s1", state: "paused" }, runs({ status: "active", held: "x" })).why,
+    "Not stopped yet: x",
+    "a pause the service did not take is said"
+  );
+  assert.equal(
     C.stateOf({ id: "s1", state: "paused" }, runs({ status: "paused", held: "x" })).st,
     "Paused",
     "a sequence paused on the page says Paused"

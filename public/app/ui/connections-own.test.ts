@@ -213,13 +213,14 @@ test("Connect asks the action for a link with the product only, opens it, and re
   assert.equal(stateOf(t), "Connected");
 });
 
-test("a server with no public address says so in plain words; a server not set up for sign-in says so too", async () => {
+test("a server with no public address says so in plain words, one not set up for sign-in says so, and a service that does not answer is not called that", async () => {
   const refusals: [{ code: string; message: string; field: string | null }, RegExp][] = [
     [{ code: "unavailable", message: "set APP_PUBLIC_URL", field: "origin" }, /no public address yet/],
     [
-      { code: "unavailable", message: "the environment variable APP_UNIPILE_DSN is not set", field: null },
+      { code: "unavailable", message: "the environment variable APP_UNIPILE_DSN is not set", field: "setup" },
       /not set up on this server yet/
-    ]
+    ],
+    [{ code: "unavailable", message: "no answer of APP_X", field: null }, /messaging service does not answer right now/]
   ];
   for (const [error, words] of refusals) {
     const t = screen(

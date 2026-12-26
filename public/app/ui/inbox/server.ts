@@ -1,7 +1,11 @@
 /* What the Inbox asks the app's server: the signed-in member's conversations, and a real answer. */
-import type { ServerThread } from "./types.ts";
+import type { ServerMessage, ServerThread } from "./types.ts";
 
-type Read = { items?: ServerThread[]; accounts?: ({ connectionId?: string } | null)[] };
+type Read = {
+  items?: ServerThread[];
+  openThread?: { messages?: ServerMessage[] } | null;
+  accounts?: ({ connectionId?: string } | null)[];
+};
 
 /** the conversations of the app's database (GET /api/screens/inbox); only one on the reader's own accounts can be answered from here */
 export async function readThreads(): Promise<ServerThread[]> {
@@ -13,6 +17,28 @@ export async function readThreads(): Promise<ServerThread[]> {
   return (Array.isArray(items) ? items : [])
     .filter(x => x && x.kind === "thread" && !x.sample && x.person && x.threadId)
     .map(x => ({ ...x, mine: own.has(x.connectionId) }));
+}
+
+/* an open conversation is asked again after this long, so what came or went meanwhile shows */
+const AGAIN = 60_000;
+/** reads every message of the opened conversation into its item, then calls `done`; a failed read leaves its last message */
+export async function readMessages(items: ServerThread[], threadId: string, done: () => void) {
+  const it = items.find(x => x.threadId === threadId);
+  if (!it || Date.now() - (it.readAt ?? 0) < AGAIN) return;
+  it.readAt = Date.now();
+  /* an answer sent before this read is among its messages */
+  const held = it.sent?.length ?? 0;
+  try {
+    const r = await fetch(`/api/screens/inbox?thread=${encodeURIComponent(threadId)}`),
+      j: { data?: Read } | null = r.ok ? await r.json() : null,
+      messages = j?.data?.openThread?.messages;
+    if (!Array.isArray(messages)) return;
+    const { lastMessage, waiting, meaning } = j?.data?.items?.find(x => x?.threadId === threadId) ?? it;
+    Object.assign(it, { messages, lastMessage, waiting, meaning, sent: it.sent?.slice(held) });
+    done();
+  } catch (e) {
+    console.info(`[app inbox] the messages of a conversation: ${(e instanceof Error && e.message) || e}`);
+  }
 }
 
 /* one key per text: a press again after an answer that was lost asks the same send, and the server writes it once */

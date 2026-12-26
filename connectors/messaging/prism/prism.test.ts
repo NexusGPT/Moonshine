@@ -242,7 +242,7 @@ test("errors: the service's refusals become the contract's words, naming the mes
     "GET /accounts/acc_1": () => [200, ACC("acc_1")],
     "POST /messages": () => [202, { id: "msg_9", status: "failed", error: { code: "recipient_opted_out" } }]
   });
-  await assert.rejects(live().send(hello), { code: "refused", message: /recipient_opted_out/ });
+  await assert.rejects(live().send(hello), { code: "refused", message: /asked not to be contacted/ });
   const off = create({ settings: {}, env: { APP_PRISM_KEY_FILE: NO_FILE, APP_LIVE_SENDS: "on" } });
   await assert.rejects(off.send(hello), { code: "not-connected" });
   assert.deepEqual(await off.listThreads({}), { threads: [] });
@@ -438,11 +438,6 @@ test("events: a reply with its sender's address, an account's state now, anythin
   );
   assert.deepEqual([account.type, account.accountId, account.state], ["account", "acc_1", "stopped"]);
   assert.deepEqual([other.type, other.name], ["other", "campaign.person_updated"]);
-  assert.equal(
-    calls.some(x => x.path === "/threads/thr_1/messages"),
-    false,
-    "the thread's last message was the one"
-  );
   last = {
     message_id: "tmg_3",
     at: "2026-12-18T11:00:00.000Z",

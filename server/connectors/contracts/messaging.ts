@@ -22,10 +22,12 @@ export const thread = z
   .strict();
 
 /* One thing that happened at the service. reply: a message a person sent to an account, with the address it is matched by
-   optOut when they asked not to be contacted again, and meaning, what the service read in it (absent: not read, or unsure); reply-unread: a reply the service named that could not be read
+   optOut when they asked not to be contacted again, meaning, what the service read in it (absent: not read, or unsure), and sent, the
+   messages the service itself sent into that thread (a campaign's steps; id as reply() answers it), never what the member wrote elsewhere; reply-unread: a reply the service named that could not be read
    yet (to be asked again: whether it asks not to be contacted is not known); account: the state of an account now (the core's connection
-   states); campaign-person: a person of a campaign moved: the steps done, and whether they still go, replied (or asked not to
-   be written to) or ended for another reason; other: anything else, by the service's name for it. */
+   states); campaign-person: a person of a campaign moved: the steps done, whether they accepted the invitation (accepted; absent: not known), and whether they still go, replied, or ended
+   and why (reason "said no": they asked not to be written to); send: a message this app sent (messageId as reply() or send() answered it): it went, it waits, it
+   failed or whether it went is not known, and why, in words for its sender; other: anything else, by the service's name for it. */
 /** What a person meant by a reply, when the service reads it. */
 export const MEANINGS = [
   "interested",
@@ -50,7 +52,8 @@ export const event = z.discriminatedUnion("type", [
       from: z.object({ name: z.string().nullable(), profileUrl: z.string().nullable() }).strict(),
       text: z.string(),
       optOut: z.boolean(),
-      meaning: z.enum(MEANINGS).optional()
+      meaning: z.enum(MEANINGS).optional(),
+      sent: z.array(z.object({ id, at: isoTime, text: z.string() }).strict()).optional()
     })
     .strict(),
   z
@@ -84,6 +87,18 @@ export const event = z.discriminatedUnion("type", [
       personId: id,
       done: z.number().int().min(0),
       state: z.enum(["going", "replied", "ended"]),
+      reason: z.string().nullable(),
+      accepted: z.boolean().optional()
+    })
+    .strict(),
+  z
+    .object({
+      id,
+      at: isoTime,
+      type: z.literal("send"),
+      accountId: id,
+      messageId: id,
+      state: z.enum(["sent", "waiting", "failed", "unknown"]),
       reason: z.string().nullable()
     })
     .strict(),
@@ -98,6 +113,18 @@ const moved = z.object({ id, status: z.string().min(1) }).strict();
 /* Starting, filling or resuming a campaign sends messages: with real sending off it asks nothing and answers as a dry-run
    send does. A pause, a stop and a removal only send less, so they always go. */
 const dryRun = z.object({ id, state: z.literal("dry-run") }).strict();
+/* the hours a campaign sends in: the days, and from start to end in the time zone */
+const SCHEDULE = z
+  .object({
+    timezone: z.string().min(1),
+    days: z
+      .array(z.enum(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]))
+      .min(1)
+      .max(7),
+    start: z.string().regex(/^\d{2}:\d{2}$/),
+    end: z.string().regex(/^\d{2}:\d{2}$/)
+  })
+  .strict();
 const KEYLESS = "; not-connected with no key";
 /* the caller's own key of a role or a campaign: asked again with it, the same one is answered, never a second */
 const KEY = z
@@ -234,7 +261,7 @@ const spec = contract({
       output: z.object({ id, url: z.string().regex(/^https:\/\//), expiresAt: isoTime }).strict(),
       example: { member: "member-invented" },
       words:
-        "optional: a link where a member signs in their own account (accountId: that account again), with no address of this app called back; not-connected with no key"
+        "optional: a link where a member signs in their own account (accountId: that account again), with no address of this app called back; not-found when that account is not there any more; not-connected with no key"
     },
     readSignInLink: {
       required: false,
@@ -289,18 +316,7 @@ const spec = contract({
           accountId: id,
           name: z.string().min(1).max(200),
           steps: z.array(step).min(1).max(11),
-          schedule: z
-            .object({
-              timezone: z.string().min(1),
-              days: z
-                .array(z.enum(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]))
-                .min(1)
-                .max(7),
-              start: z.string().regex(/^\d{2}:\d{2}$/),
-              end: z.string().regex(/^\d{2}:\d{2}$/)
-            })
-            .strict()
-            .optional(),
+          schedule: SCHEDULE.optional(),
           key: KEY,
           metadata: z.record(z.string().min(1).max(40), z.string().max(500)).optional()
         })
@@ -347,6 +363,16 @@ const spec = contract({
       example: { campaignId: "campaign-invented", status: "paused" },
       words: `optional: pause, resume or stop a campaign (stopped is final); a resume sends, so with real sending off it asks nothing and answers dry-run, while a pause or a stop always goes${KEYLESS}`
     },
+    setCampaignSchedule: {
+      required: false,
+      input: z.object({ campaignId: id, schedule: SCHEDULE }).strict(),
+      output: moved,
+      example: {
+        campaignId: "campaign-invented",
+        schedule: { timezone: "Europe/Amsterdam", days: ["mon", "tue"], start: "09:00", end: "17:00" }
+      },
+      words: `optional: the days and hours a campaign sends in from now on, in place of those it had; its status stays, and it sends nothing itself${KEYLESS}`
+    },
     findCampaigns: {
       required: false,
       input: z.object({ metadata: z.record(z.string().min(1).max(40), z.string().max(500)) }).strict(),
@@ -381,6 +407,7 @@ const spec = contract({
                 done: z.number().int().min(0),
                 state: z.enum(["going", "replied", "ended"]),
                 reason: z.string().nullable(),
+                accepted: z.boolean().optional(),
                 joinedAt: isoTime.nullable()
               })
               .strict()

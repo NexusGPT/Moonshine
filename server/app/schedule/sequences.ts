@@ -82,7 +82,14 @@ import type {
 /** What the job uses of a messaging connector: its sends and checks, and its campaigns when it runs them. */
 export type SequenceMessaging = Pick<
   MessagingConnector,
-  "send" | "live" | "channels" | "repliedSince" | "connectedWith" | "setDailyLimits" | "restsUntil"
+  | "send"
+  | "live"
+  | "channels"
+  | "repliedSince"
+  | "connectedWith"
+  | "setDailyLimits"
+  | "setCampaignSchedule"
+  | "restsUntil"
 > &
   AllOrNone<CampaignPart>;
 /** A step due of a document that may miss a part. */
@@ -289,6 +296,15 @@ export async function pauseSends({
     const c = people?.[CAMPAIGN];
     return !!c && (c.unsafe === true || (failed && c.by === name && c.status === "active"));
   }).length;
+}
+
+/** Before another key takes the place of this connector's: every campaign it made is paused while its key still opens the service.
+    The sequences job resumes them when the new key reaches them. Answers how many may still be sending. */
+export async function pauseWithKey(db: Queryable, messaging: SequenceMessaging, name: string, now = new Date()) {
+  if (typeof messaging.startCampaign !== "function") return 0;
+  await runCampaigns({ db, messaging, now, name, cleanup: true });
+  const runs = inner((await readDoc(db, KEY))?.value)?.runs ?? {};
+  return Object.values(runs).filter(people => people?.[CAMPAIGN]?.unsafe === true).length;
 }
 
 /** [{ seq, person, i }] of the document now, in this mode (countsIn). */

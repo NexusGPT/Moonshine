@@ -67,6 +67,8 @@ export type CampaignRecord = {
   by?: string | null;
   client?: string;
   role?: string;
+  /** the days and hours the service was last told, as JSON */
+  schedule?: string;
   /** none of a person's own fields */
   steps?: undefined;
   enrolment?: undefined;

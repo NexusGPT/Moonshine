@@ -1,6 +1,6 @@
 {
   "file-lines": {
-    "connectors/messaging/prism/prism.test.ts": 114,
+    "connectors/messaging/prism/prism.test.ts": 109,
     "journeys/seed-drives/_vendor-live/drive-renidly-info.mjs": 394,
     "journeys/seed-drives/drive-empty-view-2.mjs": 10,
     "journeys/seed-drives/needs-pointer-property.test.ts": 189,
@@ -19,7 +19,7 @@
     "server/app/routes/v3/crm-copy.test.ts": 97,
     "server/app/routes/v3/people-search.test.ts": 1056,
     "server/app/routes/v3/people-search.ts": 834,
-    "server/app/schedule/sequences.test.ts": 976
+    "server/app/schedule/sequences.test.ts": 970
   },
   "hand-made-controls": {
     "public/app/_kit/app.ts": 2,

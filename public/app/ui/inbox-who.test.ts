@@ -10,7 +10,7 @@ import { messagesIn } from "./last-contact.ts";
 import { channels } from "./inbox/channels.ts";
 import { askNeed, askReply } from "./inbox/ask.ts";
 import { dayOf, meansOf, sayings } from "./inbox/said.ts";
-import { postReply, readThreads } from "./inbox/server.ts";
+import { postReply, readMessages, readThreads } from "./inbox/server.ts";
 import { sampleThreads } from "./inbox/sample.ts";
 import { entryOf, joinPeople, madeAt, newest, placesOf, storedThreads, whoOf } from "./inbox/stored.ts";
 import { tab } from "./inbox/tab.ts";
@@ -68,6 +68,7 @@ function page(
     newest,
     placesOf,
     postReply,
+    readMessages,
     readThreads,
     sampleThreads,
     sayings,

@@ -158,7 +158,7 @@ test("member B adds or takes out people of A's sequence (the page's count of the
   assert.deepEqual(owners(db), { "s-p": "user-a", "s-q": "user-a" });
 });
 
-test("member B changes a rule (approval), the state or the need of A's sequence: B becomes its owner; its name (no person written to reads it) or an older sent count is no change", async () => {
+test("member B changes a rule (approval) or the need of A's sequence: B becomes its owner; a pause, its name (no person written to reads it) or an older sent count is no change", async () => {
   const db = dbOf({
     "x.sequences": doc([
       { id: "s-r", owner: "user-a", steps: STEPS, rules: [true, true, true, false], sent: 4 },
@@ -181,7 +181,28 @@ test("member B changes a rule (approval), the state or the need of A's sequence:
       gen: M.MIN_GEN
     })
   );
-  assert.deepEqual(owners(db), { "s-r": "user-b", "s-s": "user-b", "s-d": "user-b", "s-n": "user-a", "s-c": "user-a" });
+  assert.deepEqual(owners(db), { "s-r": "user-b", "s-s": "user-a", "s-d": "user-b", "s-n": "user-a", "s-c": "user-a" });
+});
+
+test("whoever starts a sequence becomes its owner, from a draft, a pause or the archive; a pause, an archive or a restore changes no owner", async () => {
+  const save = async (owner: string, from: string, to: string, writer: string) => {
+    const db = dbOf({ "x.sequences": doc([{ id: "s-a", steps: STEPS, owner, state: from }]) });
+    await PUT.handler(
+      ctxOf(db, writer, { value: doc([{ id: "s-a", steps: STEPS, state: to }]), base: "v0", gen: M.MIN_GEN })
+    );
+    return owners(db)["s-a"];
+  };
+  for (const from of ["draft", "paused", "archived"])
+    assert.equal(await save("user-a", from, "active", "user-b"), "user-b", `${from}: never from A's account by B`);
+  assert.equal(await save("user-b", "paused", "active", "user-a"), "user-a", "A takes it back by starting it");
+  for (const [from, to] of [
+    ["active", "paused"],
+    ["active", "archived"],
+    ["paused", "archived"],
+    ["archived", "paused"],
+    ["active", "active"]
+  ])
+    assert.equal(await save("user-a", from, to, "user-b"), "user-a", `${from} to ${to}`);
 });
 
 test("the runs are the job's: a page's runs are dropped, even an older copy saved without base; a page can only stop a person", async () => {

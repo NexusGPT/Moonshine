@@ -173,19 +173,20 @@ test("the sample letter of the step write-message is refused in words, and the m
   assert.equal(db.messages.size, 0);
 });
 
-test("a connector's error is said in plain words, never its own message, and nothing is written", async () => {
+test("a connector's error is said in plain words, a refusal with the connector's reason, and nothing is written", async () => {
   const cases: [string, string, RegExp][] = [
     ["not-connected", "refused", /sign in again/i],
-    ["refused", "refused", /refused the message/],
+    ["refused", "refused", /^Not sent: invented refused\.$/],
+    ["invalid", "refused", /^Not sent: invented invalid\.$/],
     ["unavailable", "unavailable", /did not answer/],
-    ["rate-limited", "unavailable", /did not answer/],
+    ["rate-limited", "unavailable", /too many messages/],
     ["not-found", "not-found", /no longer/]
   ];
   for (const [code, want, words] of cases) {
     const db = rows();
     await assert.rejects(
       replyMessage({ db, publish: () => {}, messaging: messaging(connectorError(code)) }, ASK),
-      (e: Thrown) => e.name === "InboxError" && e.code === want && words.test(e.message) && !/invented/.test(e.message),
+      (e: Thrown) => e.name === "InboxError" && e.code === want && words.test(e.message),
       code
     );
     assert.equal(db.messages.size, 0);

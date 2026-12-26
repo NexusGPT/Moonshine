@@ -11,7 +11,7 @@ import { askNeed, askReply } from "./inbox/ask.ts";
 import { sampleThreads } from "./inbox/sample.ts";
 import { channels } from "./inbox/channels.ts";
 import { dayOf, meansOf, sayings } from "./inbox/said.ts";
-import { postReply, readThreads } from "./inbox/server.ts";
+import { postReply, readMessages, readThreads } from "./inbox/server.ts";
 import { joinPeople, madeAt, placesOf, storedThreads, whoOf, entryOf, newest } from "./inbox/stored.ts";
 import { tab } from "./inbox/tab.ts";
 import { asleep, dayLabel, tomorrowAt9 } from "./inbox/times.ts";
@@ -137,12 +137,13 @@ function model() {
         SRV.state = "fail";
         console.info(`[app inbox] the conversations of the app: ${say(e)}`);
       })
-      .then(() => {
-        TH = null;
-        DD = null;
-        redraw();
-      });
+      .then(() => relist());
     return SRV.items;
+  };
+  const relist = (again = redraw) => {
+    TH = null;
+    DD = null;
+    again();
   };
 
   /* the saved document "x.inbox": one entry per conversation, by id, with what a person did to it: read or unread, the owner, the
@@ -283,6 +284,7 @@ function model() {
     if (!t) Object.assign(Q, CLOSED, { sel: "", add: false });
     tab.put("sel", Q.sel || want);
     if (!t) return;
+    if (t.srv) readMessages(SRV.items, t.id, relist);
     if (C(t).unread) {
       C(t).unread = false;
       save();
@@ -855,9 +857,7 @@ function model() {
     reading: () => SRV.state,
     readAgain: (K: App) => {
       SRV.state = "";
-      TH = null;
-      DD = null;
-      K.redraw();
+      relist(() => K.redraw());
     },
     myTurn: (K: App) => all(K).filter(t => turnOf(t) === "me" && !C(t).archived).length,
     waitingIds: (K: App) =>

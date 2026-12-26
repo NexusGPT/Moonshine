@@ -40,6 +40,7 @@ export type Own = { [key: string]: { value: unknown; at: string } };
 /** Who is asking, as the routes of this file hold them. */
 export type Me = { userId: string | null; email: string | null; owner: string };
 import { resolveCaller } from "../../identity/caller.ts";
+import { messageOf } from "../../../connectors/errors.ts";
 import { ensureState } from "../../crm-copy/schema.ts";
 import { productName } from "../../../settings/load.ts";
 import { z } from "zod";
@@ -183,8 +184,10 @@ const answerMe = (me: Me) => ({ userId: me.userId, email: me.email });
 /* x.sequences (public/app/ui/screen-sequences.ts), in the value a page saves, against the stored version (read under the write's
    own row lock, putSequences):
    - owner: the user id of the member who last changed what a sequence sends (SENDS: its steps and texts, its rules, approval
-     and weekdays included, its state, its need). Adding or taking out people, renaming it or any count of the page changes no
-     owner: a teammate who adds people to a running sequence never takes it over (its steps go from its owner's accounts). A new
+     and weekdays included, its need), or who started it: from a draft, a pause or the archive, so nobody can make it send
+     from another member's account. Adding or taking out people, renaming it, a pause, an archive, a restore (to paused) or any
+     count of the page changes no owner: a teammate who adds people to a running sequence never takes it over (its steps go
+     from its owner's accounts). A new
      sequence, or one whose sends the save changes, gets the writer, whatever the page sent; any other keeps its stored owner
      (none for one made before owners were kept, until someone changes it).
    - runs: the sequences job's alone. Whatever a page sends under runs is dropped and the stored runs stay as they are, with one
@@ -209,19 +212,24 @@ const stable = (v: unknown) =>
         )
       : x
   );
-/** The one list of the fields of a sequence that decide what it sends: a change of one makes the writer its owner, and the
-    sequences job's plans are made from them (schedule/sequences.ts and sequence-campaigns.ts madeFrom, with the owner).
+/** The one list of the fields of a sequence that decide what it sends: a change of one makes the writer its owner (of the
+    state, only a start), and the sequences job's plans are made from them (schedule/sequences.ts and sequence-campaigns.ts madeFrom, with the owner).
     The name is not one: no person written to ever reads it (a step's text holds only the person's, the need's and the
     owner's values; in campaign mode the campaign's name stays inside the team's own account at the service, which fills a
     step with the person's values only), so renaming a sequence never takes it over. A guard test (schedule/sequences.test.ts)
     fails when the job reads a field of a sequence that is neither here nor named there with its reason. */
 export const SENDS = Object.freeze(["steps", "rules", "state", "need", "needId"]);
+const inner = (v: unknown) => (isObj(v) && isObj(v.d) ? v.d : v);
+/** The ids of the sequences that run in a document. */
+const active = (value: unknown) => {
+  const D = inner(value);
+  return (isObj(D) && Array.isArray(D.list) ? D.list : []).filter(s => s?.state === "active").map(s => String(s.id));
+};
 export function keepSequences(value: unknown, stored: unknown, writer: string | null | undefined) {
-  const inner = (v: unknown) => (isObj(v) && isObj(v.d) ? v.d : v);
   const D = inner(value),
     S = inner(stored);
   if (!isObj(D)) return value;
-  const what = (s: Obj) => stable(SENDS.map(k => s[k] ?? null));
+  const what = (s: Obj) => stable(SENDS.map(k => (k === "state" ? null : (s[k] ?? null))));
   const before = new Map(
     (isObj(S) && Array.isArray(S.list) ? S.list : [])
       .filter(s => s && safeKey(String(s.id)))
@@ -230,7 +238,8 @@ export function keepSequences(value: unknown, stored: unknown, writer: string | 
   for (const s of Array.isArray(D.list) ? D.list : []) {
     if (!s || typeof s !== "object" || !safeKey(String(s.id))) continue;
     const old = before.get(String(s.id));
-    s.owner = !old || what(s) !== what(old) ? (writer ?? null) : (old.owner ?? null);
+    const starts = s.state === "active" && old?.state !== "active";
+    s.owner = !old || starts || what(s) !== what(old) ? (writer ?? null) : (old.owner ?? null);
   }
   const runs = structuredClone(own(S, "runs") ?? {});
   for (const [seq, people] of Object.entries(own(D, "runs") ?? {})) {
@@ -264,6 +273,7 @@ async function putSequences(ctx: StateCtx, k: string, key: string, body: StateBo
       "value"
     );
   const by = me.userId ?? me.email ?? null;
+  let ended: string[] = [];
   const out = await ctx.db.transaction(async (tx: Queryable) => {
     const found: Rows<{ value: unknown; at: string }> = await tx.query(
       "select value, updated_at::text as at from app_state where key = $1 for update",
@@ -282,8 +292,15 @@ async function putSequences(ctx: StateCtx, k: string, key: string, body: StateBo
           "insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3) on conflict (key) do nothing returning updated_at::text as at",
           [k, value, by]
         );
+    ended = active(cur?.value).filter(id => !active(body.value).includes(id));
     return rows[0] ? { at: rows[0].at } : { current: null };
   });
+  /* the save is answered at once; a messaging service that runs these sequences by itself is told right after (never for a test
+     scope's copy). Imported here: the jobs it uses read this file. */
+  if (out.at !== undefined && ended.length && k === OWNED_KEY)
+    import("../../usecases/connections/pause-all.ts")
+      .then(m => m.pauseNow(ctx.db, ended))
+      .catch(e => console.error(`[app:state] a pause did not reach the messaging service: ${messageOf(e)}`));
   if (out.at !== undefined) return { ok: true, key, at: out.at };
   ctx.json(409, {
     error: { code: "conflict", message: "the document changed since this page read it", field: "base" },

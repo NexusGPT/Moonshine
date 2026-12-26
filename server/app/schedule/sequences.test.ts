@@ -1112,16 +1112,10 @@ test("a connector that runs campaigns: the timer sends no step; the sequence's c
     campaignId: "cmp_1",
     people: [{ person: YSOLDE.linkedin, variables: { first: "Ysolde", title: "Planner" } }]
   });
-  const runs = db.doc("x.sequences").d.runs.s1;
-  assert.deepEqual(runs["@campaign"], {
-    client: "cli_1",
-    role: "rol_1",
-    campaign: "cmp_1",
-    status: "active",
-    owner: "user-1",
-    account: "acc-li-1",
-    ownerName: "Ines"
-  });
+  const runs = db.doc("x.sequences").d.runs.s1,
+    record = runs["@campaign"];
+  assert.equal(JSON.parse(record?.schedule ?? "{}").days?.length, 5, "the hours it was started with");
+  assert.deepEqual({ ...record, schedule: undefined }, { ...BOUND, schedule: undefined });
   assert.deepEqual([runs["roster-1"].enrolment, runs["roster-1"].to], ["enr_0", YSOLDE.linkedin]);
   S.asked.length = 0;
   await run(db, S);
@@ -1233,12 +1227,12 @@ test("a step a campaign cannot take, or a rule it cannot keep, holds the whole s
   assert.equal(S.campaigns.size, 0);
 });
 
-test("the campaign follows the sequence: paused, a draft or any other state pauses it, archived stops it, with the switch off too; a person stopped on the page is taken out", async () => {
+test("the campaign follows the sequence: paused, a draft, archived or any other state pauses it, with the switch off too; a person stopped on the page is taken out", async () => {
   for (const [state, want] of [
     ["paused", "paused"],
     ["draft", "paused"],
     ["waiting-for-review", "paused"],
-    ["archived", "stopped"]
+    ["archived", "paused"]
   ]) {
     const db = campaignWorld({ state }, { "@campaign": BOUND }),
       S = service(false);
@@ -1343,7 +1337,7 @@ test("a campaign stays on the account it was started from: another owner, the ow
     [
       { owner: "user-2" },
       { ...OWNED["@members"], ...OTHER },
-      "Joris changed what this sequence sends, but its campaign can only send from Ines's LinkedIn, the account it started from: start a new sequence to send from Joris's"
+      "Joris changed or started this sequence, but its campaign can only send from Ines's LinkedIn, the account it started from: Ines can take it back by pausing it and starting it again, or start a new sequence to send from Joris's"
     ],
     [
       {},
@@ -1655,7 +1649,7 @@ test("(a) the messaging connector switched to another: a running campaign is pau
   assert.deepEqual(mm2.sends, [], "no step goes while its campaign may still be sending");
 });
 
-test("(b) a taking out that fails never keeps an archived sequence's campaign from stopping", async () => {
+test("(b) a taking out that fails never keeps an archived sequence's campaign from pausing", async () => {
   const db = campaignWorld(
       { state: "archived" },
       { "@campaign": BOUND, "roster-1": { steps: {}, enrolment: "enr_0", to: YSOLDE.linkedin, stopped: true } }
@@ -1666,7 +1660,7 @@ test("(b) a taking out that fails never keeps an archived sequence's campaign fr
     throw new Error("the service did not answer");
   };
   await run(db, S);
-  assert.equal(statusOf(S), "stopped");
+  assert.equal(statusOf(S), "paused");
 });
 
 test("(c) a join whose answer was lost, then a new profile link, then stopped: the person the service holds under the old link is taken out", async () => {

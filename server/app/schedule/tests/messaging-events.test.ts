@@ -74,9 +74,16 @@ function tables() {
       return { rows: t.connections.filter(c => c.id === p[0]).map(({ memberId }) => ({ memberId })) };
     if (s.startsWith("insert into message")) {
       if (t.messages.has(p[0])) return { rows: [] };
-      t.messages.set(p[0], { thread: p[2], text: p[3], at: p[4] });
+      t.messages.set(p[0], {
+        thread: p[2],
+        text: p[3],
+        at: p[4],
+        ...(s.includes("'out'") ? { out: true, service: p[5] } : {})
+      });
       return { rows: [{ id: p[0] }] };
     }
+    if (s.startsWith("select m.id from message m"))
+      return { rows: [...t.messages].filter(([, m]) => m.out && m.service === p[1]).map(([id]) => ({ id })) };
     if (s.startsWith("insert into thread")) {
       const prev = t.threads.get(p[0]);
       t.threads.set(p[0], {
@@ -680,4 +687,45 @@ test("what a reply means is kept with its conversation; the next reply's own rea
   };
   assert.equal(await read("evt_1", { meaning: "later" }), "later");
   assert.equal(await read("evt_2", {}), null);
+});
+
+test("the campaign's own messages before a reply join its conversation, once each, as sent by the member", async () => {
+  const db = tables(),
+    sent = [{ id: "msg_1", at: "2026-12-17T10:00:00.000Z", text: "Invented step." }];
+  const c = connector({
+    "": { events: [said("evt_1", "Invented: yes.", { sent })], after: "evt_1", more: true },
+    evt_1: { events: [said("evt_2", "Invented: when?", { sent })], after: "evt_2", more: false }
+  });
+  await runMessagingEvents({ db, messaging: c, now: NOW });
+  const ours = [...db.messages.values()].filter(m => m.out);
+  assert.deepEqual(
+    ours.map(({ text, at, service }) => [text, at, service]),
+    [["Invented step.", "2026-12-17T10:00:00.000Z", "msg_1"]]
+  );
+  assert.equal(new Set([...db.messages.values()].map(m => m.thread)).size, 1, "one conversation");
+});
+
+test("a message of the Inbox that failed later is kept as failed; a campaign's step no conversation holds is another event", async () => {
+  const db = tables(),
+    failed = (id: string, messageId: string): Event => ({
+      id,
+      at: "2026-12-18T11:00:00.000Z",
+      type: "send",
+      accountId: "acc_1",
+      messageId,
+      state: "failed",
+      reason: "they are not a connection"
+    });
+  const sent = [{ id: "msg_1", at: "2026-12-17T10:00:00.000Z", text: "Invented answer." }];
+  const events = [said("evt_1", "Invented: yes.", { sent }), failed("evt_2", "msg_1"), failed("evt_3", "msg_step")];
+  const out = await runMessagingEvents({
+    db,
+    messaging: connector({ "": { events, after: "evt_3", more: false } }),
+    now: NOW
+  });
+  assert.match(out.note, /, 1 other events/);
+  assert.deepEqual(
+    [...db.state].filter(([k]) => k.startsWith("@server/message-state.")).map(([, v]) => v),
+    [{ state: "failed", reason: "they are not a connection" }]
+  );
 });

@@ -168,6 +168,43 @@ test("a sign-in again names the row's account; an expired link leaves the row as
   assert.deepEqual([db.rows[0].state, db.events.length], ["stopped", 0]);
 });
 
+test("an account the service no longer has (another team's key, or removed there) is signed in as a new one; any other refusal is told", async () => {
+  const row = (): ConnectionRow => ({
+    id: "conn-1",
+    memberId: "member-lena",
+    provider: "linkedin",
+    product: "LinkedIn",
+    messagingAccountId: "acc_old",
+    state: "stopped"
+  });
+  const ask = {
+    memberId: "member-lena",
+    product: "LinkedIn",
+    origin: "http://localhost:8080",
+    now: NOW,
+    env: {}
+  } as const;
+  const refusing = (e: ConnectorError) => {
+    const c = connector([{ state: "used", accountId: "acc_new" }]);
+    return {
+      ...c,
+      signInLink: async (input: { member: string; accountId?: string }) => {
+        if (input.accountId) throw e;
+        return c.signInLink(input);
+      }
+    };
+  };
+  const db = tables([row()]);
+  const r = await requestSignIn(db, ask, ports(refusing(new ConnectorError("not-found"))));
+  assert.equal(r.link.kind, "create");
+  await r.watched;
+  assert.deepEqual([db.rows[0].messagingAccountId, db.rows[0].state], ["acc_new", "connected"]);
+  await assert.rejects(
+    requestSignIn(tables([row()]), ask, ports(refusing(new ConnectorError("refused")))),
+    (e: Thrown) => e.code === "refused"
+  );
+});
+
 test("the link is read until it expires, never after", async () => {
   const c = connector(Array.from({ length: 1000 }, () => ({ state: "pending", accountId: null })));
   const r = await requestSignIn(
@@ -345,4 +382,34 @@ test("one button for both: the member's own row shows when the connector signs i
     [signsInItself(connector([])), signsInItself({ send: async () => ({}) }), signsInItself(null)],
     [true, false, false]
   );
+});
+
+test("a sign-in the messaging service refuses says why, and one with no key says who types it; only a server without its settings is not set up", async () => {
+  const said = async (fault: Error | null) => {
+    const signInLink = async () => {
+      throw fault;
+    };
+    const db = tables();
+    return requestSignIn(
+      db,
+      { memberId: "member-lena", product: "LinkedIn", origin: "https://example.com", now: NOW, env: {} },
+      {
+        unipile: { requestSignInLink: async () => assert.fail("not asked") },
+        publish: () => {},
+        messaging: fault ? async () => ({ signInLink, readSignInLink: async () => ({ state: "pending" }) }) : null
+      }
+    ).then(
+      () => assert.fail("a link came"),
+      e => apiErrorOf(e)
+    );
+  };
+  assert.deepEqual(await said(new ConnectorError("refused", "the team is full: remove an account there")), {
+    code: "refused",
+    message: "The sign-in could not start: the team is full: remove an account there.",
+    field: null
+  });
+  assert.match((await said(new ConnectorError("not-connected", "APP_X")))?.message ?? "", /administrator types it/);
+  const silent = await said(new ConnectorError("unavailable"));
+  assert.deepEqual([silent?.code, silent?.field], ["unavailable", null]);
+  assert.equal((await said(null))?.field, "setup");
 });

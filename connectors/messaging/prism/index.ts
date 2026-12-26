@@ -31,11 +31,13 @@
                                      stop itself, and the core asks neither when it sends a sequence as a campaign.
      events({ after? })            -> { events, after, more }: one page of GET /events after the event id `after`, oldest first
                                      (a cursor the service no longer keeps: from the oldest event it keeps).
-                                     A reply is read from its thread (GET /threads/{id}, else its messages); an account event
+                                     A reply is read from its thread (GET /threads/{id}) and the thread's messages, which also give
+                                     what the service sent into it before (sent); an account event
                                      reads the account's status now (GET /accounts/{id}), with the sign-in link it came
                                      through as linkId (its connect_link_id); a person of a campaign moved reads
                                      them (GET /campaigns/{id}/people/{id}): the steps done (the step they are on, and it too
-                                     once its send went) and where they stand; any other event is { type: "other" }.
+                                     once its send went) and where they stand; a message that waits, failed or expired reads
+                                     it (GET /messages/{id}) for where it stands now and why; any other event is { type: "other" }.
      ensureClient, ensureRole, startCampaign, addPeople, setCampaignStatus, removePerson: one request each (POST /clients,
                                      POST /roles, POST /campaigns, POST /campaigns/{id}/people, PATCH /campaigns/{id}, DELETE
                                      /campaigns/{id}/people/{id}). A role or a campaign goes with the caller's key as its
@@ -46,6 +48,7 @@
                                      answer was lost can be found and stopped. readCampaign reads a campaign's status now
                                      (GET /campaigns/{id}); listPeople lists every person of a campaign, every page, where
                                      each stands (GET /campaigns/{id}/people), or throws unavailable rather than answer part.
+     setCampaignSchedule({ campaignId, schedule }) -> the days and hours a campaign sends in from now on (PATCH /campaigns/{id}).
      setDailyLimits({ accountId, invitations, messages }) -> the account's daily limits in force (GET, then PATCH /accounts/{id}
                                      only where they differ).
                                      A campaign's accountId is read first, as a send's account: gone or not active starts nothing.
@@ -87,6 +90,7 @@ import {
   Thread,
   wordsOf
 } from "./lib/answers.ts";
+import { WHY, notSent, saysOf } from "./lib/why.ts";
 
 export type MessagingConnector = import("../../../server/connectors/contracts/messaging.ts").MessagingConnector;
 export type Event = import("../../../server/connectors/contracts/messaging.ts").Event;
@@ -113,6 +117,8 @@ const ROUTE_OF: Record<string, string | undefined> = {
 const ACCEPTED: Set<unknown> = new Set(["queued", "sending", "sent", "held"]);
 const PROFILE = /^(https?:\/\/)?([a-z0-9-]+\.)?linkedin\.com\/in\/[^/?#\s]+\/?([?#]\S*)?$/i;
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+/** The events of a message this app sent, once it was taken. */
+const SEND_EVENTS = new Set(["message.sent", "message.held", "message.failed", "message.expired"]);
 const ACCOUNT_EVENTS = new Set(["account.connected", "account.status_changed", "account.disconnected"]);
 /** The service's account status -> the core's connection state, and why. */
 const STATE_OF: Record<string, [Extract<Event, { type: "account" }>["state"], string | null] | undefined> = {
@@ -148,17 +154,23 @@ const SKIP_OF: Record<string, string | undefined> = {
   already_in_campaign: "already-in"
 };
 /**
- * A person's status in a campaign -> where they stand for the core: still going, replied (or asked not to be written to),
- * or ended for another reason
+ * A person's status in a campaign -> where they stand for the core: still going, replied, or ended, said no (asked not to be
+ * written to) or for another reason, which the service names itself for the last two (standOf)
  */
 const PERSON_OF: Record<string, [Extract<Event, { type: "campaign-person" }>["state"], string | null] | undefined> = {
   active: ["going", null],
   finished: ["going", null],
   replied: ["replied", null],
-  opted_out: ["replied", null],
+  opted_out: ["ended", "said no"],
   not_accepted: ["ended", "the invitation was not accepted"],
   stopped: ["ended", "taken out of the campaign"],
   failed: ["ended", "the campaign could not reach them"]
+};
+
+const standOf = ({ status, reason }: import("./lib/answers.ts").CampaignPersonRead) => {
+  const [state, words] = PERSON_OF[status ?? ""] ?? ["going", null],
+    named = status === "stopped" || status === "failed" ? reason : null;
+  return { state, reason: named ? (WHY.get(named) ?? `${words} (${named} at the messaging service)`) : words };
 };
 
 const filled = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
@@ -202,7 +214,7 @@ export default function create({
     const use = k || (await keyNow());
     if (!use) throw new ConnectorError("not-connected", NO_KEY);
     try {
-      return await prismCall({ base, key: use, method, route, body, idem, who: "the messaging service" });
+      return await prismCall({ base, key: use, method, route, body, idem, who: "the messaging service", says: saysOf });
     } catch (e) {
       if (!(e instanceof ConnectorError) || e.code !== "busy") throw e;
       throw Object.assign(new ConnectorError("rate-limited", e.message), { ...e, code: "rate-limited" });
@@ -262,8 +274,9 @@ export default function create({
     return STATE_OF[String(status)] ?? ["out of date", "the messaging service names a state this app does not know"];
   }
 
-  /* a received message, read from its thread: the thread's last message when it is the one, else its messages, newest
-     first, page after page (the event carries ids only) up to READ_PAGES pages; a thread gone is null (read as other); a
+  /* a received message, read from its thread: the thread's last message when it is the one, else from its messages, newest
+     first, page after page (the event carries ids only) up to READ_PAGES pages; the messages read that the service sent
+     itself (they have a send's id) go with it, and a reply known already never waits on that read; a thread gone is null (read as other); a
      message not found in them is reply-unread, so the core reads it again later and never takes it for another event */
   async function replyOf(
     head: { id: string; at: string },
@@ -282,9 +295,19 @@ export default function create({
         ? { ...last, direction: last.from === "them" ? "inbound" : "outbound", sent_at: last.at }
         : null;
     let cursor: string | null = null;
-    for (let page = 0; !m && page < READ_PAGES && (page === 0 || cursor); page++) {
-      const r = await pageOf(`/threads/${enc(d.thread_id)}/messages`, cursor);
-      m = (r.data ?? []).map(x => Message.parse(x)).find(x => x.message_id === d.message_id) ?? null;
+    const sent: { id: string; at: string; text: string }[] = [];
+    for (let page = 0; page < READ_PAGES && (page === 0 || (!m && cursor)); page++) {
+      const r: Awaited<ReturnType<typeof pageOf>> = await pageOf(`/threads/${enc(d.thread_id)}/messages`, cursor).catch(
+        err => {
+          if (m) return Page.parse({});
+          throw err;
+        }
+      );
+      const rows = (r.data ?? []).map(x => Message.parse(x));
+      m ??= rows.find(x => x.message_id === d.message_id) ?? null;
+      for (const x of rows)
+        if (x.direction === "outbound" && filled(x.id) && filled(x.sent_at))
+          sent.push({ id: x.id, at: x.sent_at, text: wordsOf(x) });
       cursor = filled(r.next_cursor) ? r.next_cursor : null;
     }
     if (!m) return { ...head, type: "reply-unread", ...who };
@@ -297,8 +320,26 @@ export default function create({
       ...who,
       text: wordsOf(m),
       optOut: m.intent === "do_not_contact",
-      ...(meaning ? { meaning } : {})
+      ...(meaning ? { meaning } : {}),
+      ...(sent.length ? { sent } : {})
     };
+  }
+
+  /* where a message this app sent stands now; one gone at the service is null (read as other) */
+  async function sendOf(id: string): Promise<Pick<Extract<Event, { type: "send" }>, "state" | "reason"> | null> {
+    const got = await call("GET", `/messages/${enc(id)}`).catch(err => {
+      if (codeOf(err) === "not-found") return null;
+      throw err;
+    });
+    if (!got) return null;
+    const { status, error } = Made.parse(got),
+      reason = error?.code ? (WHY.get(error.code) ?? `the messaging service answered ${error.code}`) : null;
+    if (error?.code === "send_outcome_unknown") return { state: "unknown", reason };
+    if (status === "held") return { state: "waiting", reason };
+    if (status === "expired") return { state: "failed", reason: "it waited too long" };
+    return status === "failed" || status === "cancelled"
+      ? { state: "failed", reason }
+      : { state: "sent", reason: null };
   }
 
   async function eventOf(head: { id: string; at: string }, type: unknown, d: EventDataRead): Promise<Event> {
@@ -321,6 +362,10 @@ export default function create({
         ...(filled(d.connect_link_id) ? { linkId: d.connect_link_id } : {})
       };
     }
+    if (typeof type === "string" && SEND_EVENTS.has(type) && filled(d.id) && filled(d.account_id)) {
+      const now = type === "message.sent" ? { state: "sent" as const, reason: null } : await sendOf(d.id);
+      if (now) return { ...head, type: "send", accountId: d.account_id, messageId: d.id, ...now };
+    }
     if (type === "campaign.person_updated" && filled(d.id) && filled(d.campaign_id)) {
       const got = await call("GET", `/campaigns/${enc(d.campaign_id)}/people/${enc(d.id)}`).catch(err => {
         if (codeOf(err) === "not-found") return null;
@@ -329,8 +374,7 @@ export default function create({
       const one = CampaignPerson.parse(got);
       if (one.step !== undefined && Number.isInteger(one.step)) {
         const sent = one.current_send?.status === "sent",
-          sentAt = one.current_send?.sent_at,
-          [state, reason] = PERSON_OF[one.status ?? ""] ?? ["going", null];
+          sentAt = one.current_send?.sent_at;
         return {
           ...head,
           at: (sent && filled(sentAt) && sentAt) || head.at,
@@ -338,8 +382,8 @@ export default function create({
           campaignId: d.campaign_id,
           personId: d.id,
           done: one.step + (sent ? 1 : 0),
-          state,
-          reason
+          ...standOf(one),
+          accepted: filled(one.accepted_at)
         };
       }
     }
@@ -394,11 +438,7 @@ export default function create({
       const r = Made.parse(await call("POST", route, body, { idem: randomUUID() }));
       if (!filled(r.id))
         throw new ConnectorError("unavailable", "the messaging service answered the send without an id");
-      if (!ACCEPTED.has(r.status))
-        throw new ConnectorError(
-          "refused",
-          `Not sent: the messaging service answered ${r.status}${filled(r.error?.code) ? ` (${r.error.code})` : ""}`
-        );
+      if (!ACCEPTED.has(r.status)) throw new ConnectorError("refused", notSent(r.status, r.error?.code));
       return { id: r.id, state: "sent" };
     },
 
@@ -418,11 +458,7 @@ export default function create({
       const r = Made.parse(await call("POST", "/messages", { account_id, thread_id: threadId, text }, { idem: key }));
       if (!filled(r.id))
         throw new ConnectorError("unavailable", "the messaging service answered the send without an id");
-      if (!ACCEPTED.has(r.status))
-        throw new ConnectorError(
-          "refused",
-          `Not sent: the messaging service answered ${r.status}${filled(r.error?.code) ? ` (${r.error.code})` : ""}`
-        );
+      if (!ACCEPTED.has(r.status)) throw new ConnectorError("refused", notSent(r.status, r.error?.code));
       return { id: r.id, state: "sent" };
     },
 
@@ -594,15 +630,14 @@ export default function create({
         .map(x => CampaignPerson.parse(x))
         .flatMap(({ id, person, ...x }) => (filled(id) && filled(person) ? [{ id, person, ...x }] : []))
         .map(x => {
-          const sent = x.current_send?.status === "sent",
-            [state, reason] = PERSON_OF[x.status ?? ""] ?? ["going", null];
+          const sent = x.current_send?.status === "sent";
           return {
             id: x.id,
             person: x.person,
             active: x.status === "active",
             done: (x.step !== undefined && Number.isInteger(x.step) ? x.step : 0) + (sent ? 1 : 0),
-            state,
-            reason,
+            ...standOf(x),
+            accepted: filled(x.accepted_at),
             joinedAt: filled(x.created_at) ? x.created_at : null
           };
         });
@@ -650,6 +685,10 @@ export default function create({
       /* a resume sends; a pause or a stop only sends less, so it always goes */
       if (status === "active" && !(await live())) return dryRun();
       return done(Made.parse(await call("PATCH", `/campaigns/${enc(campaignId)}`, { status })));
+    },
+    async setCampaignSchedule({ campaignId, schedule }) {
+      const body = { schedule: { ...schedule, in_recipient_time: false } };
+      return done(Made.parse(await call("PATCH", `/campaigns/${enc(campaignId)}`, body)));
     },
     /* the most the account sends a day, changed only where it differs from what the service says; the service's own most
        is the most asked; its answer is the one in force. It sends nothing, so it goes with real sending off. */

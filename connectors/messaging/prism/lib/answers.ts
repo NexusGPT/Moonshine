@@ -18,6 +18,7 @@ export const Page = z.object({ data: maybe(z.array(z.unknown())), next_cursor: s
 
 export const Message = z
   .object({
+    id: str,
     message_id: str,
     from: str,
     at: raw,
@@ -63,11 +64,14 @@ export const CampaignPerson = z
     id: str,
     person: raw,
     status: str,
+    reason: str,
     step: num,
     created_at: str,
+    accepted_at: str,
     current_send: maybe(z.object({ status: str, sent_at: str }))
   })
   .catch({});
+export type CampaignPersonRead = z.infer<typeof CampaignPerson>;
 export const Campaign = z
   .object({ id: str, status: raw, metadata: maybe(z.record(z.string(), z.unknown())) })
   .catch({});

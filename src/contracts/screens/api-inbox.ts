@@ -57,12 +57,19 @@ export const inboxLimitsSchema = z
   })
   .strict();
 
+/** A message the messaging service took and did not send: it waits, it failed, or whether it went is not known, and why. */
+const undeliveredSchema = z
+  .object({ state: z.enum(["waiting", "failed", "unknown"]), reason: z.string().nullable() })
+  .strict()
+  .nullable();
+
 const lastMessageSchema = z
   .object({
     text: z.string(),
     at: isoTimeSchema,
     direction: z.enum(["in", "out"]),
-    sendMode: sendModeSchema.nullable()
+    sendMode: sendModeSchema.nullable(),
+    undelivered: undeliveredSchema
   })
   .strict();
 
@@ -121,7 +128,8 @@ const messageRowSchema = z
     /** The member whose account carried it (the author of an outgoing message). */
     author: inboxTakerSchema.nullable(),
     mine: z.boolean(),
-    sample: sampleSchema
+    sample: sampleSchema,
+    undelivered: undeliveredSchema
   })
   .strict();
 

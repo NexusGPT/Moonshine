@@ -69,6 +69,8 @@ export type WindowAnswer = TestFacts & {
   /** the address a test e-mail went to */
   to?: string;
   on?: boolean;
+  /** after a new messaging key: how many campaigns of the key before could not be paused */
+  sending?: number;
   locked?: boolean;
   /** the refusal of the app's own server, which asked nobody: its code and its field stand above as well */
   error?: { code?: string; message?: string; field?: string | null };
@@ -236,7 +238,10 @@ export type WindowCtx = {
   kept?: boolean;
   /** next: the page that opened the window starts the copy, and says there how it goes */
   done: (
-    answer: { result: "connected"; next?: "copy" } | { result: "closed" } | { result: "failed"; reason: string }
+    answer:
+      | { result: "connected"; next?: "copy"; sending?: number }
+      | { result: "closed" }
+      | { result: "failed"; reason: string }
   ) => void;
 };
 /** The default export of a connector's connect-window.js. */

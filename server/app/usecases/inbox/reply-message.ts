@@ -11,7 +11,7 @@
    With real sending off the connector answers a dry run: nothing is written, and the screen keeps its own dry-run line.
    Sent: the message is written to the conversation (out, live, the service's id), keyed by account and the service's id, so
    the same key asked again (the service answers the same send) writes it once. After the write: `message.sent` to the caller.
-   A connector's error is said in this file's words (SAY_REPLY); its own message goes to the log only. */
+   A connector's error is said in this file's words (SAY_REPLY); a refusal keeps the connector's own reason, which says what to do. */
 
 import type { Queryable, Rows } from "../../db/database.ts";
 import type { Publish } from "../types.ts";
@@ -43,6 +43,8 @@ import { handleSql } from "../../found/identity.ts";
 /** The app_state row that keeps a conversation's thread at the messaging service: SERVICE_THREAD + the conversation's id. A key
     starting "@" never reaches the screens' state (routes/v3/state.ts). */
 export const SERVICE_THREAD = "@server/messaging-thread.";
+/** The app_state row of a sent message the service holds or did not send: MESSAGE_STATE + the message's id; none once it went. */
+export const MESSAGE_STATE = "@server/message-state.";
 const PUT = `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3)
   on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by`;
 /* $1 the conversation, $2 its kept thread's key, $3 the caller's team, $4 the start of the said-no window; crm: the CRM copy is there */
@@ -64,18 +66,19 @@ export const SAY_REPLY = {
   noThread:
     "Not sent: this conversation is not linked to its LinkedIn thread yet. Answer it on LinkedIn, or here after their next reply.",
   notConnected: "Not sent: your LinkedIn account is not connected. Sign in again on Connections.",
-  refused: "Not sent: the messaging service refused the message.",
+  tooMany: "Not sent: too many messages at once. Try again in a few minutes.",
   unavailable: "Not sent: the messaging service did not answer. Try again in a few minutes.",
   gone: "Not sent: this conversation is no longer on your LinkedIn account.",
   outsideContract: "Not sent: the messaging connector answered outside its contract."
 };
-const ERROR_OF: { [code: string]: [import("../../router.ts").ErrorCode, string] | undefined } = {
+/* no words: the connector's own */
+const ERROR_OF: { [code: string]: [import("../../router.ts").ErrorCode, string | null] | undefined } = {
   "not-connected": ["refused", SAY_REPLY.notConnected],
-  refused: ["refused", SAY_REPLY.refused],
-  invalid: ["refused", SAY_REPLY.refused],
+  refused: ["refused", null],
+  invalid: ["refused", null],
   unavailable: ["unavailable", SAY_REPLY.unavailable],
-  "rate-limited": ["unavailable", SAY_REPLY.unavailable],
-  busy: ["unavailable", SAY_REPLY.unavailable],
+  "rate-limited": ["unavailable", SAY_REPLY.tooMany],
+  busy: ["unavailable", SAY_REPLY.tooMany],
   "not-found": ["not-found", SAY_REPLY.gone]
 };
 
@@ -94,6 +97,27 @@ export async function keepServiceThread(
     JSON.stringify({ threadId: serviceThread, accountId, ...(meaning ? { meaning } : {}) }),
     "schedule"
   ]);
+}
+
+/** What became of a message sent from here, as the service says it later; false when it is no message of the Inbox (a campaign's step). */
+export async function keepSendState(
+  db: Queryable,
+  {
+    accountId,
+    messageId,
+    state,
+    reason
+  }: Pick<Extract<Event, { type: "send" }>, "accountId" | "messageId" | "state" | "reason">
+) {
+  const { rows }: Rows<{ id: string }> = await db.query(
+    `select m.id from message m join connection c on c.id = m.connection_id
+      where c.provider_account_id = $1 and m.provider_message_id = $2 and m.direction = 'out'`,
+    [accountId, messageId]
+  );
+  for (const { id } of rows)
+    if (state === "sent") await db.query("delete from app_state where key = $1", [MESSAGE_STATE + id]);
+    else await db.query(PUT, [MESSAGE_STATE + id, JSON.stringify({ state, reason }), "schedule"]);
+  return rows.length > 0;
 }
 
 export async function replyMessage(
@@ -140,7 +164,8 @@ export async function replyMessage(
     const w = fault.name === "ConnectorError" ? ERROR_OF[String(fault.code)] : null;
     if (!w) throw err;
     console.error(`${LOG} reply-message ${threadId}: the messaging connector answered ${fault.code}`);
-    throw new InboxError(w[0], w[1], null);
+    const own = err instanceof Error ? err.message : "";
+    throw new InboxError(w[0], w[1] ?? `${own.startsWith("Not sent: ") ? "" : "Not sent: "}${own}.`, null);
   }
   const got = messaging.functions.reply.output.safeParse(answer);
   if (!got.success) throw new InboxError("internal", SAY_REPLY.outsideContract, null);
