@@ -53,11 +53,13 @@ export const teamMemberRowSchema = z
     week: teamWeekSchema,
     accounts: teamAccountsSchema,
     sample: z.boolean(),
-    /* GET /api/screens/team: invited is true while the row is an invitation nobody has signed up with; email is the
+    /* GET /api/screens/team: invited is true while the row is an invitation nobody has signed up with; userId is
+     the account of an active member; email is the
      account's e-mail (or the invited one); access is "active" (signed up), "invited" (a code that still works, ending at
      inviteEndsAt) or "ended" (the code ran out or was closed). */
     invited: z.boolean().optional(),
     email: z.string().nullable().optional(),
+    userId: z.string().nullable().optional(),
     access: z.enum(["active", "invited", "ended"]).optional(),
     inviteEndsAt: isoTimeSchema.nullable().optional()
   })

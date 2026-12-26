@@ -147,23 +147,32 @@ test("a team of one lead, one recruiter and one invited person: three lines, eac
   assert.equal(ida.status, 200, JSON.stringify(ida.body));
   const data = await team();
   assert.equal(data.members.length, 3, JSON.stringify(data.members.map(m => m.name)));
-  const pick = m => ({ email: m.email, role: m.role, access: m.access, ends: typeof m.inviteEndsAt === "string" });
+  const pick = m => ({
+    email: m.email,
+    role: m.role,
+    access: m.access,
+    account: typeof m.userId === "string",
+    ends: typeof m.inviteEndsAt === "string"
+  });
   assert.deepEqual(pick(line(data, "Lena Lead")), {
     email: "lena.lead@example.com",
     role: "partner",
     access: "active",
+    account: true,
     ends: false
   });
   assert.deepEqual(pick(line(data, "Rex Recruiter")), {
     email: "rex.recruiter@example.com",
     role: "member",
     access: "active",
+    account: true,
     ends: false
   });
   assert.deepEqual(pick(line(data, "Ida Invited")), {
     email: "ida.invited@example.com",
     role: "member",
     access: "invited",
+    account: false,
     ends: true
   });
   const days = (Date.parse(line(data, "Ida Invited").inviteEndsAt) - Date.now()) / 86_400_000;

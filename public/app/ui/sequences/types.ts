@@ -20,6 +20,8 @@ export type Seq = {
   needId?: string | null;
   steps: Step[];
   own: number[];
+  /** the account of who last changed what it sends, which it sends from: the server writes it (server/app/routes/v3/state.ts keepSequences) */
+  owner?: string | null;
   state: string;
   people: number;
   sent: number;

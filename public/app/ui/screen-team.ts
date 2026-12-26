@@ -23,6 +23,7 @@ export type DocMember = {
   access?: string;
   ends?: string | null;
   server?: boolean;
+  userId?: string | null;
 };
 export type Invite = { mail: string; role: string; needs: number[]; at: string; state: string };
 export type Limits = { [limit: string]: number };
@@ -95,6 +96,8 @@ export let O01TEAM: {
   accounts(id: string | number): Acc[] | null;
   me(): { idx: number; n: string } | null;
   rules(): Rules;
+  /** the member with this account; undefined until the server has answered, and for one who left */
+  ofUser(userId: string): { n: string } | undefined;
 };
 export let CREW: ReturnType<typeof model>;
 
@@ -315,7 +318,8 @@ function model() {
       email: m.email || "",
       access: m.access || "active",
       ends: m.inviteEndsAt || null,
-      server: true
+      server: true,
+      userId: m.userId
     }));
   }
   const serverTeam = () => (signedIn() ? O01TLIST?.state.data : null) || null;
@@ -763,6 +767,7 @@ export function start() {
   O01TEAM = {
     rows: K => CREW.members(K),
     names: K => new Set((CREW.signedIn() ? CREW.serverMembers() : K.T.members).map(m => m.n)),
+    ofUser: userId => CREW.serverMembers().find(m => m.userId === userId),
     accounts: id => CREW.serverAcc(id),
     me() {
       const K = APP;
