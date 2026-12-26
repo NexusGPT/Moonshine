@@ -184,22 +184,25 @@ test("member B changes a rule (approval) or the need of A's sequence: B becomes 
   assert.deepEqual(owners(db), { "s-r": "user-b", "s-s": "user-a", "s-d": "user-b", "s-n": "user-a", "s-c": "user-a" });
 });
 
-test("member B pauses and resumes A's sequence: A stays its owner; B who starts A's draft becomes it; A who starts one again takes back the campaign it started", async () => {
-  const save = async (stored: object, page: object, writer: string, runs = {}) => {
-    const db = dbOf({ "x.sequences": doc([{ id: "s-a", steps: STEPS, ...stored }], runs) });
+test("whoever starts a sequence becomes its owner, from a draft, a pause or the archive; a pause, an archive or a restore changes no owner", async () => {
+  const save = async (owner: string, from: string, to: string, writer: string) => {
+    const db = dbOf({ "x.sequences": doc([{ id: "s-a", steps: STEPS, owner, state: from }]) });
     await PUT.handler(
-      ctxOf(db, writer, { value: doc([{ id: "s-a", steps: STEPS, ...page }]), base: "v0", gen: M.MIN_GEN })
+      ctxOf(db, writer, { value: doc([{ id: "s-a", steps: STEPS, state: to }]), base: "v0", gen: M.MIN_GEN })
     );
     return owners(db)["s-a"];
   };
-  const mine = { owner: "user-a" },
-    campaign = { "s-a": { "@campaign": { campaign: "cmp_1", owner: "user-a" } } };
-  assert.equal(await save({ ...mine, state: "active" }, { state: "paused" }, "user-b"), "user-a");
-  assert.equal(await save({ ...mine, state: "paused" }, { state: "active" }, "user-b"), "user-a");
-  assert.equal(await save({ ...mine, state: "paused" }, { state: "archived" }, "user-b"), "user-a");
-  assert.equal(await save({ ...mine, state: "draft" }, { state: "active" }, "user-b"), "user-b");
-  assert.equal(await save({ owner: "user-b", state: "paused" }, { state: "active" }, "user-a", campaign), "user-a");
-  assert.equal(await save({ owner: "user-b", state: "paused" }, { state: "active" }, "user-c", campaign), "user-b");
+  for (const from of ["draft", "paused", "archived"])
+    assert.equal(await save("user-a", from, "active", "user-b"), "user-b", `${from}: never from A's account by B`);
+  assert.equal(await save("user-b", "paused", "active", "user-a"), "user-a", "A takes it back by starting it");
+  for (const [from, to] of [
+    ["active", "paused"],
+    ["active", "archived"],
+    ["paused", "archived"],
+    ["archived", "paused"],
+    ["active", "active"]
+  ])
+    assert.equal(await save("user-a", from, to, "user-b"), "user-a", `${from} to ${to}`);
 });
 
 test("the runs are the job's: a page's runs are dropped, even an older copy saved without base; a page can only stop a person", async () => {

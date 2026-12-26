@@ -3,10 +3,11 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { keepSequences } from "../../routes/v3/state.ts";
 import { applyMove } from "../sequence-campaigns.ts";
 import type { PersonRun } from "../stored-docs.ts";
 import { service } from "./_campaign-service.ts";
-import { BOUND, campaignWorld, personOf, tick, YSOLDE } from "./_campaign-world.ts";
+import { BOUND, campaignWorld, campOf, personOf, tick, YSOLDE } from "./_campaign-world.ts";
 
 const STEPS = { steps: [{ ch: "inv", d: 0, b: "" }] };
 const MOVE = { at: "2026-12-08T10:00:00.000Z", done: 1, state: "going", reason: null };
@@ -36,4 +37,28 @@ test("a person who said no stays so, whatever the campaign says after or said be
   assert.equal(after({}, no).stopped, "said no");
   assert.equal(after({ stopped: "taken out" }, { state: "replied" }).stopped, "replied");
   assert.equal(after({ stopped: "replied" }, { state: "ended", reason: "taken out" }).stopped, "replied");
+});
+
+test("a sequence a teammate starts again sends nothing from the account of the member who started it, until that member starts it", async () => {
+  const db = campaignWorld({ state: "paused" }, { "@campaign": BOUND }),
+    S = service();
+  S.hold("cmp_1", "paused");
+  const start = async (writer: string) => {
+    const stored = db.doc("x.sequences"),
+      page = structuredClone(stored);
+    stored.d.list[0].state = "paused";
+    page.d.list[0].state = "active";
+    keepSequences(page, stored, writer);
+    Object.assign(stored.d.list[0], page.d.list[0]);
+    S.asked.length = 0;
+    await tick(db, S);
+    return S.campaigns.get("cmp_1");
+  };
+  const theirs = await start("user-2");
+  assert.equal(theirs?.status, "paused");
+  assert.equal(theirs?.people.length, 0);
+  assert.ok(!S.asked.some(([fn]) => ["startCampaign", "addPeople"].includes(fn)));
+  assert.ok(campOf(db).held);
+  const again = await start("user-1");
+  assert.deepEqual([again?.status, again?.people.length, campOf(db).held], ["active", 1, undefined]);
 });
