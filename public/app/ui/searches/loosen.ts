@@ -19,7 +19,8 @@ import { startRun } from "./timer.ts";
  The changes come from the search's own criteria: a place widened to its country, a required skill made an assessment criterion,
  the minimum years lowered, a language left out, a job title, keyword, industry or company left out. Each is counted alone by the
  people search's count (POST people-search/count: a number only, nothing spent). The 4 that bring most are shown; the one that
- brings most is ticked, then the one that brings most beside it; the total is the count of the search with the ticked changes. */
+ brings most is ticked, then the one that brings most beside it; the total is the count of the search with the ticked changes.
+ A people search that gives no count: the first change alone is ticked, with no number. */
 const LZ_SAY: { [id: string]: string } = {
   titles: "Any job title",
   key: "No keyword",
@@ -92,7 +93,7 @@ export const lzEmpty = (S: SearchRec, running: boolean) =>
   !closed(S) &&
   !(S.people || []).length &&
   !!S.pdlMiss &&
-  S.pdlMiss.t === "none";
+  (S.pdlMiss.t === "none" || S.pdlMiss.t === "zero"); /* zero: a run that says what it left out (why.ts zeroOf) */
 const lzRedraw = (K: App) => {
   if (shown()) again(K);
 };
@@ -113,7 +114,7 @@ export function lzStart(K: App, X: Needs, S: SearchRec) {
       .slice(0, 4)
       .map(x => x[0]);
     if (z.list.length) z.tick.add(0);
-    if (z.list.length > 1) {
+    if (z.list.length > 1 && z.list[0].n != null) {
       const two = await Promise.all(z.list.map((ch, k) => (k ? lzCount(S, [z.list[0], ch]) : Promise.resolve(-1))));
       if (S.lz !== z) return;
       let b = 1;

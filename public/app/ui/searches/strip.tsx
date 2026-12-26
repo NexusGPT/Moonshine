@@ -237,7 +237,7 @@ export function Miss({ K, S, over }: { K: App; S: SearchRec; over: boolean }) {
 }
 
 /** people left out only for what their profile does not mention: one press brings them */
-export function Unsaid({ K, S }: { K: App; S: SearchRec }) {
+function Unsaid({ K, S }: { K: App; S: SearchRec }) {
   const text = isRunning() || S.o01skGo ? "" : unsaid(S);
   return text ? (
     <Line hook={{ "data-run-unsaid": "" }}>

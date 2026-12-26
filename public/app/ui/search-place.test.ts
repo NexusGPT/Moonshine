@@ -15,6 +15,7 @@ import { start as places } from "./li-places.ts";
 import { start as picks, O01PK } from "./place-pick.ts";
 import { dfltPlace, listOut, notAsked, pdlBody } from "./searches/body.ts";
 import { costOf, askCost } from "./searches/cost.ts";
+import { lzEmpty, lzStart } from "./searches/loosen.ts";
 import { counters, notUsed, runNotes, toRead, unsaid } from "./searches/notes.ts";
 import { HELD } from "./searches/base.ts";
 import { PSV, missText, rnRun, zeroOf } from "./searches/why.ts";
@@ -527,4 +528,28 @@ test("a people search that takes credits and gives no count: the most the run ca
     HELD.m = null;
     PSV.v = null;
   }
+});
+
+test("what to loosen shows for a run that kept nobody, whatever its people search answered; with no counts one change is ticked and none is counted again", async () => {
+  page();
+  const S = part({
+    ...{
+      mine: true,
+      src: "LinkedIn",
+      people: [],
+      crit: crit({ titles: ["Planner"], ind: ["Rail"], loc: ["Ghent, Belgium"] })
+    },
+    pdlMiss: zeroOf(rnRun(part({ source: "invented", progress: { taken: 0 }, notSearched: [] })))
+  });
+  assert.equal(lzEmpty(S, false), true);
+  assert.equal(lzEmpty({ ...S, people: [part({})] }, false), false, "a list that holds people is not empty");
+  assert.equal(lzEmpty({ ...S, pdlMiss: { t: "error" } }, false), false);
+  let counted = 0;
+  globalThis.fetch = async () => {
+    counted++;
+    return Response.json({ total: null, unknown: true, credits: true });
+  };
+  const z = lzStart(part({}), part({ groups: [] }), S);
+  await new Promise(ok => setTimeout(ok, 20));
+  assert.deepEqual([z.busy, z.list.length, [...z.tick], z.tot, counted], [false, 3, [0], null, 3]);
 });
