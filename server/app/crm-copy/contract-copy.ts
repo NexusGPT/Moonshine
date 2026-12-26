@@ -14,10 +14,11 @@
                contract's shapes are stored: no gender, no birth date, no age, whatever a connector answers.
      one line  `insert ... on conflict do update`: a second copy of the same CRM changes only the times.
      removed   a line of this connector the CRM no longer lists gets removed_at, never deleted, and only when its whole list was read
-               in this run with no failed page; a line that comes back gets removed_at emptied. Lines of another connector are never
-               marked. The sample the start seeds is the sample connector's own lines (raw.connector "sample", scripts/seed-sample.ts):
-               a copy over the sample connector finds them as its lines; the first whole list of another CRM marks the sample's
-               invented lines of that object removed (and, with the clients, the sample contacts of those clients). A copy deletes no line: only clearing the sample does (drop-sample.ts).
+               in this run with no failed page; a line that comes back gets removed_at emptied. The lines of another CRM are marked
+               once this one's whole list of that object was read and held somebody (and, with the clients, the sample contacts of
+               the sample's clients): the pages show one CRM at a time, and a later copy of the other brings its lines back. The sample
+               the start seeds is the sample connector's own lines (raw.connector "sample", scripts/seed-sample.ts). A copy deletes
+               no line: only clearing the sample does (drop-sample.ts).
      failed    a page that throws, or answers outside the contract's shape, counts 1 failed for its object and ends that list (its next
                cursor is unknown); a line outside the person, client or need shape counts 1 failed. The run goes on with the next
                object. A run that read nothing and had a failed page ends "failed" with a plain reason; it never loops on a page.
@@ -342,20 +343,20 @@ export function createContractCopy({
   }
 
   /**
-   * Marks removed the invented lines of the sample connector the start seeded (raw.connector "sample") once another CRM's whole
-   * list of the object was read: the lists then show that CRM's lines only. With the clients go the sample contacts of those
-   * clients. Nothing is deleted: a later copy over the sample connector brings its lines back.
+   * Marks removed the lines of every other CRM once the whole list of this one was read, so the pages show one CRM at a time;
+   * a list that held nobody hides nobody. A line that names no connector stays: it may be the agency's own. With the sample's
+   * clients go their sample contacts. Nothing is deleted: a later copy of that CRM brings its lines back.
    */
-  async function hideSample(tx: Queryable, object: CopyObject) {
+  async function hideOthers(tx: Queryable, object: CopyObject) {
     const L = LISTS[object];
-    if (object === "clients")
+    if (object === "clients" && name !== SAMPLE_CONNECTOR)
       await tx.query(
         `update crm_contact set removed_at = now() where removed_at is null and raw ->> 'sample' = 'true' and company_id in (select crm_id from crm_company where raw ->> 'connector' = $1)`,
         [SAMPLE_CONNECTOR]
       );
     await tx.query(
-      `update ${L.table} set removed_at = now() where removed_at is null and ${L.raw} ->> 'connector' = $1`,
-      [SAMPLE_CONNECTOR]
+      `update ${L.table} set removed_at = now() where removed_at is null and ${L.raw} ->> 'connector' <> $1`,
+      [name]
     );
   }
 
@@ -449,7 +450,7 @@ export function createContractCopy({
         if (listDone) {
           if (p.pagesFailed === 0) {
             p.removed += await markRemoved(tx, object, id);
-            if (name !== SAMPLE_CONNECTOR) await hideSample(tx, object);
+            if (p.written > 0) await hideOthers(tx, object);
           } else lg(object, "list-incomplete", { read: p.read });
         }
         stillRunning = await save(

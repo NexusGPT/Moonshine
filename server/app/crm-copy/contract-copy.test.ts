@@ -479,6 +479,33 @@ test("the timer's job copies the CRM the settings name, and leaves the sample on
   }
 });
 
+test("after a change of CRM the pages show the new one's people only; an empty or a broken list hides nobody; the old CRM's come back with its next copy", async () => {
+  await emptied();
+  const copyOf = async (name: string, connector: ReturnType<typeof createFixtureCrm>["connector"]) => {
+    const copy = createContractCopy({ db, name, connector, log: () => {} });
+    await copy.start({ kind: "manual" });
+    await copy.idle();
+    return (await people()).filter(p => !p.removedAt).map(p => p.id);
+  };
+  const old = createFixtureCrm({ people: PEOPLE }).connector,
+    fresh = createFixtureCrm({ people: PEOPLE.map(p => ({ ...p, id: `new-${p.id}` })) }).connector;
+  const olds = await copyOf("fixture", old);
+  assert.equal(olds.length, 3);
+  assert.deepEqual(await copyOf("empty", createFixtureCrm({ people: [] }).connector), olds);
+  const broken = {
+    ...fresh,
+    listPeople: async () => {
+      throw new Error("x");
+    }
+  };
+  assert.deepEqual(await copyOf("another", broken), olds);
+  assert.deepEqual(
+    await copyOf("another", fresh),
+    olds.map(id => id.replace("candidate:", "candidate:new-"))
+  );
+  assert.deepEqual(await copyOf("fixture", old), olds);
+});
+
 test("a CRM picked while a copy of another runs ends that copy: not one line of the new CRM is read under the old name", async () => {
   await emptied();
   const old = createFixtureCrm({ people: PEOPLE, pageSize: 1 });
