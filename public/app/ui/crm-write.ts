@@ -45,7 +45,7 @@ import { near } from "./dom.ts";
 export type WriteBody = {
   kind: string;
   person: { id: string; name: string | null; linkedin: string | null; crmId: string | null };
-  fields: { [key: string]: FldValue };
+  fields: { [key: string]: string };
   leftOut: string[];
 };
 
@@ -313,10 +313,15 @@ async function readServer() {
   }
   draw();
 }
+/** a field as it is sent: the CRM is written with texts (server/app/routes/v3/crm-write.ts) */
+const asText = (f: Fld) =>
+  f.role
+    ? [f.v.title, f.v.company, f.v.town, f.v.from && `${f.v.from} to ${f.v.to}`].filter(Boolean).join(", ")
+    : vtext(f);
 function bodyOf() {
   const p = who(),
-    fields: { [key: string]: FldValue } = {};
-  for (const f of sends()) fields[f.k] = f.v;
+    fields: { [key: string]: string } = {};
+  for (const f of sends()) fields[f.k] = asText(f);
   return {
     kind: S.kind,
     person: {
