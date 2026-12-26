@@ -1,4 +1,4 @@
-/* The first run of a new need is read a page at a time (run.ts). Invented people only.
+/* The first run of a new need is read a page at a time, and says how it stands (run.ts). Invented people only.
    Run: node --test public/app/ui/newneed/run.test.ts */
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -16,7 +16,8 @@ for (const [name, value] of Object.entries({
   }
 }))
   Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
-const { pages } = await import("./run.ts");
+const words = await import("../words.ts"),
+  { pages, ranOn, runSaid } = await import("./run.ts");
 
 const page = (n: number, status: string, more: object = {}) => ({
   ...{ runId: "run-invented", status, at: `2026-12-01T09:00:0${n}.000Z` },
@@ -43,4 +44,32 @@ test("a run that waits, or that another request reads, is left to the server", a
   assert.equal(asked.length, 0);
   assert.equal((await read(page(1, "running"), page(1, "running", { people: [] }))).length, 1);
   assert.equal(asked.length, 1);
+});
+
+test("the first search says it runs only while pages are read; ended, it says how many it found and what to do next", () => {
+  const run = (o: object) => runSaid({ busy: false, source: "invented", found: 0, err: null, ...o });
+  words.start();
+  const on = ranOn("invented");
+  assert.deepEqual(run({ found: 25, reading: true }), {
+    state: "Running",
+    text: `The first search runs on ${on}: 25 found so far. They show under People on the need.`
+  });
+  assert.deepEqual(run({ found: 40 }), {
+    state: "Done",
+    text: `The first search on ${on} is done: 40 found. They show under People on the need.`
+  });
+  assert.deepEqual(run({ found: 0 }), {
+    state: "Done",
+    text: `The first search on ${on} is done: nobody found. Open the search, loosen its criteria and run it again.`
+  });
+  assert.deepEqual(run({ found: 25, left: true }), {
+    state: "Not finished",
+    text: `The first search on ${on} is not finished: 25 found so far. Open the search to read the rest.`
+  });
+  assert.deepEqual(run({ found: 25, err: "The people search did not answer." }), {
+    state: "Stopped",
+    text: `The first search on ${on} stopped: The people search did not answer. 25 found. Open the search to run it again.`
+  });
+  assert.equal(run({ busy: true, source: "" }).state, "Starting");
+  assert.equal(run({ source: "", err: "No answer." }).state, "Not run");
 });

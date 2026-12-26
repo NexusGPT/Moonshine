@@ -12,9 +12,12 @@ import { APPSERVICE } from "../words.ts";
 import { bodyOf } from "./counts.ts";
 import { fieldsOf } from "./search.ts";
 import { S, again, asked, keepMade, real, shown } from "./state.ts";
+import type { FirstRun } from "./types.ts";
 
 /** a run is being read by this page: a redraw meanwhile reads it no second time */
 let back = false;
+/** the search whose run did not answer this page: a redraw does not ask it again */
+let silent: Search | undefined;
 const SILENT = "The people search did not answer";
 export const made = (X: Needs): Search | undefined => (S.madeAt == null ? undefined : X.searches[S.madeAt]);
 
@@ -53,6 +56,13 @@ export async function* pages(a: Awaited<ReturnType<typeof ask>>) {
     yield a;
   }
 }
+/** how the first search stands after an answer: a run that waits is not being read */
+const standOf = (a: RunAnswer, found: number): FirstRun => ({
+  ...{ busy: false, source: a.source || "", found, err: said(a.error) },
+  ...(a.status === "running" ? (a.waiting ? { left: true } : { reading: true }) : {})
+});
+/** the pages ended: a run this page still read goes on at the server */
+const ended = ({ reading, ...run }: FirstRun): FirstRun => (reading ? { ...run, left: true } : run);
 /** the people of one answer join the need */
 async function join(K: App, X: Needs, n: Need, s: Search, at: number, people: ServicePerson[]) {
   const all = (await Promise.all(people.map(p => person(K, X, p, s.name)))).filter(p => p !== null);
@@ -83,14 +93,15 @@ export async function firstRun(K: App, n: Need) {
   try {
     for await (const a of pages(await ask("", { criteria, key: s.runKey }))) {
       const people = note(X, s, a);
-      done = { busy: false, source: a.source || "", found: s.found, err: said(a.error) };
+      done = standOf(a, s.found);
       if (same()) S.frun = done;
       await join(K, X, n, s, at, people);
     }
     joined(X, s);
   } catch (e) {
-    if (done.busy) done = { busy: false, source: "", found: 0, err: errorOf(e) };
+    done = done.busy ? { busy: false, source: "", found: 0, err: errorOf(e) } : { ...done, err: errorOf(e) };
   }
+  done = ended(done);
   back = false;
   /* another need may have been started meanwhile: the people joined this one all the same */
   if (!same()) return;
@@ -103,7 +114,7 @@ export async function readRun(K: App) {
   const X = O01X,
     at = S.madeAt,
     s = made(X);
-  if (!real() || at == null || !s || !(s.runId || s.runKey) || s.runIn || back || S.frun?.busy) return;
+  if (!real() || at == null || !s || !(s.runId || s.runKey) || s.runIn || s === silent || back || S.frun?.busy) return;
   const n = X.needs.find(x => x?.i === s.need);
   if (!n) return;
   back = true;
@@ -114,14 +125,19 @@ export async function readRun(K: App) {
       : await ask("", { criteria: s.runCrit, key: s.runKey });
     for await (const a of pages(first)) {
       const people = note(X, s, a);
-      if (same()) S.frun = { busy: false, source: a.source || "", found: s.found, err: said(a.error) };
+      if (same()) S.frun = standOf(a, s.found);
       await join(K, X, n, s, at, people);
     }
     joined(X, s);
   } catch {
     /* the need's own page shows its search, with "Run now" */
+    silent = s;
   }
   back = false;
+  if (!same()) return;
+  S.frun &&= ended(S.frun);
+  keepMade();
+  again();
 }
 
 /** a person the page holds already is that person; anyone else is kept as a found record */
@@ -160,4 +176,32 @@ export function ranOn(source: string) {
   const name = APPSERVICE.searchName,
     own = source && !/\s/.test(source) && source === source.toLowerCase() && !name.toLowerCase().includes(source);
   return `the ${own ? `${source} ` : ""}${name}`;
+}
+
+/** how the first search stands, in one word and in a line: "Running" only while its pages are read */
+export function runSaid(run: FirstRun): { state: string; text: string } {
+  const on = ranOn(run.source),
+    err = (run.err ?? "").replace(/[.\s]+$/, ""),
+    show = "They show under People on the need.";
+  if (run.busy) return { state: "Starting", text: `The first search starts on ${ranOn("")}.` };
+  if (err && !run.source)
+    return { state: "Not run", text: `${err}. Open the search and run it again: nothing was lost.` };
+  if (err)
+    return {
+      state: "Stopped",
+      text: `The first search on ${on} stopped: ${err}. ${run.found} found. Open the search to run it again.`
+    };
+  if (run.reading)
+    return { state: "Running", text: `The first search runs on ${on}: ${run.found} found so far. ${show}` };
+  if (run.left)
+    return {
+      state: "Not finished",
+      text: `The first search on ${on} is not finished: ${run.found} found so far. Open the search to read the rest.`
+    };
+  return {
+    state: "Done",
+    text: `The first search on ${on} is done: ${
+      run.found ? `${run.found} found. ${show}` : "nobody found. Open the search, loosen its criteria and run it again."
+    }`
+  };
 }
