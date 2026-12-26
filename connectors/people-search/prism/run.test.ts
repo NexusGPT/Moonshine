@@ -494,6 +494,41 @@ test("a similar call whose search reading fails is asked again with the same key
   }
 });
 
+test("a similar run keeps the people the service found for its places, wherever the place stands in their location, and no one else", async () => {
+  const keeps = (place: string, location: string) =>
+    SIM.failsFilter({ location }, { countries: [], towns: [place.toLowerCase()], languages: [] }) === null;
+  const AUSTIN = "Austin, Texas, United States";
+  for (const place of ["United States", "Austin", "Texas", "Austin, United States", "Austin Area, United States"])
+    assert.ok(keeps(place, AUSTIN), place);
+  assert.ok(keeps("Zürich", "Zurich, Switzerland"), "with or without its accents");
+  assert.ok(keeps("Austria", "Austria"), "a location of one part");
+  for (const place of ["Boston", "Austin, Canada", "United States, Austin", "Austria"])
+    assert.ok(!keeps(place, AUSTIN), place);
+  assert.ok(!keeps("Austin", ""), "no location");
+
+  const c = await prism();
+  DOOR.plantForTests("fixture", "similar", c.similar);
+  DOOR.plantForTests("fixture", "cost", c.cost);
+  const pool = S.pool;
+  assert.ok(pool);
+  S.pool = pool.map(p => ({ ...p, location: AUSTIN }));
+  S.byPlace = true;
+  try {
+    const { runId } = await call("POST", "/api/v3/similar/run", {
+      need: "need-inv-1",
+      seeds: [{ id: ids(0, 1)[0] }],
+      max: 5,
+      filter: { towns: ["Austin Area, United States"] }
+    });
+    await SIM.whenDone(runId);
+    const b = await call("GET", "/api/v3/similar/run/:id", null, { id: runId });
+    assert.equal(b.people.length, 5, "everyone paid for is kept");
+  } finally {
+    S.pool = pool;
+    S.byPlace = false;
+  }
+});
+
 test('a similar run\'s language with its script ("Chinese - Simplified") keeps a person whose profile lists the language: the script cannot be checked, and is named', async () => {
   const filter = { countries: [], towns: [], languages: ["chinese - simplified"] };
   assert.equal(

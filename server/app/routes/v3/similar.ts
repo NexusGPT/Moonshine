@@ -5,7 +5,7 @@
         200 { likely, ceiling, unit, available, reason?, label, limits: { seedsMax, maxProfiles } }: before any call. likely and ceiling are
         the connector's credits (found/people-connector.ts similarCostOf: the ceiling grows with max); all null for a connector with no cost.
    POST /api/v3/similar/run  { need, seeds: [{ id }] (1 to SEEDS_MAX ids of the connector), depth? (DEPTH_MIN to DEPTH_MAX, default 1),
-        max (1 to MAX_PROFILES), filter?: { countries?, towns?, languages? } (texts), exclude?: [id], key? (the click key
+        max (1 to MAX_PROFILES), filter?: { countries?, towns?, languages? } (texts; towns: any place as written), exclude?: [id], key? (the click key
         of one press, as a people search's: the same press again answers the run it started, never a second paid one) }. Each call of similar() is given
         the people the run has seen (its seeds, its exclude and everyone answered so far) as exclude, the room left as size and the
         filter's places as place (placesOf), so a connector that uses them is never paid for a person the run would drop.
@@ -18,8 +18,8 @@
         from, total, dropped: { rule, known }, rules: { daysBetweenContacts, contactOwnClientsPeople, from }, notApplied: [{ rule, value, line }],
         error? }. A read makes no call. calls: the similar() calls asked; answered: those the connector answered; credits: answered x the
         connector's cost({ action: "similar" }), plus each call the connector took but could not read (paidUnread, said in note). The run goes level by level: level 1 asks similar() of each seed, level N+1 asks it of
-        the people kept at level N, up to depth levels. Each level keeps only the people who pass the filter (place: a country is the
-        last part of the person's location, a town its first part; a person with no location is dropped when a place is asked;
+        the people kept at level N, up to depth levels. Each level keeps only the people who pass the filter (place: the person's
+        location names one of the places the connector was asked for, livesIn; a person with no location is dropped when a place is asked;
         languages: one of the asked languages is spoken, none stated is kept) and the rules of contact (below). The run keeps at most
         max people, asks no one once max is kept, and asks no call that would pass the credit ceiling of similarCostOf; a connector
         that answers not-connected ends the run (failed, its sentence) with no later call asked. dropped: { rule, known, place, language }.
@@ -126,18 +126,28 @@ const holds = (text: string, word: string) =>
     be checked (the run names it in notApplied, as the main search names it in notSearched). */
 const baseLang = (v: unknown) => String(v).replace(/\s+-\s+.*$/, "");
 export const SCRIPT_NOT_CHECKED = "Asked as the language, not its script";
+const partsOf = (place: string) =>
+  place
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .split(",")
+    .map(x => x.trim())
+    .filter(Boolean);
+/** Whether a location names every part of a place, in the order written, other parts allowed between: "Austin, United States" is in
+    "Austin, Texas, United States". The longer name of a part counts too ("Austin Area" and "Austin"). */
+function livesIn(location: string, place: string) {
+  const has = partsOf(location);
+  let from = 0;
+  return partsOf(place).every(want => {
+    const at = has.findIndex((x, i) => i >= from && (holds(x, want) || holds(want, x)));
+    from = at;
+    return at >= 0;
+  });
+}
 /** The filter's verdict on one person: null when kept, else "place" or "language". */
 export function failsFilter(person: { location?: string | null; languages?: unknown }, filter: Filter) {
-  if (filter.countries.length || filter.towns.length) {
-    const parts = String(person.location || "")
-      .split(",")
-      .map(x => x.trim())
-      .filter(Boolean);
-    if (!parts.length) return "place";
-    if (filter.countries.length && !filter.countries.some(c => parts.length > 1 && holds(parts[parts.length - 1], c)))
-      return "place";
-    if (filter.towns.length && !filter.towns.some(t => holds(parts[0], t))) return "place";
-  }
+  const places = placesOf(filter);
+  if (places.length && !places.some(p => livesIn(String(person.location || ""), p))) return "place";
   const langs = Array.isArray(person.languages) ? person.languages.filter(x => typeof x === "string") : [];
   if (
     filter.languages.length &&

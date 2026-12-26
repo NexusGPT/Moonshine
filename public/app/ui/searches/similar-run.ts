@@ -18,21 +18,7 @@ export const simOf = (K: App, S: SearchRec) => {
   return it?.sim && Array.isArray(it.sim.seeds) ? it.sim : null;
 };
 const SIM_MAX = 500,
-  SIM_POLL = 1500,
-  SIM_COUNTRIES = new Set([
-    "belgium",
-    "france",
-    "netherlands",
-    "luxembourg",
-    "germany",
-    "united kingdom",
-    "spain",
-    "italy",
-    "switzerland",
-    "ireland",
-    "portugal",
-    "poland"
-  ]);
+  SIM_POLL = 1500;
 const simHandle = (u: unknown) => (String(u || "").match(/linkedin\.com\/in\/([^/?#\s]+)/i) || [])[1] || null;
 /* the seeds the route takes: a person as { id } (with the person's own profile address when there is one), as the window sends them
  (screen.ts spOut); a pasted address as { address }; a resume cannot start it. The id is the people search's own (svcId: the page's
@@ -81,19 +67,14 @@ export const simHeld = (K: App, S: SearchRec) => {
   };
   return simExclude(S, [...L.flatMap(T => [lines(T), T]), lines(S)], n && O01NEEDPPL ? O01NEEDPPL.of(n).all : []);
 };
-/* Location and Languages are the route's filter (a country by name, else a town); the four other parts are not taken by the route */
+/* Location and Languages are the route's filter: each place as it is written, any one of them, as a people search asks them. The four
+ other parts are not taken by the route */
 export const simFilter = (sim: SimWindow) => {
   const P = sim.parts || {},
     on = (k: string) => (P[k] && !P[k].off ? (P[k].inc || []).map(str).filter(Boolean) : []),
-    loc = on("loc"),
-    f: { countries?: string[]; towns?: string[]; languages?: string[] } = {};
-  const c = loc.filter(v => SIM_COUNTRIES.has(v.toLowerCase())).map(v => v.toLowerCase()),
-    t = loc
-      .filter(v => !SIM_COUNTRIES.has(v.toLowerCase()))
-      .map(v => v.split(",")[0].trim())
-      .filter(Boolean);
-  if (c.length) f.countries = c;
-  if (t.length) f.towns = t;
+    towns = on("loc"),
+    f: { towns?: string[]; languages?: string[] } = {};
+  if (towns.length) f.towns = towns;
   if (on("lang").length) f.languages = on("lang");
   return Object.keys(f).length ? f : null;
 };

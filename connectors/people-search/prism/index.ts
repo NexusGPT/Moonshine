@@ -60,7 +60,7 @@ import { keyFor } from "../../../server/connectors/keys.ts";
 import { prismCall } from "../../_lib/prism-client/call.ts";
 import { BASE, BASE_VAR, KEY_FILE_VAR, KEY_VAR, LOGO, REASONS, settingKey } from "../../_lib/prism-client/config.ts";
 import { toPerson } from "./lib/person.ts";
-import { bodyOf, criteriaBody, leftOutOf, langOf, FIELD_MAX } from "./lib/query.ts";
+import { bodyOf, criteriaBody, leftOutOf, langOf, placesOf, FIELD_MAX } from "./lib/query.ts";
 import { replayFetch } from "./recorded/replay.ts";
 
 export { BASE, BASE_VAR, KEY_FILE_VAR, KEY_VAR, settingKey };
@@ -355,7 +355,7 @@ export default async function create({ settings = null, env = process.env, db = 
         )
       ];
       const req = {
-        ...(places.length ? { locations: places } : {}),
+        ...(places.length ? { locations: placesOf(places).map(x => x.send) } : {}),
         ...(langs.length === 1 ? { languages: [{ language: langs[0] }] } : {})
       };
       const where = Object.keys(req).length ? { requirements: req } : {};
